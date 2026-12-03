@@ -1332,7 +1332,9 @@ static bool readChunk(const Guid& id, std::vector<u8>& out) {
 // the seat (x y z) on it, unturned. Without --seat each bone is the identity (the mesh in its own vertices' space). The MeshSet's places (Frostbite 2's,
 // borne out on the Saiga's six meshes, its body's chunk byte for byte the game's own dump): its LODs' offsets at 0x30 (8 bytes each); a LOD's section
 // count +4, sections +8, index and vertex bytes +0x48 and +0x4C, its chunk's GUID +0x54; a section (0x94 bytes) its index count / 3 at +0x14, its start
-// +0x18, its vertices' offset +0x1C, their count +0x20, its stride +0x24, its bone count +0x27. The chunk: the vertex buffer, then the index buffer.
+// +0x18, its vertices' offset +0x1C, their count +0x20, its stride +0x24, its bone count +0x27, its palette's list of skeleton bones +0x28 (an offset into
+// the MeshSet, a u16 each: dump.txt's "skeleton" line; the Marines', Blackburn's and Dima's arms number the skeleton alike, dimaarms.h). The chunk: the
+// vertex buffer, then the index buffer.
 struct MeshSeat { bool given = false; int count = 0, start = 0, frame = 0; float at[3] = {}; };
 static int writeMesh(const std::string& want, const fs::path& outDir, const MeshSeat& seat) {
     auto res = g_res.find(lower(want));
@@ -1387,9 +1389,19 @@ static int writeMesh(const std::string& want, const fs::path& outDir, const Mesh
             o.write(reinterpret_cast<const char*>(p), std::streamsize(size));
             return bool(o);
         };
-        char text[200];
-        sprintf_s(text, "draw %u %u 0 topology 4\r\nib format 57 offset 0 size %u saved\r\nvb 0 stride %u offset %u size %u saved\r\n", count, start, indexBytes,
-                  stride, vbOffset, vertexBytes);
+        char text[1200];
+        int at = sprintf_s(text, "draw %u %u 0 topology 4\r\nib format 57 offset 0 size %u saved\r\nvb 0 stride %u offset %u size %u saved\r\n", count, start,
+                           indexBytes, stride, vbOffset, vertexBytes);
+        // Its palette's bones as the skeleton numbers them (the section's list at +0x28, u16 each): "skeleton <count> <bone> ...", the last line (the
+        // arms' meshes: dimaarms.h). A reader of the lines above never meets it.
+        const u32 listAt = le32(sec + 0x28);
+        if (bones && listAt && size_t(listAt) + size_t(bones) * 2 <= n && at > 0) {
+            at += sprintf_s(text + at, sizeof(text) - at, "skeleton %u", bones);
+            for (unsigned b = 0; b < bones && at > 0 && size_t(at) + 8 < sizeof(text); ++b)
+                at += sprintf_s(text + at, sizeof(text) - at, " %u", unsigned(le16(set.data() + listAt + size_t(b) * 2)));
+            if (at > 0 && size_t(at) + 3 < sizeof(text))
+                at += sprintf_s(text + at, sizeof(text) - at, "\r\n");
+        }
         if (!put("vb0.bin", chunk.data(), vertexBytes) || !put("ib.bin", chunk.data() + vertexBytes, indexBytes) || !put("bones.bin", palette.data(), palette.size()) ||
             !put("dump.txt", reinterpret_cast<const u8*>(text), strlen(text))) {
             printf("--mesh: %s couldn't be written in %s\n", base.c_str(), shown(outDir).c_str());

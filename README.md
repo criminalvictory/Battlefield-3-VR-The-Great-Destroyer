@@ -48,7 +48,7 @@ This is a **test build**: an early version for people who want to try it and say
 
 **Not there yet:**
 
-- Most missions haven't been played in VR yet. Where you play someone else (Dima in Comrades and Kaffarov, the tank and the jet), the arms and guns are still the game's own.
+- Most missions haven't been played in VR yet. As Dima (Comrades, and Kaffarov until the pool) your own hands are his now, not yet tried in the game (`dimaarms 0` in weapon.txt gives his levels the game's arms back); in the tank and the jet the arms and guns are still the game's own.
 - Guns the mod doesn't know yet (the other shotguns, the SVD, SKS, AS Val, PKP, Javelin, RPG-7 and others) stay in the game's own hands: they may reload by themselves and have no recoil of the mod's.
 - Hand grenades aren't on the controllers yet (G on the keyboard throws one the game's way). The knife is in your hand (the game's own hand on it, the fingers closed round its handle, held still through the trigger's attack; `knifehand 0` on a line of its own in `build\weapon.txt` gives your empty hands instead, `knifehand loose` the game's own fingers on it), but no control raises it unless you turn one on (your left hip with `knifehip 1`, or B with `slotkeys 1`); its swings by hand (`knifeswing 2`, `knifestrike 1`) are off until they're tried in the headset; holding B for the claymore does nothing yet; no ladders by hand.
 - The HUD isn't placed for VR yet, and some black can show at the far edges of the view when you turn your head fast.
@@ -208,11 +208,11 @@ A new campaign starts at the first mission, and the game's REPLAY MISSIONS lists
 | # | Mission | With the mod so far |
 |---|---|---|
 | 1 | Semper Fidelis | Where a new campaign starts. The scripted jumps, climbs and fights take either grip (see [Controls](#controls)); then your bare hands and the pistol, with its slide and magazine by hand, the M1014 shotgun with its shells by hand, the AKS-74u and the UMP-45. The guns after the pistol are new in this build and not yet played through in the headset. |
-| 2 | Operation Swordbreaker | Played: the M4A1 with its holographic sight, reloads by hand, recoil, enemy guns taken off the ground. New in this build: the Mk11 with its scope, the M249 with its belt by hand, and the AT4 on the hotel roof, taken with both hands empty (drop the rifle or put it on a shoulder first) by reaching for it and holding the grip, or by holding the magazine button when the game says HOLD [R]. The frame rate dips below 60 on the opening street. The truck's .50 at the mission's end: its gunner's arms in 3D. |
+| 2 | Operation Swordbreaker | Played: the M4A1 with its holographic sight, reloads by hand, recoil, enemy guns taken off the ground. New in this build: the Mk11 with its scope, the M249 with its belt by hand, and the AT4 on the hotel roof, taken with both hands empty (drop the rifle or put it on a shoulder first) by reaching for it and holding the grip, or by holding the magazine button when the game says HOLD [R]. The frame rate dips below 60 on the opening street. The truck's .50 at the mission's end: its gunner's arms in 3D. In the parking lot, stand beside the van facing it when the RPG hits: its blast throws you back. |
 | 3 | Uprising | Played from start to end in VR: your own hands, the knife in your right hand at the start, then the AKS-74u, the G3A3 and the 870 (its pump by hand), and the Humvee's .50 with its gunner's arms in 3D. In the Parking Lot's van push, let go of the grip and squeeze again. |
 | 4 | Going Hunting | Not played in VR yet (the jet's back seat). |
 | 5 | Operation Guillotine | Its start played in VR: the mortar carried in your own hands (both hands on it), then the SCAR-H (its magazine and handle by hand) and the 870 (its pump by hand) in your hands; the SCAR-H's fingers and the 870's shells by hand are still being fitted. |
-| 6 | Comrades | The opening drive played: in 3D around you, your body in the car, your head free. You play Dima here: his arms and guns are still the game's own. |
+| 6 | Comrades | The opening drive played: in 3D around you, your body in the car, your head free. You play Dima here: your own hands are his (not yet tried in the game); his AS Val has no row of its own yet, so it stays the game's. |
 | 7 | Thunder Run | Not played in VR yet (a tank). |
 | 8 | Fear No Evil | Not played in VR yet (a tank). |
 | 9 | Night Shift | Not played in VR yet. |

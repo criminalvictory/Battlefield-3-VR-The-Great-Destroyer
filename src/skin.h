@@ -431,8 +431,13 @@ uint32_t TakeGearHiddenDraws();
 // ... and drawn in the hands since the last call (HandTargets::gearCarry: DrawGearCarried).
 uint32_t TakeGearCarriedDraws();
 // The Marines' gloves (the arms' colour draw 13755 from 15051) drawn with the player's own palette in the last 30 frames: the arms empty hands can draw
-// at the controllers (a level of another arm mesh, Dima's, has none: the game's own arm and knife there).
+// at the controllers. So are Dima's (dimaarms.h: his gloves' draw 9684 from 6759) while weapon.txt "dimaarms" is on (the default): drawn by the Marines'
+// rows; with "dimaarms 0" his level has none (the game's own arm and knife there).
 bool MarineGlovesLately();
+// One of Dima's arms' draws (dimaarms.h: Comrades, Kaffarov's start) drawn with the player's own palette in the last 30 frames, with "dimaarms" on
+// (false with "dimaarms 0", the game's own arms and machete as before): his level. Its melee weapon is the machete, which then counts as the knife for empty hands (hands.cpp: the machete's draws, from its files,
+// noted and left out as the knife's are: skin.cpp's DrawKnifePart).
+bool DimaArmsLately();
 
 // The knife in the hand (knifehand.h): weapon.txt "knifehand" (0 off, the default; 1 on; 2 the measuring session's test), its test's left hand, and the
 // game's own right hand on the knife relative to its palm (each of 23-44 as inverse(32) * bone, [bone - 23]: knifehand.h's kAnchor) as the gloves'

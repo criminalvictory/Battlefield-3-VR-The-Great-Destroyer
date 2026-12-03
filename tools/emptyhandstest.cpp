@@ -1050,7 +1050,8 @@ void RowsSource() {
                           Has(arms, "const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands;") &&
                           Has(arms, "case skin::kRightHidden:\n                    Collapse(bone, fold[1]);");
         const std::string part = BodyOf(skin, "bool DrawKnifePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {");
-        const bool hidden = Before(part, "if (!draw.measured ||", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
+        const bool hidden = Before(part, "if (!draw.measured)\n        return MacheteOnDima(ctx, draw);", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
+                            Before(part, "if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
                             Before(part, "if (stencil != kFirstPersonStencil)", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
                             Before(part, "knifehand::Take(k.keep, frame, r, h.palm, h.bones);", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
                             Before(part, "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {",
@@ -1061,7 +1062,7 @@ void RowsSource() {
         const std::string drawn = BodyOf(skin, "int KnifeDrawnFramesAgo() {");
         const std::string drawIndexed = BodyOf(skin, "void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
         const bool knifeSeen = Before(part, "g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
-                               Has(note, "if (!draw.frame || !draw.measured || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))") &&
+                               Has(note, "if (!draw.frame || (!draw.measured && !skin::DimaArmsLately()) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))") &&
                                Has(note, "if (stencil != kFirstPersonStencil)") && Has(note, "g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);") &&
                                Has(drawIndexed, "} else if (const int kd = knifehand::DrawOf(count, start, base); kd >= 0) {\n            NoteKnifeDrawn(ctx, kd);") &&
                                Has(drawn, "const uint32_t at = g_knifeSeenFrame.load(std::memory_order_relaxed);");
@@ -1103,7 +1104,8 @@ void RowsSource() {
                            Before(update, "RightGlove(t, fromHead, toView, work);", "PlaceForearms(t, fromHead, toView,");
         const std::string read = BodyOf(hands, "void EmptyHandsRead() {");
         const std::string step = BodyOf(hands, "void EmptyHandsStep(skin::HandTargets& t) {");
-        const bool inputs = Has(read, "in.knife = in.weaponKnown && slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) == slotkeys::Kind::kKnife;") &&
+        const bool inputs = Has(read, "const slotkeys::Kind melee = in.weaponKnown ? slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) : slotkeys::Kind::kNone;") &&
+                            Has(read, "in.knife = melee == slotkeys::Kind::kKnife || (melee == slotkeys::Kind::kMachete && skin::DimaArmsLately());") &&
                             Has(read, "in.gunProfile = g_profile.pose != gunprofile::Pose::kNone;") && Has(read, "in.gunFramesAgo = skin::GunDrawnFramesAgo();") &&
                             Has(read, "in.knifeFramesAgo = skin::KnifeDrawnFramesAgo();") &&
                             Has(read, "in.scripted = g_scripted.load(std::memory_order_relaxed) || input::InCutscene() || input::QteFightLive();") &&
@@ -1143,7 +1145,7 @@ void RowsSource() {
                             Has(update, "        if (emptyMirror)\n            knifehand::Mirror(g_rightFree, t.leftPose);\n        if (knifeMirror)\n            knifehand::Mirror(g_rightFree, t.leftPose);") &&
                             Before(update, "const bool emptyMirror", "EmptyHandsStep(t);");
         Report("S2", "hands.cpp: the gate's reads right after free hands, its step after the knife in the hand and before the right glove and the arms; its "
-                     "inputs (the knife never the machete and drawn, a gun held or drawn, a scene, the calm, the gloves); the right glove the player's own at "
+                     "inputs (the knife, the machete only on Dima's levels, and drawn, a gun held or drawn, a scene, the calm, the gloves); the right glove the player's own at "
                      "its controller, the fingers by it, folded away unseen; the right arm solved from it; with the knife up and no gun the rifle's handguard, "
                      "pistol grip, shape and charging handle held off, a hold let go of; the state let go of with the hands off or a gun's seat; the "
                      "stand-in's left glove mirrored while they're on",

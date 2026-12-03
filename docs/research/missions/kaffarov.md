@@ -17,7 +17,7 @@ Everything marked *verify* is a reading of the data that needs one run in the ga
 
 | Thing | State |
 | --- | --- |
-| Dima's arms (Russian gloves and sleeves) | **No table.** The mod knows the Marines' gloves (`kGloves` 13755/15051) and Blackburn's bare arms only [mod; cat finding 7]. On this level the arms and whatever they hold are drawn the game's way |
+| Dima's arms (Russian gloves and sleeves) | **No table.** The mod knows the Marines' gloves (`kGloves` 13755/15051) and Blackburn's bare arms only [mod; cat finding 7]. On this level the arms and whatever they hold are drawn the game's way. **2026-12-03:** the same mesh as Comrades' (`arms1p_rus_mesh`, its `arms1p_rus_dima` textures), now drawn by the Marines' rows ([dima-arms.md](../dima-arms.md)); not yet run in the game |
 | Held guns with a reload by hand | AEK-971, AK-74M, RPK-74M (drops), M416 (Blackburn). Rows exist; none has been seen on Dima's arms |
 | Sights with a row | PK-A, PK-AS, Kobra, PSO-1, PKS-07, EoTech, the rifle scope (the Mk11's). The M416's ACOG is its own |
 | Guns with no row | PP-2000, Saiga 12K, MP-443, M82A3, SCAR-H, USAS-12, M39 EMR, M27 IAR, F2000, M60E4, Type 88, DAO-12, PDW-R, MP7, SV-98; machete/knife |

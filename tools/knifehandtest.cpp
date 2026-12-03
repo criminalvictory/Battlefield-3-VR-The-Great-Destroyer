@@ -1467,7 +1467,7 @@ void RowsSource() {
                         Has(set, "g_knifeHideNow.store(targets && targets->knifeHide, std::memory_order_relaxed);") &&
                         Has(set, "g_knifeHandsFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);");
     const std::string part = BodyOf(skin, "bool DrawKnifePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {");
-    const bool placed = Has(part, "if (!draw.measured ||") && Has(part, "if (stencil != kFirstPersonStencil)") && Has(part, "knifehand::Place(side, hand, r, bones + b * 12);") &&
+    const bool placed = Has(part, "if (!draw.measured)\n        return MacheteOnDima(ctx, draw);") && Has(part, "if (stencil != kFirstPersonStencil)") && Has(part, "knifehand::Place(side, hand, r, bones + b * 12);") &&
                         Has(part, "if (t.rightGlove != skin::kRightOwn)\n                return true;") &&
                         Has(part, "if (side < 0)\n        return g_knifeHideNow.load(std::memory_order_relaxed);") &&
                         Has(part, "if (!haveKnife || !haveRel || !knifehand::IsRigid(knife))\n        return true;") &&

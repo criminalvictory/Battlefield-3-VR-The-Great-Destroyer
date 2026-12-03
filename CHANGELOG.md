@@ -4,6 +4,22 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-03: BF3 VR 0.1.19-prealpha, the van knock-back for everyone, your own hands as Dima (stage: pre-alpha, experimental)
+
+Two more from the same night as 0.1.18. The van knock-back was tried in the headset (it threw the owner back from beside the van);
+Dima's hands were checked outside the game only. If something's off, double-click `Make a report.bat` and send the report.
+
+**New**
+
+- **Operation Swordbreaker's van knock-back, on by default:** in the parking lot, when the RPG hits the van and you're within about
+  2.5 m of the van or the car beside it, facing it, the game's own blast throws you back (never into the van), as the game does when
+  you stand in its own spot behind the van. The two cars now sit where the game really draws them (they were 3.85 m off in the
+  level's data, measured in the game). `vanknock 0` on a line of its own in `build\weapon.txt` turns it off.
+- **Your own hands as Dima, on by default** (Comrades, and Kaffarov's start): the mod knew only the Marines' gloves, so when you play
+  Dima the game's flat arms were stuck to your view. Now his hands, wrists and sleeves follow your controllers like the Marines' do,
+  with his guns in your hands. Not yet tried in the game: if his hands look wrong, `dimaarms 0` gives the game's own arms back, and
+  please send a report. His AS Val is still the game's own for now.
+
 ## 2026-12-03: BF3 VR 0.1.18-prealpha, VR that starts on more PCs, your arms back the moment a scene ends, Guillotine's mortar in your hands (stage: pre-alpha, experimental)
 
 The first download since 0.1.16, so it has everything in 0.1.17 below too. The mortar carry and the SCAR-H and the 870 in your hands

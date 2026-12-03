@@ -70,6 +70,7 @@
 #include "barehold.h"
 #include "bulletspeed.h"
 #include "barestate.h"
+#include "dimaarms.h"
 #include "footsteps.h"
 #include "fpbatch.h"
 #include "camera.h"
@@ -685,9 +686,22 @@ std::atomic<bool> g_emptyGear{true};
 std::atomic<bool> g_gearCarry{true};
 std::atomic<uint32_t> g_gearCarriedDraws{0};
 // The frame the Marines' gloves' colour draw (kArmDraws[0], 13755 from 15051) was last drawn with the player's own palette, as the game sent it (0 never):
-// the arms the mod can draw at the controllers. A level whose arms are another mesh (Dima's in Comrades, Kaffarov's) has none: its own arm and knife
-// stay the game's there, never an empty fist of the game's at the view (empty hands' gate: skin::MarineGlovesLately).
+// the arms the mod can draw at the controllers. So is Dima's gloves' draw (dimaarms.h kGloves: Comrades, Kaffarov's start) while his arms are drawn by
+// the Marines' rows (weapon.txt "dimaarms", on by default); with "dimaarms 0" his level has none: its own arm and knife stay the game's there, never an
+// empty fist of the game's at the view (empty hands' gate: skin::MarineGlovesLately).
 std::atomic<uint32_t> g_marineGlovesFrame{0};
+// ---- Dima's arms (dimaarms.h) ----
+// weapon.txt "dimaarms" (on by default; "dimaarms 0" off): Dima's first-person arms drawn by the Marines' rows, the player's own hands, wrists and arms
+// on his levels; off, the game's own arms there, as before.
+std::atomic<bool> g_dimaArms{true};
+// The frame one of Dima's draws was last drawn with the player's own palette (0 never): his arms are this level's (with "dimaarms" on, the machete
+// counts as the knife for empty hands then: skin::DimaArmsLately; with "dimaarms 0" it never does).
+std::atomic<uint32_t> g_dimaFrame{0};
+// His bones as the game drew them, kept across his draws (dimaarms::Cache), under g_dimaMutex; his draws drawn by the rows and as the game sent them
+// since the last log (the 10 s lines).
+std::mutex g_dimaMutex;
+dimaarms::Cache g_dimaCache;
+std::atomic<uint32_t> g_dimaMoved{0}, g_dimaGame{0};
 void SetEmptyHands(int mode) {
     mode = mode ? 1 : 0;
     if (g_emptyHandsMode.exchange(mode, std::memory_order_relaxed) == mode)
@@ -1542,9 +1556,10 @@ void ReadWeaponSelection() {
         StartKnifeHold(0.0f);
         SetEmptyHands(static_cast<int>(emptyhands::kDefault));  // (empty hands as with no line: on)
         g_emptyGear.store(true, std::memory_order_relaxed);  // (carried gear in your own hands as with no line: "emptygear" on)
+        g_dimaArms.store(true, std::memory_order_relaxed);  // (Dima's arms the player's own as with no line: "dimaarms" on)
         g_gearCarry.store(true, std::memory_order_relaxed);  // (... and drawn in them: "gearcarry" on)
         g_scarh.store(true, std::memory_order_relaxed);  // (the SCAR-H the mod's as with no line: "scarh" on)
-        vanknock::SetOn(false);  // (Swordbreaker's van throws as the game has it: "vanknock" off without its line)
+        vanknock::SetOn(true);  // (Swordbreaker's van knock-back as with no line: "vanknock" on since the owner's try of 2026-12-03)
         // The file back with the write time it had (a Recycle Bin restore, a copy or move that keeps it) is read again: its lines were let go of above
         // (the review of the fix of finding 5: a weapon.txt with "scopegov 1" deleted and restored so stayed unread, the guard only watching, nothing said).
         lastWrite = {};
@@ -1839,8 +1854,9 @@ void ReadWeaponSelection() {
     bool sawKnifeHand = false, sawKnifeHold = false;                        // ("knifehand", "knifehold": likewise, off again)
     bool sawEmptyHands = false;                                             // ("emptyhands": likewise, its default again: on)
     int emptyGear = 1;                                                      // "emptygear": carried gear's own hands, on unless a line says otherwise
+    int dimaArms = 1;                                                       // "dimaarms": Dima's arms drawn by the Marines' rows, on unless a line says otherwise
     int gearCarry = 1;                                                      // "gearcarry": ... drawn in them, on unless a line says otherwise
-    int vanKnock = 0;  // "vanknock": Swordbreaker's van knock-back over both cars' whole outline (vanknock.h), off unless a line says otherwise
+    int vanKnock = 1;  // "vanknock": Swordbreaker's van knock-back over both cars' whole outline (vanknock.h), on unless a line says otherwise ("vanknock 0"; the owner approved it in the headset 2026-12-03)
     bool vanKnockBurst = false;  // ... "vanknock 1 burst": with the eyes' pictures through each throw (a test's)
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     int grenadeProbe = 0;  // "grenadeprobe": grenades by hand's probe lines, likewise
@@ -2324,6 +2340,13 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(eg + 9, "%d", &on);
             emptyGear = on;
+            line = next;
+            continue;
+        }
+        if (const char* da = weaponwords::WordAt(line, "dimaarms")) {  // Dima's arms drawn by the Marines' rows (dimaarms.h): "dimaarms 0", on without it
+            int on = 1;
+            sscanf_s(da + 8, "%d", &on);
+            dimaArms = on;
             line = next;
             continue;
         }
@@ -3696,6 +3719,10 @@ void ReadWeaponSelection() {
         Log("Empty hands: carried gear %s", gearCarry ? "drawn in your hands: the M224 mortar in the right hand as the game's own hand holds it, the left on "
                                                         "its tube by its grip (weapon.txt gearcarry 1, the default: m224hold.h)"
                                                       : "not drawn while your hands are your own (weapon.txt gearcarry 0: the 2026-12-03 build's way)");
+    if (g_dimaArms.exchange(dimaArms != 0, std::memory_order_relaxed) != (dimaArms != 0))
+        Log("Dima's arms: %s", dimaArms ? "drawn by the Marines' rows on his levels (Comrades, Kaffarov's start): your own hands, wrists and arms as his "
+                                          "(weapon.txt dimaarms 1, the default: dimaarms.h)"
+                                        : "the game's own on his levels, as before (weapon.txt dimaarms 0)");
     vanknock::SetOn(vanKnock != 0, vanKnockBurst);  // (said only when it changes)
     fpbatch::SetLog(fpBatchLog != 0);
     grenades::SetProbe(grenadeProbe);  // (said only when it changes)
@@ -5239,9 +5266,20 @@ void PaletteSlots(ID3D11DeviceContext* ctx, ID3D11Resource* resource, unsigned& 
 
 // everySlot (weapon.txt "partcopy 1", a test on a magazine's own draw): the mod's palette also in every other slot of the vertex and pixel shaders holding the
 // game's, all put back after.
+// A Marines' row drawn for one of Dima's draws (DrawDimaArms): the palette it would be drawn with is taken here instead (kGloveUploadSize bytes), nothing
+// drawn. Null: drawn, as ever. t_noLearn: that row's palette has a bone of the frame before (dimaarms::RowPalette's fresh false): placed as ever, but
+// nothing learned from it (the game's hold judged, its offsets on the gun or the rig): never a bone of the frame before against this frame's gun. False
+// for every draw of the Marines'.
+thread_local uint8_t* t_capture = nullptr;
+thread_local bool t_noLearn = false;
+thread_local bool t_dimaRow = false;  // a Marines' row being drawn for one of Dima's draws (its gloves' row kept for later again in a view: not a miss)
 bool DrawWithPalette(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base,
                      ID3D11Resource* original, const uint8_t* bytes, UINT size, bool patchGloves = false,
                      int extra = 0, bool everySlot = false) {
+    if (t_capture) {
+        std::memcpy(t_capture, bytes, size < kGloveUploadSize ? size : kGloveUploadSize);
+        return true;
+    }
     int slot = BoundSlot(ctx, original);
     ID3D11Buffer* own = slot < 0 ? nullptr : OwnBuffer(ctx, size);
     D3D11_MAPPED_SUBRESOURCE mapped;
@@ -6755,8 +6793,8 @@ void KeepForLater(const ArmDraw& draw, const float* bones, uint32_t view) {
     auto it = std::find_if(g_pendingArms.begin(), g_pendingArms.end(), [&](const PendingArms& p) { return p.draw == &draw; });
     if (it == g_pendingArms.end())
         it = g_pendingArms.insert(g_pendingArms.end(), PendingArms{&draw});
-    else if (it->waiting && draw.rightRoot >= 0)
-        ++g_notJudged;  // the gloves kept before never met the gun's body
+    else if (it->waiting && draw.rightRoot >= 0 && !(t_dimaRow && it->view == view))
+        ++g_notJudged;  // the gloves kept before never met the gun's body (kept again in the same view by Dima's next draw making the gloves' row: not missed)
     size_t used = 0;
     while (used < kPaletteBones && draw.roles[used])
         ++used;
@@ -9075,10 +9113,13 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
         // Offsets learned from the game's gun body drawn earlier in this view, or once it's drawn
         // (the bones as the game sent them, before they're moved below).
         const uint32_t view = g_viewUploads.load();
-        if (float gunInverse[12]; g_haveGunBodyOrig && g_gunBodyView == view && Invert(g_gunBodyOrig, gunInverse))
+        if (t_noLearn) {
+            // (A row made for Dima's draw with a bone of the frame before: placed by what's learned, nothing learned from it. Never the Marines'.)
+        } else if (float gunInverse[12]; g_haveGunBodyOrig && g_gunBodyView == view && Invert(g_gunBodyOrig, gunInverse)) {
             LearnArms(draw, bones, gunInverse, false);
-        else
+        } else {
             KeepForLater(draw, bones, view);
+        }
         Learned& learned = g_learned[draw.key];
         // Where each side's arm folds: the middle of its forearm, inside the forearm drawn whole
         // (kForearmMiddle); the hand's palm until that's known.
@@ -10970,7 +11011,7 @@ bool DrawLauncherRig(int which, ID3D11DeviceContext* ctx, UINT count, UINT start
         // free); without any, the game's own arms.
         if (!ToArms(t, ctx) || !(t.gun || t.launcherDrawn || t.stowed))
             return false;
-        if (!PlaceOnRig(t, draw, bones, now))
+        if (!PlaceOnRig(t, draw, bones, now, !t_noLearn))  // (t_noLearn: a row made for Dima's draw with a bone of the frame before: placed, nothing learned)
             return false;
     }
     DumpArmPalette(draw.key, t_rig.data(), t_rig.size());
@@ -13614,7 +13655,8 @@ int KnifeHoldLines(const float* palm, const float* wrist, const float* knife, ui
 void NoteKnifeDrawn(ID3D11DeviceContext* ctx, int d) {
     const knifehand::Draw& draw = knifehand::kDraws[d];
     const Upload& u = t_upload;
-    if (!draw.frame || !draw.measured || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+    // (The machete's, from its files, only on Dima's levels: his knife there, MacheteOnDima.)
+    if (!draw.frame || (!draw.measured && !skin::DimaArmsLately()) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
         return;
     ID3D11DepthStencilState* state = nullptr;
     UINT stencil = 0;
@@ -13697,10 +13739,38 @@ bool GearPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
 // hold or not (knifehand::Keep; the review of 2026-12-02). While the knife in the hand waits for it (knifehand::Hide) or has no place this frame: drawn
 // nowhere (true), never at the view. False: drawn as the game draws it, as before (knifehand 0, the old way; a draw of the machete's: its draws not
 // measured in play).
+// The machete's draws (knifehand::kDraws: from its files, never measured in play) on Dima's levels (skin::DimaArmsLately: Comrades, Kaffarov's start, where
+// it's his knife), the player's own palette, the first-person stencil: its frame noted as the knife's is (empty hands' gate: hands.cpp takes the machete for
+// the knife there), and left out while empty hands are on (never the game's machete at the view with no hand on it). True: left out. False: as the game
+// draws it (anywhere else, or empty hands off). Never drawn in a hand: its hold on the game's palm isn't measured (knifehand.h's gate).
+bool MacheteOnDima(ID3D11DeviceContext* ctx, const knifehand::Draw& draw) {
+    const Upload& u = t_upload;
+    if (!skin::DimaArmsLately() || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return false;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return false;
+    if (draw.frame) {
+        const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+        g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);
+    }
+    if (g_knifeHandsNow.load(std::memory_order_relaxed) < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {
+        g_knifeHiddenDraws.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    return false;
+}
+
 bool DrawKnifePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {
     const knifehand::Draw& draw = knifehand::kDraws[d];
     const Upload& u = t_upload;
-    if (!draw.measured || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+    if (!draw.measured)
+        return MacheteOnDima(ctx, draw);  // (the machete: only on Dima's levels, his knife there)
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
         return false;
     ID3D11DepthStencilState* state = nullptr;
     UINT stencil = 0;
@@ -13872,7 +13942,7 @@ bool GrenadeFirstPerson(ID3D11DeviceContext* ctx, UINT count, UINT start, INT ba
 
 // weapon.txt "fpbatchlog 1" (fpbatch.h): what skin.cpp makes of a draw, one letter for the probe's log. W the M416's passes (kWeaponPasses), G a held gun's
 // body, its colour or depth pass (kHeldKinds), P a part of the M416 placed as its body is (kGunPartDraws: its ACOG, its launcher), A the gloves, the
-// arms and the body (kArmDraws), B the bare arms, their cuffs or their body (barestate.h), L the launcher (kLauncher*); 0 none of these.
+// arms and the body (kArmDraws; Dima's, dimaarms.h), B the bare arms, their cuffs or their body (barestate.h), L the launcher (kLauncher*); 0 none of these.
 char FpBatchKind(const DrawKey& key) {
     if (WeaponPass(key) < kWeaponPassCount)
         return 'W';
@@ -13886,6 +13956,8 @@ char FpBatchKind(const DrawKey& key) {
     for (const ArmDraw& d : kArmDraws)
         if (d.key == key)
             return 'A';
+    if (dimaarms::DrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0)
+        return 'A';  // (Dima's arms: drawn by the Marines' rows, dimaarms.h)
     if (barestate::KindOf(key.indexCount, key.startIndex, key.baseVertex) != barestate::kNone)
         return 'B';
     if (key == kLauncherA || key == kLauncherB || key == kLauncherC || key == kLauncherDepth)
@@ -13940,6 +14012,78 @@ bool SeatFoldDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     return true;
 }
 
+// One of Dima's arms' draws (dimaarms.h: Comrades, Kaffarov's start) with free hands on: drawn as the Marines' rows it needs would be (dimaarms::RowsOf),
+// each of them through the Marines' own way with a palette made from his bones (dimaarms::RowPalette): the rig's (DrawLauncherRig: a held gun, its
+// rest, the game's left hand on it) or the rifle's and the free hands' (DrawArms: empty hands, a hand folded away, the arms solved), every rule of theirs
+// as on the Marines' levels, the gloves' row noted as the gloves' draw is (the game's own right hand for the knife, the arms the mod can draw for empty
+// hands, the arms drawn through the mod's grenade throw); each row's palette taken (t_capture), not drawn, and the moved entries put in his draw's own
+// order (dimaarms::FromRows), then his draw drawn so. False: drawn as the game sends it (a row not drawn the mod's way: the hands off, no gun or knife or
+// throw to place them by, another soldier's draw), as on the Marines' levels.
+bool DrawDimaArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {
+    const dimaarms::Draw& draw = dimaarms::kDraws[d];
+    Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return false;
+    const unsigned rows = dimaarms::RowsOf(draw);
+    thread_local std::vector<uint8_t> t_rowIn[dimaarms::kRowCount], t_rowOut[dimaarms::kRowCount];
+    bool fresh[dimaarms::kRowCount] = {};
+    {
+        // (Its own bones noted first: this frame's, the same in every draw of it, for the rows its other draws make.)
+        const auto* palette = reinterpret_cast<const float*>(u.bytes.data());
+        const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+        std::lock_guard lock(g_dimaMutex);
+        dimaarms::Note(g_dimaCache, draw, palette, frame);
+        for (int r = 0; r < dimaarms::kRowCount; ++r) {
+            if (!(rows >> r & 1u))
+                continue;
+            t_rowIn[r] = u.bytes;  // (the block's rest as the game sent it with this draw)
+            if (!dimaarms::RowPalette(g_dimaCache, r, draw, palette, reinterpret_cast<float*>(t_rowIn[r].data()), frame, &fresh[r]))
+                return false;  // (one of the row's bones not drawn yet since the game started: the game's own draw, as before)
+        }
+    }
+    const float* rowOut[dimaarms::kRowCount] = {};
+    bool all = true;
+    for (int r = 0; r < dimaarms::kRowCount && all; ++r) {
+        if (!(rows >> r & 1u))
+            continue;
+        const ArmDraw& row = kArmDraws[r];
+        t_rowOut[r].assign(kGloveUploadSize, 0);
+        u.bytes.swap(t_rowIn[r]);  // (the row's palette as the upload the Marines' way reads; his own back below)
+        if (&row == &kArmDraws[0]) {
+            // As the gloves' own draw: the arms the mod can draw at the controllers (empty hands' gate), the game's own right hand for the knife (this
+            // frame's bones only).
+            g_marineGlovesFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
+            if (fresh[r])
+                NoteKnifeGameHand(row.key);
+        }
+        t_capture = t_rowOut[r].data();
+        t_noLearn = !fresh[r];
+        t_dimaRow = true;
+        const bool rig = g_knifeHandsNow.load(std::memory_order_relaxed) < 0 && DrawLauncherRig(which, ctx, count, start, base, row);
+        const bool moved = rig || DrawArms(which, ctx, count, start, base, row);
+        t_capture = nullptr;
+        t_noLearn = t_dimaRow = false;
+        u.bytes.swap(t_rowIn[r]);
+        if (moved && &row == &kArmDraws[0] && g_throwHold.load(std::memory_order_relaxed))
+            g_throwArmsFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
+        all = moved;
+        rowOut[r] = reinterpret_cast<const float*>(t_rowOut[r].data());
+    }
+    if (!all) {
+        g_dimaGame.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    thread_local std::vector<uint8_t> t_dima;
+    t_dima = u.bytes;
+    if (!dimaarms::FromRows(draw, rowOut, reinterpret_cast<float*>(t_dima.data())) ||
+        !DrawWithPalette(which, ctx, count, start, base, u.resource, t_dima.data(), kGloveUploadSize)) {
+        g_dimaGame.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    g_dimaMoved.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
 void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     postpin::Pin pin(ctx, count);  // the vignette's constants held as at 100 degrees for this draw (postpin.h)
     ++t_drawSerial;
@@ -13981,6 +14125,15 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         // (skin::MarineGlovesLately; another level's arm mesh, Dima's, has none).
         if (key == kArmDraws[0].key && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes))
             g_marineGlovesFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
+        // Dima's arms (dimaarms.h), the player's own palette: his level's (skin::DimaArmsLately); with "dimaarms" on, his gloves' draw is as the Marines'
+        // gloves' for empty hands' gate (the arms the mod can draw at the controllers: drawn by their rows, DrawDimaArms).
+        const int dimaDraw = dimaarms::DrawOf(count, start, base);
+        if (dimaDraw >= 0 && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes)) {
+            const uint32_t frame = std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1);
+            g_dimaFrame.store(frame, std::memory_order_relaxed);
+            if (dimaDraw == dimaarms::kGloves && g_dimaArms.load(std::memory_order_relaxed))
+                g_marineGlovesFrame.store(frame, std::memory_order_relaxed);
+        }
         // In a gun's seat with the gunner's arms placed for each eye: the soldier's own body draws counted, and with weapon.txt "seatfold 1" drawn with their
         // body's bones folded onto their eye (SeatFoldDraw).
         if (SeatFoldDraw(which, ctx, count, start, base, key))
@@ -14061,6 +14214,17 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
             // (the M4A1 after Guillotine's bridge carries the same ACOG, a G3A3 in Uprising...: no gun's row names it), and only till the M416's body is drawn
             // again in any pass, by the frames shown (acog::ToHeldSight: a button's switch back to the M416 drew its ACOG's depth on the gun before for a
             // frame, the review of d32a39b's finding 9).
+            // Dima's arms (dimaarms.h, weapon.txt "dimaarms", on by default): drawn as the Marines' rows they need would be (DrawDimaArms); else as the game
+            // sends them, on as before (a held gun's parts' way: DrawHeldPart).
+            if (dimaDraw >= 0 && g_dimaArms.load(std::memory_order_relaxed)) {
+                bool moved = false;
+                {
+                    NoNearCut nearEye(ctx, uncut);
+                    moved = DrawDimaArms(which, ctx, count, start, base, dimaDraw);
+                }
+                if (moved)
+                    return;
+            }
             const ArmDraw* arms = FindArmDraw(key);
             if (arms == &kArmDraws[0])
                 NoteKnifeGameHand(key);  // (the game's own right hand, for the knife in the hand: before anything moves the gloves)
@@ -14487,6 +14651,13 @@ bool KnifeHoldMeasuring() {
 
 bool MarineGlovesLately() {
     const uint32_t at = g_marineGlovesFrame.load(std::memory_order_relaxed);
+    return at && g_frameSerial.load(std::memory_order_relaxed) - at <= kGoneFrames;
+}
+
+bool DimaArmsLately() {
+    if (!g_dimaArms.load(std::memory_order_relaxed))  // "dimaarms 0": the game's own arms and machete on his levels, as before (never the knife)
+        return false;
+    const uint32_t at = g_dimaFrame.load(std::memory_order_relaxed);
     return at && g_frameSerial.load(std::memory_order_relaxed) - at <= kGoneFrames;
 }
 
@@ -15233,6 +15404,11 @@ void Update() {
             Log("Magazine: in a hand but not drawn in %u frames of the last 10 s (no seat known for it on the gun in hand)", missed);
         if (const uint32_t followed = g_heldMagFollowed.exchange(0))
             Log("Magazine: in a hand but not drawn in %u frames of the last 10 s (the game's own moves on the gun in hand followed)", followed);
+        // Dima's arms (dimaarms.h): his draws drawn by the Marines' rows (your own hands), and as the game sent them while free hands were on (a row not
+        // drawn the mod's way: no gun, knife or throw to place them by).
+        const uint32_t dimaMoved = g_dimaMoved.exchange(0), dimaGame = g_dimaGame.exchange(0);
+        if (dimaMoved || dimaGame)
+            Log("Dima's arms: the last 10 s, %u of his draws drawn by the Marines' rows (your own hands), %u as the game sent them", dimaMoved, dimaGame);
     }
     if (int frames = g_fpProbeFrames.load(std::memory_order_relaxed); frames > 0)
         g_fpProbeFrames.store(frames - 1, std::memory_order_relaxed);

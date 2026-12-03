@@ -19,6 +19,8 @@ no vehicle to drive, no mounted gun, no launcher, no ladder. After it the campai
    someone else (Dima in Comrades and Kaffarov ...), the arms and guns are still the game's own."
    No gun of this mission is in the player's own hands until that table exists. It was never
    looked at on foot: the only headset time in this level was the opening drive (2026-11-01).
+   **2026-12-03:** his seven draws are drawn by the Marines' rows, `dimaarms` on by default
+   ([dima-arms.md](../dima-arms.md)); not yet run in the game.
 2. **The gun in hand at the first checkpoint, the AS Val, is not a held gun** (`kHeldKinds` has
    no row). The second gun of the kit, the AKS-74u with its PK-A, is built.
 3. **Five of the 13 guns a player can hold here are held guns in the mod** (AKS-74u, AK-74M,

@@ -8638,7 +8638,10 @@ void EmptyHandsRead() {
     in.handsOn = g_on;
     const int slot = ammo::GameSlot();
     in.weaponKnown = slot >= 0 && slot < slotkeys::kSlots;
-    in.knife = in.weaponKnown && slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) == slotkeys::Kind::kKnife;
+    // (Dima's melee weapon is the machete, his knife on his levels, Comrades and Kaffarov's start: with his arms drawn by the Marines' rows, dimaarms.h, the
+    // same hands with it up, its draws left out as the knife's: skin::DimaArmsLately. On no other level: his arms aren't drawn there.)
+    const slotkeys::Kind melee = in.weaponKnown ? slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) : slotkeys::Kind::kNone;
+    in.knife = melee == slotkeys::Kind::kKnife || (melee == slotkeys::Kind::kMachete && skin::DimaArmsLately());
     // Carried gear the hands don't know (emptyhands::kGear: the M224 mortar at Guillotine's start), by the slot's weapon's blueprint name, and its own
     // first-person draws seen (skin::GearDrawnFramesAgo): the same hands, the gear drawn in them (GearCarryStep, weapon.txt "gearcarry"). On by default
     // since 2026-12-03 (weapon.txt "emptygear", no line: docs/research/m224-carry.md sections 7 and 8); "emptygear 0" gives the game's own carry back.

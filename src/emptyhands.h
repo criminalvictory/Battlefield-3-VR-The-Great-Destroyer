@@ -29,10 +29,13 @@
 // hands would have been the player's at the controllers while the game still drew that gun at the view with no hand on it (the review of 2026-12-02).
 // By the knife's own draws they are the player's only once the knife is up, and stay so as it goes down, never past its last draw.
 // Not on (as before): a gun in hand or drawn lately (free hands' profile, a switch's bridge included; a gun the mod stamps drawn in the last kGunFrames
-// frames); the knife drawn in a hand ("knifehand" on: its own path); the machete (its draws aren't measured in play); a cutscene, a scripted turn or a
+// frames); the knife drawn in a hand ("knifehand" on: its own path); the machete (its draws aren't measured in play) but on Dima's levels, where it's
+// his knife (Comrades, Kaffarov's start: hands.cpp takes it for the knife while his arms are drawn, skin::DimaArmsLately, its draws from its files
+// noted and left out as the knife's); a cutscene, a scripted turn or a
 // fist fight (the stab's own scene is the game's arms: the owner's rule for scenes), and the calm after one (skin.cpp's bare hands' gate: 0.5 s after a
-// cutscene, 3 s after a scripted turn); a bare-armed level (DrawBareArms has its own hands there); a level whose arms aren't the Marines' gloves (Dima's
-// in Comrades, Kaffarov's: a mesh the mod has no table for; its own arm keeps its knife, never an empty fist of the game's at the view); the mod's hands
+// cutscene, 3 s after a scripted turn); a bare-armed level (DrawBareArms has its own hands there); a level whose arms the mod can't draw (Dima's with
+// weapon.txt "dimaarms 0": his own arm keeps its knife, never an empty fist of the game's at the view; with it on, the default, his arms are drawn by
+// the Marines' rows, dimaarms.h, and are as the Marines' gloves here); the mod's hands
 // off; weapon.txt "knifehold" measuring the game's own hold (its side-by-side pictures are of the game's hand).
 // The knife going away (a switch away from it: the game's weapon another at the key while it goes on drawing the knife, lowering it): the hands stay
 // the player's and the knife hidden while its draws go on, kGoingMs at most, never once a gun is drawn. The game's weapon read as none for a moment
@@ -132,7 +135,7 @@ enum class Why : uint8_t {
     kScripted,     // a cutscene, a scripted turn, a fist fight: the game's own arms
     kCalm,         // just after one (the bare hands' gate: 0.5 s after a cutscene, 3 s after a scripted turn)
     kBareArms,     // a bare-armed level: DrawBareArms's own hands
-    kNoGloves,     // the arms drawn aren't the Marines' gloves (another level's mesh: Dima's): the game's own arm and its knife
+    kNoGloves,     // the arms drawn aren't ones the mod can draw (Dima's with "dimaarms 0"): the game's own arm and its knife
     kMeasuring,    // weapon.txt "knifehold": the game's own hold measured and pictured
     kGearNotDrawn, // carried gear the game's weapon but its draws not seen lately: what was in hand still going down, or it isn't up yet
 };
@@ -159,7 +162,7 @@ struct In {
     unsigned long long nowMs = 0;
     bool handsOn = false;      // the mod's hands on (hands.cpp's g_on)
     bool weaponKnown = false;  // the game's weapon read this frame (ammo::GameSlot)
-    bool knife = false;        // ... and it's the knife (slotkeys::Kind::kKnife: never the machete)
+    bool knife = false;        // ... and it's the knife (slotkeys::Kind::kKnife; the machete only on Dima's levels, his knife there: hands.cpp)
     bool gunProfile = false;   // free hands hold a gun (their profile, a switch's bridge included)
     int gunFramesAgo = -1;     // the last gun the mod stamps drawn so many frames ago (skin::GunDrawnFramesAgo; -1 none ever)
     int knifeFramesAgo = -1;   // the player's own first-person knife last drawn so many frames ago (skin::KnifeDrawnFramesAgo; -1 never)
@@ -167,7 +170,7 @@ struct In {
     bool scripted = false;     // a cutscene, a scripted turn, a fist fight
     bool calm = false;         // the bare hands' gate allows (skin.cpp: no cutscene or scripted turn for a while)
     bool bareArms = false;     // a bare-armed level (skin::BareArmsLately)
-    bool gloves = false;       // the Marines' gloves drawn lately, the player's own (skin::MarineGlovesLately): the arms the mod can draw
+    bool gloves = false;       // the Marines' gloves (or Dima's arms, dimaarms.h) drawn lately, the player's own (skin::MarineGlovesLately): the arms the mod can draw
     bool measuring = false;    // weapon.txt "knifehold" on
     int gear = -1;             // the game's weapon read this frame is carried gear (kGear's index: GearOf its blueprint's name), -1 not
     int gearFramesAgo = -1;    // that gear's own first-person draws last seen so many frames ago (skin::GearDrawnFramesAgo; -1 never)

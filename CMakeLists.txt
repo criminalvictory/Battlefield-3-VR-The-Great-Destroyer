@@ -940,3 +940,10 @@ target_link_libraries(firstholdtest PRIVATE d3d11 d3dcompiler)
 # vanknockrun.cpp), the way back at the in-game check's places, and the way's distance to a car against a 1 mm walk.
 add_executable(vanknocktest tools/vanknocktest.cpp)
 target_compile_definitions(vanknocktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# Dima's first-person arms drawn by the Marines' rows (src/dimaarms.h, header only, as skin.cpp's DrawDimaArms runs it) without the game: the tables,
+# the Marines' rows' palettes against skin.cpp's kArmDraws, the skeleton's numbers as the bones every map of theirs was matched by, one source a bone
+# that moves it, the rows each draw needs, no other draw taken, a frame's rows made and put back, the game's files (build\gamemesh\arms1p_rus_mesh and
+# arms1p_bareglove03_mesh: gamesounds --mesh; SKIP without them) and the wiring in src (run from the project folder or the worktree).
+add_executable(dimaarmstest tools/dimaarmstest.cpp)
+target_compile_definitions(dimaarmstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

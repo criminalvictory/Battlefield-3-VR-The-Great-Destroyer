@@ -536,8 +536,8 @@ void RowWiring() {
     // The word: read standing alone, handed on after the loop, off with no file.
     check(Find(skin, "weaponwords::WordAt(line, \"vanknock\")") != std::string::npos, "skin.cpp doesn't read \"vanknock\" standing alone");
     check(Find(skin, "vanknock::SetOn(vanKnock != 0, vanKnockBurst)") != std::string::npos, "skin.cpp doesn't hand the line on");
-    check(Find(skin, "int vanKnock = 0;") != std::string::npos, "the word isn't off without its line");
-    check(Find(skin, "vanknock::SetOn(false);") != std::string::npos, "the word isn't off with no weapon.txt");
+    check(Find(skin, "int vanKnock = 1;") != std::string::npos, "the word isn't on without its line (on by default since the owner's try of 2026-12-03)");
+    check(Find(skin, "vanknock::SetOn(true);") != std::string::npos, "the word isn't on with no weapon.txt");
     // Off by default: the switch starts off; the hooks only from OnFrame with it on, and only after every check.
     check(Find(run, "std::atomic<bool> g_on{false};") != std::string::npos, "the switch doesn't start off");
     const size_t hook = Find(run, "void Hook() {"), firstWrong = Find(run, "FirstWrong()", hook), create = Find(run, "MH_CreateHook", hook);
