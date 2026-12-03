@@ -9,8 +9,9 @@
 //     of the mesh they came from (the header's), what tools/bodytest.cpp holds against the ground (a body's hull points only touch it by construction).
 //   - A gun or a sight it can't fit, a part it can't add (one not dumped yet aside), or a frame or core bone not the table's: it writes nothing,
 //     the header and the points stay as they were, and the exit code counts them. --partial writes them without what's missing (the header says so).
-//     A part whose dumps are made from the game's own files (Part::make: the Saiga 12K's magazine, never drawn where its gun was recorded) and aren't
-//     here is a failure too, named with the command that makes them (a merge from a worktree brings the header, never build\).
+//     A part whose dumps are made from the game's own files (Part::make: the Saiga 12K's magazine, never drawn where its gun was recorded) or a sight's
+//     (Sight::make: the RX01's, in a folder of its own) and aren't here is a failure too, named with the command that makes them (a merge from a
+//     worktree brings the header, never build\).
 //   - --check writes nothing: it fits again and compares with the header on disk; the exit code counts its numbers off by more than 1 mm. It also
 //     fits the M416's own dump (gun_*.bin) and prints its box beside gunbody.h's (made by hand, tried in the headset: never refitted).
 //   - --pictures <folder>: each body from its left, its right, below and behind, its hull points marked by kind, its keel drawn, its lowest vertex
@@ -172,6 +173,30 @@ const Gun kGuns[] = {
     // move, and its two port flaps (1, 5) as it fires; its belt drawn apart. 8.2 kg (the Pecheneg's public figure, empty); a 7.62x54R round with its piece of
     // belt about 26 g; 100 as the game counts its box: 10.8 kg with them (the free hands' line says both). As heavy as the M240 to the ear. No research box.
     {"pkp", "PKP", "Pkp", 23298, 2310, 7, 7, 1u << 0 | 1u << 1 | 1u << 2 | 1u << 3 | 1u << 4 | 1u << 5 | 1u << 8, 8.2f, 0.026f, 100, 0.8f, kHeavy, false, {kPkpBelt}, {}, {}},
+    // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
+    // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
+    // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);
+    // a 12-gauge shell about 45 g; 5 as the game counts it (4 in the tube and the chambered one). No research box.
+    {"r870", "870 MCS", "R870", 12246, 0, 3, 3, 1u << 1 | 1u << 2, 3.4f, 0.045f, 5, 1.0f, kMetal, false, {}, {}, {}},
+    // The SCAR-H (src/scarhrows.h: from the game's own files, never dumped in play): frame bone 3; its magazine 1 and its slide 2 (the carrier's side and
+    // the handle's knob) move; its rounds (312/15030) lie inside its magazine's top and the receiver, so no part drawn apart is added. Its dump is the mesh
+    // as gamesounds --mesh writes it, its palette the skeleton at rest (scarhtest --rest). 3.5 kg (the Mk 17 CQC's public figure); a 7.62 round 24 g; 20
+    // as its magazine holds them. No research box.
+    {"scarh", "SCAR-H", "Scarh", 15030, 0, 3, 3, 1u << 1 | 1u << 2, 3.5f, 0.024f, 20, 1.0f, kMetal, false, {}, {}, {}},
+    // (The FGM-148 Javelin (src/javelin.h) has no body yet: a gun's 22 hull points leave its mesh 4 to 6 cm past them (its command launch unit's two
+    // handgrips hanging under it, its rear end cap's 33 cm cone), whatever the fit's own trials (--faces 0 or 2, --band): it stood on its grips, rested
+    // tipped on its CLU and sank 3 cm into the ground in bodytest's b1-b4. A launcher's own hull is a follow-up (docs/research/javelin.md); till then free
+    // hands sleep for it: the right hand holds it, it never drops.)
+    // The standalone M320 (src/m320alone.h: from the game's own files, never dumped in play; Operation Guillotine's pickup): frame bone 0 (skeleton 1);
+    // the piece under its barrel (1), its barrel (2) and its leaf sight (3) move; its round drawn apart lies inside its barrel. Its dump is the mesh as
+    // gamesounds --mesh writes it, its palette the skeleton at rest (m320alonetest --rest). 1.5 kg (the M320's public figure, the stock folded on); a
+    // 40 mm HE round about 230 g; 1 as the game counts it. A polymer frame: its knocks the plastic's. No research box.
+    {"m320alone", "M320 (standalone)", "M320Alone", 12450, 0, 0, 0, 1u << 1 | 1u << 2 | 1u << 3, 1.5f, 0.23f, 1, 1.0f, kPolymer, false, {}, {}, {}},
+    // The M98B (src/m98brows.h: from the game's own files, never dumped in play): frame bone 3; its magazine 0 and its bolt 2 (with its handle out of the
+    // right) move; its rounds (552/17274) lie inside its magazine's top and the receiver, so no part drawn apart is added; its ballistic scope is a sight
+    // drawn apart (kSights). Its dump is the mesh as gamesounds --mesh writes it, its palette the skeleton at rest (m98btest --rest). 6.1 kg (the Barrett
+    // 98B's public figure, empty); a .338 Lapua Magnum round about 46 g; 5 as its magazine holds them. No research box.
+    {"m98b", "M98B", "M98b", 17274, 0, 3, 3, 1u << 0 | 1u << 2, 6.1f, 0.046f, 5, 1.0f, kMetal, false, {}, {}, {}},
     {"smaw", "SMAW (its case on)", "Smaw", 21756, 21756, 0, 2, 0u, 13.6f, 0.0f, 1, 0.8f, kHeavy, false, {}, {}, {}},
     {"smaw_bare", "SMAW (bare)", "SmawBare", 21756, 21756, 0, 2, 0u, 7.7f, 0.0f, 1, 0.8f, kHeavy, true, {},
      {-0.112f, -0.179f, -0.193f}, {0.083f, 0.181f, 0.641f}},
@@ -184,11 +209,22 @@ constexpr int kCaseBone = 1;
 struct Sight {
     int count, start, base;
     const char* name;
+    // A sight whose dump is made from the game's own files (none of the game's recordings has it: the RX01's): its files' name under the build folder,
+    // in a folder of its own (its glass 210/0 is the Kobra's dump's name too, so it's never written beside the others), and the command that makes them,
+    // run from the project's folder. A merge brings the header, never build\: missing, it's named with the failure, as a part's Part::make.
+    const char* file = nullptr;
+    const char* make = nullptr;
 };
 const Sight kSights[] = {
     {10599, 72, 0, "the PSO-1"}, {9084, 57, 0, "the PKS-07"}, {3723, 48, 0, "the PK-A"}, {7884, 60, 0, "the PK-AS"}, {6492, 210, 0, "the Kobra"},
     {9384, 0, 0, "the EoTech"}, {12642, 156, 0, "the rifle scope"},
     {9273, 12, 0, "the ACOG"},  // (the M416's own, on a held gun: the bridge M249's; src/acog.h. The M416's own body, gunbody.h's, has it already.)
+    // The RX01 (Uprising's G3A3 drops; src/rx01.h): its body from the game's own files, as g3a3sighttest reads it (docs/research/g3a3-sights.md).
+    {6642, 210, 0, "the RX01", "gamemesh\\rx_01_1p_mesh\\mesh_6642_210_",
+     "build\\gamesounds.exe --mesh weapons/accessories/rx01/rx_01_1p_mesh --out build\\gamemesh\\rx_01_1p_mesh"},
+    // The ballistic scope (Operation Guillotine's M98B; src/m98brows.h): its body from the game's own files, as m98btest reads it (docs/research/m98b.md).
+    {10077, 0, 0, "the ballistic scope", "gamemesh\\ballistic_scope_1p_mesh\\mesh_10077_0_",
+     "build\\gamesounds.exe --mesh weapons/accessories/ballistic_scope/ballistic_scope_1p_mesh --out build\\gamemesh\\ballistic_scope_1p_mesh"},
 };
 constexpr int kAttachPoints = 8;
 
@@ -708,6 +744,7 @@ Fitted FitGun(const std::string& dir, const Gun& g) {
 struct FittedSight {
     const Sight* sight = nullptr;
     bool ok = false;
+    bool toMake = false;  // its dump made from the game's own files isn't here (Sight::make)
     std::string why;
     int points = 0;
     float point[kAttachPoints][3] = {};
@@ -719,8 +756,12 @@ FittedSight FitSight(const std::string& dir, const Sight& s) {
     Dump d;
     Mesh m;
     std::string why;
-    if (!Read(dir, s.count, s.start, d, why) || d.base != s.base || !AddRigid(d, m, why)) {
+    if (!Read(dir, s.count, s.start, d, why, s.file) || d.base != s.base || !AddRigid(d, m, why)) {
         out.why = why.empty() ? "its dump's base isn't the table's" : why;
+        // (One made from the game's own files is in build\ only once its command has run there: a merge from a worktree brings the header, not its dumps.)
+        out.toMake = s.make && !std::filesystem::exists(dir + "\\" + DumpName(s.count, s.start, s.file) + "dump.txt");
+        if (out.toMake)
+            out.why += std::string("; made from the game's own files, from the project's folder: ") + s.make;
         return out;
     }
     std::vector<unsigned char> used(m.bone.size(), 0);
@@ -1141,6 +1182,9 @@ int main(int argc, char** argv) {
     for (const Fitted& f : guns)
         for (const std::string& m : f.toMake)
             toMake += std::string(toMake.empty() ? "" : "; ") + "the " + f.gun->name + "'s: " + m;
+    for (const FittedSight& f : sights)
+        if (f.toMake)
+            toMake += std::string(toMake.empty() ? "" : "; ") + f.sight->name + "'s: " + f.sight->make;
     if (!toMake.empty())
         std::printf("not made here yet (from the game's own files: run it from the project's folder, then fit again): %s\n", toMake.c_str());
     if (failed)

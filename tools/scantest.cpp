@@ -6,7 +6,7 @@
 //   s2  skin.cpp's four scans (the review of d32a39b, finding 6; run from the project's folder: src\skin.cpp): each one's walk of the game's memory
 //       followed at once by Foreground, so nothing after it (its lines logged, the spread's and the hands' locks, its places added, the rows written)
 //       runs in background mode; nothing of that inside a walk (the launcher's rocket starts said after its walk); before a walk, a line logged only
-//       after Foreground (the rifle's table refused); ScanThread the header's, and these four the only scans with one
+//       after Foreground (the rifle's table refused); ScanThread the header's, and these five the only scans with one (FindJavelin's the fifth)
 // Usage: scantest (from the project's folder)
 
 #include <cstdio>
@@ -164,7 +164,8 @@ int main() {
         const char* const heads[][2] = {{"DWORD WINAPI ClearRifleSpread(LPVOID which) {", "ClearRifleSpread (a rifle's scatter)"},
                                         {"DWORD WINAPI FindStinger(LPVOID) {", "FindStinger (the Stinger's start and lock)"},
                                         {"DWORD WINAPI ClearLauncherSpread(LPVOID) {", "ClearLauncherSpread (the SMAW's start and the launchers' spread)"},
-                                        {"DWORD WINAPI FindAt4(LPVOID) {", "FindAt4 (the AT4's start and scatter)"}};
+                                        {"DWORD WINAPI FindAt4(LPVOID) {", "FindAt4 (the AT4's start and scatter)"},
+                                        {"DWORD WINAPI FindJavelin(LPVOID) {", "FindJavelin (the Javelin's start and lock)"}};
         for (const auto& h : heads) {
             const Scan s = Look(skin, h[0]);
             char what[640];
@@ -179,7 +180,7 @@ int main() {
                             skin.find("const ScanThread scanning;") == std::string::npos;
         char what[320];
         std::snprintf(what, sizeof(what), "s2 skin.cpp's ScanThread the header's (scanthread.h, no struct of its own, no guard without its count) %d; %zu scans with one, "
-                                          "these four",
+                                          "these five",
                       header, guards);
         Check(header && guards == std::size(heads), what);
     }

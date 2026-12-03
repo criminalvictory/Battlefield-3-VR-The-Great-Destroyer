@@ -32,6 +32,9 @@
 //   gamesounds --mesh <name> [--seat <count>@<start> <frame bone> <x> <y> <z>]   a mesh's first LOD as the mod's own dumps (mesh_<count>_<start>_*, as weapon.txt
 //                               "dump" writes them) into the --out folder, and nothing else: a mesh the game never drew in a recording (the Saiga 12K's
 //                               magazine: gamesounds --mesh weapons/saiga20k/saiga_20k_regularmag_1p_mesh --seat 14970@0 2 0 0.0989 0.376 --out build)
+//   gamesounds --ui <text> [--out <folder>]   the game's interface pieces whose name holds the text, read only: every EBX asset and bundle resource
+//                               named (with its type and size), each resource's payload into <out>\ui\, a texture's header said and its first mip
+//                               written (a .bmp when it's RGBA, BC1 or BC3): the HUD's own sheets and Flash movies (Scaleform GFx: a SWF's tags)
 //   gamesounds --game <folder>  the game's folder (default: found as the EA app and Steam installed it: the registry, then Steam's libraries)
 // Every decode prints its numbers, also into wav\numbers.txt: see Measure and the columns written at the top of that file.
 #include <windows.h>
@@ -1033,6 +1036,9 @@ static const std::vector<Gun> g_guns = {
     {"M249", {"m249"}},
     {"Saiga 12K", {"saiga20k", "saiga_20k", "saiga12k"}},
     {"PKP", {"pecheneg", "pkp"}},
+    {"870 MCS", {"remington870", "rem870", "870mcs"}},
+    {"SCAR-H", {"scar-h", "scar_h", "scarh"}},
+    {"M98B", {"m98b", "m98_b", "model98b", "model_98b"}},
 };
 // A word may be followed by digits-free text glued on ("m416reload"): the long, certain names match as plain text too.
 static bool nameIsGun(const std::string& low, const Gun& g) {
@@ -1386,6 +1392,136 @@ static int writeMesh(const std::string& want, const fs::path& outDir, const Mesh
         printf("--mesh: %s: %u indices from %u, %u vertices of %u bytes from %u, %u bones: %s*\n", want.c_str(), count, start, vertices, stride, vbOffset, bones,
                shown(outDir / base).c_str());
     }
+    return 0;
+}
+
+// ------------------------------------------------------------------------------------------------------ the HUD's own pieces
+// --ui <text>: what the game's interface is made of, read only, nothing of it changed: every EBX asset and every bundle resource whose name holds the
+// text (in lower case), each said with its resource type and size, and each resource's whole payload written into the --out folder as
+// ui\<name>.<type>.bin (a Flash movie of the HUD is one: resource type 2d47a5ff, Scaleform GFx, "GFX", or "CFX" packed by zlib after its 8-byte head,
+// a SWF's tags and GFx's own 1000-1009: its external images by name, its sub-images' rectangles). A resource that reads as a texture's header (Frostbite
+// 2's: version, type, format, flags at 0, 4, 8, 12; width and height at 16 and 18 as u16; its depth, slices; its mip count at 26, first mip at 27; its
+// chunk's GUID at 28; its mips' sizes from 44) is said with those numbers, its chunk read too and its first mip written as ui\<name>.mip0.bin, and as a
+// .bmp when its size says what it holds: 4 bytes a pixel (RGBA), 1 (BC3: DXT5, decoded), half a byte (BC1: DXT1, decoded).
+static void bmpWrite(const fs::path& p, const std::vector<u32>& rgba, u32 w, u32 h) {
+    std::ofstream o(p, std::ios::binary);
+    const u32 row = w * 4, size = 54 + row * h;
+    u8 head[54] = {'B', 'M'};
+    memcpy(head + 2, &size, 4);
+    const u32 off = 54, dib = 40, planesBits = 1 | (32u << 16), image = row * h;
+    memcpy(head + 10, &off, 4);
+    memcpy(head + 14, &dib, 4);
+    memcpy(head + 18, &w, 4);
+    const int32_t negH = -int32_t(h);  // top-down
+    memcpy(head + 22, &negH, 4);
+    memcpy(head + 26, &planesBits, 4);
+    memcpy(head + 34, &image, 4);
+    o.write(reinterpret_cast<const char*>(head), 54);
+    for (u32 px : rgba) {  // BGRA
+        const u8 b[4] = {u8(px >> 16), u8(px >> 8), u8(px), u8(px >> 24)};
+        o.write(reinterpret_cast<const char*>(b), 4);
+    }
+}
+static u32 rgb565(u16 c) {
+    const u32 r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
+    return ((r * 255 + 15) / 31) | ((g * 255 + 31) / 63) << 8 | ((b * 255 + 15) / 31) << 16;
+}
+// One 4x4 block's colours (BC1's part, also BC3's second half): 16 RGB (alpha 255, or 0 for BC1's fourth colour of a three-colour block).
+static void bcColours(const u8* p, bool bc1, u32* out) {
+    const u16 c0 = le16(p), c1 = le16(p + 2);
+    u32 c[4] = {rgb565(c0) | 0xFF000000u, rgb565(c1) | 0xFF000000u, 0, 0};
+    auto mix = [](u32 a, u32 b, int wa, int wb, int d) {
+        u32 o = 0xFF000000u;
+        for (int s = 0; s < 24; s += 8) o |= u32(((((a >> s) & 255) * wa + ((b >> s) & 255) * wb) / d) & 255) << s;
+        return o;
+    };
+    if (!bc1 || c0 > c1) {
+        c[2] = mix(c[0], c[1], 2, 1, 3);
+        c[3] = mix(c[0], c[1], 1, 2, 3);
+    } else {
+        c[2] = mix(c[0], c[1], 1, 1, 2);
+        c[3] = 0;
+    }
+    const u32 bits = le32(p + 4);
+    for (int i = 0; i < 16; ++i) out[i] = c[(bits >> (2 * i)) & 3];
+}
+static void bc3Alpha(const u8* p, u8* out) {
+    const u8 a0 = p[0], a1 = p[1];
+    u8 a[8] = {a0, a1};
+    if (a0 > a1) for (int i = 1; i < 7; ++i) a[i + 1] = u8(((7 - i) * a0 + i * a1) / 7);
+    else { for (int i = 1; i < 5; ++i) a[i + 1] = u8(((5 - i) * a0 + i * a1) / 5); a[6] = 0; a[7] = 255; }
+    u64 bits = 0;
+    for (int i = 0; i < 6; ++i) bits |= u64(p[2 + i]) << (8 * i);
+    for (int i = 0; i < 16; ++i) out[i] = a[(bits >> (3 * i)) & 7];
+}
+static int writeUi(const std::string& want, const fs::path& outDir) {
+    const fs::path dir = outDir / "ui";
+    fs::create_directories(dir);
+    auto flat = [](std::string s) { for (char& c : s) if (c == '/' || c == '\\' || c == ':') c = '_'; return s; };
+    size_t ebx = 0, res = 0;
+    for (const auto& kv : g_ebx)
+        if (holds(kv.first, want.c_str())) { printf("ebx %s\n", kv.second.name.c_str()); ++ebx; }
+    for (const auto& kv : g_res) {
+        if (!holds(kv.first, want.c_str())) continue;
+        ++res;
+        const ResRef& r = kv.second;
+        std::vector<u8> raw, body;
+        auto cat = r.hasSha ? g_cat.find(r.sha) : g_cat.end();
+        if (cat == g_cat.end() || !readRaw(cat->second, cat->second.size, raw)) { printf("res %s type %08x: not read\n", r.name.c_str(), r.type); continue; }
+        try { payloadOf(raw, body, size_t(64) << 20); } catch (const std::exception& e) { printf("res %s type %08x: %s\n", r.name.c_str(), r.type, e.what()); continue; }
+        char type[16];
+        sprintf_s(type, "%08x", r.type);
+        { std::ofstream o(dir / (flat(r.name) + "." + type + ".bin"), std::ios::binary); o.write(reinterpret_cast<const char*>(body.data()), std::streamsize(body.size())); }
+        printf("res %s type %08x, %zu bytes, first: %s\n", r.name.c_str(), r.type, body.size(), hexOf(body.data(), std::min<size_t>(body.size(), 32), true).c_str());
+        if (body.size() < 0x70) continue;
+        const u32 version = le32(body.data()), ttype = le32(body.data() + 4), format = le32(body.data() + 8), flags = le32(body.data() + 12);
+        const u32 w = le16(body.data() + 16), h = le16(body.data() + 18), depth = le16(body.data() + 20), slices = le16(body.data() + 22);
+        const u32 mips = body[26], first = body[27];
+        Guid id;
+        memcpy(id.b, body.data() + 28, 16);
+        const u32 mip0 = le32(body.data() + 44);
+        if (!w || !h || w > 8192 || h > 8192 || !mips || mips > 15) continue;
+        printf("    a texture: version %u, type %u, format %u, flags %08x, %ux%u, depth %u, slices %u, mips %u from %u, chunk %s, the first mip %u bytes (%.2f a pixel)\n",
+               version, ttype, format, flags, w, h, depth, slices, mips, first, guidText(id).c_str(), mip0, double(mip0) / double(w * h));
+        std::vector<u8> chunkRaw, chunk;
+        if (!readChunk(id, chunkRaw)) { printf("    its chunk isn't there\n"); continue; }
+        try { unblock(chunkRaw, chunk, size_t(64) << 20); } catch (const std::exception& e) { printf("    its chunk: %s\n", e.what()); continue; }
+        if (chunk.size() < mip0) { printf("    its chunk holds %zu bytes, not its first mip's %u\n", chunk.size(), mip0); continue; }
+        { std::ofstream o(dir / (flat(r.name) + ".mip0.bin"), std::ios::binary); o.write(reinterpret_cast<const char*>(chunk.data()), mip0); }
+        std::vector<u32> px(size_t(w) * h, 0);
+        const char* how = nullptr;
+        if (mip0 == w * h * 4) {
+            for (size_t i = 0; i < px.size(); ++i) px[i] = le32(chunk.data() + i * 4);
+            how = "4 bytes a pixel, as RGBA";
+        } else if (mip0 == w * h || mip0 == w * h / 2) {
+            const bool bc1 = mip0 == w * h / 2;
+            const size_t blockBytes = bc1 ? 8 : 16;
+            for (u32 by = 0; by < h / 4; ++by)
+                for (u32 bx = 0; bx < w / 4; ++bx) {
+                    const u8* b = chunk.data() + (size_t(by) * (w / 4) + bx) * blockBytes;
+                    u32 col[16];
+                    u8 alpha[16];
+                    bcColours(bc1 ? b : b + 8, bc1, col);
+                    if (!bc1) bc3Alpha(b, alpha);
+                    for (int i = 0; i < 16; ++i) {
+                        const u32 c = bc1 ? col[i] : (col[i] & 0x00FFFFFFu) | u32(alpha[i]) << 24;
+                        px[size_t(by * 4 + i / 4) * w + bx * 4 + i % 4] = c;
+                    }
+                }
+            how = bc1 ? "BC1 (DXT1), decoded" : "BC3 (DXT5), decoded";
+        }
+        if (how) {
+            bmpWrite(dir / (flat(r.name) + ".bmp"), px, w, h);
+            // Where it isn't see-through: its box, for a sheet of pieces.
+            u32 x0 = w, y0 = h, x1 = 0, y1 = 0, seen = 0;
+            for (u32 y = 0; y < h; ++y)
+                for (u32 x = 0; x < w; ++x)
+                    if ((px[size_t(y) * w + x] >> 24) > 16) { x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x); y1 = std::max(y1, y); ++seen; }
+            printf("    its first mip written as %s (%s): %u pixels not see-through, within x %u-%u, y %u-%u\n", shown(dir / (flat(r.name) + ".bmp")).c_str(), how, seen,
+                   seen ? x0 : 0, seen ? x1 : 0, seen ? y0 : 0, seen ? y1 : 0);
+        }
+    }
+    printf("--ui \"%s\": %zu EBX assets, %zu resources\n", want.c_str(), ebx, res);
     return 0;
 }
 
@@ -1892,6 +2028,30 @@ static const char* const kCase50Out = "sound/weapons/shared_content/shellcasings
 static const char* const kM1014Tactical = "benelli_m1014/m1014_reload_tactical_wave";
 static const char* const kM1014Full = "benelli_m1014/m1014_reload_full_wave";
 static const char* const kShellShotgunOut = "sound/weapons/shared_content/shellcasings/shellcasings_shotgun_outdoor_wave";
+// The 870 MCS's pump and shells by hand (src/pump.cpp, src/shellload.cpp; docs/research/r870.md: never recorded in the game, cut by the waves' own levels
+// alone). Its pump (0.867 s, one piece): the hand's start 0.12 to 0.17, the action's unlocking click at 0.18, the slide back 0.22 to 0.28, the slam at its
+// back 0.29 to 0.35 (the wave's peak, -0.1 dB at 0.338), quiet by 0.46; the slide forward from 0.50 and the slam home 0.58 to 0.61 (-6.9 dB at 0.59), quiet
+// by 0.71. The game's own sound graph plays it whole at its own pump after every shot (an event of Weapon_Shotgun_Remington870's: not the mod's to stop).
+// Its reloads, each three pieces joined: the short (2.229 s: 0.536 + one loop 0.738 + 0.955), a shell sliding up in the loop and its click past the latch
+// at 0.895 to 0.90 (-16 dB, peak -0.6); the long (4.086 s: 2.393 + 0.738 + 0.955), from empty: a pump back at 0.05 to 0.28, a shell into the ejection
+// port at 1.065 to 1.10 and its knock on the carrier at 1.125 (-9.5 dB), a pump home at 1.56 to 1.74, then the loop.
+static const char* const kR870Pump = "remington870/remington870_boltaction_wave";
+static const char* const kR870Short = "remington870/remington870_reload_short_wave";
+static const char* const kR870Long = "remington870/remington870_reload_long_wave";
+// The SCAR-H's magazine by hand, its bolt held open and its side handle (src/scarhrows.h; docs/research/scar-h.md: never recorded in the game, cut by the
+// waves' own levels alone, 10 ms windows, not heard). Its short reload (2.500 s): the button 0.27 (-12.9 dB), the magazine out 0.35 to 0.47 (-8.4 dB),
+// the fresh one's rattle 0.84 to 1.01, seated 1.52 to 1.65 (-0.4 dB, the loudest), the hand back 2.14. Its long reload (3.167 s): the same to 1.70, then
+// two clicks at 2.05 and 2.12 and the bolt home 2.18 to 2.30 (0.0 dB at 2.26, the loudest): the bolt release, no handle pulled in either.
+static const char* const kScarHShort = "scar-h/scar-h_reload_short_wave";
+static const char* const kScarHLong = "scar-h/scar-h_reload_long_wave";
+// The M98B's bolt and magazine (src/m98brows.h; docs/research/m98b.md: never recorded in the game, cut by the waves' own levels alone, 10 ms windows, not
+// heard). Its bolt after a shot (1.733 s, the game plays it whole at its own bolt cycle): a touch at 0.32, the handle up 0.36 to 0.42 (peak -0.8 dB at 0.40),
+// the bolt back to its stop 0.48 to 0.71 (-0.2 dB at 0.59), forward 0.83 to 0.93 (0.0 dB at 0.90, the loudest: a round stripped), turned down 1.08 to
+// 1.12 (-0.8 dB at 1.11). Its short reload (3.333 s): the latch 0.74, the magazine out 0.84 to 0.98 (-0.3 dB at 0.95), the fresh one up 1.45 to 1.71,
+// seated 2.21 to 2.34 (-0.5 dB at 2.26). Its long reload (5.300 s) has the same moments with the bolt opened before and closed after. Its waves lie
+// under sound/ itself, not sound/weapons/handheld/.
+static const char* const kM98bBolt = "sound/m98b_reload_bolt_wave";
+static const char* const kM98bShort = "sound/m98b_reload_short_wave";
 // A gun drawn into the hand from where it lies (free hands' magnet take): the game's shared deploy sound, which every first-mission gun's sound graph plays
 // when the gun is brought up (a WaveSwitcherNodeData in each patch: guns.txt). Eight takes, each about 1.1 s: the hand's grab in the first 0.2 s, then a
 // dip and the gun settling. The grab is cut from take 0, the one with the clearest quiet before it and the deepest dip after it (its settling after the
@@ -1906,7 +2066,16 @@ static const char* const kStingerDeploy = "fim92_stinger/fim92_stinger_deploy_wa
 // The AT4 thrown away (Operation Swordbreaker): the hotel roof's own sound of an AT4 dropped on it, in the level's own bundle (rooftopsniper): its scene
 // plays it as Matkovic lets the AT4 fall for the player to take. One take of 5.9 s: its clatter's first strike is the clip.
 static const char* const kRoofDropAt = "sound/levels/sp03/sfx/sp03_sfx_rooftop_dropat_wave";
+// Grenades by hand (src/grenades.cpp): the M67's own waves, as the game plays them with its own throw. Its pin pulled (five takes; the first whole,
+// 0.68 s: the pull's strike at 0.01-0.03 s, a second click at 0.14 s, quiet after 0.4 s) at the moment the pin comes out by hand; its deploy's first
+// 0.2 s (the hand's grab, as take.wav is the generic deploy's: a rustle to 0.13 s; its later clicks, 0.30-0.43, 0.84 and 0.93 s, are the arm bringing
+// it up) at the take from the left chest. Measured by their levels (10 ms windows), not heard; the game's own throw plays its own throw sound.
+static const char* const kM67Pin = "m67/m67_remove_safety_pin_wave";
+static const char* const kM67Deploy = "m67/m67_deploy_wave";
 static const Cut g_cuts[] = {
+    {"pin", "m67", kM67Pin, 0.0, 0.70, "fairly sure", "the M67's own pin pulled: its first take whole (0.68 s), as the game plays it with its pin clip; not heard"},
+    {"take", "m67", kM67Deploy, 0.0, 0.20, "unsure", "the M67's own deploy, its first 0.2 s: the hand's grab before the arm brings it up; not heard"},
+
     {"mag_out", "an94", kAn94Long, 0.995, 1.225, "fairly sure", "the fresh magazine striking the old one off (no eject button: the flick); in both reloads; the bones show the old one leave at this moment of the short reload (1.2 s there, 0.99 here)"},
     {"mag_in", "an94", kAn94Long, 1.735, 1.92, "fairly sure", "the last click of the rock into the seat; in both reloads; the docs have it seated by 1.9 s of the short reload (1.93 there)"},
     {"lever", "an94", kAn94Long, 2.525, 2.755, "sure", "only in the empty reload, right after the magazine; a rising scrape to a stop at 2.67: the handle drawn"},
@@ -2050,6 +2219,28 @@ static const Cut g_cuts[] = {
     {"shell_land_v5", "m1014", kShellShotgunOut, 0.0, 9.0, "fairly sure", "take 5", 5},
     {"shell_land_v6", "m1014", kShellShotgunOut, 0.0, 9.0, "fairly sure", "take 6", 6},
     {"shell_land_v7", "m1014", kShellShotgunOut, 0.0, 9.0, "fairly sure", "take 7", 7},
+
+    // The 870 MCS (src/r870rows.h): by the waves' levels alone, never against a recording's bones (the gun was never recorded in play), not heard.
+    {"pump_back", "r870", kR870Pump, 0.285, 0.460, "fairly sure", "the action slammed back at the end of its stroke: from the dip before it (0.285, -27 dB) through its peak (0.33 to 0.34, the wave's loudest) to -57 by 0.46; the unlocking click (0.18) and the slide (0.22 to 0.28) left out, so it plays as the hand's stroke reaches its back"},
+    {"pump_fwd", "r870", kR870Pump, 0.575, 0.715, "fairly sure", "the action slammed home: the slide's last 15 ms, the slam (0.585 to 0.60, -6.5 dB), its ring down to -55 by 0.71; the slide forward (0.50 to 0.57) left out, so it plays as the fore-end reaches home"},
+    {"shell_in", "r870", kR870Short, 0.865, 0.935, "fairly sure", "the click of a shell past the latch in its short reload's loop: the push's last (0.87 to 0.88) and the click (0.895 to 0.90, -16 dB, peak -0.6), -48 by 0.935"},
+    {"port_in", "r870", kR870Long, 1.060, 1.170, "fairly sure", "the shell dropped into the ejection port in its empty reload, between its pump back and its pump home: the slide in (1.065 to 1.10) and its knock on the carrier (1.125, -9.5 dB), -40 by 1.17"},
+    {"dry", "r870", kTriggerClick, 0.0, 0.208, "unsure", "the game's shared dry click, as the M320's own sound graph plays it; the 870's own graph wasn't read for one"},
+
+    // The SCAR-H (src/scarhrows.h): by the waves' levels alone, never against a recording's bones (the gun was never recorded with the mod running).
+    {"mag_out", "scarh", kScarHShort, 0.255, 0.500, "fairly sure", "the button (0.27, -12.9 dB) and the magazine out (0.35 to 0.47, -8.4 dB), quiet by 0.50; the long reload has its like at 0.35 to 0.62"},
+    {"mag_in", "scarh", kScarHShort, 1.505, 1.700, "fairly sure", "the fresh one seated: the rise at 1.52 and the clicks 1.59 to 1.64 (-0.4 dB, the short reload's loudest), -32 by 1.70; the long reload has its like at 1.57 to 1.70"},
+    {"bolt", "scarh", kScarHLong, 2.165, 2.355, "fairly sure", "only in the long reload, its last loud sound: the bolt release and the bolt home, 2.18 to 2.30 (0.0 dB at 2.26, the wave's loudest), -38 by 2.35; no handle pulled before it"},
+    {"lever", "scarh", kScarLLong, 1.835, 2.00, "BORROWED", "its own reloads never pull its side handle (the bolt release closes the empty one): the SCAR-L's own side handle drawn back in its long reload, the same rifle's family, as lever_scar_l cuts it"},
+
+    // The M98B (src/m98brows.h): by the waves' levels alone, never against a recording's bones (the gun was never recorded). Played by nothing yet: the
+    // bolt and the magazine by hand aren't wired into play (m98brows::kBoltMeasured); made ready, each its own wave's.
+    {"bolt_up", "m98b", kM98bBolt, 0.355, 0.445, "fairly sure", "the handle turned up: from the dip after the touch (0.35, -38 dB) through its two clacks (0.36 to 0.39, then 0.40 to 0.41, peak -0.8 dB), -43 by 0.44"},
+    {"bolt_back", "m98b", kM98bBolt, 0.475, 0.735, "fairly sure", "the bolt drawn back to its stop: the slide from 0.48, the stop and the case 0.55 to 0.64 (peak -0.2 dB at 0.59), its ring down to -51 by 0.73"},
+    {"bolt_fwd", "m98b", kM98bBolt, 0.825, 1.015, "fairly sure", "the bolt pushed forward, a round stripped and chambered: 0.83 to 0.93 (0.0 dB at 0.90, the wave's loudest), its tail 0.96 to 1.00, -41 by 1.01"},
+    {"bolt_down", "m98b", kM98bBolt, 1.075, 1.145, "fairly sure", "the handle turned down, locked: 1.08 to 1.12 (-0.8 dB at 1.11), -48 by 1.14"},
+    {"mag_out", "m98b", kM98bShort, 0.735, 0.995, "fairly sure", "the latch (0.74, -15.7 dB) and the magazine out (0.84 to 0.98, -0.3 dB at 0.95), -39 by 0.99; the long reload has its like at 1.50 to 1.75"},
+    {"mag_in", "m98b", kM98bShort, 2.205, 2.355, "fairly sure", "the fresh one seated: 2.21 to 2.34 (-0.5 dB at 2.26, a second knock at 2.30), -48 by 2.35; the long reload has its like at 2.83 to 2.96"},
 
     {"land_dirt_v0", "loose", kWeaponOnDirt, 0.0, 9.0, "sure", "the game's own gun dropped on dirt, take 0"},
     {"land_dirt_v1", "loose", kWeaponOnDirt, 0.0, 9.0, "sure", "take 1", 1},
@@ -2424,7 +2615,7 @@ int wmain(int argc, wchar_t** argv) {
     std::vector<std::pair<fs::path, std::string>> fits;
     bool reloads = false, doStudy = false, doTrace = false, doFinal = false, doVerify = false;
     double finalGain = kFinalGainDb;
-    std::string meshName;
+    std::string meshName, uiText;
     MeshSeat meshSeat;
     auto narrow = [](const wchar_t* w) { std::string s; for (; *w; ++w) s += char(*w); return lower(s); };
     for (int i = 1; i < argc; ++i) {
@@ -2456,6 +2647,7 @@ int wmain(int argc, wchar_t** argv) {
             dumpText = lower(dumpText);
         }
         else if (a == L"--mesh" && i + 1 < argc) meshName = narrow(argv[++i]);
+        else if (a == L"--ui" && i + 1 < argc) uiText = narrow(argv[++i]);
         else if (a == L"--seat" && i + 5 < argc) {
             const std::string draw = narrow(argv[++i]);
             meshSeat.given = sscanf_s(draw.c_str(), "%d@%d", &meshSeat.count, &meshSeat.start) == 2;
@@ -2557,6 +2749,8 @@ int wmain(int argc, wchar_t** argv) {
            g_ebx.size(), g_chunks.size(), g_nameConflicts, g_ebxNoSha, g_noncasChunks);
     if (!meshName.empty())
         return writeMesh(meshName, outDir, meshSeat);
+    if (!uiText.empty())
+        return writeUi(uiText, outDir);
 
     // Pull the assets, in the order they lie on the disk.
     struct Job { CatEntry c; const EbxRef* r; };

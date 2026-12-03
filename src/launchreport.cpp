@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "blackwatch.h"
 #include "conflicts.h"
 #include "log.h"
 
@@ -57,6 +58,7 @@ std::atomic<bool> g_inLevel;
 std::atomic<float> g_brightness;     // the last reading's average, 0-255; below 0: none possible (the picture's format or samples)
 std::atomic<float> g_brightest;      // the last reading's brightest pixel, 0-255
 std::atomic<ULONGLONG> g_brightTakenAt;  // when the last reading's picture was copied
+std::atomic<bool> g_film;                // a film plays (filmwatch.h): the picture is the film's, not the level's
 std::mutex g_noteMutex;
 std::string g_note[kStepCount];
 std::mutex g_fileMutex;
@@ -128,6 +130,7 @@ DWORD WINAPI Watch(LPVOID) {
     int gapTold = 0;  // 0 none, 1 at 15 s, 2 at 60 s, 3 at 120 s
     bool wasInLevel = false, levelPictureTold = false, levelBlackTold = false, levelNoFramesTold = false;
     ULONGLONG levelSince = 0;
+    blackwatch::State black;  // the level's picture black in every reading for 20 s in a row (blackwatch.h)
     int zeroFrameSeconds = 0;
     for (;;) {
         Sleep(1000);
@@ -175,6 +178,7 @@ DWORD WINAPI Watch(LPVOID) {
             levelSince = now;
             levelPictureTold = levelBlackTold = levelNoFramesTold = false;
             zeroFrameSeconds = 0;
+            black = blackwatch::State{};
             Say("LAUNCH LEVEL: a level is on (the player is in it); the headset gets %d pictures a second", perSecond);
         } else if (!inLevel && wasInLevel) {
             Say("LAUNCH LEVEL: out of the level (a load, a cutscene, a death or the menu), after %.0f s", Seconds(levelSince, now));
@@ -183,9 +187,12 @@ DWORD WINAPI Watch(LPVOID) {
         if (inLevel) {
             zeroFrameSeconds = perSecond ? 0 : zeroFrameSeconds + 1;
             const float bright = g_brightness.load(), brightest = g_brightest.load();
-            const bool fresh = g_brightTakenAt.load() >= levelSince;  // a reading of this level's picture
+            const ULONGLONG takenAt = g_brightTakenAt.load();
+            const bool fresh = takenAt >= levelSince;  // a reading of this level's picture
             const double inFor = Seconds(levelSince, now);
-            if (!levelPictureTold && fresh && perSecond > 0 && (brightest >= kBlack || bright < 0.0f)) {
+            // A film (filmwatch.h) is neither the level's picture nor a black one: told by neither line while it plays.
+            const bool film = g_film.load();
+            if (!levelPictureTold && fresh && !film && perSecond > 0 && (brightest >= kBlack || bright < 0.0f)) {
                 levelPictureTold = true;
                 char what[200];
                 if (bright >= 0.0f)
@@ -197,11 +204,14 @@ DWORD WINAPI Watch(LPVOID) {
                 else
                     Say("LAUNCH LEVEL: the headset gets the level's picture (%s, %d pictures a second)", what, perSecond);
             }
-            if (!levelBlackTold && fresh && bright >= 0.0f && brightest < kBlack && inFor >= 20.0 && !levelPictureTold) {
+            // Black in every reading for 20 s in a row (blackwatch.h): one dark reading after 20 s in the level was told as a black level the moment
+            // Uprising's opening film gave way to its dark next scene (2026-12-02).
+            const bool blackNow = bright >= 0.0f && brightest < kBlack;
+            if (blackwatch::Step(black, fresh, static_cast<double>(takenAt) / 1000.0, blackNow, film) && !levelBlackTold && !levelPictureTold) {
                 levelBlackTold = true;
-                Say("LAUNCH %d/%d PROBLEM: in the level for %.0f s, but the game's picture stays black (brightness %.1f of 255, its "
-                    "brightest pixel %.0f; the headset gets %d pictures a second). What to try: %s",
-                    static_cast<int>(kInLevel) + 1, static_cast<int>(kStepCount), inFor, bright, brightest, perSecond,
+                Say("LAUNCH %d/%d PROBLEM: in the level for %.0f s, but the game's picture has stayed black for %.0f s (brightness %.1f of 255, "
+                    "its brightest pixel %.0f; the headset gets %d pictures a second). What to try: %s",
+                    static_cast<int>(kInLevel) + 1, static_cast<int>(kStepCount), inFor, blackwatch::kStaysBlack, bright, brightest, perSecond,
                     TryThis(kInLevel));
             }
             if (!levelNoFramesTold && zeroFrameSeconds >= 10) {
@@ -431,6 +441,8 @@ void Line(const char* fmt, ...) {
 }
 
 void Vdxr() { g_vdxr = true; }
+
+void Film(bool on) { g_film.store(on, std::memory_order_relaxed); }
 bool IsVdxr() { return g_vdxr; }
 
 void Picture(ID3D11Texture2D* back, bool inLevel) {

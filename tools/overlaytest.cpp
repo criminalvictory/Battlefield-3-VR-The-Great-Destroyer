@@ -17,6 +17,13 @@
 //   o8  fxhold: an effect only the first view draws: left out for three frames, then in both eyes, its constants as they were at its draw (the buffer
 //       filled again since); its twin from the second view ends the hold
 //   o9  nothing taken with one view, or while the scope's own picture is drawn
+//   o11 the game's hit indicator (src/hudmarks.h) left out of both eyes by default: its own 16x16 BC3 sheet by its mark whatever its count, a bare
+//       16x16 BC3 quad by its size; a bare one's 12 indices, another's marked sheet, a 16x16 BC1, a 16x32 BC3 and the HUD's other sheets drawn in
+//       both eyes as before; the crosshair's 128x64 BC3 quad left out as before
+//   o12 its lines: said once as the first goes (by its data), "tail" a line a draw, the second's count
+//   o13 weapon.txt hitmarkers 1 keeps them in both eyes (the crosshair still out), off again they go; crosshair 1 keeps the crosshair alone
+//   o14 the texture hook's marks (hudmarks::MarkOf): the game's own sheet (build\gameui, tools\gamesounds --ui hitindicator --out build\gameui; its
+//       half SKIP without it) the hit indicator's by the code's hash, a padded pitch the same; other data another's; no data or another kind nothing
 //   o10 the time
 // Usage: overlaytest   (the exit code is the number of failed checks)
 
@@ -37,6 +44,7 @@
 #include <vector>
 
 #include "../src/gputime.h"
+#include "../src/hudmarks.h"
 #include "../src/overlay.h"
 #include "../src/scopeview.h"
 #include "../src/shaders.h"
@@ -382,6 +390,228 @@ void Defaults() {
     scopeview::g_drawing = false;
 }
 
+// ---- o11-o14: the game's hit indicator (hudmarks.h) ----
+// A texture the HUD's pixel shader has in its first slot: width x height of a format, one mip, filled with data (or zeros), marked as the texture hook
+// marks it (kNone: no private data at all).
+struct Sheet {
+    ID3D11Texture2D* texture = nullptr;
+    ID3D11ShaderResourceView* view = nullptr;
+};
+Sheet MakeSheet(Gpu& g, UINT w, UINT h, DXGI_FORMAT format, hudmarks::Mark mark, const uint8_t* data = nullptr) {
+    Sheet s;
+    D3D11_TEXTURE2D_DESC d{};
+    d.Width = w;
+    d.Height = h;
+    d.MipLevels = 1;
+    d.ArraySize = 1;
+    d.Format = format;
+    d.SampleDesc.Count = 1;
+    d.Usage = D3D11_USAGE_IMMUTABLE;
+    d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    const bool block = format == DXGI_FORMAT_BC1_UNORM || format == DXGI_FORMAT_BC3_UNORM;
+    const UINT pitch = block ? (w / 4) * (format == DXGI_FORMAT_BC1_UNORM ? 8 : 16) : w * 4;
+    const UINT rows = block ? h / 4 : h;
+    std::vector<uint8_t> zeros(static_cast<size_t>(pitch) * rows, 0);
+    D3D11_SUBRESOURCE_DATA init{data ? data : zeros.data(), pitch, 0};
+    if (FAILED(g.device->CreateTexture2D(&d, &init, &s.texture)) || FAILED(g.device->CreateShaderResourceView(s.texture, nullptr, &s.view)))
+        return s;
+    if (mark != hudmarks::kNone)
+        s.texture->SetPrivateData(hudmarks::kMarkGuid, 1, &mark);
+    return s;
+}
+void Drop(Sheet& s) {
+    if (s.view)
+        s.view->Release();
+    if (s.texture)
+        s.texture->Release();
+    s = Sheet{};
+}
+
+// One HUD piece after both eyes' pictures, its pixel shader's first slot that sheet (a quad of count indices: 6, or 24 for four quads' worth): through
+// the overlay first, drawn by the test if the overlay doesn't take it. True when taken.
+bool HudOn(Gpu& g, ID3D11PixelShader* ps, ID3D11ShaderResourceView* sheet, float x0, float x1, float y0, float y1, const Color& c, UINT count) {
+    ID3D11DeviceContext* ctx = g.ctx;
+    const D3D11_VIEWPORT v{0.0f, 0.0f, float(kEye), float(kEye), 0.0f, 1.0f};
+    ctx->RSSetViewports(1, &v);
+    ctx->RSSetState(nullptr);
+    ctx->OMSetBlendState(g.blended, nullptr, 0xFFFFFFFF);
+    ctx->OMSetDepthStencilState(nullptr, 0);
+    D3D11_MAPPED_SUBRESOURCE m{};
+    if (SUCCEEDED(ctx->Map(g.constants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+        const float data[8] = {x0, y0, x1, y1, c.r, c.g, c.b, 1.0f};
+        std::memcpy(m.pData, data, sizeof(data));
+        ctx->Unmap(g.constants, 0);
+    }
+    ctx->VSSetShader(g.vs, nullptr, 0);
+    ctx->VSSetConstantBuffers(0, 1, &g.constants);
+    ctx->PSSetShader(ps, nullptr, 0);
+    ctx->PSSetConstantBuffers(0, 1, &g.constants);
+    ctx->PSSetShaderResources(0, 1, &sheet);
+    ctx->IASetInputLayout(nullptr);
+    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ctx->OMSetRenderTargets(1, &g.rtv, nullptr);
+    const auto draw = [&] { ctx->Draw(count, 0); };
+    const bool took = overlay::Draw(ctx, count, draw);
+    if (!took)
+        draw();
+    ID3D11ShaderResourceView* none = nullptr;
+    ctx->PSSetShaderResources(0, 1, &none);
+    return took;
+}
+
+// A HUD piece of the frame: on a sheet, with its indices, at a spot of its own in the eye (x px across), its colour.
+struct Piece {
+    ID3D11ShaderResourceView* sheet;
+    UINT count;
+    int x;
+    Color c;
+};
+// A frame of the two eyes' pictures and those pieces (each 40 px square, rows 480-520), the frame finished and read back.
+void RunPieces(Gpu& g, const Shaders& s, std::initializer_list<Piece> pieces) {
+    const float black[4] = {0, 0, 0, 1};
+    g.ctx->ClearRenderTargetView(g.rtv, black);
+    Quad(g, s.picture, Vp::Window, -1.0f, 0.0f, -1.0f, 1.0f, kLeftPicture, false, false, 6);
+    Quad(g, s.picture, Vp::Window, -1.0f, 0.0f, -1.0f, 1.0f, kRightPicture, false, false, 6);
+    for (const Piece& p : pieces)
+        HudOn(g, s.hud, p.sheet, Nx(float(p.x)), Nx(float(p.x + 40)), Ny(520), Ny(480), p.c, p.count);
+    overlay::FinishFrame(nullptr);
+    overlay::NewFrame();
+    ReadBack(g);
+}
+
+// The hit indicator's sheet as the game's own file has it (tools\gamesounds --ui hitindicator --out build\gameui: its first mip, 256 bytes), when it's
+// there; empty otherwise.
+std::vector<uint8_t> GameHitSheet() {
+    std::vector<uint8_t> bytes;
+    FILE* f = nullptr;
+    if (fopen_s(&f, "build\\gameui\\ui\\ui_assets_hitindicator_hitindicator_i1.mip0.bin", "rb") != 0 || !f)
+        return bytes;
+    bytes.resize(1024);
+    bytes.resize(std::fread(bytes.data(), 1, bytes.size(), f));
+    std::fclose(f);
+    return bytes;
+}
+
+void HitMarkRows(Gpu& g, const Shaders& s) {
+    Defaults();
+    overlay::SetHudDepth(0.0f);  // (the HUD at infinity, as the mod's default: the same pixels in both eyes)
+    overlay::SetKeepCrosshair(false);
+    overlay::SetKeepHitMarkers(false);
+    const Color kHit{1.0f, 1.0f, 0.0f}, kOtherArt{0.0f, 1.0f, 1.0f}, kText{0.5f, 0.5f, 1.0f};  // (none orange: the orange markers' key would take it)
+    Sheet hit = MakeSheet(g, 16, 16, DXGI_FORMAT_BC3_UNORM, hudmarks::kHitIndicator);
+    Sheet art = MakeSheet(g, 16, 16, DXGI_FORMAT_BC3_UNORM, hudmarks::kOther);
+    Sheet bare = MakeSheet(g, 16, 16, DXGI_FORMAT_BC3_UNORM, hudmarks::kNone);
+    Sheet bc1 = MakeSheet(g, 16, 16, DXGI_FORMAT_BC1_UNORM, hudmarks::kNone);
+    Sheet tall = MakeSheet(g, 16, 32, DXGI_FORMAT_BC3_UNORM, hudmarks::kNone);
+    Sheet cross = MakeSheet(g, 128, 64, DXGI_FORMAT_BC3_UNORM, hudmarks::kNone);
+    Sheet font = MakeSheet(g, 64, 32, DXGI_FORMAT_BC3_UNORM, hudmarks::kNone);
+    if (!hit.view || !art.view || !bare.view || !bc1.view || !tall.view || !cross.view || !font.view) {
+        Skip("o11", "WARP made no BC1 or BC3 sheet here");
+    } else {
+        // o11: the default: the hit indicator's quads gone from both eyes, by its mark (any count) and a bare 16x16 BC3 quad by its size; everything else
+        // drawn in both eyes as before; the crosshair's sheet as before (left out).
+        const size_t logWas = test::g_log.size();
+        RunPieces(g, s,
+                  {{hit.view, 6, 100, kHit}, {hit.view, 24, 160, kHit}, {bare.view, 6, 220, kHit}, {bare.view, 12, 280, kOtherArt}, {art.view, 6, 340, kOtherArt},
+                   {bc1.view, 6, 400, kOtherArt}, {tall.view, 6, 460, kOtherArt}, {cross.view, 6, 520, kHit}, {font.view, 6, 580, kText}});
+        ReportAll(g, "o11",
+                  "the game's hit indicator left out of both eyes by default: its own sheet by its mark (6 and 24 indices), a 16x16 BC3 quad with no mark by "
+                  "its size; a 12-index draw on a bare one, another's marked sheet, a 16x16 BC1, a 16x32 BC3 and the HUD's other sheets drawn in both "
+                  "eyes; the crosshair's 128x64 BC3 quad left out as before",
+                  {{120, 500, kLeftPicture, "left: the hit indicator's quad (marked, 6)"}, {1120, 500, kRightPicture, "right: the same"},
+                   {180, 500, kLeftPicture, "left: marked, 24"}, {1180, 500, kRightPicture, "right: marked, 24"},
+                   {240, 500, kLeftPicture, "left: a bare 16x16 BC3 quad"}, {1240, 500, kRightPicture, "right: a bare 16x16 BC3 quad"},
+                   {300, 500, kOtherArt, "left: a bare 16x16 BC3 sheet's 12 indices"}, {1300, 500, kOtherArt, "right: the same"},
+                   {360, 500, kOtherArt, "left: another's marked sheet"}, {1360, 500, kOtherArt, "right: another's marked sheet"},
+                   {420, 500, kOtherArt, "left: a 16x16 BC1"}, {1420, 500, kOtherArt, "right: a 16x16 BC1"}, {480, 500, kOtherArt, "left: a 16x32 BC3"},
+                   {1480, 500, kOtherArt, "right: a 16x32 BC3"}, {540, 500, kLeftPicture, "left: the crosshair's quad"},
+                   {1540, 500, kRightPicture, "right: the crosshair's quad"}, {600, 500, kText, "left: the HUD's 64x32 sheet"},
+                   {1600, 500, kText, "right: the HUD's 64x32 sheet"}});
+        // o12: its lines: said once as the first goes, by how it was known; the second's count; "tail" draw by draw.
+        overlay::LogNextFrame();
+        RunPieces(g, s, {{hit.view, 6, 100, kHit}});  // (the frame "tail" was asked in: the next one logs)
+        RunPieces(g, s, {{hit.view, 6, 100, kHit}, {bare.view, 6, 220, kHit}});
+        int said = 0, tail = 0;
+        bool byData = false;
+        for (size_t i = logWas; i < test::g_log.size(); ++i) {
+            const std::string& l = test::g_log[i];
+            if (l.find("the game's hit indicator (the X round the middle of the view at a hit) left out of the HUD") != std::string::npos) {
+                ++said;
+                byData = l.find("known by its data") != std::string::npos;
+            }
+            if (l.find("left out: the game's hit indicator") != std::string::npos)
+                ++tail;
+        }
+        Sleep(1050);  // (the second's line: at the next frame a second on)
+        const size_t secondFrom = test::g_log.size();
+        RunPieces(g, s, {{hit.view, 6, 100, kHit}});
+        std::string secondLine;
+        for (size_t i = secondFrom; i < test::g_log.size() && secondLine.empty(); ++i)
+            if (test::g_log[i].find("draws of the game's hit indicator left out") != std::string::npos)
+                secondLine = test::g_log[i];
+        const bool second = !secondLine.empty();
+        Report("o12", "its lines: said once as the first is left out (by its data), \"tail\" a line a draw, the second's count", said == 1 && byData && tail >= 1 && second,
+               "said %d time(s)%s; %d \"tail\" line(s); the second's line %s", said, byData ? " (by its data)" : "", tail,
+               second ? secondLine.c_str() : "missing");
+        // o13: "hitmarkers 1": every one of them drawn in both eyes as the game lays it out; off again, gone again. "crosshair 1" alone keeps the crosshair, not them.
+        overlay::SetKeepHitMarkers(true);
+        RunPieces(g, s, {{hit.view, 6, 100, kHit}, {bare.view, 6, 220, kHit}, {cross.view, 6, 520, kHit}});
+        std::string kept;
+        const bool keptAll = All(g, {{120, 500, kHit, "left: marked"}, {1120, 500, kHit, "right: marked"}, {240, 500, kHit, "left: bare"},
+                                     {1240, 500, kHit, "right: bare"}, {540, 500, kLeftPicture, "left: the crosshair still out"}}, kept);
+        overlay::SetKeepHitMarkers(false);
+        overlay::SetKeepCrosshair(true);
+        RunPieces(g, s, {{hit.view, 6, 100, kHit}, {cross.view, 6, 520, kHit}});
+        std::string crossOnly;
+        const bool crossKept = All(g, {{120, 500, kLeftPicture, "left: marked out again"}, {1120, 500, kRightPicture, "right: marked out again"},
+                                       {540, 500, kHit, "left: the crosshair kept"}, {1540, 500, kHit, "right: the crosshair kept"}}, crossOnly);
+        overlay::SetKeepCrosshair(false);
+        Report("o13", "weapon.txt hitmarkers 1 keeps them in both eyes (the crosshair still out); off again they go; crosshair 1 keeps the crosshair alone",
+               keptAll && crossKept, "hitmarkers 1: %s; crosshair 1: %s", kept.c_str(), crossOnly.c_str());
+    }
+    // o14: the texture hook's marks (hudmarks::MarkOf, as shaders.cpp runs it as the game makes a texture): the game's own sheet (build\gameui, made by
+    // tools\gamesounds --ui hitindicator --out build\gameui) the hit indicator's, by its hash as the code has it; other data another's; its rows read by
+    // their pitch (a padded pitch the same); no data, another size, kind, mip count or slice count, nothing.
+    {
+        uint8_t other[256];
+        for (int i = 0; i < 256; ++i)
+            other[i] = static_cast<uint8_t>(i * 7 + 3);
+        uint8_t padded[4 * 80] = {};
+        for (int row = 0; row < 4; ++row)
+            std::memcpy(padded + row * 80, other + row * 64, 64);
+        const bool rules = hudmarks::MarkOf(16, 16, 77, 1, 1, other, 64) == hudmarks::kOther && hudmarks::HashSheet(padded, 80) == hudmarks::HashSheet(other, 64) &&
+                           hudmarks::MarkOf(16, 16, 77, 1, 1, nullptr, 64) == hudmarks::kNone && hudmarks::MarkOf(16, 16, 77, 1, 1, other, 32) == hudmarks::kNone &&
+                           hudmarks::MarkOf(32, 16, 77, 1, 1, other, 64) == hudmarks::kNone && hudmarks::MarkOf(16, 16, 71, 1, 1, other, 64) == hudmarks::kNone &&
+                           hudmarks::MarkOf(16, 16, 77, 5, 1, other, 64) == hudmarks::kNone && hudmarks::MarkOf(16, 16, 77, 1, 2, other, 64) == hudmarks::kNone &&
+                           hudmarks::MarkOf(16, 16, 78, 1, 1, other, 64) == hudmarks::kOther && hudmarks::MarkOf(16, 16, 76, 1, 1, other, 64) == hudmarks::kOther &&
+                           !hudmarks::LeaveOut(true, 6, 16, 16, 77, 1, hudmarks::kHitIndicator) && hudmarks::LeaveOut(false, 30, 16, 16, 77, 1, hudmarks::kHitIndicator) &&
+                           !hudmarks::LeaveOut(false, 6, 16, 16, 77, 1, hudmarks::kOther) && hudmarks::LeaveOut(false, 6, 16, 16, 77, 1, hudmarks::kNone) &&
+                           !hudmarks::LeaveOut(false, 12, 16, 16, 77, 1, hudmarks::kNone);
+        const std::vector<uint8_t> game = GameHitSheet();
+        if (game.size() != 256) {
+            Report("o14", "the texture hook's marks: other data another's, a padded pitch the same, no data or another kind nothing (the game's own sheet: not "
+                          "in build\\gameui, its half skipped)",
+                   rules, "the rules %s", rules ? "as written" : "NOT as written");
+            Skip("o14g", "the game's own hit indicator sheet (build\\gameui\\ui\\ui_assets_hitindicator_hitindicator_i1.mip0.bin: tools\\gamesounds --ui hitindicator "
+                         "--out build\\gameui)");
+        } else {
+            uint8_t gamePadded[4 * 96] = {};
+            for (int row = 0; row < 4; ++row)
+                std::memcpy(gamePadded + row * 96, game.data() + row * 64, 64);
+            const uint64_t hash = hudmarks::HashSheet(game.data(), 64);
+            const bool gameRight = hash == hudmarks::kHitIndicatorHash && hudmarks::MarkOf(16, 16, 77, 1, 1, game.data(), 64) == hudmarks::kHitIndicator &&
+                                   hudmarks::MarkOf(16, 16, 77, 1, 1, gamePadded, 96) == hudmarks::kHitIndicator;
+            Report("o14", "the texture hook's marks: the game's own sheet the hit indicator's (by its hash, a padded pitch too); other data another's; no data "
+                          "or another kind nothing",
+                   rules && gameRight, "the game's sheet hashes %016llx (the code's %016llx); the rules %s", static_cast<unsigned long long>(hash),
+                   static_cast<unsigned long long>(hudmarks::kHitIndicatorHash), rules ? "as written" : "NOT as written");
+        }
+    }
+    for (Sheet* sh : {&hit, &art, &bare, &bc1, &tall, &cross, &font})
+        Drop(*sh);
+    Defaults();
+}
+
 }  // namespace
 
 int main() {
@@ -617,6 +847,7 @@ int main() {
     Defaults();
     Report("o9", "nothing taken with one view or while the scope's own picture is drawn", oneView == 0 && scope == 0, "taken: %d with one view, %d in the scope's",
            oneView, scope);
+    HitMarkRows(g, s);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     Report("o10", "the time", ms < 60000.0, "%.0f ms", ms);
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);

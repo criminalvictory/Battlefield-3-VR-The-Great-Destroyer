@@ -17,6 +17,7 @@
 #include "camera.h"
 #include "eyefx.h"
 #include "gputime.h"
+#include "hudmarks.h"
 #include "log.h"
 #include "scopeview.h"
 #include "shaders.h"
@@ -57,6 +58,7 @@ thread_local bool t_reissuing = false;
 // them.
 std::atomic<bool> g_keepOrange{false};
 std::atomic<bool> g_keepCrosshair{false};  // weapon.txt "crosshair 1": the game's crosshair left on (Draw)
+std::atomic<bool> g_keepHitMarkers{false};  // weapon.txt "hitmarkers 1": the game's hit indicator left on (Draw, hudmarks.h)
 
 // Two passes: where the HUD made a pixel more orange (a mask, its mips made by the hardware), then
 // everything the HUD drew near that put back as it was: the markers' white rim and dark shadow
@@ -338,6 +340,11 @@ constexpr UINT kMostVertices = 600;
 
 // This frame so far: how many eyes' pictures have gone onto the window (the left eye's first).
 std::atomic<int> g_eyePictures{0};
+// The frame before's, as NewFrame found it (filmwatch.h: one alone is a film's frame).
+std::atomic<int> g_lastFramePictures{0};
+// A film on the headset's screen (weapon.txt "filmscreen 1", filmwatch.h): what the game draws over the film (its subtitles, the save icon) is
+// drawn as the game draws it, once, not as a HUD with a copy for the right eye.
+std::atomic<bool> g_film{false};
 
 // Each eye's own effects on the window this frame (the damage tint, drawn right after each eye's
 // picture), as the left eye's came: by pixel shader and vertex count. The right eye's are the same
@@ -446,6 +453,48 @@ uint32_t FirstTextureSize(ID3D11DeviceContext* ctx, DXGI_FORMAT* format = nullpt
         resource->Release();
     view->Release();
     return size;
+}
+
+// The texture in the pixel shader's first slot: its description, and a 16x16 BC3 sheet's mark (hudmarks.h: what its making found it to be; kNone
+// otherwise). False with no texture there.
+bool FirstTextureDesc(ID3D11DeviceContext* ctx, D3D11_TEXTURE2D_DESC& td, hudmarks::Mark& mark) {
+    mark = hudmarks::kNone;
+    ID3D11ShaderResourceView* view = nullptr;
+    ctx->PSGetShaderResources(0, 1, &view);
+    if (!view)
+        return false;
+    bool have = false;
+    ID3D11Resource* resource = nullptr;
+    view->GetResource(&resource);
+    ID3D11Texture2D* texture = nullptr;
+    if (resource && SUCCEEDED(resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&texture)))) {
+        texture->GetDesc(&td);
+        have = true;
+        if (hudmarks::Sheet16(td.Width, td.Height, static_cast<int>(td.Format), td.MipLevels, td.ArraySize)) {
+            uint8_t value = 0;
+            UINT size = sizeof(value);
+            if (SUCCEEDED(texture->GetPrivateData(hudmarks::kMarkGuid, &size, &value)) && size == sizeof(value) &&
+                (value == hudmarks::kHitIndicator || value == hudmarks::kOther))
+                mark = static_cast<hudmarks::Mark>(value);
+        }
+        texture->Release();
+    }
+    if (resource)
+        resource->Release();
+    view->Release();
+    return have;
+}
+
+// A draw of the game's hit indicator left out (Draw): counted for the second's line, said once a run, and with "tail" draw by draw.
+std::atomic<uint32_t> g_hitMarksOut{0};
+void NoteHitMarkOut(int index, UINT count, hudmarks::Mark mark) {
+    g_hitMarksOut.fetch_add(1, std::memory_order_relaxed);
+    const char* const how = mark == hudmarks::kHitIndicator ? "its 16x16 sheet known by its data" : "a 16x16 BC3 sheet with no mark, by its size";
+    static std::atomic<bool> s_said{false};
+    if (!s_said.exchange(true))
+        Log("Overlay: the game's hit indicator (the X round the middle of the view at a hit) left out of the HUD: %s (weapon.txt hitmarkers 1 keeps it)", how);
+    if (g_logFrame.load(std::memory_order_relaxed) == 2)
+        Log("Overlay: HUD draw %d (%u) left out: the game's hit indicator (%s)", index, count, how);
 }
 
 // A small RGBA texture's first mip read back and written as a 32-bit .bmp beside the DLL
@@ -1309,6 +1358,11 @@ void SetKeepCrosshair(bool keep) {
         Log("Overlay: the game's crosshair %s", keep ? "shown (crosshair 1)" : "taken off");
 }
 
+void SetKeepHitMarkers(bool keep) {
+    if (g_keepHitMarkers.exchange(keep) != keep)
+        Log("Overlay: the game's hit indicator %s", keep ? "shown (hitmarkers 1)" : "left out of the HUD");
+}
+
 namespace {
 
 // The first view's effects that went without a match this frame (and those held, unless the second view drew theirs after all): their streaks go on, all
@@ -1363,7 +1417,7 @@ void CensusLine(ULONGLONG now) {
 }  // namespace
 
 void NewFrame() {
-    g_eyePictures.store(0, std::memory_order_relaxed);
+    g_lastFramePictures.store(g_eyePictures.exchange(0, std::memory_order_relaxed), std::memory_order_relaxed);
     g_hudIndex.store(0, std::memory_order_relaxed);
     static ULONGLONG lastLog = 0;
     const ULONGLONG now = GetTickCount64();
@@ -1372,6 +1426,8 @@ void NewFrame() {
         lastLog = now;
         if (const uint32_t draws = g_hudDraws.exchange(0), copies = g_hudCopies.exchange(0); draws || copies)
             Log("Overlay: last second %u HUD draws in the left eye, %u copied into the right", draws, copies);
+        if (const uint32_t out = g_hitMarksOut.exchange(0))
+            Log("Overlay: last second %u draws of the game's hit indicator left out (weapon.txt hitmarkers 1 keeps them)", out);
     }
     if (int asked = 1; !g_logFrame.compare_exchange_strong(asked, 2))
         g_logFrame.store(0);
@@ -1392,6 +1448,14 @@ void NewFrame() {
 
 int EyePicturesSoFar() {
     return g_eyePictures.load(std::memory_order_relaxed);
+}
+
+int LastFramePictures() {
+    return g_lastFramePictures.load(std::memory_order_relaxed);
+}
+
+void SetFilm(bool on) {
+    g_film.store(on, std::memory_order_relaxed);
 }
 
 void SetDofRoute(bool on) {
@@ -1497,6 +1561,9 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     // Between the pictures the second view's own scene is drawn too: only what goes onto the window is looked at further.
     if (pictures == 1 && !OnWindow(ctx))
         return false;
+    // A film's frame on the headset's screen (its one picture the film): whatever goes over it is the game's, as it draws it.
+    if (pictures == 1 && g_film.load(std::memory_order_relaxed))
+        return false;
     const UINT eyeSize = static_cast<UINT>(viewport.Height);
     ID3D11PixelShader* const ps = PixelShader(ctx);
     const uint64_t sum = ps ? shaders::ChecksumOf(ps) : 0;
@@ -1601,10 +1668,21 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     // 128x64 compressed sheet (found 2026-10-31 in the headset's own pictures while the user was shot
     // at: faint against the sky, so hard to see in the mirror; the user's "crosshair when I take
     // damage"). In 30 frames nothing else of the HUD drew with a texture that size and kind.
-    if (count == 6 && !g_keepCrosshair.load(std::memory_order_relaxed)) {
-        DXGI_FORMAT format;
-        if (FirstTextureSize(ctx, &format) == (128u << 16 | 64u) && format == DXGI_FORMAT_BC3_UNORM)
-            return true;
+    // BF3's own hit indicator (hudmarks.h): the X round the middle of the view at a hit, four 6-index quads (eight at its strongest) on its own 16x16 BC3
+    // sheet; the seat's the same movie. Left out ("hitmarkers 1": kept): its sheet by the mark its making left on it, a 16x16 BC3 quad with no mark by
+    // its size. (Only a draw of a few quads asks: every count the movie can make, nothing of the text's long runs. One look at the first texture serves
+    // both rules.)
+    const bool crossRule = count == 6 && !g_keepCrosshair.load(std::memory_order_relaxed);
+    const bool hitRule = !g_keepHitMarkers.load(std::memory_order_relaxed) && count % 6 == 0 && count <= 48;
+    D3D11_TEXTURE2D_DESC firstTexture{};
+    hudmarks::Mark mark = hudmarks::kNone;
+    const bool haveTexture = (crossRule || hitRule) && FirstTextureDesc(ctx, firstTexture, mark);
+    if (crossRule && haveTexture && firstTexture.Width == 128 && firstTexture.Height == 64 && firstTexture.Format == DXGI_FORMAT_BC3_UNORM)
+        return true;
+    if (hitRule && haveTexture &&
+        hudmarks::LeaveOut(false, count, firstTexture.Width, firstTexture.Height, static_cast<int>(firstTexture.Format), firstTexture.MipLevels, mark)) {
+        NoteHitMarkOut(index, count, mark);
+        return true;
     }
     const bool reads = ReadsScene(ctx, eyeSize);
     // The second view's own pass over its whole picture: the depth of field, the suppression blur (a

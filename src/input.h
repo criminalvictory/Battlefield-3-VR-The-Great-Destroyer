@@ -64,14 +64,58 @@ bool InCutscene();
 // weapon.txt "qtefight 0/1": a fist fight's open prompt read from its prefab's gates (1, the default: qtefight.h), its one key pressed alone and every
 // other quick-time key the mod would send held up while it's open; 0: a fight's six quick-time triggers press nothing (never all six at once).
 void SetQteFight(bool on);
+// weapon.txt "qtegrips 0/1" (qte.h's rules of 2026-12-02 from Uprising's run; 0, the default, as before, bit for bit, till the game proves them:
+// docs/research/qte-grips.md): 1: play's own keys riding along in a scripted moment (a fire check's Fire) never pressed by the grips, so a grip held
+// from before presses the quick-time event's own key (the van's second push); a grip the event owns set free once its hand has gone unseen a second,
+// or half a second with the event over, counted frame by frame (the event's again if its hand comes back still squeezed), stepped with the headset out
+// of focus too, the trigger list read on there (the school gate); hands.cpp says a prompt's squeeze refused for being the event's. QteGrips: as set.
+// Any thread.
+void SetQteGrips(bool on);
+bool QteGrips();
 // weapon.txt "qtetest 1.5": a test: the left grip as let go for 0.3 s, then squeezed that many seconds, by the same rules (it presses only in a
 // scripted moment); with nobody in the headset too, with the stand-in on and the game in front. 0 stops it. With version 2: for that many
 // seconds the grip is let go, and squeezed from 0.3 s after the game awaits a key until it awaits none. "qtetest 600 held" (heldThroughout):
 // squeezed the whole time from 0.3 s on instead, through every prompt and between them, as a player holding a grip (qte::TestHeld).
 void StartQteTest(float seconds, bool heldThroughout = false);
+// The knife's prompts on the game's Fire (knifeprompt.h: Uprising's stab at the bazaar door, Night Shift's stairs guard): weapon.txt "knifeprompt 0/1"
+// (1, the default: with the knife or the machete up, either grip taps Fire once, a squeeze after the prompt came at once, one held already 0.15 s on;
+// 0: the trigger alone, as before).
+void SetKnifePrompt(bool on);
+// weapon.txt "knifetest 60": a test: the left grip let go, and squeezed from 0.3 s after the grips may answer a prompt on Fire until they may not, for
+// that many seconds, with nobody in the headset too (the stand-in on, the game in front); "knifetest 60 held" (heldThroughout): held the whole test from
+// 0.3 s on (a grip held as the prompt comes: taken as held, its tap 0.15 s on, once); "knifetest 60 swing" (bySwing): a test swing of the right hand
+// instead of the grip, 0.3 s after a prompt on Fire may be answered (once a prompt), and every 1.5 s with the knife up and no such prompt (the knife's
+// own attack, with "knifeswing 2"). 0 stops it.
+void StartKnifeTest(float seconds, bool heldThroughout = false, bool bySwing = false);
+// weapon.txt "knifeswing 0/1/2 [m/s]" (knifeswing.h): a fast swing of the knife's hand presses nothing (0, the default), answers the prompts on Fire as
+// a grip's squeeze does (1), or also presses the knife's own attack in play (2); its speed (m/s, 1.2-5.0; 2.0 by default). Each move of the knife's hand
+// is said as it ends while it isn't 0 (the measuring session's numbers).
+void SetKnifeSwing(int mode, float metresPerSecond);
+// The knife at the hip (hands.cpp, knifehip.h): its key held as a pick's (slotkeys.h's keys: 6 the knife, 1, 2 or 4 the gun it came out from), never one
+// of the user's picks; false: no key (bf3 not in front, the grenade launcher's shot under way, no key for it). Render thread.
+bool KnifeKey(int key, int slot, bool toKnife);
+// The knife's prompt on Fire may be answered now (knifeprompt.h's live: the game targets it, the knife up, nothing barring the grips), as Sync last
+// stepped it. Render thread.
+bool KnifePromptLive();
+// A pick's key still down (the D-pad's, Y held's, holsters', B's, the knife's) or the grenade launcher's shot under way. Render thread.
+bool PickBusy();
+// A quick-time key awaited this frame (version 2: a live trigger's key or a fight's prompt up; version 1: its scripted moment), as Sync last read it.
+bool QteKeyAwaited();
+// weapon.txt "slotkeys 0/1": B on the right hand (slotkeys.h): 1 tapped, the knife (slot 7, key 6); held 0.7 s, the claymore (slot 4, key 3); again
+// with that one up, the gun before. 0 (the default): B does nothing, as before.
+void SetSlotKeys(bool on);
+// weapon.txt "pausebutton 0/1" (pausemenu.h): B held 1.5 s taps Escape, the game's pause menu (held again, closes it), on every controller with a B (the
+// Steam Frame, Quest 3 and 2, the Index, the Touch layout's others), sent only with bf3 in front, never in a quick-time event, at a prompt or in a scripted
+// scene, nor with a Ctrl, Alt or Windows key down (the real crouch's Left Ctrl: Ctrl+Esc is Windows' Start menu). 1 (the default): on; 0: B held does
+// nothing.
+void SetPauseButton(bool on);
 
 // The right controller's aim pose from the last Sync, if it's being tracked.
 bool AimPose(XrPosef& out);
+// The left controller's aim pose from the last Sync while the knife is the left hand's (hands::KnifeHand 0: drawn or taken there at the hip, weapon.txt
+// "knifehip 1") and that aim is tracked (its own aim pose, else from its grip by the right's learned aim-to-grip, mirrored): the game aims with it then,
+// so the knife's own attack goes where the hand that has it points. False otherwise (the right controller's, as ever).
+bool KnifeAimPose(XrPosef& out);
 
 // A hand's grip pose (0 left, 1 right) from the last Sync, in the same space, if it's tracked.
 bool HandPose(int hand, XrPosef& out);
@@ -90,6 +134,10 @@ void Buzz(int side, float amplitude, float seconds, float hertz = 0.0f);
 // Holsters' draw (hands.cpp): the game's own switch to that slot by its key, held as a pick's (0 key 1, 1 key 2, 5 key 4; ammo::Picked told); false: no key (another
 // slot, bf3 not in front, the grenade launcher's shot under way). Not a pick (LastPickAt stays); Y held's toggle then gives the other gun. Render thread.
 bool SelectSlot(int slot);
+// Grenades by hand (grenades.cpp): the game's own grenade throw (the player's own key for "throw a grenade", G by default) down or up. Down only with
+// bf3 in front and a key for it in the game's controls (false otherwise: nothing sent); a press of it held at most 2 s, let go with bf3 out of front
+// too (ReleaseAll), and at bf3's end with every key of the mod's (heldkeys.h). by: what presses it, for the fights' guard's line. Render thread.
+bool GrenadeKey(bool down, const char* by);
 // A scripted prompt's own key for a hand's use of it (hands.cpp, only where the game's own use isn't as read: pickups::UseByKey): R for the reload's
 // action (the AT4's hand-over: pickups::kUseReload) held 300 ms, with no gun in either hand (R with one is its reload); E for the interact's (a door:
 // pickups::kUseInteract) held 200 ms through the use button's own mapping (the player's key for use, as Y presses it) at the next Sync. False for
@@ -104,6 +152,11 @@ bool TapInteract(const char* why, const char** whyNot = nullptr, char* key = nul
 // The player's soldier on foot as the last pose read had it (WatchPose, poseread.h): 1 its object a ClientSoldierEntity, 0 another object (a vehicle's or a
 // gun's seat), -1 not known (its pose's code not as read this run, or no soldier). Any thread.
 int OnFoot();
+// The player's own character's physics entity (the pose read's: ClientSoldierEntity +0x164, proved by its vtable, whether or not its poses read right:
+// poseread.h), 0 not read: the knife's real swing passes it by, and strikes no character while it's 0 (knifestrike.h). A swing's speed (knifeswing.h's
+// kOn as weapon.txt "knifeswing" sets it, m/s). Any thread.
+uint32_t PlayerPhysics();
+float KnifeSwingSpeed();
 // The user's last pick, never SelectSlot's (GetTickCount64 ms, 0 none): the D-pad, Touch's menu, Y held, X held's R for a pickup each frame; *slot 0, 1, 5, -1 X held's; *picks counts.
 unsigned long long LastPickAt(int* slot = nullptr, unsigned* picks = nullptr);
 

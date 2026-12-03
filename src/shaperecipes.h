@@ -74,6 +74,9 @@ constexpr Rest kRestAks74u[] = {{1, {0.0f, 0.05580f, 0.13449f}}};
 constexpr Rest kRestMk11[] = {{1, {0.0f, 0.03051f, 0.20241f}}, {2, {-0.02086f, -0.09397f, 0.41483f}}};  // its trigger, its port's cover
 constexpr Rest kRestSaiga12k[] = {{1, {0.0f, 0.05324f, 0.15371f}}};  // its trigger
 // The M249's feed cover; its carrying handle, folded over to the right: turned 140.9 degrees about the gun's length on the frame.
+constexpr Rest kRestR870[] = {{0, {0.0f, 0.1208f, 0.1778f}}, {2, {0.0f, 0.0f, 0.2656f}}};  // its trigger, its slide (the fore-end home)
+constexpr Rest kRestScarh[] = {{0, {0.0f, 0.0346368f, 0.202407f}}};  // its trigger (the blueprint's skeleton at rest: scarhrows.h kTriggerRest)
+constexpr Rest kRestM98b[] = {{1, {0.0f, 0.0715573f, 0.238062f}}};   // its trigger (the blueprint's skeleton at rest: m98brows.h kTriggerRest)
 constexpr Rest kRestM249[] = {{1, {0.0f, -0.08879f, 0.28432f}},
                                {2, {-0.03730f, 0.02851f, 0.09012f}, true, {-0.77566f, 0.63115f, 0.0f, -0.63115f, -0.77566f, 0.0f, 0.0f, 0.0f, 1.0f}}};
 // The PKP's cases' port flap (1), its cover's feed arm (2), the part under its cover (3), its links' port flap (5), its trigger (6) and its feed cover (8): all
@@ -81,6 +84,9 @@ constexpr Rest kRestM249[] = {{1, {0.0f, -0.08879f, 0.28432f}},
 // only made from a palette at rest, as every gun's.
 constexpr Rest kRestPkp[] = {{1, {0.02325f, -0.07788f, 0.46253f}}, {2, {-0.05393f, 0.06248f, 0.21961f}}, {3, {0.00347f, 0.10801f, 0.17749f}},
                               {5, {0.02356f, -0.05616f, 0.33597f}}, {6, {0.0f, 0.03502f, 0.21593f}}, {8, {0.00003f, -0.07554f, 0.42469f}}};
+// The standalone M320's piece under its barrel (1) and its barrel (2), unturned on its frame at rest (its blueprint's Mesh3pTransforms, m320alone.h's kRest:
+// skeleton 4 and 7; shapemaketest "rest" from build\mesh_12450_0_*).
+constexpr Rest kRestM320Alone[] = {{1, {-0.00929f, -0.08481f, 0.07473f}}, {2, {-0.01937f, 0.13173f, 0.40625f}}};
 
 constexpr Recipe kRecipes[] = {
     // name      frame  left out      cells              count  start  ib      vb      bound from, (a further draw's bones), palette bones, at rest
@@ -120,6 +126,23 @@ constexpr Recipe kRecipes[] = {
     // Its feed cover (8, with 3, 5 and 2 on it) stays in it, shut (it moves only with the hand on it, as the M240's lid); its belt (2310/0) is a draw of its own,
     // never in it. Made from build\mesh_23298_2310_* by gunshape.exe as the row says (pkptest holds the row to it).
     {"pkp",      7, "0,4",       {67, 114, 437},  {{23298, 2310, 102432, 556192, 57888, 0, 0, 9, kRestPkp, 6}}, 1},  // its box, its handle
+    // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play; its dump gamesounds --mesh's, its palette the skeleton at rest:
+    // pumptest --rest): frame bone 3; its carrier (1, inside the receiver) left out; its trigger and its slide kept, the fore-end at home: read back only
+    // with the slide home (a fore-end drawn back is not the gun at rest).
+    {"r870",     3, "1",         {49, 95, 351},   {{12246, 0, 50880, 218720, 0, 0, 0, 4, kRestR870, 2}}, 1},
+    // The SCAR-H (src/scarhrows.h: from the game's own files, never dumped in play; its dump gamesounds --mesh's, its palette the skeleton at rest:
+    // scarhtest --rest): frame bone 3; its magazine (1) and its slide (2: the carrier's side in the port and the handle's knob, which the hand draws back)
+    // left out; its trigger kept as it rests.
+    {"scarh",    3, "1,2",       {53, 104, 301},  {{15030, 0, 61368, 339488, 0, 0, 0, 4, kRestScarh, 1}}, 1},  // its magazine, its slide
+    // The standalone M320 (src/m320alone.h: Operation Guillotine's pickup, held only with weapon.txt m320alone 1; from the game's own files, never dumped
+    // in play: its dump gamesounds --mesh's, its palette the skeleton at rest, m320alonetest --rest), as the 870's was made: frame bone 0; its leaf sight (3)
+    // left out (the game raises it zoomed); the piece under its barrel and its barrel kept, closed: read back only with the barrel shut (a barrel swung
+    // open in a reload is not the gun at rest). Its round is a draw of its own, never in it.
+    {"m320alone", 0, "3",        {64, 122, 217},  {{12450, 0, 55560, 297216, 0, 0, 0, 4, kRestM320Alone, 2}}, 1},
+    // The M98B (src/m98brows.h: from the game's own files, never dumped in play; its dump gamesounds --mesh's, its palette the skeleton at rest:
+    // m98btest --rest): frame bone 3; its magazine (0) and its bolt (2: the bolt with its handle out of the right, which the hand turns and draws back)
+    // left out; its trigger kept as it rests. Its body alone: the ballistic scope, the flash suppressor and the bipod are draws of their own.
+    {"m98b",     3, "0,2",       {53, 110, 506},  {{17274, 0, 71304, 354016, 0, 0, 0, 4, kRestM98b, 1}}, 1},  // its magazine, its bolt
 };
 
 inline const Recipe* Find(const char* name) {

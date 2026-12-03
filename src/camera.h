@@ -67,6 +67,11 @@ struct ViewTurn {
     // The scene a scripted camera built with this turn belongs to (sceneview.h's Scenes, xr_runtime.cpp): the first one of a scene takes where the
     // head faces as the scene's straight ahead (TurnToHead), every one after it the same.
     unsigned sceneNumber = 0;
+    // On a mounted gun (mountseat.h's SeatView, weapon.txt "mountgun 1"): the eyes' cameras put at the gunner's eye (the world), the head's move on top
+    // of it, never at the game's camera, which swings on its arm as the gun turns and tilts (views.cpp's MakeEyes; headmove.cpp takes no eye's arm off
+    // it). The turn's look yaw is then the body's, fixed to the vehicle (haveLook with currentYaw 0).
+    bool seat = false;
+    float seatEye[3] = {};
 };
 // nullptr = off (render cameras keep the game's own direction).
 void SetViewTurn(const ViewTurn* turn);
@@ -131,6 +136,9 @@ bool BodyTurnWanted();
 // views.cpp, once a frame before its TurnToHead calls (on the same thread): the turn published now is the one
 // they all use, so a turn published in between can't give the two eyes and their cull cameras different ones.
 void BeginViews();
+// The frame's turn as BeginViews latched it puts the cameras at a mounted gun's eye (ViewTurn::seat): the eye (the world). False otherwise (the game's
+// camera's place, as ever). The view builder's thread, after BeginViews.
+bool FrameSeatEye(float* eye);
 // Which head pose each picture was really drawn with. The view builder runs on its own thread, so whether a build gets
 // the pose published at the last Present or the one before it depends on where that thread is when the render thread
 // comes out of xrWaitFrame: a fixed number of frames back ([stereo] pose_lag) was right while the game took the whole
@@ -287,6 +295,8 @@ float RenderedFov();
 // mod turns it, as the player's look angles store them: yaw atan2 of its back row's x and -z, pitch
 // -asin of its y (radians). False if it hasn't been written in the last 200 ms. Any thread.
 bool GameWeaponAngles(float& yaw, float& pitch);
+// The same, written within freshMs (the mounted gun's steering asks for 80 ms: the game writes it every frame in the seat).
+bool GameWeaponAnglesWithin(float& yaw, float& pitch, unsigned freshMs);
 
 // How many times the game built its main render camera since the last call.
 uint32_t TakeCameraBuilds();

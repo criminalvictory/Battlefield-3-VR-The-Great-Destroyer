@@ -201,6 +201,19 @@ missions already reachable, several per session.
 - **Effort:** S to prove, S for the keys, M to L for the knife in the hand. **Blocks:** Uprising
   *finish* if the trigger is held off with no held gun.
 - **Parallel:** the proof in B1; the rest its own lane.
+- **Status 2026-11-25 (branch worktree-wf_7653bae2-71a-3, offline only):** the trigger is never held off with the knife up (read in the
+  code: free hands sleep, every stop is a gun's); either grip taps Fire at a prompt on Fire with a melee weapon up (one held already 0.15 s on)
+  (`src/knifeprompt.h`); B tapped the knife (slot 7, key 6), held 0.7 s the claymore (slot 4, key 3), again the gun before
+  (`src/slotkeys.h`); the knife in the hand's numbers, its meshes' measured and the game's in play unmeasured (refused, said), in
+  `src/kniferows.h`; knifetest 79 checks. The runbook (B1's stab) and the knife-in-hand design: `docs/research/knife.md`.
+- **Status 2026-12-02 (the same branch, offline only):** the knife at the left hip by either hand (`src/knifehip.h`, weapon.txt `knifehip 1`), the
+  stab by a real swing and the knife's own attack by one (`src/knifeswing.h`, `knifeswing 1` or `2`), both off by default; a gun come up mid-tap
+  lets the tap up; B held sends nothing till the claymore's key is measured; the campaign's stealth kills read from the data (two prompts on Fire,
+  Guillotine's atrium on Fire with the knife or F, the soldier's own melee); knifetest 120 checks; the measuring session in `knife.md` section 3.
+- **Settled after two reviews (2026-12-02, offline only):** the trigger's press point kept apart from the grips' tap (a finger resting on the
+  trigger no longer holds Fire after a tap, nor into the stab's kit's gun); B off by default (`slotkeys 1`: untried, not asked for, the Quest's last
+  free button); the hip reached across in front of the belly (9.1 litres), a gun on the floor within reach winning over it, a miss said with where;
+  the reach back into the hip no swing; the left-hand knife aiming with the left controller; knifetest 131 checks (`knife.md` section 2.8).
 
 ### A15. Prompts by reaching and holding grip
 - **For:** every mission: about thirty prompts on Interact, five on Jump, two on Fire, one on Clutch

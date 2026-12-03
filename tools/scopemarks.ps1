@@ -11,7 +11,11 @@ $sights = @(
     @{ Name = 'Pks07'; Eye = @(0.0, 0.0349, -0.2860); Weapon = 7.596; World = 11.55; Color = @(0.0, 0.0, 0.0); Parts = @(@(480, 606, 28, 0), @(54, 552, 28, 1)) },   # FOV 9.9
     @{ Name = 'Pka';   Eye = @(0.0, 0.0285, -0.2543); Weapon = 7.596; World = 5.671; Color = @(1.0, 0.0, 0.0); Parts = @(,@(12, 210, 24, 1)) },                        # FOV 20
     @{ Name = 'PkAs';  Eye = @(0.0, 0.0434, -0.4359); Weapon = 7.596; World = 3.487; Color = @(1.0, 0.0, 0.0); Parts = @(,@(3360, 0, 24, 1)) },                        # FOV 32
-    @{ Name = 'Kobra'; Eye = @(0.0, 0.0402, -0.4236); Weapon = 7.596; World = 2.747; Color = @(1.0, 0.0, 0.0); Parts = @(,@(18, 0, 24, 1)) },                          # FOV 40
+    # The Kobra: the game draws its marks with the first person's projection 6.314 (FOV 18), read off its own draw on Uprising's AKS-74u (2026-12-02,
+    # "Glass 83_18_0: the view's projection 6.314: a FOV of 18.00"), as the game's data says for every gun the campaign gives a Kobra (unlocks.tsv: 18; the
+    # UMP-45's own 19, carried by none). Baked with 7.596 (FOV 15) before: 20 % too large. Its eye stays the one measured on 2026-11-05 (under the 4 % line:
+    # the AKS-74u's own, 3.97 % further, is its measured line's, src\sightlines.h).
+    @{ Name = 'Kobra'; Eye = @(0.0, 0.0402, -0.4236); Weapon = 6.314; World = 2.747; Color = @(1.0, 0.0, 0.0); Parts = @(,@(18, 0, 24, 1)) },                          # FOV 40
     @{ Name = 'Eotech'; Eye = @(0.0001, 0.0338, -0.4145); Weapon = 5.671; World = 3.487; Color = @(1.0, 0.0, 0.0); Parts = @(,@(324, 0, 36, 1, 'f32')) },              # FOV 32 (the M4A1's); stride 48, float32 positions
     # (The view there was at (0.0002 0.0369 -0.2437), 0.2 mm off with its sway; the line is through the cross's own middle, (0 0.0370).)
     @{ Name = 'RifleScope'; Eye = @(0.0, 0.0370, -0.2437); Weapon = 7.596; World = 13.147; Color = @(0.0, 0.0, 0.0); Parts = @(@(480, 0, 28, 0), @(558, 480, 28, 1)) } # FOV 8.7 (the Mk11's "8x"); its dots drawn black (its shader's colour 0 0 0)

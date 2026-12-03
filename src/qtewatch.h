@@ -20,6 +20,9 @@ struct Frame {
     bool unknown = false;   // the fights couldn't be read this frame (a fight not as attached, the list not read): nothing pressed, and the guard
                             // left as it was (a prompt may be up; it lapses by itself)
     unsigned barred = 0;    // the keys awaited but barred (Update's barred, by Bar): never in await or hold
+    unsigned ride = 0;      // weapon.txt "qtegrips 1" (Update's ride): play's own keys awaited in a scripted moment that are no quick-time event's own
+                            // (qtelist::Riding: play's Fire always, a fire check's; play's Jump and Interact beside a single's own key), taken out by
+                            // Ride: never in await or hold, so the grips never press them (the trigger fires the gun's Fire as ever). 0 otherwise
     unsigned quick = 0;     // no fight's prompt up: of await, the keys a quick-time action proper awaits (0x3C-0x41; not play's own Fire, Jump,
                             // Interact), none while a fight's triggers are live: those a grip squeezed already may press in a scripted moment (qte.h)
     unsigned proper = 0;    // no fight's prompt up: of await, the keys a quick-time action proper awaits, a fight's triggers live or not
@@ -46,13 +49,30 @@ inline void Bar(Frame& f, unsigned barred) {
     f.hold &= ~barred;
 }
 
+// weapon.txt "qtegrips 1" (Uprising's van push with its fire check live, the run of 2026-12-02): play's own keys riding along in a scripted moment
+// (qtelist::Riding's keys) taken out of what the frame awaits, as Bar takes the barred: the grips press only a quick-time event's own keys, and a grip
+// held from before presses those (qte.h's HeldMay sees no play key beside them). Never a fist fight's open prompt's (Update takes nothing out of it).
+// The rest of the mod's word on the quick-time event goes by the frame so ridden (its key awaited, a fight's run, the use key's tap held off). Pure
+// (tools/qtetest.cpp 35).
+inline void Ride(Frame& f, unsigned ride) {
+    f.ride = f.await & ride;
+    f.await &= ~ride;
+    f.hold &= ~ride;
+}
+
 // Each frame with weapon.txt "qte 2" (input.cpp, the render thread). scripted: version 1's scripted moment (a cutscene's camera, or the game
 // turning the look with no gun in hand as that began): play's own Fire, Jump and Interact triggers count only then. fights: weapon.txt
 // "qtefight 1" (the default): a fight's open prompt read from its gates; 0: a fight's six quick-time triggers press nothing (as also when the
 // reader's constants aren't borne out by the game's code). barred: keys never pressed now (Bar), said once when the game comes to await one.
 // The manager's pointer is found by its signature in the game's code (the first calls; a part a frame if it isn't where 1.6.0.0 has it) and
 // trusted by the vtables alone; every read is guarded. Not found or not readable: said once in the log, and nothing awaited. A trigger appearing
-// or leaving is logged, and a fight's attach, prompts and presses.
-Frame Update(bool scripted, bool fights, unsigned barred = 0);
+// or leaving is logged, and a fight's attach, prompts and presses. ride: weapon.txt "qtegrips 1": play's own keys riding along in a scripted moment
+// taken out (Ride; said once while they stay so); false, as before.
+Frame Update(bool scripted, bool fights, unsigned barred = 0, bool ride = false);
+
+// The game's own Fire in its input state for the local player (qtelist.h's ReadInput: analog action 7 over 0.5), read now with guarded reads of the
+// same objects Update reads (the client's game context, never anything the game maps for writing), whatever the list of triggers holds: the knife's
+// prompts (knifeprompt.h) say by it whether the game saw a grip's tap of Fire. *read: that state could be read (a level's player). Render thread.
+bool FireDown(bool* read);
 
 }  // namespace qtewatch

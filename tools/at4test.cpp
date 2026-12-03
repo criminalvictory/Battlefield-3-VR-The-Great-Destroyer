@@ -2382,7 +2382,7 @@ int main(int argc, char** argv) {
                 "    const bool anywhere = !pickups::Tuning().useReach;",
                 "    uf.asleep = anywhere ? f.newLife || g_bridging || input::QteFightLive() : !enabled || f.frozen || f.newLife;",
                 "    uf.point.on = shown && (anywhere || placed);",
-                "(holder == Holder::kBarrel && g_grasp.barrel == s) ||\n                              (s == 1 && !enabled);",
+                "(holder == Holder::kBarrel && g_grasp.barrel == s) ||\n                              (s == (knifeHand == 0 ? 0 : 1) && !enabled);",
                 "        const bool onPistol = s == 0 && (g_pistolSupport || g_pistolBlend > 0.0f || SlideHeld() || pistolmag::Holding());\n"
                 "        u.empty = !holdsGun && !in.busy && !in.onSupport && !onPistol;",
                 "    const bool testing = UseTestHand(f, hr, uf, anywhere, now, &yieldWhy[0]);\n    usepoint::Update(uf, g_usePoint, out);",
@@ -2391,7 +2391,7 @@ int main(int argc, char** argv) {
                 "    } else if (usepoint::Transient(why) && usepoint::Rearm(g_usePoint, side)) {",
                 "        g_useDoneBy[side] = g_useAsked.entity;",
                 "        c.use = g_useSpentBy[s] && !UseDoneGone(s, GetTickCount64());",
-                "        g_emptyNow[s].store(qte::Empty(c) && !(s == 1 && !g_freeOn), std::memory_order_relaxed);",
+                "        g_emptyNow[s].store(qte::Empty(c) && !(s == gameHand && !g_freeOn), std::memory_order_relaxed);",
                 "        if (!uo.spent[s])\n            g_useDoneBy[s] = 0;",
                 "constexpr float kUseTestAt[3] = {-0.35f, -0.15f, 0.40f};",
             };
@@ -2723,7 +2723,7 @@ int main(int argc, char** argv) {
                     "        } else if (scripted) {\n",
                     "            if (input::TapPromptKey(up.action, \"a scripted moment: its own key, the game's input deciding\")) {\n"
                     "                MadeUse(out.use, up, up.action, atPrompt ? handWorld : nullptr);\n                g_useDoneBy[out.use] = up.entity;",
-                    "        h.busy = h.busy || hr.busy[s] || uo.busy[s] || giftWay;",
+                    "        h.busy = h.busy || hr.busy[s] || uo.busy[s] || giftWay || g_knifeBusy[s];",
                     "    h.busy = g.busy || g_useOwnsBy[side];",
                     "        unanswered = unanswered || (grip[0] == G::kHolds && grip[1] == G::kHolds);",
                     "constexpr ULONGLONG kUseGoneMs = 300;",

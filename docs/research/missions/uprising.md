@@ -17,15 +17,15 @@ to the Osprey.
 |---|---|---|---|---|---|
 | 1 | The rat's quick-time press (left mouse, one press, a miss kills and reloads the crawl) answered in the headset. The fight reader exists; real grips failed on Swordbreaker on 2026-11-19 (fix running); the trigger won a Fire prompt there. Unproven here | qte | Meat Market, the pipe | Yes until proven | small once the grip fix lands: one test |
 | 2 | The game's real stance. Standing where the patrol area checks the pose fails the mission after 1 s; the level also forces crouch twice. The mod's stance is a belief that drifts ("flick up crouches", fix running) | other | Meat Market (crouch, pipe, patrols), Rift | Yes while the drift bug is in the build | the running fix, then a test here |
-| 3 | The Humvee's gunner seat: getting in is an objective, then about 50 s on the .50 until a scripted rocket ends it. The mod has no mounted gun or vehicle-seat aim yet (pipeline item 11; the owner's rule: both grips on the handles) | mounted | Staging Area | Yes until a seat is at least playable (view level, gun turning, fire) | large for the two-grip gun; medium for a first playable seat |
-| 4 | The stab prompt: an interaction on FIRE (radius 1.5 m, in front, one use) with the knife as the only weapon. The right trigger should answer it; never tried with a knife in hand. The owner's rule (reach and hold grip) is not built for it | prompt | Bazaar door | Yes if the trigger does not reach it (the chance passes) | small to prove; medium for reach-and-grip |
+| 3 | The Humvee's gunner seat: getting in is an objective, then 75.4-76.3 s on the .50 until a scripted rocket ends it (measured 2026-12-02). The plain fixes (weapon.txt `seatfix`: on without its line in this seat alone since 2026-12-02, the owner's "easier to maneuver"; `seatfix 1` in every seat the player controls, `seatfix 0` none) keep the look's search from nudging in the seat, so mouse aim turns it by the hand; the gunner's own arms are drawn for each eye (`seatarms`, on in this seat alone; mounted_gun.md sections 16 and 17, not yet run with a moving head); the stick still spins it far too fast; both grips on the handles steer it with weapon.txt `mountgun 1`, off till the game session and the owner prove it (docs/research/mounted_gun.md sections 6.1, 12 and 13) | mounted | Staging Area | No: finished with it on 2026-12-02 (a timer, not kills) | medium: R6's hands, the proofs |
+| 4 | The stab prompt: an interaction on FIRE (radius 1.5 m, in front, one use) with the knife as the only weapon. The right trigger should answer it; never tried with a knife in hand. The owner's rule (reach and hold grip) is not built for it. **2026-11-25 (offline, `docs/research/knife.md`):** the trigger is never held off with the knife up (code); either grip taps Fire too, a grip held already 0.15 s after the prompt comes (`src/knifeprompt.h`); its window is about 3 s from the prompt (the data's 4 s zone). **2026-12-02:** a stab swing of the knife's hand too, with weapon.txt `knifeswing 1` or `2` (`src/knifeswing.h`; off by default till its speed is measured: the knife's runbook, step 1a). Not yet run | prompt | Bazaar door | Yes if the trigger does not reach it (the chance passes) | small to prove; medium for reach-and-grip |
 | 5 | Use prompts by reaching and holding grip (the owner's rule 2026-11-18). Today they work only by the use button (E): bazaar door, van push, school gate, school breach, gunner seat | prompt | 5 places | No (the use button presses E) | medium, shared with every mission |
 | 6 | The crouch prompt: Left Ctrl HELD 1.0 s (Clutch). The stick's crouch is X (toggle), so the prompt stays on screen; it gates nothing | prompt | Meat Market | No | small: hold Ctrl 1 s when a Clutch prompt is near and the stick crouches |
 | 7 | Saiga 12K as a held gun (bare or Kobra) | gun | drops: Bazaar, Parking Lot | No | medium (measured on Swordbreaker; its magazine was not drawn after a swap) |
 | 8 | 870 MCS as a held gun: pump by hand, shells by hand, weapon light | gun | one drop: the Takavar shotgunner, Parking Lot | No | medium to large (the pump is a new mechanic; shells as the M1014) |
 | 9 | PKP Pecheneg as a held gun, belt reload | gun | drops: Staging Area gunners | No | medium (measured on Swordbreaker; the M249's belt code is the model) |
 | 10 | ACOG and RX01 on the G3A3 (no row in kHeldSights; the ACOG exists only as the M416's own) | scope | G3A3 drops, every area | No | medium for the ACOG (a magnified scope needs the second renderer's picture), small for the RX01 |
-| 11 | The knife as a thing in the hand. From the dig-out to the stab it is the only weapon; the game draws it at the view (no hold of the mod's) | other | Meat Market to the bazaar door | No | medium |
+| 11 | The knife as a thing in the hand. From the dig-out to the stab it is the only weapon; the game draws it at the view (no hold of the mod's). **2026-11-25:** B tapped takes it out after the stab (slot 7) and brings the gun back (weapon.txt `slotkeys 1`, off by default since the settle of 2026-12-02); its mesh measured from the game's files, the hold and the swing designed, unmeasured in the game (`docs/research/knife.md` section 4). **2026-12-02:** drawn and put back at the left hip by either hand (`knifehip 1`, `src/knifehip.h`), its swing presses the game's own knife attack (`knifeswing 2`), both off by default and not yet run; still drawn the game's way, in the view | other | Meat Market to the bazaar door | No | medium |
 | 12 | The weapon light on the AKS-74u (and on picked-up guns). The light belongs to the game's gun; with the gun moved into the hand the beam may stay on the game's aim | other | whole mission, at night | No | unknown: check first |
 | 13 | The suppressor on the AKS-74u: a part drawn apart with no table row. The rigid-part rule should carry it after half a second; the muzzle point (flash, smoke) is the bare gun's, at 71 cm | other | whole mission | No | small |
 | 14 | The van push: after E, six presses of E (quick-time InteractDrag, counted on release). Optional: killing the 8 guards clears the area too | qte | Parking Lot | No | none if the mash works as on the other missions; one test |
@@ -39,7 +39,9 @@ Building's garage (after the lot is cleared), School, Staging Area. [data]
 
 ### 2.1 Level start: the interrogation film and Solomon
 
-- A film (`Movies/SP_Earthquake2_Interrogation`) with the game's cutscene input lock. [data]
+- A film (`Movies/SP_Earthquake2_Interrogation`) with the game's cutscene input lock. [data] **2026-12-02:** 52 s; the game draws it over
+  its whole window, so the headset got each half of it in one eye; on a screen in the room with weapon.txt `filmscreen 1` (off by default; section
+  7, `docs/research/films.md`).
 - `Solomon_Intro`: a camera entity takes the view (`Solomon_Intro_LOG.txt:89`), run by a sequence on the
   voice-over's clock; every input off, look included (`Solomon_Intro_SCM.txt:86`). Three actors: Solomon, a
   PLR soldier, a Marine. Ends by itself. [data]
@@ -213,3 +215,96 @@ choice. Each is the kind the mod already locks the body for; none has been watch
 Scratch files: `scratchpad\missions\uprising\` (the session's scratch folder, not in the repository)
 (kits and AI templates fetched from the dump, per-area event graphs `s_*.txt`, prompts `gi.txt`, helper
 scripts `ent.py`, `evq.py`).
+
+## 7. The run of 2026-12-02: what broke in VR, fixed offline (branch `lane-uprisingfix-1202`)
+
+From `build\handover\UPRISING_RUN_2026-12-02.md` (the first headless run from Level Start to the Parking Lot) and its log
+`build\logs\bf3vr_1202_meatmarket.log`. Nothing below was run in the game yet.
+
+1. **The opening film wasn't watchable in the headset** (52 s). The game draws it over its whole window (16:9 with bars in the 2:1 picture) and
+   nothing of the level; the headset was handed that window as the two eyes, so each eye got a different half of the film. (The run's log read the
+   headset's picture as Solomon's rubble: that picture was the burst taken during Solomon's scene, which had replaced the film's before it was
+   converted; `docs/research/films.md` section 1.) Now told from play by the frame's one picture instead of two, and with weapon.txt `filmscreen 1`
+   (off by default) shown on a screen 3 m ahead where the head faced as it began (from the head located for that frame: a film begun with the
+   headset not asking gets its place at the first frame it asks for; a recenter places it again), 3.4 m across, both eyes the same picture; the
+   window and OBS show the film too. Every mission's films, when and how long: `docs/research/films.md` section 2; what the session must prove:
+   its section 6. Offline: `filmtest` (16 checks).
+2. **"LAUNCH 8/8 PROBLEM: ... the game's picture stays black"** at 52 s both times: not the film (it read lit all through) but its dark next scene,
+   one reading after 20 s in the level. Now the picture must be black in every reading for 20 s in a row, and a film counts neither way
+   (`src/blackwatch.h`; `filmtest` b1 to b3, the old rule shown telling it at 52 s).
+3. **One frame of 368 ms as the AKS-74u came into the hands after the stab** (06:20:57-58, 47 frames that second). Cause: the scope's zoom compiled
+   its two pixel shaders on the drawing thread the first time a sight was seen (the Kobra), then the Kobra's markings three more: 06:20:57.171 "Held
+   gun: 17991 indices in hand", nothing from that thread until 06:20:57.502 "Scope: its zoom's shaders are ready" (331 ms), the markings at .529.
+   The zoom's two take about 150 ms each to compile at their optimisation (offline, at idle priority beside the running game: 145 to 360 ms each by
+   the load; the first hold's five 309 to 704 ms). Fixed for every gun behind weapon.txt **`firsthold 1`, off by default** till a game session has
+   proved it (section 7.1): those shaders, the markings', the flash's quads' and the casings' (`src/gunshaders.h`) are compiled on a thread of
+   their own at the lowest priority, started the first time weapon.txt is read with the line (from the menus on: half a second to a second of one
+   core, minutes before any gun is held; `src/shadercache.cpp`); the drawing thread only makes the shader objects from the code (1 to 12 ms in all
+   for a first hold on this PC, offline). The gun's shape (2.5 to 15 MB) is read on a thread of its own too (`gunshape::UseSoon`): the hands go
+   through the gun for the few frames that takes (longer for the Stinger's 15.5 MB from a cold hard disk), and the bolt release's slap goes by the
+   quick hand meanwhile, not the touch. Without the line (or with `firsthold 0`) none of it runs: no warm-up thread, every shader compiled on the
+   drawing thread at its first use and the shape read there, as before. Offline: `firstholdtest` (off without a line as before; the code byte for
+   byte the same, at once from the cache, never compiled twice, a 15.5 MB shape back in under 0.1 ms, `firsthold 0` as before, the switch's
+   default and its warm-up in the sources).
+
+Left as they are, and why:
+
+- **The knife floats apart from the hands** (item 11, the run's `p2_knife_down70.png`): the game's own hand on the knife isn't measured (no bone of the
+  arms' draw moves with it), and the owner's rule is the game's own hold measured first: work for a game session, not an offline fix.
+- **The Kobra's dot drawn 20 % too large** (the run's K1: the game projects it with a FOV of 18, `scopemarks::kKobra` was baked for 15), and the
+  AKS-74u's Kobra eye row (its zoomed eye at z 0.072, the irons' row 0.127): the sights lane's (`lane-sights-1202` is changing `src/scopemarks.h` and
+  `src/sightmodels.h` today); not touched here.
+- **The weapon light's beam starts at the game's gun at the view**, not at the lens in the hand (item 12, measured: 30 to 50 cm off when the gun is
+  held low or far out): the light is the game's own entity on its own gun; moving it is research in the game.
+- **The suppressor's muzzle** is 13.9 cm past the bare gun's (0.850 m against 0.710 m on the frame): the flash and smoke move already covers the
+  suppressed smoke (all 140 batches a second moved), and there is no flash with it. Nothing broke.
+- **The dig-out** (21 s, the game's camera 73 degrees up and rolled 79): shown level as designed; the digging arms are above.
+- **The level's own deaths** (seen by the guards; the parking lot's "guard spots the player" scene, and the run's three deaths in the lot to a
+  takedown nobody saw coming): the level's, not the mod's.
+- **The van push's mash with a grip held from its use** (the run's second push, 07:33-07:36): with the lot's own fire check live (by the data
+  `Gameplay/Logic/PlayerFireCheck`), the quick-time E and play's own Fire are awaited together, and a grip held from the use presses nothing ("a grip
+  held from before doesn't press play's own Fire ... let go and squeeze again"); the push has no timer, so it waits till the grip is let go and
+  squeezed again. A fresh squeeze pressed E with Fire, then Fire alone for 2.9 s while the scene lasted (harmless there: the push's own input lock
+  had fire off). The rules (`src/qte.h` HeldMay and the keys a press takes) are every mission's: pressing only the quick-time keys of a mixed set,
+  and never a fire check's Fire, needs a lane of its own with `qtetest` and the game (the rat, the stab, the train's QTEs, Guillotine's door, the
+  van) to prove nothing else changes.
+- **The frame rate by the van's burning wreck** (3 minutes at 34 to 50 frames a second, the left eye's card time doubling, headless with the
+  stand-in): performance, which the owner's order leaves for the end; not looked into here.
+- **weapon.txt `zoom 1` didn't zoom headless** (a test word, not play): not looked into.
+
+### 7.1 The 368 ms frame in the game: what the session must prove before `firsthold` goes on by default
+
+Each of these is made once per game process, whatever the setting: the zoom's two shaders at the first sight seen (`scopezoom.cpp` CreateFixed),
+each sight's markings once (MapFor), each gun's shape once (`gunshape.cpp`). After the first sight of a launch neither setting compiles or reads
+anything on the drawing thread, so a LOAD LAST CHECKPOINT, or a change of the line, within one launch shows nothing either way. **One fresh game
+launch per condition, the line written before the game starts.**
+
+1. **A, as every player has it**: quit the game; weapon.txt with no `firsthold` line. **B**: quit the game; `firsthold 1` as one of weapon.txt's
+   first lines (the reader takes the file's first 1,023 bytes). Every other line the same both times.
+2. Start the game as usual (Steam, PLAY CAMPAIGN, then `tools\resume.ps1`) and load SaveAfterSneak: back up the live save, copy
+   `build\saves\up_SaveAfterSneak_2026-12-02` in as the live save (the owner's own stays `build\saves\user_live_2026-12-02_0526`, put back at the
+   end), CONTINUE: the bazaar door's save, no gun yet, the knife up.
+3. The log as the mod starts. B: `Held gun: a gun's first moments with its shaders compiled ahead on a thread of their own and its shape read on
+   another (weapon.txt firsthold 1; ...)` at the first read of weapon.txt, then within a second or two `Shaders: 8 of the mod's own compiled ahead on
+   a thread of their own in N ms (the slowest scopezoom, M ms): ...` (offline: about 280 ms in all). A: neither line, and no `Shaders:` line at all.
+4. The stab as the run did it (`build\handover\UPRISING_RUN_2026-12-02.md` part 2, step 8): crouched from the door straight at the guard's back till
+   the log has `Use: the game targets a scripted prompt ID_H_INT_SP_EARTHQUAKE2_STAB`, then the right trigger (a person); headless, weapon.txt
+   `standin 1 -80` (with `forceheadless 1` if the headset is awake on the desk) and `filmtrigger 0.3 1 1`, the look written 70 degrees down so the
+   pull fires. The kit's AKS-74u with its Kobra comes into the hands about 6 s later: `Held gun: 17991 indices in hand`.
+5. **The second after `Held gun: 17991 indices in hand`** (the once-a-second lines stamped within the next 1.1 s): `Graphics card timing (ms per
+   frame): ... whole X, worst W; N frames`, `Pace: out of xrWaitFrame every L to H ms` and `Frame timing ...; N frames`. The run, as A: worst 368.09
+   ms, H 361.7 ms, 47 frames. **Pass for B: W and H under about 20 ms, 71 or 72 frames.** A must show the stall again (W and H about 250 to 400 ms):
+   if it doesn't, the launch had seen a sight before and the comparison proves nothing; start again.
+6. B also: `Scope: its zoom's shaders are ready` within one or two frames (under 30 ms) of `Held gun: 17991 indices in hand` (the run: 331 ms
+   later); no `Shaders: ... compiled where it was asked for` line anywhere (that line says the warm-up hadn't got to a shader and the drawing thread
+   compiled it); `Gun shape: aks74u's shape loaded, 48 x 97 x 269 cells of 3 mm` a few frames after `Free hands: awake (the AKS-74u in hand)` (under
+   about 0.1 s; the run, read on the drawing thread: 8 ms after it). Till it comes, the free glove goes through the gun and the bolt release's slap
+   goes by the quick hand.
+7. B, a few shots after it: the first shot's flash and casings as in A (the same code, byte for byte), no frame over 20 ms at the first shot.
+8. B, the owner in the headset (the hands are the owner's to judge): the first hold looks as in A but for the missing freeze, the free glove kept
+   out of the gun within a few frames of the hold.
+9. B through the rest of the mission: no `Scope: shader ... failed` or `its zoom's shaders could not be made` line; 72 frames a second as before.
+
+`firsthold` goes on by default only when B passes 3, 5 and 6, A shows the stall at 5, step 8 is the owner's yes, and step 9 is clean. If only the
+shaders' half is wanted on (the shape read is what changes the hands' first frames), split the word then: `shadercache::SetAhead` and
+`gunshape::SetSoon` are separate already.

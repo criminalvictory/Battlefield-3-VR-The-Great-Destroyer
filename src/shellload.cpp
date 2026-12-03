@@ -32,6 +32,7 @@ const Gun kM1014 = {
 };
 
 const float kHandInGlove[3] = {0.5363f, 1.0976f, 0.2092f};
+const float kHoldBase[3] = {-0.0013f, -0.1026f, 0.049f};
 
 namespace {
 
@@ -239,13 +240,33 @@ struct State {
 };
 State g;
 
-float g_inGlove[2][12] = {};  // the shell's bone in each glove's bind space
+float g_inGlove[2][12] = {};  // the shell's bone in each glove's bind space, as fitted (the M1014's shell: its base at kHoldBase on its bone)
 const float (*g_fingers)[12] = nullptr;
 bool g_haveHold = false;
+// ... and for the gun in use: its own shell's bone held by the same base (a gun whose shell's base lies elsewhere on its bone, the 870's).
+float g_inGloveGun[2][12] = {};
+const Gun* g_holdGun = nullptr;
+
+void UseHold(const Gun* gun) {
+    if (gun == g_holdGun)
+        return;
+    g_holdGun = gun;
+    std::memcpy(g_inGloveGun, g_inGlove, sizeof(g_inGloveGun));
+    if (!gun)
+        return;
+    const float d[3] = {kHoldBase[0] - gun->baseOnBone[0], kHoldBase[1] - gun->baseOnBone[1], kHoldBase[2] - gun->baseOnBone[2]};
+    if (d[0] == 0.0f && d[1] == 0.0f && d[2] == 0.0f)
+        return;  // (the M1014's own: as fitted, bit for bit)
+    for (int s = 0; s < 2; ++s) {
+        // (The right's hold is the left's seen in the mirror across x in both its spaces: its move along the shell's x the other way.)
+        const float move[12] = {1, 0, 0, s == 1 ? -d[0] : d[0], 0, 1, 0, d[1], 0, 0, 1, d[2]};
+        Compose(g_inGlove[s], move, g_inGloveGun[s]);
+    }
+}
 
 // The shell's bone in the view from this side's glove.
 void InHand(int side, const float* glove, float* out) {
-    Compose(glove, g_inGlove[side & 1], out);
+    Compose(glove, g_inGloveGun[side & 1], out);
 }
 
 void DropFromHand(Result& r, const Frame& f, const float* shellView, bool fromHand) {
@@ -281,7 +302,7 @@ void ShellInPort(const Gun& gun, float* out) {
 
 void GloveFor(int side, const float* shellView, float* glove) {
     float inverse[12];
-    InvertRigid(g_inGlove[side & 1], inverse);
+    InvertRigid(g_inGloveGun[side & 1], inverse);
     Compose(shellView, inverse, glove);
 }
 
@@ -290,6 +311,9 @@ void SetHold(const float* shellInGlove, const float (*fingers)[12]) {
     Mirror(g_inGlove[0], g_inGlove[1]);
     g_fingers = fingers;
     g_haveHold = true;
+    // (Made again for the next gun Update has; till then as fitted.)
+    std::memcpy(g_inGloveGun, g_inGlove, sizeof(g_inGloveGun));
+    g_holdGun = nullptr;
 }
 
 void Clear() {
@@ -334,6 +358,7 @@ Result Update(const Frame& f) {
     }
     g.outFor = 0.0f;
     r.active = true;
+    UseHold(gun);  // (its own shell held by its base: the 870's lies 6.7 mm further back on its bone than the M1014's the hold was fitted on)
     const int work = f.gunHand == 0 ? 1 : 0;
     const float length = PathLength(*gun);
     float toGun[12] = {};
@@ -533,7 +558,7 @@ Result Update(const Frame& f) {
             }
             Transform(toGun, middle, onGun);
             const float knob[3] = {gun->handle[0], gun->handle[1], gun->handle[2] - g.bolt};
-            if (Distance(onGun, knob) <= gun->handleReach) {
+            if (gun->handleReach > 0.0f && Distance(onGun, knob) <= gun->handleReach) {  // (none on a pump: the 870's slide is pump.h's)
                 g.handle = work;
                 g.fromLocked = f.locked;
                 g.grabZ = onGun[2];
@@ -635,7 +660,7 @@ Result Update(const Frame& f) {
         }
         std::memcpy(h.lastTouch, nearest, sizeof(nearest));
         h.haveTouch = true;
-        const bool on = best <= gun->releaseReach;
+        const bool on = gun->releaseReach > 0.0f && best <= gun->releaseReach;  // (none on a pump)
         const bool poked = h.pokeAge <= kPokeMemory;
         // Arriving on it with some speed, or poking it while on it; once a visit (off it and on again, or still and poked again).
         if (!on)
@@ -670,7 +695,7 @@ Result Update(const Frame& f) {
         r.side = g.side;
         float on[12], inverse[12];
         ShellOnWay(*gun, g.u, on);
-        InvertRigid(g_inGlove[g.side], inverse);
+        InvertRigid(g_inGloveGun[g.side], inverse);
         Compose(on, inverse, g.gloveOnGun);
         g.glove = std::min(1.0f, g.glove + dt / 0.08f);
         r.lineShell = true;
@@ -684,7 +709,7 @@ Result Update(const Frame& f) {
         r.side = g.side;
         r.handShell = Finite(shellView, 12) && (shellSeen || g.haveRoom);
         std::memcpy(r.shellView, shellView, sizeof(r.shellView));
-        std::memcpy(r.shellInGlove, g_inGlove[g.side], sizeof(r.shellInGlove));
+        std::memcpy(r.shellInGlove, g_inGloveGun[g.side], sizeof(r.shellInGlove));
     }
     g.fingers += ((g.have ? 1.0f : 0.0f) - g.fingers) * std::min(1.0f, dt / 0.05f);
     if (r.took)

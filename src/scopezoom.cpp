@@ -9,199 +9,16 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <vector>
 
+#include "gunshaders.h"
 #include "log.h"
 #include "scopeview.h"
+#include "shadercache.h"
 #include "shaders.h"
 
 namespace {
-
-const char kShader[] = R"(
-cbuffer Lens : register(b0) {
-    float4x4 vp;          // the arms' space to clip
-    float4x4 inverseVp;
-    float4 scopeX, scopeY, scopeZ;  // its axes in the arms' space (xyz)
-    float4 eye;           // this eye, in the arms' space; w: the power
-    float4 middle;        // the eyepiece's middle in the arms' space; w: its radius
-    float4 view;          // the viewport: x, y, width, height
-    float4 size;          // the copy's width, height; z 1: dark glass
-    float4 marksAt;       // x: the sheet of this sight's markings per unit of slope; y: 1 with any
-    float4 sharpen;       // x: how much its edges are steepened
-    float4 secondX, secondY, secondW;  // with its own picture: a way in the arms' space into that picture (scopeview.h)
-};
-Texture2D picture : register(t0);
-Texture2D marks : register(t1);
-SamplerState linearClamp : register(s0);
-SamplerState marksSampler : register(s1);
-
-// The picture is in light as it is, the sun many times brighter than anything: filters that overshoot are worked in light squeezed into 0-1, or the sun leaves a dark ring round it.
-float3 Squeeze(float3 c) {
-    c = max(c, 0.0);
-    return c / (1.0 + max(max(c.r, c.g), c.b));
-}
-float3 Unsqueeze(float3 c) {
-    return c / max(1.0 - max(max(c.r, c.g), c.b), 0.001);
-}
-float3 Read(float2 uv) {
-    return Squeeze(picture.SampleLevel(linearClamp, uv, 0).rgb);
-}
-
-// The picture a good way nearer: each of its pixels is several of the lens's. A smooth cubic through them looks blurred (the user, 2026-11-05: "way too blurry"), a sharp one shows them as blocks. So an edge-following filter, AMD's FSR 1
-// EASU (MIT licence: Copyright (c) 2021 Advanced Micro Devices, Inc.; this is its float form, in squeezed light): across an edge its kernel's narrow, along it long, so a staircase of pixels comes out a clean line. Twelve texels, by Gather.
-void TapF(inout float3 aC, inout float aW, float2 off, float2 dir, float2 len, float lob, float clp, float3 c) {
-    float2 v = float2(off.x * dir.x + off.y * dir.y, off.x * -dir.y + off.y * dir.x) * len;
-    const float d2 = min(dot(v, v), clp);
-    float wB = 2.0 / 5.0 * d2 - 1.0;
-    float wA = lob * d2 - 1.0;
-    wB *= wB;
-    wA *= wA;
-    wB = 25.0 / 16.0 * wB - (25.0 / 16.0 - 1.0);
-    const float w = wB * wA;
-    aC += c * w;
-    aW += w;
-}
-void SetF(inout float2 dir, inout float len, float w, float lA, float lB, float lC, float lD, float lE) {
-    const float dc = lD - lC, cb = lC - lB;
-    float lenX = 1.0 / max(max(abs(dc), abs(cb)), 1e-5);
-    const float dirX = lD - lB;
-    dir.x += dirX * w;
-    lenX = saturate(abs(dirX) * lenX);
-    len += lenX * lenX * w;
-    const float ec = lE - lC, ca = lC - lA;
-    float lenY = 1.0 / max(max(abs(ec), abs(ca)), 1e-5);
-    const float dirY = lE - lA;
-    dir.y += dirY * w;
-    lenY = saturate(abs(dirY) * lenY);
-    len += lenY * lenY * w;
-}
-float3 Texel(float r, float g, float b) {
-    return Squeeze(float3(r, g, b));
-}
-float3 Nearer(float2 uv) {
-    const float2 texel = 1.0 / size.xy;
-    float2 pp = uv * size.xy - 0.5;
-    const float2 fp = floor(pp);
-    pp -= fp;
-    //    b c
-    //  e f g h
-    //  i j k l
-    //    n o
-    const float2 p0 = (fp + float2(1.0, -1.0)) * texel, p1 = (fp + float2(0.0, 1.0)) * texel, p2 = (fp + float2(2.0, 1.0)) * texel, p3 = (fp + float2(1.0, 3.0)) * texel;
-    const float4 r0 = picture.GatherRed(linearClamp, p0), g0 = picture.GatherGreen(linearClamp, p0), b0 = picture.GatherBlue(linearClamp, p0);
-    const float4 r1 = picture.GatherRed(linearClamp, p1), g1 = picture.GatherGreen(linearClamp, p1), b1 = picture.GatherBlue(linearClamp, p1);
-    const float4 r2 = picture.GatherRed(linearClamp, p2), g2 = picture.GatherGreen(linearClamp, p2), b2 = picture.GatherBlue(linearClamp, p2);
-    const float4 r3 = picture.GatherRed(linearClamp, p3), g3 = picture.GatherGreen(linearClamp, p3), b3 = picture.GatherBlue(linearClamp, p3);
-    const float3 b_ = Texel(r0.x, g0.x, b0.x), c_ = Texel(r0.y, g0.y, b0.y);
-    const float3 i_ = Texel(r1.x, g1.x, b1.x), j_ = Texel(r1.y, g1.y, b1.y), f_ = Texel(r1.z, g1.z, b1.z), e_ = Texel(r1.w, g1.w, b1.w);
-    const float3 k_ = Texel(r2.x, g2.x, b2.x), l_ = Texel(r2.y, g2.y, b2.y), h_ = Texel(r2.z, g2.z, b2.z), g_ = Texel(r2.w, g2.w, b2.w);
-    const float3 o_ = Texel(r3.z, g3.z, b3.z), n_ = Texel(r3.w, g3.w, b3.w);
-    const float3 toLuma = float3(0.5, 1.0, 0.5);
-    const float bL = dot(b_, toLuma), cL = dot(c_, toLuma), iL = dot(i_, toLuma), jL = dot(j_, toLuma), fL = dot(f_, toLuma), eL = dot(e_, toLuma), kL = dot(k_, toLuma), lL = dot(l_, toLuma), hL = dot(h_, toLuma), gL = dot(g_, toLuma), oL = dot(o_, toLuma), nL = dot(n_, toLuma);
-    float2 dir = float2(0.0, 0.0);
-    float len = 0.0;
-    SetF(dir, len, (1.0 - pp.x) * (1.0 - pp.y), bL, eL, fL, gL, jL);
-    SetF(dir, len, pp.x * (1.0 - pp.y), cL, fL, gL, hL, kL);
-    SetF(dir, len, (1.0 - pp.x) * pp.y, fL, iL, jL, kL, nL);
-    SetF(dir, len, pp.x * pp.y, gL, jL, kL, lL, oL);
-    const float dirR = dot(dir, dir);
-    if (dirR < 1.0 / 32768.0)
-        dir = float2(1.0, 0.0);
-    else
-        dir /= sqrt(dirR);
-    len = len * 0.5;
-    len *= len;
-    const float stretch = dot(dir, dir) / max(abs(dir.x), abs(dir.y));
-    const float2 len2 = float2(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);
-    const float lob = 0.5 + ((1.0 / 4.0 - 0.04) - 0.5) * len;
-    const float clp = 1.0 / lob;
-    const float3 min4 = min(min(f_, g_), min(j_, k_)), max4 = max(max(f_, g_), max(j_, k_));
-    float3 aC = float3(0.0, 0.0, 0.0);
-    float aW = 0.0;
-    TapF(aC, aW, float2(0.0, -1.0) - pp, dir, len2, lob, clp, b_);
-    TapF(aC, aW, float2(1.0, -1.0) - pp, dir, len2, lob, clp, c_);
-    TapF(aC, aW, float2(-1.0, 1.0) - pp, dir, len2, lob, clp, i_);
-    TapF(aC, aW, float2(0.0, 1.0) - pp, dir, len2, lob, clp, j_);
-    TapF(aC, aW, float2(0.0, 0.0) - pp, dir, len2, lob, clp, f_);
-    TapF(aC, aW, float2(-1.0, 0.0) - pp, dir, len2, lob, clp, e_);
-    TapF(aC, aW, float2(1.0, 1.0) - pp, dir, len2, lob, clp, k_);
-    TapF(aC, aW, float2(2.0, 1.0) - pp, dir, len2, lob, clp, l_);
-    TapF(aC, aW, float2(2.0, 0.0) - pp, dir, len2, lob, clp, h_);
-    TapF(aC, aW, float2(1.0, 0.0) - pp, dir, len2, lob, clp, g_);
-    TapF(aC, aW, float2(1.0, 2.0) - pp, dir, len2, lob, clp, o_);
-    TapF(aC, aW, float2(0.0, 2.0) - pp, dir, len2, lob, clp, n_);
-    float3 color = clamp(aC / max(aW, 1e-5), min4, max4);
-    // Then steepened a little, by how much it stands out from a picture's pixel round it; less near black or white. No further than what's really next to it, or it rings.
-    if (sharpen.x > 0.0) {
-        const float3 n0 = Read(uv + float2(0.0, -texel.y)), n1 = Read(uv + float2(-texel.x, 0.0)), n2 = Read(uv + float2(texel.x, 0.0)), n3 = Read(uv + float2(0.0, texel.y));
-        const float3 lowest = min(min(min(n0, n1), min(n2, n3)), color), highest = max(max(max(n0, n1), max(n2, n3)), color);
-        const float3 around = (n0 + n1 + n2 + n3) * 0.25;
-        const float3 room = saturate(min(lowest, 1.0 - highest) / max(highest, 0.001));
-        color = clamp(color + (color - around) * sqrt(room) * sharpen.x, lowest, highest);
-    }
-    return Unsqueeze(saturate(color));
-}
-
-float4 PS(float4 pos : SV_Position) : SV_Target {
-    const float2 ndc = float2((pos.x - view.x) / view.z * 2.0 - 1.0, 1.0 - (pos.y - view.y) / view.w * 2.0);
-    float4 far4 = mul(inverseVp, float4(ndc, 0.5, 1.0));
-    const float3 ray = normalize(far4.xyz / far4.w - eye.xyz);
-    // The disc's own mesh gives its shape. From the wrong side nothing is seen through it.
-    const float along = dot(ray, scopeZ.xyz);
-    if (along < 0.2)
-        discard;
-    const float3 toPlane = ray * dot(middle.xyz - eye.xyz, scopeZ.xyz) / along + eye.xyz - middle.xyz;
-    const float off = length(toPlane);
-    // The same way in, with its angle from the scope's line divided by the power: what's seen there.
-    const float2 slope = float2(dot(ray, scopeX.xyz), dot(ray, scopeY.xyz)) / along / eye.w;
-    const float3 way = scopeZ.xyz + scopeX.xyz * slope.x + scopeY.xyz * slope.y;
-#ifdef OWN_PICTURE
-    // A picture really drawn along the sight's line, for this frame: what's looked at where it is. The edge of it dark, past what it was drawn for.
-    const float3 c2 = float3(dot(secondX.xyz, way), dot(secondY.xyz, way), dot(secondW.xyz, way));
-    const float2 uv = c2.z > 0.0 ? float2(c2.x / c2.z * 0.5 + 0.5, 0.5 - c2.y / c2.z * 0.5) : float2(-1.0, -1.0);
-    float3 color = Nearer(uv) * size.w;  // (its light against the eyes')
-    color *= 1.0 - smoothstep(0.96, 1.0, max(abs(uv.x - 0.5), abs(uv.y - 0.5)) * 2.0);
-#else
-    const float4 clip = mul(vp, float4(eye.xyz + way * 1000.0, 1.0));
-    const float2 at = float2(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5);
-    const float2 uv = (view.xy + at * view.zw) / size.xy;
-    float3 color = size.z > 0.5 ? float3(0.0, 0.0, 0.0) : Nearer(uv);
-#endif
-    // Its lines, numbers and aim points, by the same slope: they stay on what's under them as the eye moves.
-    if (marksAt.y > 0.5) {
-        const float2 m = float2(0.5 + slope.x * marksAt.x, 0.5 - slope.y * marksAt.x);
-        const float4 mark = marks.Sample(marksSampler, m);
-        if (m.x >= 0.0 && m.x <= 1.0 && m.y >= 0.0 && m.y <= 1.0)
-            color = color * (1.0 - mark.a) + mark.rgb * 5.0;  // bright ones as the game's: five times their colour
-    }
-    // A scope only shows so wide a view: with the eye well off its line, or looking in from far to one side, what's beyond that is black, as through a real one. Not a reflex sight, which has no such thing.
-    if (eye.w > 1.2)
-        color *= 1.0 - smoothstep(0.30, 0.38, length(slope) * eye.w);
-    // The glass's edge a little dark, as the view's edge through a scope is.
-    return float4(color * lerp(1.0, eye.w > 1.2 ? 0.25 : 1.0, smoothstep(0.82, 1.0, off / middle.w)), 1.0);
-}
-
-// A sight's markings onto a sheet of their own, once: from the game's sheet, each piece where its slope is.
-cbuffer Map : register(b0) {
-    float4 mapScale;  // x: to the sheet's -1..1
-    float4 mapColor;
-};
-Texture2D gameSheet : register(t0);
-SamplerState sheetSampler : register(s0);
-
-void MarkVS(float2 at : POSITION, float2 st : TEXCOORD0, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
-    pos = float4(at * mapScale.x, 0.0, 1.0);
-    uv = st;
-}
-float4 DarkPS(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    const float t = gameSheet.Sample(sheetSampler, uv).r;
-    return float4(0.0, 0.0, 0.0, t);
-}
-float4 BrightPS(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    const float t = gameSheet.Sample(sheetSampler, uv).r;
-    return float4(mapColor.rgb * t, t);
-}
-)";
 
 constexpr float kLeastPixels = 4.0f;  // a lens this small in the picture isn't worth a copy
 constexpr UINT kMapSize = 1024;       // a sight's markings: its reach of slope across half of this
@@ -248,14 +65,14 @@ void SafeRelease(T*& p) {
     p = nullptr;
 }
 
-ID3DBlob* Compile(const char* entry, const char* profile, const D3D_SHADER_MACRO* macros = nullptr) {
-    ID3DBlob* code = nullptr;
-    ID3DBlob* errors = nullptr;
-    if (FAILED(D3DCompile(kShader, sizeof(kShader) - 1, "scopezoom", macros, nullptr, entry, profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors))) {
-        Log("Scope: shader %s failed: %s", entry, errors ? static_cast<const char*>(errors->GetBufferPointer()) : "no message");
-        SafeRelease(code);
-    }
-    SafeRelease(errors);
+// The shader's code (gunshaders.h): with weapon.txt "firsthold 1" compiled ahead on a thread of its own (shadercache.h), so the first sight seen and
+// each new sight's markings no longer compile on the drawing thread (the AKS-74u's Kobra after Uprising's stab: one frame of 368 ms, 2026-12-02);
+// without the line compiled here, as before.
+ID3DBlob* Compile(const shadercache::Shader& shader) {
+    std::string error;
+    ID3DBlob* code = shadercache::Get(shader, &error);
+    if (!code)
+        Log("Scope: shader %s failed: %s", shader.entry, error.c_str());
     return code;
 }
 
@@ -263,11 +80,10 @@ bool CreateFixed(ID3D11Device* device) {
     if (g.tried)
         return g.ok;
     g.tried = true;
-    ID3DBlob* ps = Compile("PS", "ps_5_0");
+    ID3DBlob* ps = Compile(gunshaders::kZoom);
     bool ok = ps && SUCCEEDED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &g.ps));
     SafeRelease(ps);
-    const D3D_SHADER_MACRO own[] = {{"OWN_PICTURE", "1"}, {nullptr, nullptr}};
-    ID3DBlob* ownPs = Compile("PS", "ps_5_0", own);
+    ID3DBlob* ownPs = Compile(gunshaders::kZoomOwn);
     ok = ok && ownPs && SUCCEEDED(device->CreatePixelShader(ownPs->GetBufferPointer(), ownPs->GetBufferSize(), nullptr, &g.ownPs));
     SafeRelease(ownPs);
     D3D11_BUFFER_DESC cb{sizeof(Constants), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
@@ -379,9 +195,9 @@ ID3D11ShaderResourceView* MapFor(const scopemarks::Marks* marks) {
 
 // One sight's markings drawn, on a context of its own, with the game's state as it was afterwards.
 ID3D11ShaderResourceView* DrawMap(ID3D11Device* device, ID3D11DeviceContext* immediate, ID3D11Texture2D* sheet, const scopemarks::Marks& marks) {
-    ID3DBlob* vsCode = Compile("MarkVS", "vs_5_0");
-    ID3DBlob* darkCode = Compile("DarkPS", "ps_5_0");
-    ID3DBlob* brightCode = Compile("BrightPS", "ps_5_0");
+    ID3DBlob* vsCode = Compile(gunshaders::kMarksVs);
+    ID3DBlob* darkCode = Compile(gunshaders::kMarksDark);
+    ID3DBlob* brightCode = Compile(gunshaders::kMarksBright);
     ID3D11VertexShader* vs = nullptr;
     ID3D11PixelShader* darkPs = nullptr;
     ID3D11PixelShader* brightPs = nullptr;

@@ -1,0 +1,150 @@
+# The M224 mortar carried (Operation Guillotine's start)
+
+Lane guilllaunch, 2026-12-02, from main d1aa118, brought up to main 96ba2a3 the same day (the SCAR-H as a held gun, `scarh`, off by default).
+**Since 2026-12-02 night (lane-next-1202, section 7), with weapon.txt `emptygear 1` (OFF by default till section 7's check passes in the
+game): the carry is the player's own tracked hands at the controllers and the mortar is not drawn** (empty hands' carried gear), never the game's
+carry arms flat at the view: the Guillotine run found those at the start of play, 0 px between the eyes, a blocker by the owner's rule. Sections 1-6 are the lane guilllaunch study as it was written, the rows below marked where 7
+changed them.
+
+Read from the game's own files and the mod's code: **nothing here has run in the game.** No behaviour of the mod changes for it: the mortar
+stays the game's own, its carry arms as the game draws them, and this note and `tools/m224carrytest.cpp` hold the rules that keep it so. The
+Javelin and the standalone M320 are in [javelin.md](javelin.md).
+
+## 1. What the game does [data: Venice-EBX `Levels/SP_Bank`, `Weapons/Gadgets/M224/M224_SPOnly`]
+
+- **The kit.** `Intro_SCM.txt:42`: `Levels/SP_Bank/StartKitMortar`, RemoveAllExistingWeapons: slot 0 the M224 (`U_M224_SP`:
+  `Weapons/Gadgets/M224/M224_SPOnly`), nothing else: no slot 1, no grenade, no knife.
+- **The restriction.** InputRestriction `3A43`: no fire, zoom, jump, stance change, reload, prone, melee, grenade, weapon change. Walking,
+  looking and the interact key stay.
+- **The weapon.** `wcMortarStrike`, AnimBaseSet `wabsBag` (the carried kits' set: its own carry, crawl and sprint clips), no zoom (ZoomRenderFov 10,
+  Aim_Default_NoZoom), one bomb and one spare; its "fire" would place the deployed mortar 1.5 m in front 1.3 s later (VehicleDeployWeaponData:
+  DeployAreaRadius 0.5, ground flatness 0.9), never fired by the player here (the restriction).
+- **Its mesh** [mesh, `gamesounds --mesh weapons/gadgets/m224/m224_sponly_1p_mesh`]: the body 13155/0 on seven skeleton bones
+  `[2, 17, 1, 19, 18, 6, 5]` (the tube and baseplate, its two legs, the sight, the collar, two small levers), its bomb 696/13155 on bone 9
+  (60 mm across, 23 cm long), the depth pass 13851/13851. No held row has its body: it is a gun the hands don't know.
+- **The set-up prompt.** `Intro_LOG.txt:790`: `ID_H_INT_SP_BANK_MOUNT_MORTAR`, a `GameInteractionEntityData`: EIAInteract (35), HoldToInteractTime
+  0 (a press), UseWithinRadius 2.0 m, UseWithinAngle 360, IET_None, MaxUses 1, enabled when the squad arrives.
+- **The scene.** It starts `DeployMortar` with the player an actor (every input off): at 9.25 s the shot's sound, at **11 s the kit
+  `UsHumanSpSoldier_SP_Bank`** (slot 0 the SCAR-H with its ACOG, slot 1 the 870 with its laser, 6 the M67s, 7 the knife), at 12 s Campo's
+  illumination round. Then the climb-over prompt (EIAInteract) and its scene.
+
+## 2. What the mod does with it (each rule, read in the code; c1-c6 hold them)
+
+| Part | What it does with the mortar kit | Where |
+| --- | --- | --- |
+| Drawing | No held row. **With `emptygear 1` (section 7)**: the player's own hands at the controllers (empty hands, carried gear) and the mortar's three draws left out; without it (the default till section 7's check passes), the arms the game's own, drawn where the game draws them (the head's view: the carry arms move with the head) | skin.cpp `DrawArms` with empty hands, `GearPart` (c5, c7) |
+| Free hands | Asleep (no held gun drawn by the mod: the line says "no gun drawn lately"): nothing is taken, dropped or put away; the right hand counts as the game's gun's | hands.cpp (c5) |
+| Holsters | Off while free hands sleep; and the mortar is gear (its row's kind none): no holster, no place, in any slot | holster.h `KitRole`, `PlacesOf` (c2) |
+| Its row | kind none: no recoil, no kick, no body, no shape; bulletspeed never writes it (no bullet's kind) | recoilguns.h, bulletspeed.h (c1) |
+| Its count | no hidden round (no magazine of the hands'): the game's count, untouched | ammo.cpp `HeldByHand` |
+| The prompt | a hand's: the interact key, a press, 2 m. With free hands asleep, the left hand is free, so its grip's click answers it while it shows (`usereach 0`, the default; by reach and a quarter second's hold with `usereach 1`); Y (the game's E) too. It gives no gun, so nothing has to be put down first | usepoint.h `ByHand` (c4) |
+| The keys the restriction blocks | the trigger's fire, X held's R, the D-pad's and Y's weapon picks reach the game and do nothing; the stick's stance: a key the game doesn't take is pressed once more, then given up, the stance staying the game's (no "crouch inverted" after) | stance.h (c5) |
+| The SCAR-H kit 11 s into the scene | a script's kit, no take: on no shoulder (`kitguns none`, the default: the game's slots, a hand puts them on one), or by slot with `kitguns holster`; the mortar before it is gear, so nothing of it carries over | holster.h `KitSwap` (c3) |
+| A new life at the start | a kit of gear alone is still the level's kit: the level before's holster memo goes, as before gear was told apart | holster.h `KitCheck` (the A13 lane's) |
+
+So: **nothing breaks with it**, and the carry was the game's own (section 7 since). The task's choice ("the game's own carry arms or a correct carry in the hands")
+is the game's own carry, because a carry in the hands needs numbers only the game gives (below).
+
+## 3. A carry in the hands: designed, not built
+
+What it would take, from the game's own animation as the owner's rule wants:
+
+1. The game's own carry recorded (`allrec` while walking with it, R2 below): where both palms sit on it (the tube and the baseplate or the
+   bipod), and the frame bone's place at the eye (the carry pose).
+2. A row of its own, opt-in, with its frame bone and those palms; the rig would then move the carry arms whole with it to the hands.
+3. A **carried** kind: never dropped when a grip is let go (it is the kit, the scene needs it), never on a shoulder, no trigger, no recoil;
+   both hands' controllers placing it (the right's place, the left steering the tube's angle), the set-up prompt still answered by a grip.
+4. Its scene: at the prompt the mod's carry hands back to the game's (the player an actor), as at any scripted moment.
+
+Nothing of it is needed for the mission to be played: the carry lasts from the trench to the wall (about a minute), with no input but walking.
+
+## 4. In the game: the runbook (the Guillotine run)
+
+**Before:** the merged DLL; nobody in the headset for R1, R2 and R4 (or R4 in the headset); the owner's save backed up; `build\weapon.txt`
+at its hand-over state (no lane words are needed for the mortar), and back to it at the end (no `allrec`, `drawscan` or `usetest` lines;
+`standin 0`, `forceheadless 0`).
+
+- **Where.** A new Guillotine from the menu (`SaveBeforeIntro` is its first checkpoint, made twice: copy it as
+  `build\saves\og_SaveBeforeIntro_<date>`). The interrogation film (skippable), the trench scene, then the mortar in the arms.
+- **R1, look** (nobody in the headset: `forceheadless 1`, `standin 0`): `drawscan 60` with the mortar carried: its draws 13155/0 (7 bones),
+  696/13155, 13851/13851, the gloves' draws; and the log's "Free hands: asleep: ..." line (copy it). Screenshots of both eyes: the carry arms and
+  the mortar in front of the view, nothing of the mod's drawn elsewhere (no glove at a controller's place, no gun at a shoulder).
+- **R2, record the carry** (for section 3, later): `allrec 8` while walking a few metres with it. With nobody in the headset the walk is
+  `build\guntools\walk.ps1 -Yaw 0 -Seconds 4` (the stand-in faces that yaw and W is held: the mortar kit's restriction keeps walking); copy
+  `reloadrec.bin` to `build\survey\M224_carry.bin`.
+- **R3, the keys** (in the headset or with the stand-in): the trigger, X held, the D-pad, Y held, B, the stick down and up: nothing happens in
+  the game, and after the restriction ends the stance is what the game shows (no inverted crouch: "Stance:" lines name what was given up).
+- **R4, the prompt.** Walk to the wall (walk.ps1 as R2, till the log says "Use: the game targets a scripted prompt
+  ID_H_INT_SP_BANK_MOUNT_MORTAR (its key's action 35: E ...)": within its 2 m). With nobody in the headset, `usetest 60` in weapon.txt (the
+  stand-in on, the left controller not tracked): a test left hand, free, its grip squeezed 0.3 s after a prompt a hand uses shows, as the
+  left grip's click would (usepoint.h's rule). It answers it: "Use: ... the game's own use asked (#1)" and "the game used the prompt ...", then
+  the scene. Take `usetest` out after. In the headset: a click of the left grip, and Y in another run. Copy the lines.
+- **R5, the scene.** DeployMortar: the body locked to the game's camera, the head free; at 11 s the kit's SCAR-H and 870 (the log: holsters'
+  "Holster: the SCAR-H ... a script's kit ... on no shoulder" lines, said once the take's window is over; no "into the right hand as at a spawn"
+  flash in the middle of the scene); the illumination round at 12 s. After the scene: the SCAR-H drawn (the game's own; held by the mod only
+  with weapon.txt `scarh 1`, main's since the SCAR-H's merge), it fires.
+- **R6, a death at the start** (fall at the wall or reload `SaveBeforeIntro`): the mortar kit again, the same lines; nothing kept of the level
+  before (no shoulder memo from Uprising).
+
+What only the owner can say: whether the head-locked carry is acceptable for that minute, or the carry in the hands (section 3) is wanted.
+
+## 5. Tests
+
+`tools\m224carrytest.cpp` (16 checks; `m224carrytest [build folder]`, from the project folder or the worktree):
+
+- c1 its row: kind none, no kick, no body, no shape; bulletspeed never writes it.
+- c2 holsters: the mortar alone in slot 0 is gear (no role; the kit's level test takes it as the primary's slot), no slot has a place.
+- c3 the SCAR-H kit mid-scene: on no shoulder by default, by slot with `kitguns holster`.
+- c4 the prompt: a hand's (both reach rules), gives no gun; another key's or a hold never a hand's.
+- c5 the sources: no held row for its mesh, the game's own arms for a gun the hands don't know, the hands asleep's two rules, stance's give-up.
+- c6 its mesh (`build\gamemesh\m224_sponly_1p_mesh`, javelin.md section 6's data step; SKIP without it): its three sections, its 60 mm bomb.
+
+## 7. The carry with the player's own hands (2026-12-02 night, lane-next-1202)
+
+**Why.** The Guillotine run (build\handover\GUILLOTINE_RUN_2026-12-02.md, "Start, run 2", moment 4, pictures `r2_carry_*` and
+`r2_afterload_m25_*`) saw the game's own first-person arms carrying the M224 at the first moment of play, locked to the view, the same pixels in
+both eyes (0 px; the ground beside them 14 px), no tracked hand, no wrist: "Hands: draws placed for the left eye 0, the right eye 0". The owner's
+rule of 2026-12-02 (his own tracked hands with full motion everywhere outside the game's scripted scenes, "no matter what") makes that a blocker.
+
+**What.** With weapon.txt **`emptygear 1`** (OFF by default: unproven in the game till the check below passes; then it goes on by default, the
+owner's rule asking every safe fix on), `src\emptyhands.h`'s gate, the knife's since the afternoon, takes **carried gear the hands don't know** too (`kGear`: today the
+M224 mortar alone, by its blueprint's name `Weapons/Gadgets/M224/M224_SPOnly` as `ammo::NameInSlot` reads the game's slot, and its own three draws
+13155/0, 696/13155, 13851/13851). With it the game's weapon and its draws seen in the last 6 frames, no gun held or drawn in the last 30 frames,
+no scene and the calm after one, the Marines' gloves: both gloves the player's own at their controllers (the left's line-up, the right its mirror,
+the fingers by the controller), each arm solved from its hand (the wrist bends and twists, the forearm follows, the sleeve whole to the shoulder),
+a hand whose controller isn't seen folded away, **and the mortar's draws left out** (skin.cpp `GearPart`: only the player's own, its palette in the
+arms' space and the first-person stencil 32; noted every frame for the gate whether or not the hands were handed). The log: `Empty hands: on: the M224
+mortar carried (a weapon the hands don't know), no gun in hand: your own hands at the controllers ..., the M224 mortar not drawn rather than the
+game's arms carrying it at the view (weapon.txt emptygear 1: a test, off by default till its check in the game, docs/research/m224-carry.md section
+7) ...` (it said "emptyhands 1, the default" before the review of lane-next-1202, its second finding: the carry is the test word's alone), its draws
+left out counted every 10 s (`the carried gear's N`), and `Hands: the M224 mortar up, no gun in hand: the rifle's handguard, pistol grip, charging
+handle and shape held off ...` (with the knife up the same line names the knife).
+
+**Held or not drawn: not drawn, and why.** The game's carry is a two-handed pose (both palms on the tube and the baseplate) on a thing with no row of
+the mod's. Its recording exists (`build\survey\M224_carry.bin`, R2), but holding it in tracked hands needs a hold built from it (where each palm sits on
+it, its frame bone at rest) and a rule for one rigid thing in two hands that part (which hand carries it, what the other does when it's 30 cm off):
+neither is built, and drawn at either hand without them it would float off the other or swing with one wrist. Not drawn is true and never flat:
+the carry is a minute of walking to the wall with no input but the use prompt. Section 3's carry in the hands is the next step, measured from that
+recording and judged by the owner.
+
+**Unchanged.** The use prompt is the left grip's (usepoint.h, c4) as before; its scene (DeployMortar, the player an actor) is the game's own arms and
+mortar (`kScripted`); the SCAR-H kit given 11 s into the scene is no gear (a gun: held with `scarh 1`, else the game's own as before); a death at the
+start brings the mortar kit back and the same hands. A gun the hands don't know (an opt-in row without its word) is NOT gear: hidden, it would be fired
+unseen. The knife's own paths (its hand, `knifehold`) never refuse the gear. `emptygear 0` (or no line) and `emptyhands 0` keep the game's carry.
+
+**Tests.** `emptyhandstest` G1-G6 and S5 (30 checks): the mortar told by its name and draws, the carry on with its draws hidden and the knife's not,
+each refusal, 200,000 random frames (never on with a gun held or drawn, never for it without its draws seen, hidden only while on), the rifle's
+sleeping mechanics held off with it and its line naming the mortar (the knife with the knife up: G5), a read missing a moment, the wiring. `m224carrytest` c7 (the carry, its scene, the SCAR-H after; 18 checks).
+
+**The check for the next game session** (nobody in the headset; Guillotine from `build\saves\og_SaveBeforeIntro_2026-12-02d`, the mortar carry's
+start; the owner's save backed up and put back; weapon.txt the hand-over lines with `forceheadless 1`, `standin 1 0 0` and **`emptygear 1`**, no
+`emptyhands` line; when it passes, `emptygear` goes on by default: skin.cpp's `int emptyGear = 0;` and the file-gone reset to 1, S5 told so):
+1. The log at the carry: `Empty hands: on: the M224 mortar carried ... (weapon.txt emptygear 1: a test, off by default ...)` within 1 s of
+   `Bare hands: allowed`, `Hands: the M224 mortar up, no gun in hand ...`, and every 10 s `the carried gear's N` with N about 3 x 72 x 10 x 2 (its
+   three draws, both eyes' passes); no `Empty hands: off` till the prompt's scene.
+2. Both eyes' pictures (`burstnow 4 9`) with the head level, 25 and 50 degrees down, and with the shake file of mounted_gun.md 16.5 (40 degrees, 0.8
+   a second): no mortar drawn anywhere, no carry arm at the view; with the stand-in's hand the gloves where it puts them, at depth (`tools\disparity.ps1`:
+   never 0 px against the ground's 14 px); then `emptygear 0` one burst: the game's carry back, 0 px (the before picture).
+3. Walk to the wall (walk.ps1 as R2, R4): `usetest 60`, the prompt answered (`Use: ... the game's own use asked`), the scene's own arms and mortar
+   (`Empty hands: off: a cutscene ...`), and after it the SCAR-H the game's (or held with `scarh 1`), never hidden.
+Only the owner can say whether an empty carry is right for that minute or the carry in the hands (section 3) is wanted.

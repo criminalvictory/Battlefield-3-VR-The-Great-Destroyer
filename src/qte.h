@@ -39,6 +39,20 @@
 // A squeeze that presses, or is owed a press, is the quick-time event's from its first frame till that grip is let go (Owner: input.cpp tells
 // hands.cpp, which runs after it the same frame and takes nothing with it); a fist fight's whole run, both grips (FightStep: hands.cpp holds every hold
 // still as in a scripted moment).
+//
+// The quick-time grips' rules of 2026-12-02 (weapon.txt "qtegrips 1", OFF by default till the game proves them: docs/research/qte-grips.md), from
+// Uprising's run of that day. (A) The van's second push, the level's fire check live: play's own Fire awaited beside the push's own E, a grip held from
+// the use pressed nothing for 185.56 s (the rule for play's own keys held back the event's own E with them; the push has no timer), and a fresh squeeze
+// pressed E and the left mouse button together, then the left button alone till the scene ended (22 presses: the gun fired at whatever was in front).
+// Now play's own keys that are no quick-time event's own are taken out of what the grips press before Step2 sees them (qtelist::Riding, qtewatch::Ride:
+// play's Fire always; play's Jump and Interact beside a single's own key), so the held-grip rule holds back nothing of the event's own. (B) The school
+// gate: a grip owned by a quick-time press stayed owned for 2250 s because only a let-go read on it frees it, and its hand was never read again (the
+// test grip gone, nobody in the headset); three squeezes at the gate were refused with no line. Now OwnerStepLost also frees a grip whose hand has
+// gone unseen (not read, or not tracked) kOwnLostMs, or kOwnOverMs with the quick-time event over, counted frame by frame at most kOwnStepMostMs a
+// frame as the hands count their own time, and only on frames it's unseen; a grip so freed whose hand comes back still squeezed, never read let go
+// meanwhile, is the event's again till it's let go (its squeeze may be the one that pressed: the review of 2026-12-02); input.cpp steps it with the
+// headset out of focus too, and keeps the trigger list's reader running there (its "awaits" lines go as the list reads none live); hands.cpp says a
+// prompt's squeeze refused for being the event's. With "qtegrips 0" (the default) all of this is as before, bit for bit.
 
 #include <cstdarg>
 #include <cstdio>
@@ -694,14 +708,103 @@ inline bool TestHeld(unsigned long long nowMs, unsigned long long fromMs, unsign
 // press does meanwhile (it ends, the keys go, bf3 leaves the front). After Step2, with the grips as Step2 had them. Pure.
 struct Owner {
     bool owns[2] = {};
+    // OwnerStepLost's alone (weapon.txt "qtegrips 1"; OwnerStep leaves them be, input.cpp clears them while it runs, OwnerLostClear):
+    bool stepped = false;              // stepped before (stepAt its clock): the first step counts no time
+    unsigned long long stepAt = 0;
+    unsigned long long unseenMs[2] = {};  // how long each hand has gone unseen (its grip not read, or its controller not tracked), counted step by step,
+                                          // each at most kOwnStepMostMs; 0 while seen, or while its grip presses for the event
+    bool freedUnseen[2] = {};          // set free while its hand was unseen, and not read let go since: seen again squeezed, the event's again
 };
+inline void OwnerLostClear(Owner& w) {
+    w.stepped = false;
+    w.stepAt = 0;
+    w.unseenMs[0] = w.unseenMs[1] = 0;
+    w.freedUnseen[0] = w.freedUnseen[1] = false;
+}
+// A press of the event's by that grip: begun this frame, under way with that grip on it, or owed to it for the key-up gap (kGap after the last key
+// went up: the event's already, the hands take nothing with it meanwhile).
+inline bool OwnerPressing(const State2& s, const Out& o, int h) {
+    return (o.began && o.hand == h) || ((s.on || o.began) && s.pressed[h]) || (s.owed && s.owedHand == h);
+}
 inline void OwnerStep(Owner& w, const State2& s, const Out& o, const bool read[2], const float squeeze[2]) {
     for (int h = 0; h < 2; ++h) {
-        // (A press owed to it for the key-up gap (kGap after the last key went up) is the event's already: the hands take nothing with it meanwhile.)
-        if ((o.began && o.hand == h) || ((s.on || o.began) && s.pressed[h]) || (s.owed && s.owedHand == h))
+        if (OwnerPressing(s, o, h))
             w.owns[h] = true;
         else if (w.owns[h] && read[h] && squeeze[h] == squeeze[h] && squeeze[h] < kLetGo)
             w.owns[h] = false;
+    }
+}
+
+// weapon.txt "qtegrips 1" (the school gate in Uprising's run of 2026-12-02): as OwnerStep, and a grip's ownership also ends when its hand has gone
+// unseen (its grip not read, or its controller not tracked) kOwnLostMs; and sooner, kOwnOverMs, while the quick-time event is over (over: no press
+// under way or owed, nothing awaited, no fight's prompt or run, the fights read: input.cpp's). Only on a frame its hand is unseen, and that time counted
+// frame by frame, each step at most kOwnStepMostMs, as the hands count theirs (hands.cpp's frameSeconds, grasp.h's dt: a long frame there moves their
+// clocks 0.1 s): a stall, or frames the hands didn't run, never ages it past their 0.4 s reach windows from a squeeze's crossing (grasp.h, holster.h,
+// the pouch...), and a hand seen with its grip squeezed keeps it till it's read let go, as ever, however long the frame before (the review of
+// 2026-12-02: a 1 s frame freed a seen squeeze the grasp still found fresh). A grip set free while its hand was unseen whose hand is next seen still
+// squeezed, never read let go meanwhile, is the event's again (OwnerOut::again) till it's read let go: that squeeze may be the one that pressed, and
+// the hands' clocks may not have moved past its crossing while they weren't run (the headset off, its frames not asked for: xr_runtime.cpp works
+// nothing of the hands then, while input.cpp steps this). A hand never seen again (the school gate: the test grip gone) stays free. A press of the
+// event's keeps it whatever the hand does (a mash with the controller out of the cameras' view). tracked: each controller tracked this frame (the test
+// grip's always). Pure.
+constexpr unsigned long long kOwnLostMs = 1000;    // (the hands' own blips of lost tracking are held 0.5 s: this is past one)
+constexpr unsigned long long kOwnOverMs = 500;     // (past every module's 0.4 s reach window from a squeeze's crossing: grasp.h, holster.h, the pouch...)
+constexpr unsigned long long kOwnStepMostMs = 100;  // (a step's most: hands.cpp's frameSeconds and grasp.h's dt are capped at 0.1 s a frame)
+enum class Freed : unsigned char { kNone, kLetGo, kLost, kOver };
+struct OwnerOut {
+    Freed freed[2] = {Freed::kNone, Freed::kNone};  // a grip the event owned set free this frame, and why
+    unsigned long long lostMs[2] = {};              // ... its hand unseen that long, as counted (kLost, kOver)
+    bool again[2] = {};                             // a grip set free unseen, seen again still squeezed: the event's again this frame
+};
+inline OwnerOut OwnerStepLost(Owner& w, const State2& s, const Out& o, const bool read[2], const float squeeze[2], const bool tracked[2], bool over,
+                              unsigned long long nowMs) {
+    OwnerOut out;
+    // (This step's time: since the last, at most kOwnStepMostMs; none at the first, nor with the clock gone back: counted from now.)
+    unsigned long long step = 0;
+    if (w.stepped && nowMs >= w.stepAt)
+        step = nowMs - w.stepAt < kOwnStepMostMs ? nowMs - w.stepAt : kOwnStepMostMs;
+    w.stepped = true;
+    w.stepAt = nowMs;
+    for (int h = 0; h < 2; ++h) {
+        const bool readNow = read[h] && squeeze[h] == squeeze[h];
+        const bool seen = readNow && tracked[h];
+        const bool letGo = readNow && squeeze[h] < kLetGo;
+        w.unseenMs[h] = seen ? 0 : w.unseenMs[h] + step;
+        if (letGo)
+            w.freedUnseen[h] = false;  // (read let go: its next squeeze a fresh one, whoever's)
+        if (OwnerPressing(s, o, h)) {
+            w.owns[h] = true;
+            w.unseenMs[h] = 0;  // (the event's hold on it current)
+            w.freedUnseen[h] = false;
+            continue;
+        }
+        if (!w.owns[h]) {
+            if (w.freedUnseen[h] && seen) {  // (seen, not let go: still squeezed)
+                w.owns[h] = true;
+                w.freedUnseen[h] = false;
+                out.again[h] = true;
+            }
+            continue;
+        }
+        const Freed why = letGo                                     ? Freed::kLetGo
+                          : !seen && w.unseenMs[h] >= kOwnLostMs       ? Freed::kLost
+                          : !seen && over && w.unseenMs[h] >= kOwnOverMs ? Freed::kOver
+                                                                     : Freed::kNone;
+        if (why == Freed::kNone)
+            continue;
+        w.owns[h] = false;
+        w.freedUnseen[h] = why != Freed::kLetGo;
+        out.freed[h] = why;
+        out.lostMs[h] = w.unseenMs[h];
+    }
+    return out;
+}
+inline const char* FreedWord(Freed why) {
+    switch (why) {
+    case Freed::kLetGo: return "its grip let go";
+    case Freed::kLost: return "its hand unseen (its grip not read, or its controller not tracked) a second, counted frame by frame";
+    case Freed::kOver: return "the quick-time event over (nothing awaited, no press) and its hand unseen half a second, counted frame by frame";
+    default: return "";
     }
 }
 

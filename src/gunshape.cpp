@@ -11,7 +11,9 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "log.h"
@@ -27,6 +29,8 @@ std::mutex g_mutex;
 std::map<std::string, std::unique_ptr<Field>> g_fields;  // each gun's, null when it has none
 std::atomic<const Field*> g_current{nullptr};
 std::wstring g_folder;  // tools: where the shapes are, instead of guns\ next to the module (under g_mutex)
+std::set<std::string> g_reading;  // UseSoon: names being read on a thread of their own (under g_mutex)
+std::atomic<bool> g_soon{false};    // SetSoon (weapon.txt "firsthold 1"; off without the line)
 
 // The field from the file at path; null when it can't.
 std::unique_ptr<Field> LoadFile(const wchar_t* path, const char* name) {
@@ -131,6 +135,53 @@ bool Use(const char* name) {
     }
     g_current = it->second.get();
     return g_current.load() != nullptr;
+}
+
+bool UseSoon(const char* name, bool& pending) {
+    pending = false;
+    if (!name) {
+        g_current = nullptr;
+        return false;
+    }
+    if (!g_soon.load(std::memory_order_relaxed))
+        return Use(name);  // (no "firsthold 1": on this thread, as before)
+    std::unique_lock lock(g_mutex);
+    try {
+        const auto it = g_fields.find(name);
+        if (it != g_fields.end()) {
+            g_current = it->second.get();
+            return g_current.load() != nullptr;
+        }
+        g_current = nullptr;  // (none till it's read: nothing's kept out meanwhile)
+        pending = true;
+        if (!g_reading.insert(name).second)
+            return false;  // being read already
+        std::string named(name);
+        std::thread([named] {
+            std::unique_ptr<Field> loaded;
+            try {
+                loaded = LoadBesideModule(named.c_str());
+            } catch (...) {  // (no memory for it: no shape, as a damaged file)
+            }
+            std::lock_guard done(g_mutex);
+            try {
+                g_fields.try_emplace(named, std::move(loaded));  // (one a Reload put there meanwhile is kept)
+            } catch (...) {
+            }
+            g_reading.erase(named);
+        }).detach();
+        return false;
+    } catch (...) {
+        // No thread (or no memory for the name): read here, as Use.
+        g_reading.erase(name);
+        pending = false;
+        lock.unlock();
+        return Use(name);
+    }
+}
+
+void SetSoon(bool on) {
+    g_soon.store(on, std::memory_order_relaxed);
 }
 
 bool Reload(const char* name) {

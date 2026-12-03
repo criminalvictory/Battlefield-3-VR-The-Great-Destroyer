@@ -591,6 +591,26 @@ Offline 'Shotgun shells by hand (offline)' 'shotgunammotest'
 Offline 'Shotgun shells, the hands (offline)' 'shellloadtest'
 # ... and the asking for the game's own reload around each look (tools/tubeasktest.cpp: src/tubeask.h as ammo.cpp's StepTube keeps it, on a clock).
 Offline 'Shotgun shells, the asking (offline)' 'tubeasktest'
+# The 870 MCS's pump by hand, offline (tools/pumptest.cpp: src/pump.cpp and shotgunammo.h's pump on scripted hands and a stand-in for the game's count;
+# nothing in the game runs it yet): a shot leaves the hull, no shot without a stroke, the stroke back throws out what's chambered, home chambers the next,
+# the double pump, the locked action, either hand, its shells up its own loading port, no shell made or lost, its rows against its own mesh and the
+# game's own recordings of it (build\survey\R870_*.bin: its palms, its pump, its shells' way in, its kick), its shells by hand refused in play till
+# its own hand on a shell is fitted, the ejection port's shell by the bolt's face.
+Offline 'Pump action by hand (offline)' 'pumptest'
+# The SCAR-H as a held gun, offline (tools/scarhtest.cpp: src/scarhrows.h and src/sidehandles.h, its magazine and handle through src/handmag.cpp; the mod's
+# only with weapon.txt "scarh 1", nothing in the game runs it yet): its rows in order and against its own mesh, the side handle family's table, its
+# magazine straight down the well and its handle by either hand, the sources that keep it opt-in.
+Offline 'SCAR-H by hand (offline)' 'scarhtest'
+# Operation Guillotine's launchers and the mortar, offline (tools/javelintest.cpp, m320alonetest.cpp, m224carrytest.cpp: src/javelin.h, src/m320alone.h and
+# the mod's rules for the mortar's kit; nothing in the game runs the first two without their weapon.txt words): the Javelin's rows against its mesh, its
+# data's identities, its lock's word and putting back, its two handgrips; the standalone M320's rows at rest; the mortar the game's own, its prompt a hand's.
+Offline 'Javelin held, its lock with no zoom (offline)' 'javelintest'
+Offline 'Standalone M320 held (offline)' 'm320alonetest'
+Offline 'Mortar carried, the game''s own (offline)' 'm224carrytest'
+# The M98B as a held gun and the turn bolt by hand, offline (tools/m98btest.cpp: src/m98brows.h and src/turnbolts.h, the bolt through src/turnbolt.cpp;
+# the mod's only with weapon.txt "m98b 1", its bolt by hand not wired into play, nothing in the game runs it yet): its rows in order and against its own
+# mesh, the family's table, the bolt's lift, back, forward and down by either hand, the sources that keep it opt-in and the bolt unwired.
+Offline 'M98B and the turn bolt (offline)' 'm98btest'
 # The game's quick-time events on the grips, offline (tools/qtetest.cpp: src/qte.h as input.cpp runs it): nothing held in ordinary play, a fresh squeeze of
 # either grip in a scripted moment, everything let go the frame the moment ends (version 1); version 2 (the default): exactly the keys the game's live input
 # triggers await, tapped (and mashed by holding the grip) or held, the reader of the game's trigger list on a made-up memory image (src/qtelist.h), the
@@ -599,6 +619,10 @@ Offline 'Shotgun shells, the asking (offline)' 'tubeasktest'
 # ends with its moment, a prompt's tap keeps its 70 ms over a frame read unclearly, a tap the game's input never showed is pressed again by a fresh
 # squeeze, the other quick-time keys the game's input shows while a fight's prompt is up.
 Offline 'Quick-time events on the grips (offline)' 'qtetest'
+# Empty hands and the hand-over's jumps, offline (tools/emptyhandstest.cpp: src/emptyhands.h as hands.cpp runs it, src/aimrules.h's JudgeJump and CalmStep
+# as aim.cpp and xr_runtime.cpp run them): with the knife up and no gun in hand the player's own hands at the controllers and the knife not drawn, never
+# with a gun in hand; the owner's SteamVR menu jumps of 2026-12-02 replayed and put back, the game's real scripted turns still seen.
+Offline 'Your own hands with the knife up (offline)' 'emptyhandstest'
 # The player's own key bindings, offline (tools/keybindtest.cpp: src/keybind.h as keybind.cpp reads the game's settings and input.cpp's SendKey sends each
 # key): the game's default bindings giving every one of today's keys, a player's keys followed, the keys the mod never sends, an action with no key.
 Offline 'Your own key bindings (offline)' 'keybindtest'
@@ -645,6 +669,12 @@ Offline 'Campaign only (offline)' 'campaigntest'
 # build\gamesounds.exe in a folder of its own and stand-in clips, the game never read and no sound played): every clip there, a newer version's new
 # ones not there (only those made, the rest never touched), none at all, gamesounds.exe gone, and the start never waiting.
 Offline 'Sounds made when missing (offline)' 'soundsmaketest'
+# The left glove on a held gun through the game's own moves, offline (tools/gamelefttest.cpp: src/gameleft.h as hands.cpp runs it): the tracked left never
+# the game's (the owner's KH2002 run dry at Uprising replayed), the left not tracked the game's as before, the raise after a scene not followed.
+Offline 'Your own left hand on a held gun (offline)' 'gamelefttest'
+# The game's pause menu on B held 1.5 s, offline (tools/pausetest.cpp: src/pausemenu.h as input.cpp runs it): Escape once a hold, never in a quick-time
+# event, at a prompt, in a scene, out of front or with Ctrl or Alt down, never left down, B on the Frame, the Quest's Touch and the Index.
+Offline 'The pause menu on B held (offline)' 'pausetest'
 # Holsters, offline (tools/holstertest.cpp: src/holster.h frame by frame at 72 Hz with a stand-in for the grasp, and the real pouch.cpp for the body):
 # the places on a 5 mm grid (none in two, none in the belly grown by its put-back, all over the magnet's gate, the user's squeezes in play in none),
 # each slot's place, the put-aways and the draws (either hand, the keys, the second key and giving up), a hand not seen (it drops nothing; a take or a

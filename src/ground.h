@@ -75,6 +75,24 @@ int Planes(const float* atArms, const float* origin, Plane* planes, int most);
 // ClientSoldierEntity, so -1) and on foot (not a cutscene's or a ride's scripted camera). Any thread.
 void SetEye(const float* eye, int stance, bool onFoot = false, int bodyPose = -1);
 
+// A segment of the knife's blade (knifestrike.h, the owner's real-time swings of 2026-12-02): the game's own cast from -> to (the world), with its own
+// flags (knifestrike::kFlags: the detail meshes and the characters), on the game's own thread a frame or two later, ahead of every other ray asked
+// (kPerFrame a frame in all), never remembered as the ground. Its serial; 0 when nothing's cast (ground off, left off for the session, the queue full
+// of what can't wait). Any thread.
+uint32_t Sweep(const float* from, const float* to, uint32_t flags);
+struct SweepHit {
+    bool hit = false;           // something met between from and to
+    float point[3] = {};        // where (the world)
+    float normal[3] = {};       // out of it
+    float along = 0.0f;         // 0 at from, 1 at to
+    What what = kUnknown;       // its physics entity's kind (kCharacter: a soldier's, the player's own included)
+    uint32_t entity = 0;        // that entity (the player's own character is input's pose read's physics)
+    int material = -1;          // the game's own material index
+};
+// Its answer: 1 back (out filled; out.hit false: nothing met), 0 not back yet, -1 lost (an odd answer, or still queued past 0.4 s: let go of
+// unasked). The caller gives up one not back after it's asked 0.4 s (knifestrike::kBackMostMs). Any thread.
+int SweepBack(uint32_t serial, SweepHit& out);
+
 // weapon.txt "ground 0": nothing of the game's hooked or called, the feet answer (the floor the soldier stood on too, kept from before, answers
 // nothing: the feet-only baseline as it was). On by default; nothing's hooked until something asks.
 void SetOn(bool on);

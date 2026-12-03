@@ -59,7 +59,9 @@ bool SaveNow(ID3D11Device* device, ID3D11Texture2D* picture, const wchar_t* name
 void SaveNext();
 
 // A burst of pictures: BurstArm readies it, BurstStart takes that many frames in a row (eye_burst_N.bmp).
-void BurstArm(int frames, int every = 1);  // every: one picture each so many frames
+// every: one picture each so many frames; after: that many frames from the start before the first (0: at once, as before), so a burst timed to a
+// moment (a shell at the 870's loading port 1.4 s after weapon.txt "xhold 1") starts in step with what's written beside it, not a write later.
+void BurstArm(int frames, int every = 1, int after = 0);
 void BurstStart();
 // The same request for the window's own final picture (the stream view: streamview.cpp), counted on its own so
 // both pictures are written for one "save N".

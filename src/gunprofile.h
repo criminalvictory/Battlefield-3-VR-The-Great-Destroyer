@@ -50,6 +50,10 @@ struct In {
     float rifleAnchor[3] = {}, rifleUp = 0.0f;           // the M416: where the game's right palm sits on it, its sights' up
     float launcherGrip[3] = {}, launcherFront[3] = {}, launcherUp = 0.0f;  // the SMAW or a held gun: the game's right and left palms on it, its up
     float launcherRight = 0.0f;                                            // ... and its sights' line right of its z (skin.cpp's HeldKind::right)
+    // Two handgrips side by side (the Javelin's, under its CLU: skin::HeldHandgrips): the left hand's grip is the game's own left palm on its own grip, and
+    // the right's front the game's own right palm (launcherGrip, launcherFront as they are), never one mirrored across the gun's x = 0 (its tube's middle,
+    // 14 cm off the grips' own middle). false: every other gun, bit for bit as before.
+    bool handgrips = false;
     const loose::Spec* body = nullptr;                   // its loose body (none yet: kNone)
     float bodyMin[3] = {}, bodyMax[3] = {};              // its hull's box
     int bodySound = 0;                                   // gunbodies::Sound
@@ -81,10 +85,15 @@ inline constexpr const char* kNames[][2] = {{"an94", "AN-94"}, {"rpk", "RPK-74M"
                                             {"kh2002", "KH2002"}, {"m16a4", "M16A4"}, {"m4a1", "M4A1"}, {"m240", "M240"}, {"fim92", "Stinger"},
                                             {"aks74u", "AKS-74u"}, {"ump45", "UMP-45"},  // (new guns after the Stinger: its row stays 9)
                                             {"m1014", "M1014"}, {"mk11", "Mk11"}, {"m249", "M249"}, {"at4", "AT4"},
-                                            {"saiga12k", "Saiga 12K"}, {"pkp", "PKP"}};  // (after the AT4's: its row stays 15)
+                                            {"saiga12k", "Saiga 12K"}, {"pkp", "PKP"},  // (after the AT4's: its row stays 15)
+                                            {"r870", "870 MCS"}, {"scarh", "SCAR-H"},
+                                            {"javelin", "Javelin"}, {"m320alone", "M320"},  // (Operation Guillotine's: javelin.h, m320alone.h)
+                                            {"m98b", "M98B"}};  // (Guillotine's bank too, after the launchers': m98brows.h, its row 22)
 constexpr int kStingerRow = 9;  // the Stinger's row: held by its front grip, in slot 1
 constexpr int kAt4Row = 15;     // the AT4's (Operation Swordbreaker's, given by the scene in the M4A1's slot 0): held by its folding front grip, its slot
                                 // found by its name (hands.cpp's SlotOfProfile goes by name for every launcher)
+constexpr int kJavelinRow = 20;    // the Javelin's (Operation Guillotine's plaza, slot 5): held by two handgrips side by side under its CLU (In::handgrips)
+constexpr int kM320AloneRow = 21;  // the standalone M320's (Guillotine's pickup, slot 0 or 1): its pistol grip and the piece under its barrel
 
 // A held gun's row in kNames by its shape, -1 for one not known (or none).
 inline int RowOf(const char* shape) {
@@ -136,15 +145,20 @@ inline Profile Make(const In& in) {
         p.pose = Pose::kLauncher;
         p.id = in.launcher ? kSmawId : in.heldId;
         p.name = in.launcher ? "launcher" : row >= 0 ? kNames[row][1] : "gun";
-        p.front = in.launcher || stinger || at4 ? "front grip" : "handguard";
-        p.slot = in.launcher ? 5 : stinger ? 1 : 0;  // (the AT4's 0 is Swordbreaker's kit's; its slot is found by its name all the same)
+        const bool javelin = row == kJavelinRow;
+        p.front = in.held && in.handgrips ? "other handgrip" : in.launcher || stinger || at4 ? "front grip" : "handguard";
+        p.slot = in.launcher ? 5 : stinger ? 1 : javelin ? 5 : 0;  // (the AT4's 0 is Swordbreaker's kit's; its slot, and the Javelin's, found by name)
         std::memcpy(p.anchor[1], in.launcherGrip, sizeof(p.anchor[1]));
         std::memcpy(p.support[0], in.launcherFront, sizeof(p.support[0]));
         MirrorPoint(p.support[0], p.support[1]);
+        if (in.held && in.handgrips)
+            std::memcpy(p.support[1], in.launcherGrip, sizeof(p.support[1]));  // (the right's front: the game's own right palm on its own grip)
         p.up = in.launcherUp;
         p.right = in.held ? in.launcherRight : 0.0f;
     }
     MirrorPoint(p.anchor[1], p.anchor[0]);
+    if (in.held && in.handgrips && p.pose == Pose::kLauncher)
+        std::memcpy(p.anchor[0], in.launcherFront, sizeof(p.anchor[0]));  // (the left's grip: the game's own left palm on its own grip)
     p.body = in.body;
     std::memcpy(p.boxMin, in.bodyMin, sizeof(p.boxMin));
     std::memcpy(p.boxMax, in.bodyMax, sizeof(p.boxMax));

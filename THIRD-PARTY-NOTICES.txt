@@ -15,7 +15,7 @@ licence texts in its "licenses" folder, with a copy of this file.
    https://github.com/TsudaKageyu/minhook
 
 4. The edge-adaptive upscaling of AMD FidelityFX Super Resolution 1 (EASU), in the shader that draws the picture
-   inside the scopes (src/scopezoom.cpp: a float form of it). Licence: the MIT License:
+   inside the scopes (src/gunshaders.h, drawn by src/scopezoom.cpp: a float form of it). Licence: the MIT License:
 
    Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
 

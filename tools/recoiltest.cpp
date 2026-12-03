@@ -1326,6 +1326,7 @@ void Check17() {
         {"DAO-12", false, 1.0f, 42, 0.6f},      {"Mk11 Mod 0", false, 0.89f, 60, 0.53f}, {"M39 EMR", false, 1.0f, 60, 0.6f},      {"SVD", false, 0.89f, 60, 0.53f},
         {"M40A5", false, 0.89f, 60, 0.53f},     {"M98B", false, 1.0f, 65, 0.6f},         {"SV-98", false, 1.0f, 63, 0.6f},        {"M82A3", false, 1.0f, 85, 0.6f},
         {"M320", true, 1.0f, 55, 0.8f},         {"SMAW", true, 1.0f, 55, 0.8f},          {"Stinger", true, 1.0f, 55, 0.8f},       {"Javelin", true, 1.0f, 55, 0.8f},
+        {"M320 (under the M416)", true, 1.0f, 55, 0.8f},  // (the same data's buzz as the standalone's)
         // (The AT4's data has no rumble, 0 and 0: recoil.h buzzes a launcher with none at the SMAW's, kLauncherRumble, so its blast is the SMAW's.)
         {"AT4", true, 1.0f, 55, 0.8f},
     };
@@ -1506,11 +1507,16 @@ void Check20() {
             ++found;
         else if (got && std::strcmp(row.name, "Javelin") == 0 && std::strcmp(got->name, "Stinger") == 0)
             ++shared;
+        else if (got && std::strcmp(row.name, "M320 (under the M416)") == 0 && std::strcmp(got->name, "M320") == 0 &&
+                 std::strcmp(got->blueprint, row.blueprint) == 0)
+            ++shared;  // (the one under the M416 is the standalone M320's own data: found by its name, recoilrun.cpp's M320Name)
         else if (!missed[0])
             std::snprintf(missed, sizeof(missed), "; missed: %s (found %s)", row.name, got ? got->name : "none");
     }
-    Check("20", sway == 49 && found == 48 && shared == 1, "the table: each gun's own numbers find its own row (the Stinger and the Javelin share theirs)",
-          "%d of %d rows with a gun sway, the Javelin's the Stinger's: %s%s", found, sway, shared ? "yes" : "NO", missed);
+    Check("20", sway == 50 && found == 48 && shared == 2,
+          "the table: each gun's own numbers find its own row (the Stinger and the Javelin share theirs, the two M320s theirs)",
+          "%d of %d rows with a gun sway, the Javelin's the Stinger's and the M320 under the M416's the M320's: %s%s", found, sway,
+          shared == 2 ? "yes" : "NO", missed);
     int bodies = 0, byBody = 0;
     for (const recoilguns::Row& row : kRows)
         if (row.body)
@@ -1561,7 +1567,8 @@ void Check20() {
     const Recording recordings[] = {
         {"M4A1", 1.72f, 2.08f, 2.79f},  {"AK-74M", 1.72f, 2.06f, 2.77f},  {"AEK-971", 1.76f, 2.09f, 2.82f}, {"KH2002", 1.70f, 2.04f, 0.0f},
         {"G3A3", 1.69f, 2.35f, 2.63f},  {"M16A4", 1.73f, -1.0f, 2.97f},   {"RPK-74M", 1.70f, 2.07f, 2.81f}, {"M240B", 1.53f, 2.57f, 2.40f},
-        {"M320", 2.70f, 5.80f, 0.0f},
+        {"M320 (under the M416)", 2.70f, 5.80f, 0.0f},
+        {"870 MCS", 1.35f, 6.24f, 0.0f},  // (R870_empty.bin's first shot: src/r870rows.h kKickBack, kKickRise; pumptest K1 holds them to the recordings)
     };
     int recorded = 0, off = 0;
     char worst[200] = {};

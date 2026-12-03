@@ -48,8 +48,8 @@ void Skip(const char* what) {
 
 // ---- skin.cpp's rows, copied ----
 // kHeldKinds' body counts (the colour draw's indices), each held gun's: the RPK-74M, AN-94, AEK-971, AK-74M, G3A3, KH2002, M16A4, M4A1, M240, the Stinger,
-// AKS-74u, UMP-45, M1014, Mk11 Mod 0, M249.
-constexpr uint32_t kHeldBodies[] = {24492, 16188, 21585, 21723, 23064, 15237, 17013, 22194, 27588, 20298, 17991, 19314, 13377, 12456, 24291};
+// AKS-74u, UMP-45, M1014, Mk11 Mod 0, M249, 870 MCS.
+constexpr uint32_t kHeldBodies[] = {24492, 16188, 21585, 21723, 23064, 15237, 17013, 22194, 27588, 20298, 17991, 19314, 13377, 12456, 24291, 12246};
 // The Mk11's: its colour draw and its depth pass (kHeldKinds), its frame bone in both; its lever's knob where the hand takes it, its travel (kMk11Mag).
 constexpr uint32_t kMk11Body = 12456, kMk11BodyStart = 2214, kMk11Depth = 14670;
 constexpr int kMk11Frame = 0;

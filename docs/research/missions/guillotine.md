@@ -65,8 +65,8 @@ The catalog's "general in the ministry" line is from this cut part.
 | When | Kit | Slots | Held in the mod? |
 | --- | --- | --- | --- |
 | Start (`Intro_SCM.txt:42`) | `Levels/SP_Bank/StartKitMortar`, RemoveAllExistingWeapons True | 0: `Weapons/Gadgets/M224/U_M224_SP` | No. A recoil row only (`recoilguns.h:485`, no sway) |
-| 11 s after the mortar prompt (`Intro_SCM.txt:53`), and at every later start point | `UsHumanSpSoldier_SP_Bank` | 0: `Weapons/SCAR-H/U_SCAR-H` + `U_SCAR-H_Acog`; 1: `Weapons/Remington870/U_870` + `U_870_Target_Pointer` (laser); 6: M67; 7: knife | **SCAR-H: no** (recoil placeholder `recoilguns.h:134`). **870 MCS: no** (placeholder `:305`) |
-| End of the bridge, on the fade (`Flow.txt:55`, fired by `Bridge_BMD` EventSync `513C` after Sequence `EFF9`'s "ExplosionTeleport") | `UsHumanSpSoldier_SP_005`, RemoveAllExistingWeapons False | 0: `Weapons/M4A1/U_M4A1` + `U_M4A1_ACOG`; 6, 7 as before. Slot 1 untouched | **M4A1: yes** (`kHeldKinds` "m4a1", magazine by button or hand, T handle, bolt slap, port flap). **Its ACOG: no row in `kHeldSights`** |
+| 11 s after the mortar prompt (`Intro_SCM.txt:53`), and at every later start point | `UsHumanSpSoldier_SP_Bank` | 0: `Weapons/SCAR-H/U_SCAR-H` + `U_SCAR-H_Acog`; 1: `Weapons/Remington870/U_870` + `U_870_Target_Pointer` (laser); 6: M67; 7: knife | **SCAR-H: built, off by default** (weapon.txt `scarh 1`; unmeasured, its reload by hand refused till its own is recorded and fitted: section 8, `docs/research/scar-h.md`). **870 MCS: built, off by default** (weapon.txt `pumpbyhand 1`, unmeasured: `docs/research/r870.md`) |
+| End of the bridge, on the fade (`Flow.txt:55`, fired by `Bridge_BMD` EventSync `513C` after Sequence `EFF9`'s "ExplosionTeleport") | `UsHumanSpSoldier_SP_005`, RemoveAllExistingWeapons False | 0: `Weapons/M4A1/U_M4A1` + `U_M4A1_ACOG`; 6, 7 as before. Slot 1 untouched | **M4A1: yes** (`kHeldKinds` "m4a1", magazine by button or hand, T handle, bolt slap, port flap). **Its ACOG: covered** by the ACOG row (`src\acog.h`: the same two meshes, 4x; section 8) |
 | After the three tanks (`Tank_TANKAFTERMATH.txt:165`) | `UsHumanSpSoldier_SP_Bank_NoJavelin` | 5: emptied | nothing to hold |
 
 Notes:
@@ -83,7 +83,7 @@ Notes:
 | M320 standalone (`Weapons/Gadgets/M320/U_M320_HE`) | Assault, `Assault_LOG.txt:36968` (the crater past the first wall [web]) | 0, else 1 | none | 8 | **No.** The mod's M320 is the one under the M416, found by slot 2 (`ammo.cpp:283`); in slot 0 or 1 nothing of it applies |
 | AEK-971 (`U_AEK971`) | Assault, `Assault_LOG.txt:37047` | 0, else 1 | heavy barrel, foregrip, **PK-AS** | 82 | Yes ("aek971"; PK-AS in `kHeldSights`). The foregrip and heavy barrel on a held gun: **check** |
 | FGM-148 Javelin (`Weapons/FGM148/U_FGM148_SP`) | Plaza, `Tank_LOG.txt:8765` (the dead Javelin team [web]) | 5 | none | 0 by its data; a hint asks to resupply | **No** (recoil placeholder `recoilguns.h:440`, kind kMissile; the launcher holster place knows the kind) |
-| M98B (`Weapons/Model98B/U_M98B`) | Bank atrium, `Bank_LOG.txt:4688` | 0, else 1 | **ballistic scope (12x)**, flash suppressor, bipod | 15 | **No** (placeholder `:395`). First bolt-action gun, first 12x scope, first bipod |
+| M98B (`Weapons/Model98B/U_M98B`) | Bank atrium, `Bank_LOG.txt:4688` (the game's own files: `Bank_LOG` at (269.356 155.945 -632.186)) | 0, else 1 | **ballistic scope (12x)**, flash suppressor, bipod | 15 | **Built, off by default** (weapon.txt `m98b 1`: held by the mod, its bolt and reload the game's own; its bolt by hand built offline, not wired till measured: section 8, `docs/research/m98b.md`) |
 | M1014 (`U_M1014`) | Vault, `Vault_LOG.txt:4488` | 0, else 1 | lists F2000 EoTech, foregrip and flashlight (can't fit: bare) | 16 | Yes ("m1014", shells by hand) |
 
 A supply crate stands in the bank (`Bank_LOG.txt`, `FromBF2/.../supply_crate`).
@@ -111,10 +111,10 @@ The MG nests are AI soldiers behind sandbags, **not stationary guns**: there is 
 | ACOG | SCAR-H (kit), M4A1 (kit) | Built for the M416 only (`skin.cpp:466`, 3.44x). No `kHeldSights` row, so on a held M4A1 it has no lens picture and no eye line: **missing** |
 | PK-AS | AEK-971 pickup, some AKS-74u | In `kHeldSights` |
 | Kobra | KH2002, some AKS-74u | In `kHeldSights` |
-| Ballistic scope 12x | M98B | Missing |
+| Ballistic scope 12x | M98B | Its `kHeldSights` row (the game's 10.28x); its lens refused till the M98B's zoomed eye is measured (`docs/research/m98b.md` section 5) |
 | Laser (target pointer) | 870 MCS | Never looked at |
 | Weapon light | AKS-74u | Never looked at. The atrium guard scene reads the player's flashlight state (section 6) |
-| Bipod, flash suppressor | M98B | Never looked at |
+| Bipod, flash suppressor | M98B | Studied (`docs/research/m98b.md` sections 1 and 6): both ride the held M98B; the muzzle the flash suppressor's front; the bipod's deploy not built |
 
 ## 4. Launchers, mounted guns, vehicles
 
@@ -206,8 +206,121 @@ moments.
 | 10 | other | Ladder by the stick while the game holds the camera | Plaza | Small (a run) | Yes if the stick doesn't reach the game there |
 | 11 | other | Forced crouch at the door, forced knife in the bathroom, the kit swap under a fade | House, Bank, Bridge | Small each | No |
 | 12 | other | Atrium guard: trigger pull starts the scripted kill | Bank | Small (a run) | No (he can be shot) |
-| 13 | gun | M98B: bolt by hand, magazine | Bank atrium pickup | Large | No (optional) |
-| 14 | scope | Ballistic scope 12x for the M98B, its bipod | Bank atrium pickup | Medium | No |
+| 13 | gun | M98B: bolt by hand, magazine (held: built offline, section 8; its bolt by hand not wired till measured) | Bank atrium pickup | Large | No (optional) |
+| 14 | scope | Ballistic scope 12x for the M98B (its row built, its lens waiting for the eye), its bipod (studied) | Bank atrium pickup | Medium | No |
 | 15 | launcher | M320 standalone (in slot 0 or 1) | Assault pickup | Medium (the under-barrel one exists) | No (optional) |
 | 16 | gun | PKP as a held gun, belt by hand | MG nests' drops | Large (the M240 and M249 blocks help) | No (optional) |
 | 17 | other | Laser on the 870, weapon light on the AKS-74u | Kit, drops | Small each | No |
+
+## 8. The kit's guns in the hands (2026-12-02, offline; nothing run in the game)
+
+Built in branch `lane-guillscar-1202` from the game's own files (`docs/research/scar-h.md` has every number, the data steps and the runbook).
+Each new thing is off by default; this level's run must measure and prove it before it goes on.
+
+| Gun | In the hands | Its switch | What the Guillotine run must prove |
+| --- | --- | --- | --- |
+| SCAR-H + ACOG (kit slot 0, `SaveAfterWall` to the bridge's rift) | **Built** as a held gun (`src\scarhrows.h`): its draws (15030/0, rounds 312/15030, depth 15342/15342), the KH2002's layout of bones, its magazine by X or straight down by hand (6.0 cm to clear), its bolt held open on an empty magazine (the release on its left, or the handle), its charging handle a knob on the LEFT drawn straight back (11.0 cm), either hand, its spread, casings, loose magazine, body, shape, clips; palms learned in play (the M4A1's rest a stand-in: the same grip), zoomed eye refused, kick a physics placeholder. **Its magazine, bolt and handle by hand are refused in code** till its own reloads are recorded and its hands fitted (`scarhrows::kReloadMeasured`): with `scarh 1` its reload is the game's own till then | `scarh 1` (off: the game's own SCAR-H, unknown to free hands, holsters and pickups too); the test word `unfitted 1` works its reload by hand on stand-in hands for a scripted test | its draws and dump bytes, its palms, its zoomed eye through the ACOG, its kick and whether the game cycles its handle at each shot, its own reloads (the magazine's way, the hand on it, the thumb at the release, the handle at the empty reload's start): `scar-h.md` 10.2; then the films of 10.3 |
+| Its ACOG | **Covered already**: the ACOG row (`src\acog.h`) is this socket's two meshes, 4x, ZoomRenderFov 15; it goes to the held gun drawn last | with `scarh 1` | the lens on the held SCAR-H, its chevron on the hits (10.3 step 3) |
+| M4A1 + ACOG (after the rift, `PassageMiddleSave` on) | **Covered already**: a held gun since Swordbreaker; its ACOG socket names the same meshes, 4x, 15 (its M16 front sight with it rides the gun) | none (on) | the lens on the held M4A1 (10.3 step 3); never-break (10.3 step 7) |
+| 870 MCS + laser (kit slot 1, the whole level) | The 870 itself: `docs/research/r870.md` (`pumpbyhand 1`). Its laser: **studied, not built** (`scar-h.md` section 6): the module, rail and 1.4 m beam are meshes on its root and ride the held gun; the dot is a spot light on the game's own gun, on its irons' line, so it lands 30 to 50 cm above the held gun's line | `pumpbyhand 1` | the beam riding the gun, the dot against it, the light key (r870.md 7.3 step 3) |
+
+**The side handle family** (the plan's SCAR-H, F2000, PDW-R, USAS-12): their handles are each gun's slide bone, all drawn straight back (handmag's
+lever block, as it is, for the SCAR-H's, the F2000's and the USAS-12's single knobs); but none of the three shares the SCAR-H's reload (their own
+empty reloads rack their handles, no hold-open; the SCAR-H's closes its bolt with the release) nor its magazine block, and none is in this level.
+Their handles' numbers are in `src\sidehandles.h` for their own levels (`scar-h.md` section 4). **Not whole yet:** the PDW-R's bar stands out of
+both sides and the lever block has one knob; a knob for each side is an open item (build it now or with the PDW-R in Kaffarov).
+
+**The M98B** (the bank's atrium pickup; built offline 2026-12-02 in branch `lane-turnbolt-1202`, `docs/research/m98b.md` has every number, the
+data steps and the runbook): a held gun behind weapon.txt `m98b 1` (off: the game's own M98B, unknown to free hands, holsters and pickups): its
+draws (17274/0, rounds 552/17274, depth 17826/17826), its bolt and handle one bone out of the right, its ballistic scope's row (the game's 10.28x,
+its lens refused till its zoomed eye is measured), its flash suppressor's muzzle, its scatter row, shape, body, kick placeholder and six clips; its
+palms learned in play. With `m98b 1` its bolt and reload are still the game's own: the turn bolt by hand (lift, back, forward, down, either hand:
+`src/turnbolt.cpp`) is built and tested offline, not wired into play till a recording measures its lift and travel (the game's files carry its
+bolt's clips, but as compressed curves the mod's tools don't decode). The M40A5 and the SV-98 share the mechanism (`src/turnbolts.h`): one module,
+their numbers checked against their meshes for Night Shift and Kaffarov. Where the run must take it and what it must record: `m98b.md` section 11.
+Brought up to main 255f78a the same day (section 9's launchers first): its name row is 22, after the Javelin's 20 and the standalone M320's 21, and
+its opt-in value 5; the data steps of both lanes run in one order, `m98b.md` section 10.1.
+
+So section 7's items 1 (the SCAR-H), 2 (the ACOG on the held M4A1 and SCAR-H) and 17 (the 870's laser, studied) are done offline; item 5 (the 870)
+was built on 2026-11-25 (`r870.md`). The Javelin, the mortar carry and the rest of section 7 are other lanes'.
+
+## 9. The launchers and the mortar (lane guilllaunch, 2026-12-02)
+
+Built from the game's own files on a branch from main d1aa118 (brought up to main 96ba2a3 the same day, after section 8's SCAR-H), behind
+weapon.txt words that are off without their lines; **none of it has run in the game.** The notes: [../javelin.md](../javelin.md) (the Javelin
+and the standalone M320, their data steps and the run's runbook) and [../m224-carry.md](../m224-carry.md) (the mortar). Corrections to this
+survey from the files: the Javelin's mesh is rigid (one bone: nothing comes off it in its 3 s reload) and its tube points 14.3 degrees above
+its CLU's sight line in the game's own model; the standalone M320's bore lies 1.5 cm left of its grip.
+
+| # (section 7) | Item | State |
+| --- | --- | --- |
+| 3 | Javelin | `javelinbyhand 1`: held, the game's own arms on its two handgrips (placed by its rest learned in play), its missile from the tube's front opening, its count and reload the game's, its kick a placeholder (none in the hands under the shipped recoil.txt's `gun Javelin 0`, as the other launchers'). `javelinlock 1` (or with javelinbyhand): its lock by the aim with no zoom (its unzoomed slot given its zoomed LockOnRadar while it's in the hands, put back after; looked for afresh after a death or a checkpoint). No loose body yet (a gun's hull leaves its mesh 4-6 cm out), so free hands sleep for it: held by the right hand, never dropped, no holster by hand (the D-pad, Y): **javelinbyhand stays out of the owner's and players' weapon.txt till a launcher hull gives it either hand and the left shoulder** (javelin.md 7.5); the owner's own try is the game's own Javelin with `javelinlock 1` alone. No CLU picture till its zoomed eye is measured. The kit's NoJavelin: the game's switch, the data put back |
+| 4 | Mortar carry | No change: the game's own carry arms (a gun the hands don't know), every rule of the mod checked safe for the kit (m224carrytest); the set-up prompt answered by the left grip's click (or Y); the SCAR-H kit mid-scene on no shoulder (`kitguns none`). A carry in the hands designed, not built (needs its carry recorded) |
+| 15 | M320 standalone | `m320alone 1`: held, either hand, a loose body, its collision shape made on the player's PC at rest (a recipe as the 870's), holsters by hand, its count and reload the game's, its kick its own recoil row's (design 6's 4 cm and 6 degrees, a placeholder till R8 records it). Its break-open by hand refused till its own reload is recorded (R8); the underbarrel M320 on Rock untouched (its recoil row its own by name, its recording as before; a recoil.txt `gun M320` line still reaches it) |
+
+The run's checks, in javelin.md section 7 and m224-carry.md section 4: the Javelin at `SAMSITESAVE` (R1-R7), the M320 at `SaveAfterWall`
+(R8-R9), the mortar at `SaveBeforeIntro` (R1-R6).
+
+## 10. The canal stall and `corpse_seconds=600`, this PC's and every player's (2026-12-02 night, lane-next-1202; read only, nothing changed)
+
+The Guillotine run stalled after `CanalEnd` in both launches (build\handover\GUILLOTINE_RUN_2026-12-02.md, parts 3 and 4; the
+critic's break 4). This PC's `build\bf3vr.ini` has `[world] corpse_seconds=600`, **and so does every release zip**:
+`release\settings\bf3vr.ini` line 103 has said `corpse_seconds=600` since ebec50c (2026-11-14), so every release since
+v0.1.1, v0.1.16 (a17eb6f) included. `tools\package.ps1`'s `ShippedIni` copies every line of that file into the zip's
+`build\bf3vr.ini` (it only forces god mode on, swaps the dev_keys comment and drops lines that name a drive or the user), the
+GitHub release workflow passes it `-SettingsFrom release\settings`, and README's feature list says "Bodies stay ... 600 here".
+0 is the mod's default only when the line is missing (`src\config.cpp`: the game's own times, 15 s for most soldiers, 30 for
+the player), and nothing rewrites the line at launch (`tools\*.ps1`, `src\bodies.cpp`). (This section's first reading said
+players had 0. That was wrong: the review of lane-next-1202, its fourth finding.) **Answer: yes, it can cause that stall, and
+it is the most likely cause found.** Not proven in the game.
+
+What the setting does (`src\bodies.cpp`, once a second, campaign only): it raises every soldier's `TimeForCorpse` in the
+game's server table (each soldier type's health module data, and each already-spawned soldier's own copy) to 600 s: a dead
+soldier's body, the entity itself, stays 10 minutes before the game removes it. The run saw it at work: the soldier table at
+the trench grew about 10 bodies a minute (52 soldiers with 27 dead at 14:23, 91 with 66 dead at 14:27), and the pile of dead
+marines appears only with it (the critic).
+
+Where the run stopped (part 4, from the level's own data, `Assault_SCM` / `Assault_LOG` / `Assault_SUB`): after `CanalEnd`
+the gate **29B01995** waits for the MG nest gunner's death. Its In is the gunner's every death (the prefab's ungated event
+-808218397, `Assault_SUB` member 616); it is opened by FE59027E (the marine 1CDECED5 reaching the canal's end with the player in
+the trigger A811E7F5); its Out cancels the gunner's auto-spawn and sends the marines on. The gunner is
+`Levels/SP_Bank/Prefabs/Logic/EnemyNestGunner` (1BB82B15 at (-1034.3 146.7 -328.7)), whose spawner (480D1746) is:
+`InitialAutoSpawn False`, **`AutoSpawn True`, `SpawnDelay 0.0`, `MaxCount 0`, `MaxCountSimultaneously 1`**,
+`TryToSpawnOutOfSight True`; the level spawns him once (91C6EEF3's impulse) and the spawner brings him back after each death.
+
+So the level counts on a gunner being alive when the gate opens, or coming back soon after: a death before FE59027E (the
+marines shoot him while the player is still on the canal's slope, as both launches had it) is lost at the closed gate, and
+only a later gunner's death opens the way on. **With at most one of his spawner's soldiers at a time, a dead gunner's body
+lying 600 s instead of 15 s holds his next life back for up to 10 minutes** (a spawner counts the soldiers it made while their
+entities exist; a body is that entity till its time runs out). That is the run's picture exactly: once FE59027E had fired, no
+enemy soldier was alive in the table in either launch, turning away 8 s (his spawn wants to be out of sight) spawned none,
+the four bodies on the platform beside the nest stayed, and the level waited. With 0 (the game's own time) he would be back
+about 15 s after his body went (when the player looks away), and his death after the gate would open it.
+
+**Campo's squad at the wall** (part 3's first reading) is not the gate: part 4 traced every canal order to the one marine
+1CDECED5 (`MaxCount 1`), and the squad's three (slots 3, 5, 7) are in none of them. The setting doesn't hold the squad;
+the climb scenario's hand-over of them is a scene's (not replayed by a checkpoint load).
+
+**What a player gets**: the same 600 as this PC. So if the gate theory holds, **every player who reaches CanalEnd** waits up
+to 10 minutes for the nest gunner's next life (and only while looking away from his nest), or takes it for a stall and quits.
+Nobody has reported it yet.
+
+**The check that settles it, and the shipped value with it** (the critic's next-session step 2): back up this PC's
+`build\bf3vr.ini`, set `corpse_seconds=0`, load `build\saves\og_CanalEnd_2026-12-02i`, enter A811E7F5 at its north end
+(-1059.5 137.9 -297.3), and read whether the nest gunner (1BB82B15's soldier) is alive before and after FE59027E; with him
+dead before it, turn away and count the seconds to his next life (about 15 s expected), kill him, and watch for marker
+6D7ABD62 and `SaveInHouse`. Then the same with 600 for the contrast (his next life up to 10 minutes after his death, if at
+all); put the owner's `bf3vr.ini` back (its SHA1 4C4CC0BD).
+
+**What follows, before the next release:**
+- **0 goes on and 600 stalls** (the theory holds): the shipped value changes. Either `release\settings\bf3vr.ini`'s line
+  becomes `corpse_seconds=0`, or 120 or less (the gunner back within 2 minutes at the most, the bodies still kept a while), or
+  `src\bodies.cpp` leaves the game's own time to the soldiers whose spawner allows one at a time (`MaxCountSimultaneously 1`,
+  the nest gunner's: a code change with its own check in the game). Either way: a CHANGELOG line, README's "600 here" made
+  true, and a line for players on v0.1.16 or earlier (the release notes and Discord): "If Operation Guillotine stops after
+  the canal (no enemy comes and your squad waits), open build\bf3vr.ini, set corpse_seconds=0 under [world], and load the
+  last checkpoint, or wait up to 10 minutes." Whether this PC goes to 0 or a shorter time as well is the owner's call (600
+  has been his since the bodies were built, 2026-10-30).
+- **Both go on**: the theory is wrong. Write down what held the level in the run instead (part 4's next reading); the shipped
+  value stays.
+- **Both stall**: not the bodies. The same: find what holds it, and the shipped value stays.

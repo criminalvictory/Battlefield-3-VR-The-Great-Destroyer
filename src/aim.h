@@ -16,8 +16,14 @@ namespace aim {
 bool Update(float headYaw, float headPitch, float turn = 0.0f, const float* body = nullptr);
 
 // Forget the last head angles (mode switch, recenter), so the next Update doesn't jump: it starts
-// again from the game's own yaw (a recenter turns the hand and the head together).
+// again from the game's own yaw (a recenter turns the hand and the head together). No hand-over of the jumps': a
+// scripted turn just after is a scene's as before (the runtime's menu is told by NoteFocus; aimrules.h JudgeJump).
 void Reset();
+
+// Each frame before Update: whether the VR session is focused (the game has the controllers). A change is a hand-over (the runtime's own menu
+// opening or closing), and with the session out of focus after it has been focused this launch (the menu up) no jump of the game's look yaw is a
+// scripted moment: put back (aimrules.h JudgeJump; the owner's 117.9 and 166.5 degree misreads of 2026-12-02).
+void NoteFocus(bool focused);
 
 // Drops the look angles found, so they're looked for again: after the game drew from its own camera (a
 // cutscene, the jump onto the train in The Great Destroyer; unturned, or a scripted camera turned to the

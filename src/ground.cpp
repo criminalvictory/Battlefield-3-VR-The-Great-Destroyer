@@ -183,11 +183,13 @@ constexpr int kMostFaults = 3;
 
 // kForSurvey: the eight rays round the soldier when the one down from his eye found no floor at his feet (stood.h), kForSurveyCoarse the eye's own
 // again with the probe's coarse flags (for the log alone: whether the coarse meshes see the floor the detail ones don't).
-enum Purpose : uint8_t { kForAsker, kForFeet, kForProbe, kForProbeCoarse, kForMap, kForSurvey, kForSurveyCoarse };
+// kForSweep: a segment of the knife's blade (knifestrike.h), from -> to with its own flags: answered by its serial (Sweep, SweepBack), never remembered.
+enum Purpose : uint8_t { kForAsker, kForFeet, kForProbe, kForProbeCoarse, kForMap, kForSurvey, kForSurveyCoarse, kForSweep };
 enum Result : int8_t { kFaulted = -1, kMissed = 0, kHitIt = 1, kOdd = 2 };
 
 struct Request {
     float from[3];
+    float to[3];      // a sweep's end (kForSweep); the others go straight down reach metres
     float reach;
     uint32_t flags;
     Purpose purpose;
@@ -273,8 +275,17 @@ Counted g_counted[12];
 std::atomic<uint32_t> g_countedRest{0}, g_censusWorld{0};
 std::atomic<bool> g_counting{false};
 
-// Under g_mutex: the requests, the rays known, the eye, the feet's ray, the probe's and the map's latest, the tally.
+// Under g_mutex: the requests, the rays known, the eye, the feet's ray, the probe's and the map's latest, the tally; the knife's sweeps back.
 std::mutex g_mutex;
+struct SweepSlot {
+    uint32_t serial = 0;  // (0: unused)
+    Cast cast{};
+};
+constexpr int kSweepSlots = 32;  // the sweeps back kept for SweepBack (2 a frame, read back within a few frames)
+SweepSlot g_sweeps[kSweepSlots];
+int g_sweepNext = 0;
+uint32_t g_sweepSerial = 0;
+constexpr ULONGLONG kSweepLostMs = 400;  // a sweep asked this long ago and not back is lost (kStaleMs: let go of unasked then)
 Request g_queue[kQueueSize];
 int g_queued = 0;
 Ray g_rays[kRays];
@@ -412,6 +423,8 @@ void Fail(const char* why) {
 
 // Everything known let go of. Under g_mutex.
 void ForgetLocked() {
+    for (SweepSlot& s : g_sweeps)
+        s.serial = 0;
     for (Ray& r : g_rays)
         r.at = 0;
     g_rayNext = 0;
@@ -449,6 +462,8 @@ Cast CastOne(uint32_t world, const Request& q) {
     // to are read with movaps); the hit set up as the game sets one up (0108E2C0): 0, its two parts -1.
     alignas(16) Vec4 from{{q.from[0], q.from[1], q.from[2], 0.0f}};
     alignas(16) Vec4 to{{q.from[0], q.from[1] - q.reach, q.from[2], 0.0f}};
+    if (q.purpose == kForSweep)
+        to = Vec4{{q.to[0], q.to[1], q.to[2], 0.0f}};
     alignas(16) GameHit hit{};
     hit.part[0] = hit.part[1] = -1;
     LARGE_INTEGER t0, t1;
@@ -503,7 +518,7 @@ int TakeLocked(Request* out, ULONGLONG now) {
             g_queue[kept++] = g_queue[i];
     g_queued = kept;
     int n = 0;
-    for (const Purpose p : {kForProbe, kForProbeCoarse, kForFeet, kForSurvey, kForSurveyCoarse, kForAsker, kForMap}) {
+    for (const Purpose p : {kForSweep, kForProbe, kForProbeCoarse, kForFeet, kForSurvey, kForSurveyCoarse, kForAsker, kForMap}) {
         int left = 0;
         for (int i = 0; i < g_queued; ++i) {
             if (g_queue[i].purpose == p && n < kPerFrame)
@@ -585,6 +600,14 @@ void StoreLocked(const Cast& c, uint32_t generation, ULONGLONG now) {
     if (generation != g_generation || c.result == kFaulted)
         return;
     const Purpose p = c.asked.purpose;
+    // A sweep of the knife's blade: kept by its serial for SweepBack (an odd answer kept as lost), never remembered as the ground.
+    if (p == kForSweep) {
+        SweepSlot& slot = g_sweeps[g_sweepNext];
+        g_sweepNext = (g_sweepNext + 1) % kSweepSlots;
+        slot.serial = c.asked.serial;
+        slot.cast = c;
+        return;
+    }
     if ((p == kForProbe || p == kForProbeCoarse) && c.asked.serial == g_probeSerial) {
         g_probeCast[p == kForProbe ? 0 : 1] = c;
         g_probeIn[p == kForProbe ? 0 : 1] = true;
@@ -1306,6 +1329,69 @@ void SayTally(ULONGLONG now, int probe) {
 }  // namespace
 
 namespace ground {
+
+uint32_t Sweep(const float* from, const float* to, uint32_t flags) {
+    if (!from || !to || !Finite3(from) || !Finite3(to) || !g_on.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed))
+        return 0;
+    g_wanted.store(true, std::memory_order_relaxed);
+    g_askThread.store(GetCurrentThreadId(), std::memory_order_relaxed);
+    std::lock_guard lock(g_mutex);
+    const ULONGLONG now = GetTickCount64();
+    g_lastAsked.store(now, std::memory_order_relaxed);
+    if (g_queued == kQueueSize) {
+        // Full: room made by letting the oldest loose thing's or map's ray go (as the feet's and the probe's are).
+        int oldest = -1;
+        for (int i = 0; i < g_queued; ++i)
+            if ((g_queue[i].purpose == kForAsker || g_queue[i].purpose == kForMap) && (oldest < 0 || g_queue[i].at < g_queue[oldest].at))
+                oldest = i;
+        if (oldest < 0)
+            return 0;
+        g_queue[oldest] = g_queue[--g_queued];
+    }
+    if (++g_sweepSerial == 0)
+        g_sweepSerial = 1;
+    Request& q = g_queue[g_queued++];
+    q = Request{};
+    std::memcpy(q.from, from, sizeof(q.from));
+    std::memcpy(q.to, to, sizeof(q.to));
+    q.reach = 0.0f;
+    q.flags = flags;
+    q.purpose = kForSweep;
+    q.serial = g_sweepSerial;
+    q.at = now;
+    g_queuedCount.store(g_queued, std::memory_order_relaxed);
+    return g_sweepSerial;
+}
+
+int SweepBack(uint32_t serial, SweepHit& out) {
+    out = SweepHit{};
+    if (!serial)
+        return -1;
+    std::lock_guard lock(g_mutex);
+    for (const SweepSlot& s : g_sweeps) {
+        if (s.serial != serial)
+            continue;
+        const Cast& c = s.cast;
+        if (c.result == kOdd)
+            return -1;
+        out.hit = c.result == kHitIt;
+        if (out.hit) {
+            std::memcpy(out.point, c.point, sizeof(out.point));
+            std::memcpy(out.normal, c.normal, sizeof(out.normal));
+            out.along = c.along;
+            out.what = c.what;
+            out.entity = c.entity;
+            out.material = c.index;
+        }
+        return 1;
+    }
+    // Not back yet: still queued, being cast on the game's thread, or held there a frame (the caller gives it up kBackMostMs after it asked); one
+    // still queued past kSweepLostMs is lost (the queue lets it go unasked).
+    for (int i = 0; i < g_queued; ++i)
+        if (g_queue[i].purpose == kForSweep && g_queue[i].serial == serial && Age(GetTickCount64(), g_queue[i].at) > kSweepLostMs)
+            return -1;
+    return 0;
+}
 
 bool Down(const float* at, float howFar, Hit& out) {
     out = Hit{};

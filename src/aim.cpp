@@ -106,12 +106,12 @@ float g_gameMoveMost = 0.0f;
 // 10 degrees a frame: the moving train's curves turned it about 2 a frame, which the 2 it was took for a
 // scripted moment, stopping the aim 1.5 s at a time (the user's knife fight, 16:21); the scripted turns
 // seen are 15-170 degrees.
-constexpr float kScriptedMove = 10.0f / kRadToDeg;
 // With a gun in hand a jump only counts if the game keeps doing it, this many frames in a row: 51 lone jumps in one run of Rock and a
 // Hard Place (the yaw still after each) took the aim from the hand 1.5 s at a time (the user: the rifle "losing its aim", 2026-11-02).
-constexpr int kScriptedFrames = 4;
-constexpr int kScriptedQuietFrames = 8;
-int g_scriptedStrikes = 0, g_scriptedQuiet = 0;
+// And never a jump just as the aim is handed over (the VR runtime's menu opening or closing, the game's window leaving or coming back to the front
+// once the session has been focused), nor one with the runtime's menu up: the owner's 13 menus of 2026-12-02, each read as a scripted moment
+// (aimrules.h JudgeJump, its numbers kScriptedMove, kScriptedFrames, kScriptedQuietFrames there).
+aimrules::JumpWatch g_jumps;
 constexpr ULONGLONG kScriptedQuiet = 1500;
 std::atomic<bool> g_scriptedOn{true};
 bool g_scripted = false;
@@ -344,9 +344,10 @@ uintptr_t Follow(uintptr_t soldier, const Route& route) {
 // the game's view is tilted a few degrees by the mouse, the game's own input, so the next search
 // can go ahead. Only with the game's window in front (the mouse would move the desktop's otherwise).
 void TiltView(bool turn) {
-    // Never in a gun's seat (mountseat.h, never today): its mouse turns the turret there (a search begun before the seat, on its own thread, would end by
-    // turning the ring and the gun about 6 degrees: the mounted gun's second review).
-    if (mountseat::Quiet(mountgun::kLookSearch))
+    // Never in a vehicle's seat the player controls (mountseat::InVehicle, by seatfix: the Humvee's seat by default; his +0x3D8 is the vehicle), nor in a gun's
+    // (mountseat.h): the mouse turns a turret there
+    // (a search begun before the seat, on its own thread, would end by turning the ring and the gun about 6 degrees: the mounted gun's second review).
+    if (mountseat::Quiet(mountgun::kLookSearch) || mountseat::InVehicle())
         return;
     DWORD pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
@@ -501,9 +502,11 @@ void Undo(uintptr_t address, float nudged, float nudge) {
 // firing begins, its nudge undone first. Mouse aim holds its corrections through a proof, so as it was the game's view stayed where the hold had put
 // it, off the gun, until the proof's still check, and the next candidate's, answered busy (the review of the aim lane's branch, its F2).
 Proof Proves(uintptr_t at, bool anyYaw = false, bool fresh = false, float* offset = nullptr) {
-    // Never a nudge in a gun's seat (mountseat.h, never today; a search begun before the seat goes on on its own thread): a candidate there is a vehicle's
-    // unknown. Busy, as a moving camera: nothing counted as tried.
-    if (mountseat::Quiet(mountgun::kLookSearch))
+    // Never a nudge in a vehicle's seat the player controls (mountseat::InVehicle, by seatfix: the Humvee's seat by default; his +0x3D0 holds a vehicle, and his +0x3D8,
+    // the "soldier" the search walks from, is that vehicle: Uprising's Humvee, 2026-12-02, each nudge moved the game's camera 3.5-5.3 cm about every 2 s and one false pair was written every
+    // frame), nor in a gun's (mountseat.h; a search begun before the seat goes on on its own thread): a candidate there is the vehicle's memory. Busy, as
+    // a moving camera: nothing counted as tried.
+    if (mountseat::Quiet(mountgun::kLookSearch) || mountseat::InVehicle())
         return Proof::kBusy;
     if (fresh && !ProofMayGoOn())
         return Proof::kBusy;
@@ -1498,7 +1501,15 @@ bool Targets(uintptr_t& yawAddress, uintptr_t& pitchAddress) {
         g_mismatchSince = 0;
         g_lostAt = now;
     }
-    if (soldier && !g_searching.load() && (soldier != g_foundFor.load() || now - g_searchedAt > g_searchAgain.load())) {
+    // No search in a vehicle's seat the player controls (mountseat::InVehicle, by seatfix: the Humvee's seat by default; a ride where he keeps his own gun is searched
+    // as on foot): it would only walk the vehicle's memory (the player's +0x3D8 is the vehicle there) and nudge
+    // nothing (Proves); mouse aim steers meanwhile, as while the angles aren't found. Said once a seat; searched again once the seat is left.
+    static bool s_vehicleSaid = false;
+    const bool inVehicle = mountseat::InVehicle();
+    if (inVehicle && !s_vehicleSaid)
+        Log("Aim: in a vehicle's seat: the look angles aren't searched there (its memory isn't the soldier's; nothing nudged), mouse aim steers meanwhile");
+    s_vehicleSaid = inVehicle;
+    if (soldier && !inVehicle && !g_searching.load() && (soldier != g_foundFor.load() || now - g_searchedAt > g_searchAgain.load())) {
         if (soldier != g_foundFor.load())
             g_lostAt = now;  // (a new soldier, or the first search after a cutscene: Forget)
         g_searchedAt = now;
@@ -1693,6 +1704,13 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
         GetWindowThreadProcessId(GetForegroundWindow(), &pid);
         g_mouseSteering = g_mouseAimOn.load(std::memory_order_relaxed) && pid == GetCurrentProcessId();
     }
+    {
+        // The game's window leaving the front or coming back to it is a hand-over: the desktop's pointer, moved meanwhile, turns the game's look
+        // as it comes back (the owner's 166.5 degrees, 47 ms after bf3 came back to the front: aimrules.h JudgeJump).
+        DWORD pid = 0;
+        GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+        aimrules::NoteFront(g_jumps, pid == GetCurrentProcessId(), GetTickCount64());
+    }
     uintptr_t yawAddress = 0, pitchAddress = 0;
     if (!Targets(yawAddress, pitchAddress)) {
         g_havePrevious = false;  // found again: start from there, no jump
@@ -1770,18 +1788,25 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
             g_gameMoveMost = std::max(g_gameMoveMost, std::fabs(moved));
         }
         const bool armed = skin::RifleInHand() || skin::LauncherInHand() || skin::HeldGunInHand();
-        if (std::fabs(moved) <= kScriptedMove) {
-            // The game moves it at its own ticks, 30 a second, so jumps come a frame or two apart: they count until it's been quiet a while.
-            if (++g_scriptedQuiet >= kScriptedQuietFrames)
-                g_scriptedStrikes = 0;
-        } else if (g_scriptedQuiet = 0; armed && ++g_scriptedStrikes < kScriptedFrames) {
+        // (The game moves it at its own ticks, 30 a second, so jumps come a frame or two apart: they count until it's been quiet a while.)
+        const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick);
+        if (jump == aimrules::Jump::kHandOver) {
+            // Just as the aim is handed over, or with the VR runtime's menu up: the desktop's pointer, not a scene. Put back: the yaw written below goes
+            // on from the hand or the head as before, and the game's camera follows it again at its next tick.
+            static ULONGLONG s_logged = 0;
+            if (tick - s_logged > 1000) {
+                s_logged = tick;
+                const bool menu = aimrules::MenuUp(g_jumps, tick);
+                Log("Aim: the game jumped the look yaw %.1f degrees in a frame %s%s): put back, no scripted moment", std::fabs(moved) * kRadToDeg,
+                    menu ? "with the VR runtime's menu up (the session out of focus" : "within 1.5 s of a hand-over (", menu ? "" : g_jumps.handOverWhy);
+            }
+        } else if (jump == aimrules::Jump::kLone) {
             static ULONGLONG s_logged = 0;
             if (tick - s_logged > 1000) {
                 s_logged = tick;
                 Log("Aim: the game jumped the look yaw %.1f degrees in a frame: put back to the hand", std::fabs(moved) * kRadToDeg);
             }
-        } else if (g_scriptedOn.load(std::memory_order_relaxed)) {
-            g_scriptedStrikes = 0;
+        } else if (jump == aimrules::Jump::kScripted) {
             g_scripted = true;
             g_scriptedArmed = armed;
             g_scriptedSeen = now;
@@ -1943,6 +1968,13 @@ void Reset() {
     g_haveTarget = false;
     g_mouseHave = false;  // mouse aim centred again too, on the game's camera (g_reanchor)
     g_reanchor = true;
+    // (No hand-over of the jumps' here: a source switch with the controllers lost a moment, a recenter or a mode switch moves no desktop pointer, and a
+    // real scripted turn just after one is a scene's as before. The runtime's menu is told by its focus, NoteFocus, and the game's window by NoteFront:
+    // aimrules.h JudgeJump. The review of 2026-12-02: every "Aiming with ..." of the owner's session came with a focus change.)
+}
+
+void NoteFocus(bool focused) {
+    aimrules::NoteFocus(g_jumps, focused, GetTickCount64());
 }
 
 bool Scripted() {

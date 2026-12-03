@@ -199,7 +199,8 @@ bool Build(const float* gameEye, const float* gameBack, bool rowsStale, float* w
     // The game's eye less its arm (above): the soldier's middle.
     float arm[3] = {};
     if (haveBody) {
-        const float wanted = in.scripted || turn.scriptedHint ? 0.0f : 1.0f;
+        // (No arm on a mounted gun's eye either: the eye is the gunner's own place, ViewTurn::seat.)
+        const float wanted = in.scripted || turn.scriptedHint || turn.seat ? 0.0f : 1.0f;
         g_armShare += (wanted - g_armShare) * (1.0f - std::exp(-std::min(dt, 0.1f) / kArmEase));
         if (std::fabs(wanted - g_armShare) < 0.001f)
             g_armShare = wanted;

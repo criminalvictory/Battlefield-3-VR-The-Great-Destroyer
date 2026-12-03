@@ -1,9 +1,10 @@
-# Writes src/recoilguns.h: every campaign weapon's recoil, one row a blueprint (design 6, 10.2).
+# Writes src/recoilguns.h: every campaign weapon's recoil, one row a blueprint (design 6, 10.2), and the variants below.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\recoilgen.ps1 [-Out <file>] [-Check]
 # The game's own numbers come from tools/recoil/guns.tsv, stances.tsv and unlocks.tsv (read from the install's data by the census tools: patch
 # over base); tools/recoil/kick.tsv holds what the data doesn't say (the kind, the draw it's known by, the kick in the hands), each line with its
 # source. Run again on the same inputs, it writes the same bytes. It stops, writing nothing, on anything it can't place: a blueprint missing from
-# either side, two rows with one name, two blueprints with one signature (but the Stinger and the Javelin), a number that doesn't read.
+# either side, two rows with one name, two blueprints with one signature (but the Stinger and the Javelin, and a variant and its blueprint's row), a
+# number that doesn't read.
 # -Check writes nothing: it says whether the header is what the tables make now, its line ends aside (exit 0), or not (exit 1).
 param([string]$Out = '', [switch]$Check)
 
@@ -178,10 +179,18 @@ foreach ($u in $unlocks) {
     [void]$unlocksOf[$u.blueprint].Add($u)
 }
 
+# The variants: a second line for a blueprint an earlier line has, with a kick of its own, known by its name alone (its blueprint and the blueprint's
+# last part name the earlier line's row). Only these: the M320 under the M416 (Rock and a Hard Place's, found by name: recoilrun.cpp's M320Name),
+# the same 40 mm data as the standalone M320's line before it (Operation Guillotine's pickup: its own kick).
+$variants = @{ 'M320 (under the M416)' = 'weapons/gadgets/m320/m320' }
+function IsVariant($k) { return $variants.ContainsKey($k.name) -and $variants[$k.name] -ceq $k.blueprint }
+
 $seen = @{}
 foreach ($k in $kick) {
     if (-not $gunOf.ContainsKey($k.blueprint)) { throw "kick.tsv's $($k.name): $($k.blueprint) isn't in guns.tsv" }
-    if ($seen.ContainsKey($k.blueprint)) { throw "kick.tsv has $($k.blueprint) twice" }
+    if ($seen.ContainsKey($k.blueprint)) {
+        if (-not (IsVariant $k)) { throw "kick.tsv has $($k.blueprint) twice" }
+    } elseif (IsVariant $k) { throw "kick.tsv's $($k.name): a variant before its blueprint's own line" }
     $seen[$k.blueprint] = $true
     if (-not $kinds.ContainsKey($k.kind)) { throw "kick.tsv's $($k.name): no kind '$($k.kind)'" }
     if (-not $timings.ContainsKey($k.timing)) { throw "kick.tsv's $($k.name): no timing '$($k.timing)'" }
@@ -308,6 +317,11 @@ foreach ($k in $kick) {
                      "$(Show $anchorRise) sqrt($(Show $pRise) / $(Show $kAnchorPhysics[1])) = $(Show $rise) deg"
         }
         'none' { $backCm = 0.0; $rise = 0.0; $liftCm = 0.0; $r.why = 'no gun sway: no recoil' }
+        'unmeasured' {
+            # Its kick in the hands not recorded yet: none drawn (never a guessed one); its drift and buzz its data's as any row's.
+            if ($null -ne $backCm -or $null -ne $rise) { throw "${what}: unmeasured, but a kick is given" }
+            $backCm = 0.0; $rise = 0.0; $liftCm = 0.0; $r.why = 'unmeasured: no kick in the hands till its fire clip is recorded (its drift and buzz its data''s)'
+        }
         default { throw "${what}: no size rule '$($k.size)'" }
     }
     if ($liftCm -gt 0) { $r.why += ", lift $(Show $liftCm) cm" }
@@ -338,7 +352,8 @@ $names = @{}
 for ($i = 0; $i -lt $rows.Count; $i++) {
     $r = $rows[$i]
     $bp = $r.k.blueprint
-    $keys = @((NameKey $r.name), (NameKey $bp), (NameKey ($bp.Substring($bp.LastIndexOf('/') + 1))))
+    # (A variant is known by its name alone: its blueprint names its blueprint's own row, which comes first.)
+    $keys = if (IsVariant $r.k) { @(NameKey $r.name) } else { @((NameKey $r.name), (NameKey $bp), (NameKey ($bp.Substring($bp.LastIndexOf('/') + 1)))) }
     if ($r.shape -ne '-') { $keys += NameKey $r.shape }
     foreach ($key in ($keys | Select-Object -Unique)) {
         if ($key -eq '') { throw "$($r.name): a name with no letters" }
@@ -359,7 +374,8 @@ foreach ($r in $rows) {
     $key = (@($r.rate, $r.speed, $r.magazine, $r.pellets) + $r.sig | ForEach-Object { $_.ToString('R', $inv) }) -join ' '
     if ($signatures.ContainsKey($key)) {
         $pair = "$($signatures[$key])+$($r.name)"
-        if ($pair -ne 'Stinger+Javelin') { throw "$($signatures[$key]) and $($r.name) have one signature" }
+        $ownRow = (IsVariant $r.k) -and @($rows | Where-Object { $_.name -ceq $signatures[$key] -and $_.k.blueprint -ceq $r.k.blueprint }).Count -eq 1
+        if ($pair -ne 'Stinger+Javelin' -and -not $ownRow) { throw "$($signatures[$key]) and $($r.name) have one signature" }
     } else { $signatures[$key] = $r.name }
 }
 $defaults = @{}
@@ -397,8 +413,9 @@ Line "//     (the pistols' and the launchers' the design's own); a measured one'
 Line "//     Its timings are its class's, its roll, sideways share and jitter the two-hand hold's. Held fire's push back: none for a gun the game fires a"
 Line "//     round at a time, a recorded loop's own, else recoil.h's."
 Line "// One row a blueprint, 58: the 40 guns, the launchers, the unused (the A-91, the Glock 18, the .44, the enemies' RPG-7) and the 9 with no gun"
-Line "// sway (kind kNone: no recoil). The M320's row is also the one under the M416, whose 40 mm is the same data. The Stinger and the Javelin share"
-Line "// theirs: the Stinger, which is drawn, comes first."
+Line "// sway (kind kNone: no recoil); and one more by name, the M320 under the M416 (recoilrun.cpp's M320Name), whose 40 mm is the M320's data: the"
+Line "// M320's own row is the standalone one's (by its body and shape), each its own kick. The Stinger and the Javelin share their data's numbers, as the"
+Line "// two M320 rows do: the Stinger, which is drawn, comes first, and the standalone M320 before the one under the M416."
 Line ''
 Line '#include <cstdint>'
 Line '#include <cstring>'
@@ -507,7 +524,8 @@ Line '                return &row;'
 Line '    return nullptr;'
 Line '}'
 Line '// The row by its name, its blueprint (whole, or its last part: "m240", "model_98b") or its shape, as SameName compares them (recoil.txt''s'
-Line '// "gun <name>"); no two rows share one. nullptr if none.'
+Line '// "gun <name>"); no two rows share one (a variant, "M320 (under the M416)", by its name alone: its blueprint names the M320''s own row, which comes'
+Line '// first). nullptr if none.'
 Line 'inline const Row* ByName(const char* name) {'
 Line '    if (!name)'
 Line '        return nullptr;'

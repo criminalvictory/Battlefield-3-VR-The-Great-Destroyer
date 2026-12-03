@@ -36,30 +36,41 @@
 //     when the count has stopped rising for kRisingMs.
 //   - The mouse passes no trigger's stop: a shot the game makes with nothing chambered takes a shell of the tube's (the gun's own: nothing comes
 //     from the belly by itself); with none in the gun it is the hidden round's, put back from the spare ones, a few times.
-//   - The 870's pump, later: the same tube, port and count. Its own pieces to add beside these: a shot that leaves the fired hull in the chamber
-//     and feeds nothing (Chamber::kSpent is here for it), the fore-end back (whatever is chambered thrown out) and forward (the port's shell, else
-//     one from the tube), the port load allowed with the fore-end back in place of the bolt held open, and a pull that asks for the pump. Nothing
-//     below changes for it.
+//   - The 870 MCS's pump (State::pump; docs\research\r870.md): the same tube, port and count, its own pieces beside these. A shot leaves the fired
+//     hull in the chamber and the hammer down, and feeds nothing: no shot till the fore-end has been worked (OnPull: kNeedsPump). The fore-end drawn
+//     all its way back (PumpBack: the hand's stroke, pump.h): whatever is chambered is thrown out of the ejection port (a fired hull; a live shell,
+//     lost to the count as the M1014's rack's), the hammer cocked, and one shell let out of the tube onto the carrier (lifted); the action open till
+//     the fore-end is home. Pushed home (PumpHome): the carrier's shell chambered, else one laid into the ejection port while it was open, else
+//     nothing. The port load only with the action open, nothing chambered or on the carrier. The trigger: nothing with the action open or the
+//     fore-end off home (out of battery: the caller's), the hull: kNeedsPump, a live shell with the hammer cocked: fires, nothing chambered: one
+//     click (the hammer falls), then nothing. The bolt is never held open (locked stays false); the M1014's Rack and BoltHome aren't the pump's.
+//     Nothing of the M1014's rules changes with it (pump false: every operation as before, bit for bit).
 
 namespace shotgunammo {
 
 enum class Chamber : int {
     kNone = 0,   // empty
     kLive = 1,   // a shell to fire
-    kSpent = 2,  // a fired hull not yet thrown out (the pump's, later: the M1014 throws its own out as it fires)
+    kSpent = 2,  // a fired hull not yet thrown out (the pump's: the M1014 throws its own out as it fires)
 };
 
 struct State {
     int tube = 0;                      // the shells in the tube
     Chamber chamber = Chamber::kNone;  // what the chamber holds
-    bool locked = false;               // the bolt held open (after the last shell, or drawn back on an empty tube)
-    bool port = false;                 // a shell lying in the ejection port, on the carrier (only with the bolt held open and the chamber empty)
-    bool down = false;                 // the hammer down on an empty chamber (a click made): no second click until the bolt is worked
+    bool locked = false;               // the bolt held open (after the last shell, or drawn back on an empty tube); never the pump's
+    bool port = false;                 // a shell lying in the ejection port, on the carrier (only with the bolt held open, or the pump's action open,
+                                       // and the chamber empty)
+    bool down = false;                 // the hammer down: on an empty chamber (a click made: no second click until the bolt is worked), or the
+                                       // pump's on the hull it fired (no shot till the fore-end is worked)
+    // The pump's (the 870's): false for the M1014, which never sets them.
+    bool pump = false;                 // this gun is a pump action: its shots leave the hull chambered, its action the fore-end's
+    bool open = false;                 // the fore-end drawn all its way back and not home yet: the action open
+    bool lifted = false;               // a shell let out of the tube onto the carrier by that stroke (only with the action open): chambered at home
 };
 
-// The shells in the gun as the game's count has them: the tube's and a live one chambered. The port's isn't in it yet.
+// The shells in the gun as the game's count has them: the tube's, a live one chambered and the pump's on its carrier. The port's isn't in it yet.
 inline int Total(const State& s) {
-    return (s.chamber == Chamber::kLive ? 1 : 0) + (s.tube > 0 ? s.tube : 0);
+    return (s.chamber == Chamber::kLive ? 1 : 0) + (s.tube > 0 ? s.tube : 0) + (s.lifted ? 1 : 0);
 }
 
 // The shotgun as a count of the game's leaves it (a new gun, a checkpoint, the train's scripted pickup, the forced kit): a shell chambered if it
@@ -71,28 +82,47 @@ inline State FromCount(int total) {
     s.locked = total < 1;
     return s;
 }
+// The pump's alike (the 870): a shell chambered if it has any, the rest in the tube, the action home and the hammer cocked (a pull clicks once on an
+// empty one). Never held open: a pump action has no hold.
+inline State FromCountPump(int total) {
+    State s;
+    s.pump = true;
+    s.chamber = total >= 1 ? Chamber::kLive : Chamber::kNone;
+    s.tube = total >= 1 ? total - 1 : 0;
+    return s;
+}
 
 // The mod's count gone astray from the game's (never by the rules below; a count something else wrote, or the spare shells short of what the
-// hands loaded): the gun as that count has it, changed as little as can be: the tube's shells first; the chambered one only when the count has
-// none at all (the bolt then held open, as after the last shot).
+// hands loaded): the gun as that count has it, changed as little as can be: the tube's shells first, then the pump's on its carrier; the chambered
+// one only when the count has none at all (the bolt then held open, as after the last shot; the pump's action as it is).
 inline void Adopt(State& s, int total) {
     if (total < 0)
         total = 0;
     const int live = s.chamber == Chamber::kLive ? 1 : 0;
-    if (total >= live) {
-        s.tube = total - live;
+    const int lift = s.lifted ? 1 : 0;
+    if (total >= live + lift) {
+        s.tube = total - live - lift;
         return;
     }
     s.tube = 0;
+    s.lifted = false;
+    if (total >= live)
+        return;
     s.chamber = Chamber::kNone;
-    s.locked = true;
+    s.locked = !s.pump;
     s.down = false;
 }
 
-// Shots: each takes the chambered shell and feeds the next from the tube. How many it had shells for. The last one: the bolt held open.
+// Shots: each takes the chambered shell and feeds the next from the tube. How many it had shells for. The last one: the bolt held open. The pump's:
+// the shell fired leaves its hull chambered and the hammer down, nothing fed (one shot; the next waits for the fore-end).
 inline int Fire(State& s, int shots) {
     int fired = 0;
     for (; fired < shots && s.chamber == Chamber::kLive; ++fired) {
+        if (s.pump) {
+            s.chamber = Chamber::kSpent;
+            s.down = true;
+            continue;
+        }
         s.chamber = Chamber::kNone;
         s.down = false;  // (the bolt's stroke cocks it)
         if (s.tube > 0) {
@@ -126,11 +156,12 @@ inline Load LoadTube(State& s, int capacity, int belly) {
     return Load::kIn;
 }
 
-// A shell dropped into the ejection port. Not counted until the bolt takes it (BoltHome).
+// A shell dropped into the ejection port. Not counted until the bolt takes it (BoltHome; the pump's: PumpHome). The pump's only with its action
+// open and nothing on its carrier.
 inline Load PortLoad(State& s, int belly) {
-    if (!s.locked)
+    if (s.pump ? !s.open : !s.locked)
         return Load::kBoltHome;
-    if (s.port || s.chamber != Chamber::kNone)
+    if (s.port || s.chamber != Chamber::kNone || s.lifted)
         return Load::kTaken;
     if (belly < 1)
         return Load::kNoShell;
@@ -144,23 +175,27 @@ enum class Take : int {
     kNoShells = 1,  // none left at the belly
     kFull = 2,      // the tube is full, and the port takes none (the bolt home, a shell there, or one chambered)
 };
+inline bool PortFree(const State& s) {
+    return (s.pump ? s.open && !s.lifted : s.locked) && !s.port && s.chamber == Chamber::kNone;
+}
 inline Take CanTake(const State& s, int capacity, int belly, int inHand) {
     if (belly - (inHand > 0 ? inHand : 0) < 1)
         return Take::kNoShells;
-    if (s.tube < capacity || (s.locked && !s.port && s.chamber == Chamber::kNone))
+    if (s.tube < capacity || PortFree(s))
         return Take::kYes;
     return Take::kFull;
 }
 
-// The bolt worked: sent home off its hold, or racked by the handle.
+// The bolt worked: sent home off its hold, or racked by the handle; the pump's fore-end drawn back or pushed home.
 struct Bolt {
     bool moved = false;      // it did something (BoltHome with the bolt home already: nothing)
     bool wasLocked = false;  // off its hold
     bool threw = false;      // a live shell thrown out of the chamber: lost to the count (the caller's `lost` one more; it falls as a loose shell)
-    bool threwHull = false;  // a fired hull thrown out (the pump's, later): no shell of the count
+    bool threwHull = false;  // a fired hull thrown out (the pump's): no shell of the count
     bool fromPort = false;   // the port's shell chambered (it leaves the spare ones now)
-    bool fromTube = false;   // one from the tube chambered
+    bool fromTube = false;   // one from the tube chambered (the pump's: the carrier's, at home)
     bool locked = false;     // the bolt held open after it
+    bool lifted = false;     // the pump's stroke back let one out of the tube onto the carrier
 };
 
 // The release button pressed, or the handle tugged off its hold: only with the bolt held open. (One from the tube with nothing in the port:
@@ -209,13 +244,67 @@ inline Bolt Rack(State& s) {
     return b;
 }
 
-// The right trigger pulled. handleHeld: a hand holds the bolt handle back (out of battery).
+// ---- The pump's (the 870's): the fore-end's stroke, as the hands' module (pump.h) tells it ----
+// The fore-end drawn all its way back from home: whatever is chambered thrown out of the ejection port (a live shell lost, as the rack's: the caller's
+// `lost` one more), the hammer cocked, one shell let out of the tube onto the carrier; the action open. Already open (no stroke home since): nothing.
+inline Bolt PumpBack(State& s) {
+    Bolt b;
+    if (!s.pump || s.open)
+        return b;
+    b.moved = true;
+    b.threw = s.chamber == Chamber::kLive;
+    b.threwHull = s.chamber == Chamber::kSpent;
+    s.chamber = Chamber::kNone;
+    s.open = true;
+    s.down = false;
+    if (s.tube > 0 && !s.lifted) {
+        --s.tube;
+        s.lifted = true;
+        b.lifted = true;
+    }
+    return b;
+}
+// Pushed home after it: the carrier's shell chambered, else one laid into the ejection port, else the chamber left empty; the action closed.
+inline Bolt PumpHome(State& s) {
+    Bolt b;
+    if (!s.pump || !s.open)
+        return b;
+    b.moved = true;
+    s.open = false;
+    if (s.lifted) {
+        s.lifted = false;
+        s.chamber = Chamber::kLive;
+        b.fromTube = true;
+    } else if (s.port) {
+        s.port = false;
+        s.chamber = Chamber::kLive;
+        b.fromPort = true;
+    }
+    return b;
+}
+// Closed and cocked: the pump's action locked (a real 870's action bar lock: only a shot, the hammer falling or the release lever frees it; pump.h
+// holds the fore-end home while it is).
+inline bool ActionLocked(const State& s) {
+    return s.pump && !s.open && !s.down;
+}
+
+// The right trigger pulled. handleHeld: a hand holds the bolt handle back (out of battery); the pump's: its fore-end off home.
 enum class Pull : int {
-    kFires = 0,    // a live shell chambered, the bolt home: the game's fire button
-    kNothing = 1,  // the bolt held open, the handle held, or the hammer down already: no shot and no click
-    kClick = 2,    // home on an empty chamber, the hammer cocked: it falls (Pulled marks it down)
+    kFires = 0,      // a live shell chambered, the bolt home: the game's fire button
+    kNothing = 1,    // the bolt held open, the handle held, or the hammer down already: no shot and no click
+    kClick = 2,      // home on an empty chamber, the hammer cocked: it falls (Pulled marks it down)
+    kNeedsPump = 3,  // the pump's: the hull it fired still chambered (or a shell under a fallen hammer): no shot till the fore-end is worked
 };
 inline Pull OnPull(const State& s, bool handleHeld) {
+    if (s.pump) {
+        if (s.open || handleHeld)
+            return Pull::kNothing;
+        if (s.chamber == Chamber::kSpent || (s.chamber == Chamber::kLive && s.down))
+            return Pull::kNeedsPump;
+        if (s.chamber == Chamber::kLive)
+            return Pull::kFires;
+        return s.down ? Pull::kNothing : Pull::kClick;
+    }
     if (s.locked || handleHeld)
         return Pull::kNothing;
     if (s.chamber == Chamber::kLive)
@@ -228,6 +317,14 @@ inline Pull Pulled(State& s, bool handleHeld) {
     if (pull == Pull::kClick)
         s.down = true;
     return pull;
+}
+
+// X held on a pump action (the 870's) whose tube is full, whatever its chamber holds: nothing for the game's own reload to put in (it only fills the
+// tube; its empty reload comes only from a count of 0), so it isn't asked for and R isn't sent. Asked for, the game shown its count with the hidden round
+// in reloaded all the same (the session of 2026-12-02, 11:30:38: weapon.txt xhold 6 on a full 4 + 1, its count 6 -> 7, the shell it had no room for given
+// back 1.5 s later, the hands standing aside for nothing). The M1014's (pump false) as before: never.
+inline bool PumpTubeFull(const State& s, int capacity) {
+    return s.pump && s.tube >= capacity;
 }
 
 // ---- The game's own reload (X held): its count rises a shell a loop ----
@@ -264,6 +361,15 @@ inline GameLoad GameLoads(State& s, int shells, bool fromEmpty, int capacity) {
         s.chamber = Chamber::kLive;
         s.locked = false;
         s.down = false;
+        // (The pump's: its own empty reload ends with the fore-end home, the action closed; a shell the hands had let onto the carrier goes back
+        // into the tube, which then takes it with the game's.)
+        if (s.pump) {
+            s.open = false;
+            if (s.lifted) {
+                s.lifted = false;
+                ++s.tube;
+            }
+        }
         g.chambered = true;
         g.taken = 1;
     }
@@ -355,9 +461,15 @@ inline CountOut See(State& s, const CountIn& in) {
         // own, never one from the belly: nothing loads by itself), the bolt left as it is; then the hidden round (the count at 0: above 0 they
         // were shells of the game's own reload, not kept yet).
         shots -= out.fired;
-        out.firedTube = shots < s.tube ? shots : s.tube;
-        s.tube -= out.firedTube;
-        shots -= out.firedTube;
+        if (s.lifted && shots > 0) {  // (the pump's: the carrier's shell first)
+            s.lifted = false;
+            ++out.firedTube;
+            --shots;
+        }
+        const int fromTube = shots < s.tube ? shots : s.tube;
+        out.firedTube += fromTube;
+        s.tube -= fromTube;
+        shots -= fromTube;
         out.hiddenFired = hid && shots > 0 && in.raw == 0;
         out.lockedNow = s.locked && !was;
     } else if (in.last >= 0 && in.raw > in.last) {

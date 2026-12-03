@@ -1,13 +1,21 @@
 // weapon.txt's words (src/weaponwords.h) and the reader's chain (src/skin.cpp's ReadWeaponSelection), without the game:
 //   w1  WordAt: a word found only where it stands alone (at the line's start or after a space, a tab or a sign; before a space, a number's point, a CR or
-//       the line's end), never inside another word ("fxhold 1" has no "xhold"), the first standing alone after one inside it, a null line or word none
+//       the line's end), never inside another word ("fxhold 1" has no "xhold") nor glued to one by an underscore (a clip's name: "sound bolt_xhold"),
+//       the first standing alone after one inside it, a null line or word none
 //   w2  the reader's chain, read from src\skin.cpp (run from the project folder): each handler's word in its order (std::strstr's way, WordAt's way, the
 //       eye passes' table, the pose tries' table); every word's own line ("word 1") taken by its own handler, the first in the chain to find it; no word
 //       with two handlers; the review's lines of 2026-11-25: "fxhold 1" the eye passes' A/B, "xhold 2" and "xhold 0" the test's X held
 //   w3  the chain as it was before that review (xhold found std::strstr's way): "fxhold 1" taken by xhold, so w2 would have found it
 //   w4  tools\weaponkeep.ps1's words never carried from the weapon.txt a film found ($wkOnce): filmtrigger and xhold among them (each acts at every read
 //       with its line: one left over held X, or fired, again at every film write)
-// Usage: weaponwordstest   (from the project folder: it reads src\skin.cpp and tools\weaponkeep.ps1)
+//   w5  the clips the mod plays (tools\gamesounds.cpp's g_cuts and g_modClips, each by the name sounds::Play takes: its part and its shape, a "generic"
+//       one its part alone), each written as weapon.txt's "sound <clip>" line: none taken by a word read standing alone (the review of 2026-12-02: the
+//       M98B's word "m98b" took "sound bolt_up_m98b" as "m98b 1", the clip never played and the M98B made the mod's; "scarh" the same with
+//       "sound bolt_scarh"); every clip of a gun whose word is read standing alone taken by the sound handler. (The loose magazines' landing clips,
+//       "..._loose", are taken by "loose", a word found std::strstr's way: said with the numbers, the reader's own since before this row.)
+//   w6  a word's line with more words after its number (the review of lane-seat3-1202: "seatarms 1 any", the gunner's arms in any seat the player
+//       controls): taken by its own handler, never by a word earlier in the chain found in what follows (skipped where the sources have no "seatarms")
+// Usage: weaponwordstest   (from the project folder: it reads src\skin.cpp, tools\weaponkeep.ps1 and tools\gamesounds.cpp)
 // The exit code is the number of failed checks.
 
 #include <algorithm>
@@ -66,6 +74,8 @@ void RowWordAt() {
         {"xhold 2", 0},        {"xhold", 0},          {"xhold\r", 0},      {"  xhold\t0.5", 2},   {"-xhold 1", 1},       {"fxhold 1", -1},
         {"fxhold", -1},        {"xholds 1", -1},      {"xhold2", -1},      {"1xhold 2", -1},      {"fxhold 1 xhold 2", 9}, {"fxholdxhold 2", -1},
         {"standin 1 -70", -1}, {"", -1},
+        // (Glued to a name by an underscore: a clip's, "<part>_<gun>", or a gun's word before one; one standing alone after them.)
+        {"sound bolt_xhold", -1}, {"sound xhold_bolt", -1}, {"xhold_2", -1}, {"_xhold 2", -1}, {"sound bolt_xhold xhold 2", 17},
     };
     int wrong = 0;
     std::string list;
@@ -79,7 +89,8 @@ void RowWordAt() {
         }
     }
     const bool nulls = !weaponwords::WordAt(nullptr, "xhold") && !weaponwords::WordAt("xhold 2", "") && !weaponwords::WordAt("xhold 2", nullptr);
-    Report("w1", "WordAt: a word only where it stands alone, never inside another (\"fxhold 1\" has no \"xhold\"), the first alone after one inside",
+    Report("w1", "WordAt: a word only where it stands alone, never inside another (\"fxhold 1\" has no \"xhold\") nor glued on by an underscore "
+                 "(\"sound bolt_xhold\"), the first alone after one inside",
            wrong == 0 && nulls, "%d of %d lines found wrong%s%s; a null line, an empty or null word: %s", wrong, static_cast<int>(sizeof(cases) / sizeof(cases[0])),
            list.empty() ? "" : ": ", list.c_str(), nulls ? "none found" : "FOUND");
 }
@@ -242,17 +253,116 @@ void RowKeep(const std::string& keep) {
            "%s; filmtrigger %s, xhold %s", list.empty() ? "no $wkOnce line read" : list.c_str(), film ? "in it" : "NOT in it", x ? "in it" : "NOT in it");
 }
 
+// ---- w5: the clips' "sound" lines ----
+struct Clip {
+    std::string name, shape;
+};
+// The clips the mod plays (gamesounds' --list: each row of g_cuts and g_modClips, each name once), by the name sounds::Play takes (gamesounds'
+// soundsName): "<part>_<shape>", a "generic" row's its part alone.
+std::vector<Clip> ReadClips(const std::string& sounds) {
+    std::vector<Clip> clips;
+    for (const char* table : {"static const Cut g_cuts[] = {", "static const Cut g_modClips[] = {"}) {
+        const size_t from = sounds.find(table);
+        const size_t to = from == std::string::npos ? from : sounds.find("\n};", from);
+        if (to == std::string::npos)
+            continue;
+        for (size_t at = sounds.find("\n    {\"", from); at != std::string::npos && at < to; at = sounds.find("\n    {\"", at + 1)) {
+            const size_t p0 = at + 7, p1 = sounds.find('"', p0);                                     // its part
+            const size_t s0 = p1 == std::string::npos ? p1 : sounds.find('"', p1 + 1);               // its shape's opening quote
+            const size_t s1 = s0 == std::string::npos ? s0 : sounds.find('"', s0 + 1);
+            if (s1 == std::string::npos || s1 > to || sounds.compare(p1, 3, "\", ") != 0)
+                continue;
+            const std::string part = sounds.substr(p0, p1 - p0), shape = sounds.substr(s0 + 1, s1 - s0 - 1);
+            const std::string name = shape == "generic" ? part : part + "_" + shape;
+            if (std::none_of(clips.begin(), clips.end(), [&](const Clip& c) { return c.name == name; }))
+                clips.push_back({name, shape});
+        }
+    }
+    return clips;
+}
+
+void RowClips(const std::string& code, const std::string& sounds) {
+    const std::vector<Handler> chain = ReadChain(code);
+    const std::vector<Clip> clips = ReadClips(sounds);
+    const int sound = Own(chain, "sound");
+    int alone = 0, guns = 0, gunsHeard = 0, other = 0;
+    std::string aloneList, gunList, otherWords;
+    for (const Clip& c : clips) {
+        const int taker = Taker(chain, ("sound " + c.name).c_str());
+        // A gun whose word the reader reads standing alone (its opt-in word: "scarh", "m98b"): its clips are the sound handler's.
+        const int gunWord = Own(chain, c.shape.c_str());
+        if (gunWord >= 0 && chain[gunWord].alone) {
+            ++guns;
+            gunsHeard += taker == sound;
+            if (taker != sound) {
+                char one[160];
+                std::snprintf(one, sizeof(one), "%s\"sound %s\" by %s", gunList.empty() ? "" : ", ", c.name.c_str(), WordOf(chain, taker));
+                gunList += one;
+            }
+        }
+        if (taker == sound)
+            continue;
+        if (taker >= 0 && chain[taker].alone) {
+            ++alone;
+            char one[160];
+            std::snprintf(one, sizeof(one), "%s\"sound %s\" by %s (line %d)", aloneList.empty() ? "" : ", ", c.name.c_str(), WordOf(chain, taker),
+                          chain[taker].line);
+            aloneList += one;
+        } else {
+            ++other;
+            const std::string w = WordOf(chain, taker);
+            if (otherWords.find(w) == std::string::npos)
+                otherWords += otherWords.empty() ? w : ", " + w;
+        }
+    }
+    // The review's lines: the M98B's and the SCAR-H's clips the sound handler's (where their tables have them: the M98B's from this branch on).
+    const int m98b = Taker(chain, "sound bolt_up_m98b"), scarh = Taker(chain, "sound bolt_scarh");
+    Report("w5", "the clips' \"sound <clip>\" lines: none taken by a word read standing alone; a gun's clips (its word read alone) the sound handler's",
+           clips.size() >= 150 && sound >= 0 && alone == 0 && guns >= 4 && gunsHeard == guns && m98b == sound && scarh == sound,
+           "%d clips read from tools\\gamesounds.cpp; the sound handler %s; %d taken by a word read standing alone%s%s; %d of %d clips of a gun with its word "
+           "read alone the sound handler's%s%s; \"sound bolt_up_m98b\" by %s, \"sound bolt_scarh\" by %s; %d taken by a word found std::strstr's way (%s: "
+           "not a gun's word, the reader's since before this row)",
+           static_cast<int>(clips.size()), sound >= 0 ? "found" : "NOT found", alone, aloneList.empty() ? "" : ": ", aloneList.c_str(), gunsHeard, guns,
+           gunList.empty() ? "" : "; not: ", gunList.c_str(), WordOf(chain, m98b), WordOf(chain, scarh), other, otherWords.empty() ? "none" : otherWords.c_str());
+}
+
+// ---- w6: a line with more words after its number ----
+void RowMoreWords(const std::string& code) {
+    const std::vector<Handler> chain = ReadChain(code);
+    const int seat = Own(chain, "seatarms");
+    if (seat < 0) {
+        std::printf("%-4s %-5s %s\n", "w6", "SKIP", "no \"seatarms\" in these sources (main before the seat3 lane): nothing to check");
+        return;
+    }
+    const char* const lines[] = {"seatarms 1 any", "seatarms 2 any", "seatarms 1", "seatarms 0 any"};
+    int wrong = 0;
+    std::string list;
+    for (const char* line : lines) {
+        const int taker = Taker(chain, line);
+        if (taker != seat) {
+            ++wrong;
+            char one[128];
+            std::snprintf(one, sizeof(one), "%s\"%s\" by %s", list.empty() ? "" : ", ", line, WordOf(chain, taker));
+            list += one;
+        }
+    }
+    Report("w6", "a word's line with more words after its number taken by its own handler: \"seatarms 1 any\" and the like by seatarms", wrong == 0,
+           "%d of %d lines taken by another%s%s", wrong, static_cast<int>(sizeof(lines) / sizeof(lines[0])), list.empty() ? "" : ": ", list.c_str());
+}
+
 }  // namespace
 
 int main() {
     RowWordAt();
-    const std::string code = ReadText("src\\skin.cpp"), keep = ReadText("tools\\weaponkeep.ps1");
-    if (code.empty() || keep.empty()) {
-        Report("w2", "the sources read (run from the project folder)", false, "src\\skin.cpp %s, tools\\weaponkeep.ps1 %s", code.empty() ? "not read" : "read",
-               keep.empty() ? "not read" : "read");
+    const std::string code = ReadText("src\\skin.cpp"), keep = ReadText("tools\\weaponkeep.ps1"), sounds = ReadText("tools\\gamesounds.cpp");
+    if (code.empty() || keep.empty() || sounds.empty()) {
+        Report("w2", "the sources read (run from the project folder)", false, "src\\skin.cpp %s, tools\\weaponkeep.ps1 %s, tools\\gamesounds.cpp %s",
+               code.empty() ? "not read" : "read", keep.empty() ? "not read" : "read", sounds.empty() ? "not read" : "read");
     } else {
         RowChain(code);
         RowKeep(keep);
+        RowClips(code, sounds);
+        RowMoreWords(code);
     }
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;

@@ -493,6 +493,45 @@ void BendRightIndex(float palette[][12], float degrees, const int8_t* map, size_
     BendRight(palette, bend, map, count);
 }
 
+void BendRightJoints(float palette[][12], int finger, const float degrees[3], const int8_t* map, size_t count) {
+    if (finger < 0 || finger > 4 || !degrees)
+        return;
+    // The finger's bones by how many joints lie between each and the palm (1-3), where the palette has them (BendRight's way).
+    float* at[4] = {};
+    const size_t entries = map ? count : static_cast<size_t>(kRightFirst + kRightBones);
+    for (size_t k = 0; k < entries; ++k) {
+        const int b = (map ? map[k] : static_cast<int>(k)) - kRightFirst;
+        if (b < 0 || b >= kRightBones || kRightFinger[b] != finger || kRightDepth[b] < 1)
+            continue;
+        at[kRightDepth[b]] = palette[k];
+    }
+    if (!at[1])
+        return;
+    // Its axis turned into the pose as its first bone is; each joint where the pose has it (it moves with the bone just past it); a bone turns at
+    // every joint between it and the palm, the farthest first (BendFingerJoints' way, the right's own joints and axis).
+    float posedAxis[3];
+    for (int i = 0; i < 3; ++i)
+        posedAxis[i] = at[1][i * 4] * kRightAxis[finger][0] + at[1][i * 4 + 1] * kRightAxis[finger][1] + at[1][i * 4 + 2] * kRightAxis[finger][2];
+    Normalize(posedAxis);
+    float turns[3][12];
+    for (int j = 0; j < 3; ++j) {
+        float posed[3];
+        Transform(at[j + 1] ? at[j + 1] : at[1], kRightJoint[finger][j], posed);
+        TurnAbout(posedAxis, std::isfinite(degrees[j]) ? degrees[j] : 0.0f, posed, turns[j]);
+    }
+    for (int d = 1; d <= 3; ++d) {
+        if (!at[d])
+            continue;
+        float m[12], turned[12];
+        std::memcpy(m, at[d], sizeof(m));
+        for (int j = d - 1; j >= 0; --j) {
+            Compose(turns[j], m, turned);
+            std::memcpy(m, turned, sizeof(m));
+        }
+        std::memcpy(at[d], m, sizeof(m));
+    }
+}
+
 void Joints(float out[5][4][3]) { std::memcpy(out, kJoint, sizeof(kJoint)); }
 
 void Pivot(int bone, float out[3]) {

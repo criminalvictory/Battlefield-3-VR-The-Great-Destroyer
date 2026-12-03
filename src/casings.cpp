@@ -38,9 +38,11 @@
 
 #include "ammo.h"
 #include "camera.h"
+#include "gunshaders.h"
 #include "log.h"
 #include "loose.h"
 #include "scopeview.h"
+#include "shadercache.h"
 #include "skin.h"
 
 namespace casings {
@@ -197,6 +199,9 @@ constexpr Emitter kEmitters[] = {
     // down, as a PKM's cases go. 7.62 brass (its 54R case is 1 mm longer: the table's nearest). (Its links, FX_BeltLinkEjection_M at (0.0225 0.0691 0.5582),
     // are the game's own effect: no loose shape.)
     {"pkp", casings::k762, {0.020f, 0.009f, 0.480f}, {10.568f, -1.214f, -155.0f}, {10.568f, -1.214f, -155.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.0f, 3.0f, 1.0f, 4.0f, 1.5f},
+    // The SCAR-H (the game's own files, Weapons/SCAR-H/SCAR-H, 2026-12-02; scarhrows.h): FX_ShellEjection_762, the G3A3's own effect, at (-0.0175323
+    // 0.0283356 0.444523) with no turn, 9 degrees about y zoomed (UseZoomRotation), the G3A3's throw. Only with weapon.txt "scarh 1" (its held row).
+    {"scarh", casings::k762, {-0.0175f, 0.0283f, 0.4445f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.0f, 3.0f, 1.0f, 4.0f, 1.5f},
 };
 // loose.cpp's shapes for each kind (loose.cpp:382-389).
 constexpr const char* kSpecNames[kKinds] = {"556", "545", "762", "9mm"};
@@ -1337,22 +1342,6 @@ void Bind(ID3D11DeviceContext* ctx, const KeptState& s, ID3D11Buffer* const* hos
 }
 
 // ---------------------------------------------------------------- the game's own, hidden (design D)
-constexpr char kHideShader[] = R"(
-cbuffer Hide : register(b0) { float4 port; uint count, pad0, pad1, pad2; };
-RWByteAddressBuffer dst : register(u0);
-[numthreads(16, 1, 1)] void Main(uint3 id : SV_DispatchThreadID) {
-    if (id.x >= count)
-        return;
-    const uint at = id.x * 48;
-    const float3 p = float3(asfloat(dst.Load(at + 12)), asfloat(dst.Load(at + 28)), asfloat(dst.Load(at + 44)));
-    // Near the game's own gun: the player's, which the mod throws its own in place of. All its vertices on one point: nothing drawn.
-    if (distance(p, port.xyz) < port.w) {
-        dst.Store4(at, uint4(0, 0, 0, 0));
-        dst.Store4(at + 16, uint4(0, 0, 0, 0));
-        dst.Store4(at + 32, uint4(0, 0, 0, 0));
-    }
-}
-)";
 std::mutex g_hideMutex;  // the shader made once
 ID3D11ComputeShader* g_hideShader = nullptr;
 bool g_hideFailed = false;
@@ -1368,11 +1357,8 @@ bool EnsureHide(ID3D11Device* device) {
     {
         std::lock_guard lock(g_hideMutex);
         if (!g_hideShader && !g_hideFailed) {
-            ID3DBlob* code = nullptr;
-            ID3DBlob* errors = nullptr;
-            const bool ok = SUCCEEDED(D3DCompile(kHideShader, sizeof(kHideShader) - 1, "casings hidden", nullptr, nullptr, "Main", "cs_5_0", 0, 0, &code, &errors)) &&
-                            SUCCEEDED(device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &g_hideShader));
-            SafeRelease(errors);
+            ID3DBlob* code = shadercache::Get(gunshaders::kCasingsHidden);  // (compiled ahead with weapon.txt firsthold 1, here without: gunshaders.h, shadercache.h)
+            const bool ok = code && SUCCEEDED(device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &g_hideShader));
             SafeRelease(code);
             g_hideFailed = !ok;
         }

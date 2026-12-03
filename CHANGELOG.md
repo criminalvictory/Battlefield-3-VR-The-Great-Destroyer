@@ -4,6 +4,123 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-03: BF3 VR 0.1.17-prealpha, the knife in your hand, the .50 gunner's arms in 3D, the game's menu on B (stage: pre-alpha, experimental)
+
+Fixes asked for after playing Uprising in the headset. The knife's place in your hand and both .50 gunner seats (Uprising's Humvee,
+Operation Swordbreaker's truck) were tried in the headset before this upload; the rest was checked outside the game: if something's off,
+double-click `Make a report.bat` and send the report. Much more is in, off until you switch it on: see **Being tried** below.
+
+**New**
+
+- **The knife in your hand, on by default.** With the knife up and no gun in your hands (Uprising's start, before the stab gives you a
+  gun), the knife sits in your right hand at the controller and goes wherever your hand goes, the fingers closed firmly round its handle,
+  instead of the game's arm holding it in front of your face and turning with your head. Your other hand is your own too: the wrists bend
+  and twist, the arms follow, and the fingers close with the trigger, the grip and your thumb. The trigger is still the game's own slash,
+  where your right hand points, and the knife stays put in your fist through it. While the headset can't see the knife's hand you get
+  both your own hands, without the knife, until it can; a hand it can't see is hidden. `knifehand 0` on a line of its own in
+  `build\weapon.txt` gives you your own empty hands with the knife not drawn; `emptyhands 0` as well brings back the game's arm.
+- **The .50 gunner's arms in 3D, on by default** (Uprising's Humvee, and Operation Swordbreaker's truck at the mission's end): the game
+  draws the gunner's hands from one place for both eyes, so they looked flat and far off, floating away from the grips. Now each eye sees
+  them from where it is, on the grips. The gun still turns and fires by the game's own controls. `seatarms 0` on a line of its own in
+  `build\weapon.txt` brings back the game's flat arms.
+- **The game's menu on B, on by default:** hold **B** (right hand) for 1.5 seconds for the game's own menu (RETURN TO GAME, LOAD LAST
+  CHECKPOINT, RESTART MISSION, OPTIONS, EXIT TO MENU, QUIT); hold it again to close it. Pick a row with the mouse, or the arrow keys and
+  Enter (the right trigger still clicks wherever the game's mouse pointer is). Not during a quick-time event, a prompt or a cutscene, nor
+  while you're crouched for real (stand up, or crouch with the stick). The Steam button isn't it: that opens SteamVR's own menu, and the
+  game loses your controllers while it's open. Windows Mixed Reality's and the Vive's controllers have no B: press Escape. `pausebutton 0`
+  turns it off.
+- **The knife's stab by the grips too:** where the game wants a stab with the knife up (Uprising's guard behind the bazaar's door, the
+  prompt that gives you your first gun; Night Shift's stairs guard), pull the trigger as before, or squeeze either grip (one you're
+  already holding counts, a moment after the prompt appears). The prompt lasts only a few seconds; one stab a squeeze. With a gun in your
+  hands the grips never press the game's fire. `knifeprompt 0` leaves it to the trigger.
+
+**Fixed**
+
+- **Your left hand stays yours on your gun** when the game moves the gun by itself (a gun fired dry, the raise after a cutscene): it
+  used to jump to the game's own left hand, 26 cm in one frame on the KH2002. The game's left hand comes back only while your left
+  controller isn't tracked, and the gun's own parts (the magazine, the SMAW's rocket) still move as the game moves them. `gameleft 1`
+  brings back the old way.
+- **After SteamVR's menu** your aim and your hands are back the moment your controllers are (they could stay gone up to 8 seconds after
+  it closed), and the view no longer swings round by itself (38 to 166 degrees in one frame).
+- **The Kobra red dot's reticle is the game's own size** on every gun that has one (measured in the game: it was drawn 20 % too large).
+  `kobrafov 15` brings back the old size.
+- **The G3A3's optics** (Uprising): with the RX01 red dot on it your rounds go through the middle of its glass (its body hides the iron
+  sights), and the RX01 and the rail under the G3A3's optics stay on the gun when you drop or throw it.
+- **The launch report** no longer says the game's picture stays black when a mission's opening film gives way to its dark first scene:
+  it takes 20 seconds of black in a row now, and a film doesn't count.
+
+**Changed**
+
+- **No hit markers:** the X the game flashes round the middle of your view when your rounds hit (on foot and in a vehicle's seat) is left
+  out, as the crosshair already was: in a headset it sits in the middle of your view, not where your gun points. `hitmarkers 1` keeps it.
+- **In the .50's seat** (the Humvee's, the truck's): the view no longer hops every couple of seconds (3.5 to 5.3 cm at a time), turning the
+  gun no longer stalls for up to a second, and the right stick's crouch and prone press nothing there (they pressed the vehicle's own
+  keys). `seatfix 0` brings back the old seat.
+
+**Being tried (off unless you add its line to `build\weapon.txt`)**
+
+Each on a line of its own; take the line out to switch it off again. Most haven't been played in the headset yet; the mortar carry, the SCAR-H and the 870 were tried on the night of this upload and are being finished.
+
+- `knifehip 1`: the knife at your left hip: with your gun on a shoulder and both hands empty, squeeze either hand's grip there to draw it,
+  and let go of it there to put it back.
+- `knifeswing 2`: with the knife up, a quick stab or slash (2.0 m/s: about 8 cm in a tenth of a second) presses the game's own knife
+  attack once, and stabs at the stab prompts (`knifeswing 1`: the prompts only; `knifeswing 2 2.4` sets the speed).
+- `knifestrike 1`: a fast swing whose blade meets an enemy or a wall in front of you (within 30 degrees of where you look) lands right
+  there: his hit, or the game's own spark and sound on the wall, 0.3 s later; from behind an unaware enemy the game may play its own
+  takedown (`knifestrike soldiers` leaves walls alone).
+- `slotkeys 1`: tap **B** (right hand) for the knife, and again for your gun back (holding B for the claymore does nothing yet).
+- `grenades 1` in a new file, `build\grenades.txt`: **grenades by hand, after DanInDev's method** (used with his permission). Squeeze an
+  empty hand's grip at your left chest to take one (your gun stays in the other hand), bring it to your other hand and pull that hand's
+  trigger to hook the ring, pull your hands 5 cm apart for the pin, then throw (1.8 m/s or faster as you let go) and the game throws its
+  own grenade; let go with the pin in and it goes back to your chest. It flies where your gun points; `steer 1` on another line of that
+  file sends it where your hand threw it, and `teeth 1` adds DanInDev's one-handed pin (hold it at your mouth, then pull it away).
+- `mountgun 1`: Uprising's Humvee .50 turned by both hands: squeeze your grips and carry the gun round with your hands; either trigger
+  fires while its own grip is squeezed, and the right stick turns you and the gun at 90 degrees a second (`mountturn 60` for another
+  speed, 20 to 270). Not on the truck yet.
+- `seatfold 1`: in a .50's seat, your soldier's chest kept out of each eye's sight, as the game keeps it out of its own camera's, so no
+  sleeve stretches into a spike with the gun pushed all the way down.
+- `emptygear 1`: your own hands while you carry the mortar at Operation Guillotine's start, the mortar not drawn (without it the game's
+  arms carry it, flat and stuck to your view).
+- `scarh 1`: Operation Guillotine's SCAR-H in your hands, on the game's own grip, with its ACOG; its reload stays the game's own for now
+  (hold X).
+- `pumpbyhand 1`: the 870 pump shotgun (a drop in Uprising's Parking Lot, Operation Guillotine's kit) in your hands: after each shot pull
+  its fore-end back and push it home with your other hand (no shot till you do); its shells still go in by the game's reload (hold X).
+- `filmscreen 1`: each mission's film on a screen in the room, 3 m ahead of where you faced as it began and 3.4 m across, the same picture
+  in both eyes (without it each eye gets half the film); `filmscreen 1 4 5` sets the metres away and across.
+- `firsthold 1`: no frozen moment the first time a gun comes into your hands (Uprising's AKS-74u after the stab stopped the picture for
+  0.37 s).
+- `qtegrips 1`: in a quick-time event the grips press only that event's own key: a grip you're already squeezing pushes Uprising's van,
+  and a squeeze never fires your gun with it.
+- `kobraline 1`: the AKS-74u's Kobra aims where the game's own zoom looks through it (without it, its rounds land about 23 cm higher
+  against the reticle at 50 m than in the game).
+- `rx01lens 1`: the G3A3's RX01 red dot gets its dot (the game draws it only zoomed, which VR never does: without the line its glass shows
+  just a thin ring).
+- `suppressor 1`: a fitted suppressor (the AKS-74u's) moves the flash, the smoke and where the bullets start to its front, and a dropped
+  suppressed gun rolls onto its side instead of resting balanced on its sight.
+
+**Known**
+
+- **Operation Swordbreaker, after the cellar fist fight: don't load the last checkpoint.** The game's own bug (also without the mod) locks
+  the street door after that reload. Walk straight out after the fight.
+- **The .50s** still turn and fire by the game's own controls (both hands on the Humvee's: `mountgun 1` above). With the gun pushed all
+  the way down and your head turned, a sleeve can stretch into a spike in front of you (`seatfold 1` above); on the truck your left glove
+  can sit a few centimetres off its grip.
+- **Uprising's van push** (the Parking Lot): a grip you were already squeezing when it begins does nothing there; let go and squeeze again.
+- **No control raises the knife** unless you add `knifehip 1` or `slotkeys 1` (above); it's in your hand whenever the game raises it.
+- **Operation Guillotine:** its kit's SCAR-H and 870 stay in the game's own hands unless you add their words above, and the plaza's Javelin
+  locks only while zoomed. If the mission stops after the canal (no enemy comes, your squad waits), look away from the
+  machine-gun nest and wait: its next gunner can take up to 10 minutes, as the mod keeps bodies that long (`corpse_seconds=600` under
+  `[world]` in `build\bf3vr.ini`; `0` there, set with the game closed, is the game's own 15 seconds). The most likely cause found, not yet
+  proven in the game.
+
+**What's next**
+
+- Operation Guillotine's guns tried in the game and switched on (the SCAR-H, the 870, the M98B, the M320, the Javelin), and your own
+  hands with its mortar.
+- The knife's swings and grenades by hand tried in the headset.
+- The .50s turned with both hands.
+- Operation Swordbreaker's van knock-back from anywhere around the van.
+
 ## 2026-11-30: BF3 VR 0.1.16-prealpha, faster bullets, the grip as the interact button, an instant stick (stage: pre-alpha, experimental)
 
 Fixes asked for after playing Operation Swordbreaker in the headset, and a player's request. Checked outside the game, not yet played in the

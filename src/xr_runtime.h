@@ -15,4 +15,9 @@ void SetHalfEye(bool on);
 void SetForceHeadless(bool on);
 // Whether weapon.txt "forceheadless 1" is on (input.cpp: a film's pulls work the fire button with the session focused only then).
 bool ForceHeadless();
+// weapon.txt "filmscreen 1 [metres away] [metres across]" (off without the line): the game's films (filmwatch.h) on a screen in the room, placed
+// where the head faced as each began (from the head located for that frame: begun with the headset not asking, or its frames worked headless, at
+// the first frame of it the headset asks for; placed again after a recenter), both eyes the same picture, and the window (the stream view) showing
+// the film too. 0 for either number: filmwatch.h's (3 m away, 3.4 m across).
+void SetFilmScreen(bool on, float distance, float width);
 }

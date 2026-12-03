@@ -767,6 +767,8 @@ float EyeFactor(const recoilguns::Row* row, const skin::SightNow& s) {
     case 5: column = 2; break;  // the EoTech: the holographic sight's column, the PK-AS's
     case 6: column = 7; break;  // the rifle scope (the Mk11's, 6.84x): the 6x+ scopes' column
     case 7: column = 6; break;  // the ACOG on a held gun (the bridge M249's): the ACOG's column, as the M416's
+    case 8: column = 1; break;  // the RX01 (the G3A3's): the red dots' column, the Kobra's (the G3A3's data: both 1.0)
+    case 9: column = 7; break;  // the ballistic scope (the M98B's, 10.28x): the 6x+ scopes' column (its data's 0.5)
     case 10: column = 6; break;
     default: column = !(s.power > 1.5f) ? 0 : s.power <= 2.5f ? 2 : s.power <= 5.0f ? 6 : 7; break;
     }
@@ -789,11 +791,26 @@ bool DriftOn(const Held& h) {
     return DriftWanted(h) && !h.climbs;
 }
 
-// recoil.txt's "gun <name> <scale>" for that gun's row (its name, blueprint or shape, any case: the table's ByName).
+// recoil.txt's "gun <name> <scale>" for that gun's row (its name, blueprint or shape, any case: the table's ByName), the first line that names it.
+// A variant known by its name alone (recoilguns.h: the M320 under the M416, Rock and a Hard Place's, found by M320Name) with no line of its own
+// takes the first line that names its blueprint's own row (the standalone M320's) by that row's name or by the blueprint (whole or its last part),
+// never by that row's shape: "gun M320 0" or "gun m320 0" scales the underbarrel launcher as it did before the standalone M320 had a row of its
+// own (that line's row was the underbarrel's then), the standalone's with it; "gun M320 (under the M416) <scale>" sets the underbarrel's alone, and
+// "gun m320alone <scale>" the standalone's alone (the review of 2026-12-02: the standalone's row first by that name, an old file's "gun M320"
+// line had stopped reaching the underbarrel).
 float GunScaleOf(const recoilguns::Row* row) {
-    for (int i = 0; row && i < g_values.gunCount; ++i)
+    if (!row || g_values.gunCount <= 0)
+        return 1.0f;
+    for (int i = 0; i < g_values.gunCount; ++i)
         if (recoilguns::ByName(g_values.guns[i].name) == row)
             return g_values.guns[i].scale;
+    const recoilguns::Row* own = recoilguns::ByName(row->blueprint);  // (a row's own blueprint names it, but a variant's: the row before it)
+    if (own && own != row)
+        for (int i = 0; i < g_values.gunCount; ++i) {
+            const char* name = g_values.guns[i].name;
+            if (recoilguns::ByName(name) == own && !(own->shape && recoilguns::SameName(own->shape, name)))
+                return g_values.guns[i].scale;
+        }
     return 1.0f;
 }
 

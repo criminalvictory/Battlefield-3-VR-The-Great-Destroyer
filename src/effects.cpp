@@ -22,10 +22,12 @@
 #include "ammo.h"
 #include "camera.h"
 #include "depth3d.h"
+#include "gunshaders.h"
 #include "log.h"
 #include "overlay.h"
 #include "postpin.h"
 #include "scopeview.h"
+#include "shadercache.h"
 #include "shaders.h"
 #include "skin.h"
 #include "skyrays.h"
@@ -406,25 +408,6 @@ std::atomic<bool> g_moveCasings{true};
 std::atomic<float> g_casingNear{0.45f}, g_casingFar{1.3f};
 std::atomic<uint32_t> g_casingsMoved{0}, g_casingsNot{0};
 
-constexpr char kCasingShader[] = R"(
-cbuffer Move : register(b0) { float4 d0, d1, d2, port, reach; uint count, pad0, pad1, pad2; };
-RWByteAddressBuffer dst : register(u0);
-[numthreads(16, 1, 1)] void Main(uint3 id : SV_DispatchThreadID) {
-    if (id.x >= count)
-        return;
-    const uint at = id.x * 48;
-    float4 m0 = asfloat(dst.Load4(at)), m1 = asfloat(dst.Load4(at + 16)), m2 = asfloat(dst.Load4(at + 32));
-    // The gun's move times the casing's placement (3x4 rows: turn | place).
-    float4 n0 = d0.x * m0 + d0.y * m1 + d0.z * m2 + float4(0, 0, 0, d0.w);
-    float4 n1 = d1.x * m0 + d1.y * m1 + d1.z * m2 + float4(0, 0, 0, d1.w);
-    float4 n2 = d2.x * m0 + d2.y * m1 + d2.z * m2 + float4(0, 0, 0, d2.w);
-    // reach: all the way that near the port, not at all that far (metres).
-    float w = reach.z * saturate((reach.y - distance(float3(m0.w, m1.w, m2.w), port.xyz)) / (reach.y - reach.x));
-    dst.Store4(at, asuint(lerp(m0, n0, w)));
-    dst.Store4(at + 16, asuint(lerp(m1, n1, w)));
-    dst.Store4(at + 32, asuint(lerp(m2, n2, w)));
-}
-)";
 
 struct CasingResources {
     ID3D11Buffer* out = nullptr;  // the game's instances, copied and moved: the instance stream drawn with
@@ -439,15 +422,12 @@ bool EnsureCasingResources(ID3D11Device* device) {
     std::lock_guard lock(g_casingMutex);
     if (g_casing.cs || g_casing.failed)
         return g_casing.cs != nullptr;
-    ID3DBlob* code = nullptr;
-    ID3DBlob* errors = nullptr;
-    bool ok = SUCCEEDED(D3DCompile(kCasingShader, sizeof(kCasingShader) - 1, "casings", nullptr, nullptr, "Main", "cs_5_0",
-                                   0, 0, &code, &errors)) &&
-              SUCCEEDED(device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &g_casing.cs));
-    if (errors) {
-        Log("Effects: the casings' shader: %s", static_cast<const char*>(errors->GetBufferPointer()));
-        errors->Release();
-    }
+    // (Its code compiled ahead with weapon.txt firsthold 1, here without: gunshaders.h, shadercache.h.)
+    std::string error;
+    ID3DBlob* code = shadercache::Get(gunshaders::kCasings, &error);
+    bool ok = code && SUCCEEDED(device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &g_casing.cs));
+    if (!error.empty())
+        Log("Effects: the casings' shader: %s", error.c_str());
     if (code)
         code->Release();
     D3D11_BUFFER_DESC out{kCasingsMost * kInstanceStride, D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER | D3D11_BIND_UNORDERED_ACCESS,
@@ -600,34 +580,6 @@ void NoteQuadsOpening() {
         g_quadsOpenedAt = GetTickCount64();
 }
 
-constexpr char kQuadShader[] = R"(
-cbuffer Move : register(b0) { float4 d0, d1, d2, muzzle, axis, reach; uint quads, stride, pad0, pad1; };
-RWByteAddressBuffer vertices : register(u0);
-[numthreads(64, 1, 1)] void Main(uint3 id : SV_DispatchThreadID) {
-    if (id.x >= quads)
-        return;
-    const uint first = id.x * 4 * stride;
-    float3 p[4];
-    float3 centre = 0;
-    for (uint k = 0; k < 4; ++k) {
-        p[k] = asfloat(vertices.Load3(first + k * stride));
-        centre += p[k] / 4;
-    }
-    // How far along the barrel's line from the muzzle, how far off it; reach: across, all the way and not at all, then along;
-    // muzzle.w: how far behind the muzzle it counts all the way, axis.w: how much is left of the moment after firing.
-    const float3 rel = centre - muzzle.xyz;
-    const float along = dot(rel, axis.xyz);
-    const float across = length(rel - along * axis.xyz);
-    const float w = axis.w * saturate((reach.y - across) / (reach.y - reach.x)) * saturate((reach.w - along) / (reach.w - reach.z)) *
-                    saturate((along + muzzle.w + 0.4) / 0.4);
-    if (w <= 0)
-        return;
-    for (uint v = 0; v < 4; ++v) {
-        const float3 moved = float3(dot(d0.xyz, p[v]) + d0.w, dot(d1.xyz, p[v]) + d1.w, dot(d2.xyz, p[v]) + d2.w);
-        vertices.Store3(first + v * stride, asuint(lerp(p[v], moved, w)));
-    }
-}
-)";
 
 std::mutex g_quadMutex;  // the shader made once
 ID3D11ComputeShader* g_quadShader = nullptr;
@@ -644,16 +596,13 @@ bool EnsureQuadResources(ID3D11Device* device) {
     {
         std::lock_guard lock(g_quadMutex);
         if (!g_quadShader && !g_quadShaderFailed) {
-            ID3DBlob* code = nullptr;
-            ID3DBlob* errors = nullptr;
-            const bool ok = SUCCEEDED(D3DCompile(kQuadShader, sizeof(kQuadShader) - 1, "flash quads", nullptr, nullptr, "Main",
-                                                 "cs_5_0", 0, 0, &code, &errors)) &&
-                            SUCCEEDED(device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr,
-                                                                  &g_quadShader));
-            if (errors) {
-                Log("Effects: the flash quads' shader: %s", static_cast<const char*>(errors->GetBufferPointer()));
-                errors->Release();
-            }
+            // (Its code compiled ahead with weapon.txt firsthold 1, here without: gunshaders.h, shadercache.h.)
+            std::string error;
+            ID3DBlob* code = shadercache::Get(gunshaders::kFlashQuads, &error);
+            const bool ok = code && SUCCEEDED(device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr,
+                                                                          &g_quadShader));
+            if (!error.empty())
+                Log("Effects: the flash quads' shader: %s", error.c_str());
             if (code)
                 code->Release();
             g_quadShaderFailed = !ok;
@@ -2248,8 +2197,8 @@ void FlashBurst(int frames) {
     Log("Flash: %d frames from the next shot will be saved", frames);
 }
 
-void BurstNow(int frames, int every) {
-    depth3d::BurstArm(frames, every);
+void BurstNow(int frames, int every, int after) {
+    depth3d::BurstArm(frames, every, after);
     depth3d::BurstStart();
 }
 

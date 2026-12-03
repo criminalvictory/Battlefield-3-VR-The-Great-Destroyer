@@ -276,15 +276,23 @@ void MakeEyes(uint8_t* views) {
     float headMove[3] = {};
     bool headMoved = false;
     camera::BeginViews();  // one turn for both eyes and their cull cameras
+    // On a mounted gun (weapon.txt "mountgun 1", mountseat.h): the cameras at the gunner's eye, fixed to the vehicle, the head's move on top; never at the
+    // game's camera, which swings on its arm as the gun turns and tilts (mounted_gun.md 4.2). Without it nothing changes here.
+    float seatEye[3] = {};
+    const bool seat = camera::FrameSeatEye(seatEye);
     for (int e = 0; e < 2; ++e) {
         auto main = reinterpret_cast<float*>(eye[e] + kMainCamera);
         auto cull = reinterpret_cast<float*>(eye[e] + kCullCamera);
         auto firstPerson = reinterpret_cast<float*>(eye[e] + kFirstPersonCamera);
         camera::TurnToHead(main, firstPerson);
         camera::TurnToHead(cull);
+        if (seat)
+            for (float* m : {main, cull, firstPerson})
+                for (int i = 0; i < 3; ++i)
+                    m[12 + i] += seatEye[i] - gameEye[i];
         // The head's place in the room moves all of them alike, once a build (headmove.h): the eyes' turns are the same.
         if (e == 0)
-            headMoved = headmove::Build(gameEye, gameBack, rowsStale, headMove);
+            headMoved = headmove::Build(seat ? seatEye : gameEye, gameBack, rowsStale, headMove);
         if (headMoved)
             for (float* m : {main, cull, firstPerson})
                 for (int i = 0; i < 3; ++i)
@@ -360,7 +368,9 @@ void MakeEyes(uint8_t* views) {
         for (int i = 0; i < 3; ++i)
             firstPersonEye[i] = gameEye[i] + (carried ? headMove[i] : 0.0f);
         skin::NoteWorldEye(firstPersonEye);
-        skin::NoteMainCamera(gameEye, reinterpret_cast<const float*>(eye[0] + kMainCamera),
+        // (the game camera's rows only when they are this build's own: rows the mod left there at the build before tell nothing of where the game's camera
+        // looks, the review of lane-seat4-1202, its third finding)
+        skin::NoteMainCamera(gameEye, rowsStale ? nullptr : built.gameRows, reinterpret_cast<const float*>(eye[0] + kMainCamera),
                              reinterpret_cast<const float*>(eye[1] + kMainCamera));
     }
     // Read back: with two views the pointer chain to the render camera leads nowhere, and the

@@ -13,6 +13,7 @@
 #include <unordered_set>
 
 #include "eyefx.h"
+#include "hudmarks.h"
 #include "log.h"
 #include "postpin.h"
 
@@ -129,8 +130,30 @@ uint64_t HashBytes(const void* data, size_t size) {
     return c;
 }
 
+// The HUD's 16 x 16 BC3 sheets marked as they're made (hudmarks.h): the hit indicator's by its data, any other as another's. The hit indicator's said
+// each time it's made, the first 32 a run (as its HUD movie is loaded: the game's start, maybe a level's load), with the texture's address for a 'tail'
+// dump; said only once a run, a check at a later load found no line (the review of 2026-12-02). The others once each kind.
+void MarkHudSheet(const D3D11_TEXTURE2D_DESC& desc, const D3D11_SUBRESOURCE_DATA* initial, ID3D11Texture2D* texture) {
+    if (!hudmarks::Sheet16(desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.ArraySize))
+        return;
+    const hudmarks::Mark mark = hudmarks::MarkOf(desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.ArraySize,
+                                                 initial ? initial->pSysMem : nullptr, initial ? initial->SysMemPitch : 0);
+    if (mark != hudmarks::kNone)
+        texture->SetPrivateData(hudmarks::kMarkGuid, 1, &mark);
+    static std::atomic<bool> s_said[3] = {};
+    static std::atomic<int> s_hitSaid{0};
+    const bool say = mark == hudmarks::kHitIndicator ? s_hitSaid.fetch_add(1) < 32 : !s_said[mark].exchange(true);
+    if (say)
+        Log("Shaders: a 16x16 BC3 sheet made, %p: %s", static_cast<void*>(texture),
+            mark == hudmarks::kHitIndicator ? "the game's hit indicator, by its data (left out of the HUD unless weapon.txt hitmarkers 1)"
+            : mark == hudmarks::kOther      ? "another than the hit indicator, by its data (a vehicle's HUD or a menu's)"
+                                            : "made with no data given: not marked (a quad on it is taken as the hit indicator by its size)");
+}
+
 HRESULT STDMETHODCALLTYPE HookedCreateTexture2D(ID3D11Device* device, const D3D11_TEXTURE2D_DESC* desc, const D3D11_SUBRESOURCE_DATA* initial, ID3D11Texture2D** out) {
     const HRESULT hr = g_origCreateTexture(device, desc, initial, out);
+    if (SUCCEEDED(hr) && out && *out && desc)
+        MarkHudSheet(*desc, initial, *out);
     if (SUCCEEDED(hr) && out && *out && desc && desc->Width == 512 && desc->Height == 512 && desc->MipLevels == 1 && desc->ArraySize == 1 &&
         (desc->Format == DXGI_FORMAT_BC1_UNORM || desc->Format == DXGI_FORMAT_BC1_TYPELESS || desc->Format == DXGI_FORMAT_BC1_UNORM_SRGB)) {
         const uint64_t hash = initial && initial->pSysMem && initial->SysMemPitch == 1024 ? HashBytes(initial->pSysMem, 1024 * 128) : 0;

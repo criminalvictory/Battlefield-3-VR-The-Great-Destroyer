@@ -411,6 +411,10 @@ const Spec kSpecs[] = {
     // The PKP's box: a steel box of a hundred 7.62x54R rounds on their belt (about 26 g a round with its piece of belt), 29 cm across the gun with the bail on
     // its right end, 18 cm tall, 9.6 cm from back to front, the body's bone 0 (skin.cpp's kPkpBones); about 0.6 kg empty; metal, the M240's bounce.
     {"pkp", {-0.136f, -0.262f, 0.013f}, {0.154f, -0.0782f, 0.1094f}, 0.0f, 0.0f, 0.60f, 0.026f, 100, 0.6f},
+    // The SCAR-H's: a straight steel box of twenty 7.62 NATO rounds (24 g a round, as the G3's and the Mk11's), 14.6 cm tall, 8 cm from back to front, its
+    // back straight (scarhrows.h's box, skin.cpp's kScarhBones), its bottom rising 1.8 cm to the front, no sweep worth the name; about 0.25 kg empty (the
+    // SCAR-H's twenty-round magazine). Only with weapon.txt "scarh 1" (its held row).
+    {"scarh", {-0.0126f, -0.2321f, 0.0651f}, {0.0128f, -0.0864f, 0.1447f}, 0.0f, 0.0f, 0.25f, 0.024f, 20, 1.0f},
     {.name = "smaw", .massEmpty = 2.0f, .bounce = 1.2f, .round = 2, .roundAt = {0.0f, -0.0935f}, .rings = 3, .ringAt = {-0.481f, -0.447f, 0.160f},
      .ringRadius = {0.068f, 0.068f, 0.0445f}},
     {.name = "m320", .massEmpty = 0.045f, .bounce = 1.3f, .round = 2, .rings = 2, .ringAt = {0.0f, 0.046f}, .ringRadius = {0.0255f, 0.0255f},
@@ -419,6 +423,10 @@ const Spec kSpecs[] = {
     // bolt, never a fired hull (those stay the game's own effect). About 45 g with its load; its brass head and powder at its back.
     {.name = "12g", .massEmpty = 0.045f, .bounce = 1.2f, .round = 2, .rings = 2, .ringAt = {0.0f, 0.064f}, .ringRadius = {0.0105f, 0.0105f},
      .head = 0.5f},
+    // ... its fired hull (the 870's pump throws it out of the port: pump.h): the same shell's mesh and size, its shot and powder gone: about 8 g, most of
+    // it in its brass head; light, it bounces more.
+    {.name = "12g_hull", .massEmpty = 0.008f, .bounce = 1.4f, .round = 2, .rings = 2, .ringAt = {0.0f, 0.064f}, .ringRadius = {0.0105f, 0.0105f},
+     .head = 0.6f},
     // Brass: 5.56 x 45 (44.7 mm, 9.6 mm at its base, its shoulder 9.0 mm at 36 mm, its neck 6.4 mm), 5.45 x 39, 7.62 x 51, 9 x 19.
     {.name = "556", .massEmpty = 0.006f, .bounce = 1.6f, .round = 2, .rings = 3, .ringAt = {0.0f, 0.036f, 0.0447f}, .ringRadius = {0.0048f, 0.0045f, 0.0032f},
      .head = 0.35f, .casing = true},
@@ -561,6 +569,7 @@ struct Thing {
     bool heard = false;
     uint64_t touching = 0;     // its contact points (and round ends) touching in the last substep
     int props = 0;             // a gun stopped propped upright on a narrow base: the times it was tipped (kPropMost)
+    bool tipBack = false;      // ... and on its back on one (Spec::tipBack)
 };
 Thing g_big[kMost], g_small[kCasings];
 int g_nextId = 1;
@@ -570,13 +579,15 @@ bool g_resultGiven = false;  // the caller has it: what's told next starts it af
 M3 InertiaWorld(const Thing& t, const M3& r) { return r * t.inertiaBody * Transposed(r); }
 M3 InverseWorld(const Thing& t, const M3& r) { return r * t.inverseBody * Transposed(r); }
 
-// A gun stopped with its top up on a base under kPropWide across (its touching hull points, across its own x): tipped over, about its length.
+// A gun stopped with its top up on a base under kPropWide across (its touching hull points, across its own x): tipped over, about its length. With
+// Spec::tipBack, one stopped on its back on such a base too (a sight's top: the Kobra's, 3.1 cm).
 bool TipPropped(Thing& t) {
     if (!t.keep || t.shape.discs > 0 || t.shape.points < 1 || t.props >= kPropMost)
         return false;
     const M3 r = ToM3(t.q);
     const V3 top = r * V3{0.0f, 1.0f, 0.0f};
-    if (top.y <= kPropUp)
+    const bool back = t.tipBack && top.y < -kPropUp;
+    if (top.y <= kPropUp && !back)
         return false;
     float least = 1e9f, most = -1e9f;
     for (int i = 0; i < t.shape.points; ++i)
@@ -585,8 +596,10 @@ bool TipPropped(Thing& t) {
     if (most < least || most - least >= kPropWide)
         return false;
     const V3 side = r * V3{1.0f, 0.0f, 0.0f}, along = r * V3{0.0f, 0.0f, 1.0f};
-    // (About its own z a positive turn lifts its +x side: the side already lower goes down. Level: by its number.)
-    const float way = side.y < -1e-4f ? -1.0f : side.y > 1e-4f ? 1.0f : (t.id & 1) ? 1.0f : -1.0f;
+    // (About its own z a positive turn lifts its +x side with its top up, and lowers it on its back: the side already lower goes down. Level: by its
+    // number.)
+    const float lean = back ? -side.y : side.y;
+    const float way = lean < -1e-4f ? -1.0f : lean > 1e-4f ? 1.0f : (t.id & 1) ? 1.0f : -1.0f;
     ++t.props;
     t.L = t.L + InertiaWorld(t, r) * (along * (way * kPropTurn * static_cast<float>(t.props)));
     return true;
@@ -650,6 +663,7 @@ void Begin(Thing& t, const Spec& spec, int kind, int rounds, const Frame& f) {
     t.fresh = true;
     t.small = spec.casing;
     t.keep = spec.keep;
+    t.tipBack = spec.keep && spec.tipBack;
     t.shape = ShapeOf(spec);
     std::memcpy(t.anchor, f.origin, sizeof(t.anchor));
     t.mass = Weighs(spec, rounds);

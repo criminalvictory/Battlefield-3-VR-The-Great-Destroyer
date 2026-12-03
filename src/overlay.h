@@ -26,6 +26,9 @@ void FinishFrame(IDXGISwapChain* swap);
 void SetKeepOrange(bool keep);
 // weapon.txt "crosshair 1": the game's own crosshair (four ticks round the view's middle) left on.
 void SetKeepCrosshair(bool keep);
+// weapon.txt "hitmarkers 1": the game's own hit indicator (the X round the view's middle at a hit, on foot and seated: hudmarks.h) left on. Off (the
+// default): left out of the HUD.
+void SetKeepHitMarkers(bool keep);
 
 // From the Present hook: a new frame's pictures follow.
 void NewFrame();
@@ -42,6 +45,11 @@ void SetHudSkipTextures(const uint32_t (&sizes)[4]);
 
 // How many eyes' pictures have gone onto the window this frame so far (0: the left eye's scene is being drawn, 1: the right eye's, 2: the HUD's time).
 int EyePicturesSoFar();
+// The frame just finished: how many went onto the window in all (NewFrame keeps it). Two in the level's frames; one alone, the film's (filmwatch.h).
+int LastFramePictures();
+// A film on the headset's screen (filmwatch.h, weapon.txt "filmscreen 1"): what the game draws over its one picture is left as the game draws it
+// (not a HUD copied into the right eye: a subtitle would come out twice). Set at each Present for the frame that follows.
+void SetFilm(bool on);
 
 // Each eye's own passes (2026-11-25, build\designs\per_eye_effects.md; eyefx.h):
 // weapon.txt "dofroute 0": the depth of field's two composites routed by their viewport alone, as before (on by default: by their pixel shaders, each

@@ -231,6 +231,7 @@ constexpr uint8_t kToday[keybind::kKeyCount] = {
     0x12, 0x13,              // E, R
     0x2A, 0x22,              // Left Shift, G
     0x02, 0x03, 0x05,        // 1, 2, 4
+    0x04, 0x07,              // 3, 6: B's claymore and knife (slotkeys.h)
     0x12, 0x21, 0x39, 0x2C,  // the quick-time E, F, Space, Z
 };
 
@@ -281,7 +282,7 @@ void Defaults() {
         int same = 0;
         for (int k = 0; k < keybind::kKeyCount; ++k)
             same += keybind::kKeys[k].dik == kToday[k];
-        Report("0", "keybind.h's defaults are input.cpp's keys as they were (W S A D, Space, Left Ctrl, X, Z, E, R, Left Shift, G, 1, 2, 4; E F Space Z)",
+        Report("0", "keybind.h's defaults are input.cpp's keys as they were (W S A D, Space, Left Ctrl, X, Z, E, R, Left Shift, G, 1, 2, 4, B's 3 and 6; E F Space Z)",
                same == keybind::kKeyCount, "%d of %d", same, keybind::kKeyCount);
     }
     const keybind::Table t = TableOf(kDefaultFile);
@@ -292,7 +293,8 @@ void Defaults() {
         (t.key[k].source == keybind::Source::kPlayer ? players : defaults) += t.key[k].source != keybind::Source::kNone;
     Report("1a", "the game's default bindings (the settings file as the game writes it): every key today's", DiffersFromToday(t) == 0,
            "%d differ; keys: %s", DiffersFromToday(t), Keys(t).c_str());
-    Report("1b", "... the play actions' from the file, the quick-time actions' the game's own (no lines for them)", players == 15 && defaults == 4,
+    // (The file as this test has it holds the claymore's slot-4 key and not the knife's slot-7 one: the knife's the game's own.)
+    Report("1b", "... the play actions' from the file, the quick-time actions' the game's own (no lines for them)", players == 16 && defaults == 5,
            "%d from the file, %d the game's own; %d lines read, %d not understood", players, defaults, t.bindings.lines, t.bindings.bad);
     Report("1c", "... nothing for the log to say (no key moved, Fire and Zoom on their mouse buttons), no line not understood",
            n == 0 && t.bindings.bad == 0 && keybind::OnMouseButton(t.bindings, keybind::kFire, 0) && keybind::OnMouseButton(t.bindings, keybind::kZoom, 1),

@@ -109,6 +109,10 @@ inline constexpr int8_t kLeftOfRight[kRightBones] = {6, 8, 7, 9, 11, 12, 13, 14,
 void BendRight(float palette[][12], const float bend[5], const int8_t* map = nullptr, size_t count = 0);
 // Its index finger alone: the trigger pulled (degrees towards the palm, from the game's grip).
 void BendRightIndex(float palette[][12], float degrees, const int8_t* map = nullptr, size_t count = 0);
+// One finger of the right glove (0 the thumb ... 4 the little finger) bent by its own amount at each of its three joints, from the palm out (degrees
+// towards the palm about the finger's own axis, negative opens it), as BendFingerJoints bends the left's: about where those joints are in the pose the
+// palette has (the knife's grip made firmer: kniferows.h kGrip, tools/knifegrip.cpp). palette and map as BendRight's.
+void BendRightJoints(float palette[][12], int finger, const float degrees[3], const int8_t* map = nullptr, size_t count = 0);
 
 // The mirror between the two gloves. Their bind spaces are each other's mirror image across x = 0,
 // as the gun's model is about its middle plane, so a move of one glove's bone is its twin's

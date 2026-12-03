@@ -244,9 +244,15 @@ Not blocking, but a player will hit them:
 4. The thermal picture inside the glass (the second renderer draws a normal picture). Hard.
 5. The MP7 as a held gun: magazine in the grip, T-handle, bolt catch by the thumb. Medium to hard.
 6. The claymore: taken from the right chest and set by hand; the mod has no key for slot 4 (1, 2 and
-   4 only), so once switched away it cannot be brought back. Medium.
+   4 only), so once switched away it cannot be brought back. Medium. **2026-11-25 (offline):** B held
+   0.7 s was built to press its key 3 (slot 4), and again the gun back (`src/slotkeys.h`, `docs/research/knife.md`; B itself off by
+   default since 2026-12-02: weapon.txt `slotkeys 1`);
+   **2026-12-02:** it sends nothing until a film here measures what key 3 does in play (the data's "fire and
+   switch back": placed at once, or back to the gun after one), the knife's runbook's last paragraph.
 7. The knife moment: check the trigger answers STEALTH KILL with the knife forced in, inside 3 s,
-   and that a real crouch does not spoil it. Small.
+   and that a real crouch does not spoil it. Small. **2026-11-25 (offline):** either grip taps Fire there
+   too once the knife is up, a grip held through the change 0.15 s after (`src/knifeprompt.h`); **2026-12-02:**
+   a stab swing too with weapon.txt `knifeswing 1` or `2` (`src/knifeswing.h`); not yet run.
 8. Forced weapon changes against holsters-by-hand (knife, MP7 twice, claymore). Small to medium.
 9. Reach-and-hold-grip for the three live prompts (rappel and breach by E; the wall by Jump). Small
    each once the AT4 branch's way is merged; the Jump and Fire keys are new for it.

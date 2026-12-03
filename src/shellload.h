@@ -40,13 +40,16 @@ struct Gun {
     float portBase[3];  // a shell lying in the ejection port on the carrier: its base's middle (its nose along +z)
     float portAt[3];    // where a shell in the hand is brought to for it: between the carrier and the port's opening
     float portReach;    // ... within this of it (the shell's middle), m
-    float release[3];   // the bolt release button
+    float release[3];   // the bolt release button (releaseReach 0: none, the 870's)
     float releaseReach;
-    float handle[3];    // the bolt handle's knob with the bolt home
+    float handle[3];    // the bolt handle's knob with the bolt home (handleReach 0: none, the 870's: its slide is pump.h's)
     float handleReach;
     float travel;       // the bolt's way back, m
 };
 extern const Gun kM1014;
+// The shell's base's middle on its bone in the hold as it was fitted (SetHold: the M1014's shell, shellposes.h). Another gun's shell (the 870's: the same
+// mesh 6.7 mm further back on its bone) is held by the same base: its bone in the glove is the hold's moved by the difference.
+extern const float kHoldBase[3];
 
 // One hand as hands.cpp has it this frame.
 struct HandIn {
@@ -78,8 +81,9 @@ struct Frame {
     Take take = Take::kYes;      // may a hand take a shell from the belly now
     bool canLoad = false;        // a shell pushed up the tube now would go in (room, and a shell behind it)
     bool tubeFull = false;       // ... the tube is full
-    bool portOpen = false;       // a shell laid into the ejection port now would lie there (the bolt held open, the chamber empty, none there)
-    bool locked = false;         // the bolt held open
+    bool portOpen = false;       // a shell laid into the ejection port now would lie there (the bolt held open, or the pump's action open with nothing
+                                 // on its carrier; the chamber empty, none there)
+    bool locked = false;         // the bolt held open (never the pump's: it has no hold)
     bool gameReload = false;     // the game's own reload is asked for (X held): nothing goes onto the loading path meanwhile
 };
 
@@ -142,7 +146,8 @@ float PathLength(const Gun& gun);
 void ShellOnPath(const Gun& gun, float u, float* out);
 // ... lying in the ejection port.
 void ShellInPort(const Gun& gun, float* out);
-// The glove of this side that holds a shell whose bone is at shellView (the view's space), as the hold has it.
+// The glove of this side that holds a shell whose bone is at shellView (the view's space), as the hold has it (for the last gun Update had; the M1014's
+// before any).
 void GloveFor(int side, const float* shellView, float* glove);
 extern const float kHandInGlove[3];  // the hand's middle in the left glove's bind space (pouch.cpp's): the handle is reached for with it
 

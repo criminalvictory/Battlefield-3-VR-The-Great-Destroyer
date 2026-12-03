@@ -63,6 +63,7 @@
 #include "../src/pkprows.h"
 #include "../src/pouch.h"
 #include "../src/saiga12krows.h"
+#include "../src/scarhrows.h"
 #include "../src/shellload.h"
 #include "../src/workhand.h"
 
@@ -117,6 +118,10 @@ const Rig kRigs[] = {
      {saiga12krows::kLeftPalm[0], saiga12krows::kLeftPalm[1], saiga12krows::kLeftPalm[2]}},
     {"PKP", &pkprows::kMag, {pkprows::kRightPalm[0], pkprows::kRightPalm[1], pkprows::kRightPalm[2]},
      {pkprows::kLeftPalm[0], pkprows::kLeftPalm[1], pkprows::kLeftPalm[2]}},
+    // The SCAR-H (scarhrows.h: the mod's only with weapon.txt "scarh 1"): its handle a knob on the gun's LEFT (no fitted hand: a fist with the real wrist,
+    // either hand), its magazine the M416's hold moved onto it; its palms the stand-in's, the M4A1's measured rest, till its own are learned in play.
+    {"SCAR-H", &scarhrows::kMag, {scarhrows::kStandInRightPalm[0], scarhrows::kStandInRightPalm[1], scarhrows::kStandInRightPalm[2]},
+     {scarhrows::kStandInLeftPalm[0], scarhrows::kStandInLeftPalm[1], scarhrows::kStandInLeftPalm[2]}},
 };
 const Rig& RigOf(const handmag::Gun* gun) {
     for (const Rig& r : kRigs)
@@ -303,15 +308,16 @@ LeverRun PullLever(const handmag::Gun& gun, int side, bool under, bool byTrigger
     handmag::Result r = handmag::Update(f);
     run.taken = r.leverTaken;
     run.sideSeen = r.side;
-    // The table the module should have: the left's own; the right's mirrored on a handle on the middle; none for the right off it.
+    // The table the module should have: the left's own; the right's mirrored on a handle on the middle; none for the right off it; none for either hand on
+    // a gun with no fitted hand on its handle (the SCAR-H's, till its own reload is recorded: a fist with the real wrist, handmag.h's leverHold null).
     const bool fromBelow = under && gun.leverUnderHold;
     const float* left = fromBelow ? gun.leverUnderHold : gun.leverHold;
     const float(*leftFingers)[12] = fromBelow ? gun.leverUnderFingers : gun.leverFingers;
-    const bool table = side == 0 || !handmag::OffMiddle(gun.lever[0]);
-    float want[12];
-    if (side == 1)
+    const bool table = left && (side == 0 || !handmag::OffMiddle(gun.lever[0]));
+    float want[12] = {};
+    if (left && side == 1)
         handmag::MirrorHold(left, 0.0f, want);
-    else
+    else if (left)
         std::memcpy(want, left, sizeof(want));
     const float travel = gun.leverTravel + 0.01f;
     const int frames = 36;
@@ -841,7 +847,8 @@ int main() {
             for (int way = 0; way < 2; ++way) {
                 const bool under = way == 1;
                 const LeverRun run = PullLever(*rig.gun, side, under, !under);
-                const bool table = side == 0 || !handmag::OffMiddle(rig.gun->lever[0]);
+                const bool table = (under && rig.gun->leverUnderHold ? rig.gun->leverUnderHold : rig.gun->leverHold) &&
+                                   (side == 0 || !handmag::OffMiddle(rig.gun->lever[0]));
                 const bool notch = rig.gun->leverNotch > 0.0f;
                 const bool ok = run.taken && run.sideSeen == side && run.fist && run.back && run.let && (run.charged || notch) && run.tableAsWanted && run.offKnob < 0.002f;
                 std::snprintf(what, sizeof(what), "h1 the %s's lever by the %s, %s by its %s: taken %d (the %s hand's), drawn %.1f cm of %.1f, let go %d, chambered %d%s; %s %d, the glove %.1f mm off it at most",

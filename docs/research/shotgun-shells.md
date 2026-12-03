@@ -432,6 +432,14 @@ Places are on the frame bone (3): x left, y up, z to the muzzle.
 
 ## 8. How the 870's pump fits later
 
+**Built 2026-11-25 (docs/research/r870.md; nothing of it run in the game):** `shotgunammo.h`'s pump as below, with the fore-end's carrier
+(`lifted`: one shell let out of the tube by the stroke back, chambered at home) and the action locked while closed and cocked; the hand in
+`src/pump.h/.cpp`; the 870's places from its own mesh (`src/r870rows.h`). What differs from the plan below: the stroke is the mesh's (8.25 cm
+travel, made at 7.06 cm), not 16 cm; the game's own pump after a shot is waited out (0.48 s) and drawn over, not hidden.
+On 2026-12-02, after its review: all of it only with weapon.txt `pumpbyhand 1` (off without the line: the 870 the game's own); with the
+M1014 and the 870 carried together, one is counted at a time (the one drawn), the other put away as it is (`ammo.cpp`'s `g_tubesAway`) and
+taken up again as it was, so the M1014's shells, handle and trigger are never worked on the 870's count.
+
 - **`shotgunammo.h`:** the same state, tube, port, belly and count. Its own operations beside the M1014's: a shot
   that leaves `Chamber::kSpent` and feeds nothing; `PumpBack()` throws out whatever is chambered (a spent hull, or
   a live shell as a loose one); `PumpForward()` feeds from the port's shell, else the tube. The bolt is never

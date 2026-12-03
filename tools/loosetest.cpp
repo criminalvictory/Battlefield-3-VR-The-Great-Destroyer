@@ -11,7 +11,10 @@
 // ground or refused with broken numbers; no spin is fine. The floor the soldier stands on where the game's rays see none (src/stood.h, checks s1-s19:
 // Operation Swordbreaker's overpass from the owner's log of 2026-11-26): every magazine, box and gun let go of there lands on the deck, where without it
 // each fell through to the embankment; nothing changes where the rays see his floor (a roof's edge or corner, a crate's, still drops a magazine past
-// it); a print reaches 1 m (past the railing, a box 0.9 m out falls); one in use is never forgotten.
+// it); a print reaches 1 m (past the railing, a box 0.9 m out falls); one in use is never forgotten. A gun on its back (Spec::tipBack, checks b1-b2: the
+// suppressed AKS-74u of the session of 2026-12-02, lying on its Kobra with both ends in the air): let go of upside down with tipBack (hands.cpp gives it a
+// gun with a fitted suppressor, weapon.txt "suppressor 1") it never comes to rest on its back, it rolls onto its side; without it (as before) it can;
+// thrown every which way, tipBack changes nothing of a gun that never came to rest on its back.
 // The room is the arms' space here (identity) unless a check turns it; y up; the ground at y 0 unless a check moves it; the origin 0.
 // Prints PASS or FAIL per check, with what was measured; the exit code is the failures.
 
@@ -29,6 +32,7 @@
 #include "../src/gunbody.h"
 #include "../src/loose.h"
 #include "../src/stood.h"
+#include "../src/suppressors.h"
 
 namespace {
 
@@ -1275,6 +1279,13 @@ int main() {
         const Seen s = DropRun("12g", 0.95f, surface, 0);
         CheckF(s.firstHitAt > 0.0f && s.restAt > 0.0f && s.restAt < 4.0f && s.lowest > -0.002f,
                "a 12-gauge shell let go of on %s: lands at %.2f s, at rest at %.2f s, never 2 mm into the ground (deepest %.2f mm)",
+               surface == loose::kDirt ? "dirt" : "tarmac", s.firstHitAt, s.restAt, -s.lowest * 1000.0f);
+    }
+    // ... and the 870's fired hull its pump throws out (pump.h): as light as it is, it still comes to rest on the ground.
+    for (int surface : {loose::kDirt, loose::kTarmac}) {
+        const Seen s = DropRun("12g_hull", 1.2f, surface, 0);
+        CheckF(s.firstHitAt > 0.0f && s.restAt > 0.0f && s.restAt < 4.0f && s.lowest > -0.002f,
+               "a 12-gauge hull thrown out on %s: lands at %.2f s, at rest at %.2f s, never 2 mm into the ground (deepest %.2f mm)",
                surface == loose::kDirt ? "dirt" : "tarmac", s.firstHitAt, s.restAt, -s.lowest * 1000.0f);
     }
 
@@ -2609,6 +2620,139 @@ int main() {
                    "s19 the M249 lying on the deck (%.1f mm over it) still lies there (%.1f mm) after 260 places kept 200 m off (%d kept), asking every "
                    "0.25 s; all %d kept, the one longest unused makes way: one just asked %s, one stood on again %s",
                    onDeck * 1000.0f, after * 1000.0f, kept, stood::kPrints, used ? "stays" : "FORGOTTEN", again ? "stays" : "FORGOTTEN");
+        }
+    }
+
+    // ---- A gun on its back (Spec::tipBack): the suppressed AKS-74u with its Kobra, its hull as hands.cpp makes it ----
+    // The session of 2026-12-02 (weapon.txt suppressor 1, freehands.txt test 2): the AKS-74u let go of lay with its receiver about 9 cm and its ends 18 to
+    // 24 cm over a flat floor, its origin 4 cm over it (the log's (-140.86 64.34 -102.80), the soldier's floor 64.3), the light on the left of the tube as
+    // seen from its muzzle, no magazine out to a side: on its back, balanced on the Kobra's four top points (3.1 cm across), both ends in the air. As
+    // TipPropped tips a gun stood on its keel, Spec::tipBack tips one on its back.
+    {
+        constexpr int kGunKind = 5;  // hands.cpp's kLooseGun
+        const gunbodies::Body* body = gunbodies::For("aks74u");
+        const gunbodies::Attach* kobra = nullptr;
+        for (const gunbodies::Attach& a : gunbodies::kAttach)
+            if (a.count == 6492 && a.start == 210)
+                kobra = &a;
+        if (!body || !body->spec || !kobra) {
+            Check(false, "b1 the AKS-74u's body and the Kobra's kAttach row in gunbodies.h");
+        } else {
+            // The Kobra's points on the frame (its bone 0 there as aks74uattachtest a8 has it) and the hull with the suppressor's tube, as hands.cpp makes it.
+            const float kobraAt[3] = {0.0f, 0.0689186f, 0.3130127f};
+            float onGun[8][3];
+            for (int p = 0; p < 8; ++p)
+                for (int k = 0; k < 3; ++k)
+                    onGun[p][k] = kobra->point[p][k] + kobraAt[k];
+            static float hull[bodyfit::kMostHull][3], bare[bodyfit::kMostHull][3];
+            const int n = suppressors::HullWith(suppressors::kFitted[0], body->spec->hull, body->spec->hullPoints, body->restFrom, onGun, 8, hull);
+            loose::Spec asBefore = *body->spec;
+            asBefore.hull = hull, asBefore.hullPoints = n;
+            loose::Spec tipping = asBefore;
+            tipping.tipBack = true;
+            // (And its Kobra without the suppressor, weapon.txt suppressor 0, the hull as hands.cpp makes it then: bodyfit::WithExtra. Not tipped: it isn't
+            // the suppressor's, said so in the line, never a pass or fail of this check.)
+            loose::Spec kobraOnly = *body->spec;
+            kobraOnly.hullPoints = bodyfit::WithExtra(body->spec->hull, body->spec->hullPoints, body->restFrom, onGun, 8, bare);
+            kobraOnly.hull = bare;
+            // Where the bore is over the floor at the butt, the receiver and the tube's front (the frame's y 0.018 at z 0, 0.36, 0.8494).
+            const auto bore = [](const float* bone, float z) {
+                const float p[3] = {0.0f, 0.018f, z};
+                float w[3];
+                Apply(bone, p, w);
+                return AboveGround(w);
+            };
+            // b1: let go of upside down 200 ways (pitched within 17 degrees, rolled within 14 of on its back, 0.15 to 0.45 m up, a slow turn): with tipBack
+            // none comes to rest on its back, every one at rest within 6 s, never a hull point 2 mm into the ground; as before, some lie on the Kobra.
+            int backBefore = 0, backNow = 0, backKobra = 0, unrested = 0, propped = 0;
+            float deepest = 1e9f, highEnd = 0.0f, lowMiddle = 1e9f, highMiddle = 0.0f;
+            const unsigned noiseWas = g_noise;
+            for (int pass = 0; pass < 3; ++pass) {
+                const loose::Spec& spec = pass == 0 ? asBefore : pass == 1 ? tipping : kobraOnly;
+                g_noise = 4242u;
+                for (int d = 0; d < 200; ++d) {
+                    loose::Clear();
+                    g_ground = Ground{};
+                    float rolled[12], pitched[12], turned[12], bone[12];
+                    Turn(rolled, z, kPi + 0.25f * Noise());
+                    Turn(pitched, x, 0.3f * Noise());
+                    Turn(turned, y, kPi * Noise());
+                    float first[12];
+                    Compose(pitched, rolled, first);
+                    Compose(turned, first, bone);
+                    bone[7] = 0.30f + 0.15f * Noise() - Lowest(spec, bone);
+                    loose::Frame f = Base();
+                    loose::HandAt& h = f.hands[1];
+                    h.tracked = h.sensed = true;
+                    Identity(h.room);
+                    h.room[7] = bone[7];
+                    for (int i = 0; i < 3; ++i)
+                        h.velocity[i] = 0.5f * Noise(), h.spin[i] = 0.5f * Noise();
+                    const int id = loose::ReleaseBy(spec, kGunKind, bone, 30, f, 1);
+                    const Seen s = Run(spec, id, 6.0f, Still);
+                    const bool back = s.bone[5] < -0.7f;  // its y (its top) down
+                    if (pass == 0) {
+                        backBefore += back;
+                        if (back) {
+                            const float ends = std::fmax(bore(s.bone, 0.0f), bore(s.bone, 0.8494f)), middle = bore(s.bone, 0.36f);
+                            highEnd = std::fmax(highEnd, ends), lowMiddle = std::fmin(lowMiddle, middle), highMiddle = std::fmax(highMiddle, middle);
+                            propped += ends > 0.06f && middle > 0.06f;
+                        }
+                    } else if (pass == 1) {
+                        backNow += back;
+                        unrested += s.restAt < 0.0f;
+                        deepest = std::fmin(deepest, s.lowest);
+                    } else {
+                        backKobra += back;
+                    }
+                }
+            }
+            g_noise = noiseWas;
+            CheckF(n == bodyfit::kMostHull && backBefore >= 5 && propped >= 5 && backNow == 0 && unrested == 0 && deepest > -0.002f,
+                   "b1 the suppressed AKS-74u, its Kobra on (%d hull points), let go of upside down 200 ways: as before %d at rest on its back (%d on the Kobra, "
+                   "the receiver %.1f-%.1f cm up, an end to %.1f); tipBack: %d on its back, %d not at rest in 6 s, deepest %.2f mm in (Kobra, no suppressor: %d)",
+                   n, backBefore, propped, lowMiddle < 1e8f ? lowMiddle * 100.0f : 0.0f, highMiddle * 100.0f, highEnd * 100.0f, backNow, unrested, -deepest * 1000.0f,
+                   backKobra);
+            // b2: thrown every which way (as g2: any turn, 0.3 to 1.5 m up, its hand at up to 1.5 m/s and 6 rad/s): with tipBack and without, every throw that
+            // didn't come to rest on its back without it comes to rest bit for bit where it did (tipBack acts only on a gun at rest on its back).
+            int same = 0, onBack = 0, differ = 0;
+            for (int t = 0; t < 200; ++t) {
+                float rest[2][12] = {};
+                for (int pass = 0; pass < 2; ++pass) {
+                    const loose::Spec& spec = pass == 0 ? asBefore : tipping;
+                    g_noise = 9000u + static_cast<unsigned>(t) * 7919u;
+                    loose::Clear();
+                    g_ground = Ground{};
+                    float axis[3] = {Noise(), Noise(), Noise()};
+                    const float l = std::fmax(Length(axis), 1e-3f);
+                    for (float& a : axis)
+                        a /= l;
+                    float bone[12];
+                    Turn(bone, axis, kPi * (Noise() + 1.0f));
+                    bone[7] = 0.3f + 0.6f * (Noise() + 1.0f) - Lowest(spec, bone);
+                    loose::Frame f = Base();
+                    loose::HandAt& h = f.hands[1];
+                    h.tracked = h.sensed = true;
+                    Identity(h.room);
+                    h.room[7] = bone[7];
+                    for (int i = 0; i < 3; ++i)
+                        h.velocity[i] = 1.5f * Noise(), h.spin[i] = 6.0f * Noise();
+                    const int id = loose::ReleaseBy(spec, kGunKind, bone, 30, f, 1);
+                    const Seen s = Run(spec, id, 6.0f, Still);
+                    std::memcpy(rest[pass], s.bone, sizeof(rest[pass]));
+                }
+                if (rest[0][5] < -0.7f)
+                    ++onBack;
+                else if (std::memcmp(rest[0], rest[1], sizeof(rest[0])) == 0)
+                    ++same;
+                else
+                    ++differ;
+            }
+            g_noise = noiseWas;
+            CheckF(differ == 0 && same + onBack == 200,
+                   "b2 ... thrown 200 ways with tipBack and without: %d of the %d that didn't come to rest on its back without it rest bit for bit where they did (%d "
+                   "otherwise); %d came to rest on its back without it",
+                   same, 200 - onBack, differ, onBack);
         }
     }
 

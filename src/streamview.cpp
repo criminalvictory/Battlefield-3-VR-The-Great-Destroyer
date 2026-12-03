@@ -34,6 +34,7 @@ std::atomic<float> g_still{0.5f};    // Hz
 std::atomic<float> g_speedUp{3.0f};  // Hz per radian a second
 std::atomic<float> g_tiltDeg{0.0f};
 std::atomic<bool> g_restart{false};
+bool g_filmSaid = false;  // this film's line said (DrawFilm; FilmOver: again for the next)
 
 // bf3vr.ini's settings, once, before anything changes them (Home, weapon.txt).
 void Load() {
@@ -98,6 +99,11 @@ struct Resources {
     ID3D11ShaderResourceView* eyeView = nullptr;
     UINT eyeWidth = 0, eyeHeight = 0;
     DXGI_FORMAT eyeFormat = DXGI_FORMAT_UNKNOWN;
+    // A film's part of the back buffer, copied out while a film plays (DrawFilm), let go of when it's over.
+    ID3D11Texture2D* film = nullptr;
+    ID3D11ShaderResourceView* filmView = nullptr;
+    UINT filmWidth = 0, filmHeight = 0;
+    DXGI_FORMAT filmFormat = DXGI_FORMAT_UNKNOWN;
 } g_res;
 
 template <class T>
@@ -616,6 +622,91 @@ void SetTilt(float degrees) {
 
 void Reset() {
     g_restart = true;
+}
+
+void DrawFilm(ID3D11Device* device, ID3D11Texture2D* back, int x, int y, int width, int height) {
+    Load();
+    if (!g_on.load())
+        return;
+    D3D11_TEXTURE2D_DESC desc;
+    back->GetDesc(&desc);
+    // The window's shape: its own 2:1 (Aspect 0) already shows the game's picture, the film with its bars, in proportion.
+    const float shape = Aspect();
+    if (shape <= 0.0f || desc.SampleDesc.Count != 1 || width <= 0 || height <= 0 || x < 0 || y < 0 ||
+        static_cast<UINT>(x + width) > desc.Width || static_cast<UINT>(y + height) > desc.Height || !CreateFixed(device))
+        return;
+    const UINT w = static_cast<UINT>(width), h = static_cast<UINT>(height);
+    if (!g_res.film || g_res.filmWidth != w || g_res.filmHeight != h || g_res.filmFormat != desc.Format) {
+        SafeRelease(g_res.filmView);
+        SafeRelease(g_res.film);
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = w;
+        td.Height = h;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = desc.Format;
+        td.SampleDesc = {1, 0};
+        td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(device->CreateTexture2D(&td, nullptr, &g_res.film)) || FAILED(device->CreateShaderResourceView(g_res.film, nullptr, &g_res.filmView))) {
+            SafeRelease(g_res.filmView);
+            SafeRelease(g_res.film);
+            return;  // (the window as the game drew it)
+        }
+        g_res.filmWidth = w, g_res.filmHeight = h, g_res.filmFormat = desc.Format;
+    }
+    ID3D11RenderTargetView* target = nullptr;
+    if (FAILED(device->CreateRenderTargetView(back, nullptr, &target)))
+        return;
+    // The film's own shape against the window's: it fills the window where they agree, black at the sides (or above and below) where they don't.
+    const float film = static_cast<float>(width) / static_cast<float>(height);
+    Params p{};
+    p.rows[0][0] = p.rows[1][1] = p.rows[2][2] = 1.0f;
+    p.extent[0] = std::max(1.0f, shape / film);
+    p.extent[1] = std::max(1.0f, film / shape);
+    p.edges[0] = -1.0f, p.edges[1] = 1.0f, p.edges[2] = 1.0f, p.edges[3] = -1.0f;
+    ID3D11DeviceContext* context = nullptr;
+    device->GetImmediateContext(&context);
+    const D3D11_BOX box{static_cast<UINT>(x), static_cast<UINT>(y), 0, static_cast<UINT>(x) + w, static_cast<UINT>(y) + h, 1};
+    context->CopySubresourceRegion(g_res.film, 0, 0, 0, 0, back, 0, &box);
+    SavedState saved;
+    saved.Save(context);
+    const D3D11_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(desc.Width), static_cast<float>(desc.Height), 0.0f, 1.0f};
+    context->RSSetViewports(1, &viewport);
+    context->VSSetShader(g_res.vs, nullptr, 0);
+    context->HSSetShader(nullptr, nullptr, 0);
+    context->DSSetShader(nullptr, nullptr, 0);
+    context->GSSetShader(nullptr, nullptr, 0);
+    context->PSSetShader(g_res.ps, nullptr, 0);
+    context->IASetInputLayout(nullptr);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->PSSetShaderResources(0, 1, &g_res.filmView);
+    context->PSSetSamplers(0, 1, &g_res.sampler);
+    context->PSSetConstantBuffers(0, 1, &g_res.params);
+    context->OMSetBlendState(g_res.blend, nullptr, 0xFFFFFFFF);
+    context->OMSetDepthStencilState(g_res.noDepth, 0);
+    context->RSSetState(g_res.raster);
+    context->UpdateSubresource(g_res.params, 0, nullptr, &p, 0, 0);
+    context->OMSetRenderTargets(1, &target, nullptr);
+    context->DrawInstanced(3, 1, 0, 0);  // (DrawInstanced, as Draw's: the mod's Draw hook takes a draw over the whole window for an eye's picture)
+    ID3D11ShaderResourceView* none = nullptr;
+    context->PSSetShaderResources(0, 1, &none);
+    saved.Restore(context);
+    target->Release();
+    context->Release();
+    depth3d::SaveFinalIfAsked(device, back, L"stream_view.bmp");  // depth3d.txt "save N"
+    g_cam.started = false;  // (the eye's steadying starts afresh after the film)
+    if (!g_filmSaid) {
+        g_filmSaid = true;
+        Log("Stream view: the window (and OBS's game capture) shows the film, %dx%d of the game's picture, fitted into %.2f:1", width, height, shape);
+    }
+}
+
+void FilmOver() {
+    g_filmSaid = false;
+    SafeRelease(g_res.filmView);
+    SafeRelease(g_res.film);
+    g_res.filmWidth = g_res.filmHeight = 0;
 }
 
 }

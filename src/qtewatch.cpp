@@ -213,8 +213,10 @@ void SayStatus(const qtelist::List& now, const qtelist::Types& types) {
 }
 
 // fights: the buses proven a fist fight's (qtefight.h); a bus with all six quick-time actions live is one too (qtelist::Awaited leaves them out). reader:
-// the fights' reader on (its constants borne out, weapon.txt "qtefight 1"): a fight's trigger is pressed for its open prompt, else for nothing.
-void SayChanges(const qtelist::List& list, bool scripted, const qtelist::Skip& fights, bool reader) {
+// the fights' reader on (its constants borne out, weapon.txt "qtefight 1"): a fight's trigger is pressed for its open prompt, else for nothing. ride:
+// weapon.txt "qtegrips 1" (Update's ride): play's own actions said as that rule answers them (qtelist::Riding: play's Fire never a grip's; play's Jump
+// and Interact not beside a quick-time event's own other key); false: as before.
+void SayChanges(const qtelist::List& list, bool scripted, const qtelist::Skip& fights, bool reader, bool ride) {
     const ULONGLONG now = GetTickCount64();
     const int count = list.status == qtelist::Status::kOk ? list.count : 0;
     if (list.status == qtelist::Status::kOk && list.manager != g_shownManager) {
@@ -259,13 +261,19 @@ void SayChanges(const qtelist::List& list, bool scripted, const qtelist::Skip& f
                 Log("QTE: a fist fight's trigger: %s (action 0x%02X, %s) [trigger %08X, bus %08X]: %s", qtelist::ActionName(t.action), t.action,
                     qte::KeyName(key), t.entity, t.bus, qtefight::TriggerWords(reader));
         } else if (key) {
+            // (weapon.txt "qtegrips 1": play's Fire is never a grip's, its Jump and Interact ride beside a quick-time event's own other key: qtelist::Riding.)
+            const char* const own = !qtelist::Gated(t.action) ? ""
+                                    : ride && t.action == qtelist::kFire
+                                        ? " (play's own action: never pressed by the grips, weapon.txt qtegrips 1: the right trigger fires the gun)"
+                                    : ride && scripted ? " (play's own action: answered, this being a scripted moment, unless beside a quick-time event's "
+                                                         "own other key: weapon.txt qtegrips 1)"
+                                    : ride     ? " (play's own action: answered only in a scripted moment, and never beside a quick-time event's own other "
+                                                 "key: weapon.txt qtegrips 1)"
+                                    : scripted ? " (play's own action: answered, this being a scripted moment)"
+                                               : " (play's own action: answered only in a scripted moment)";
             if (Line())
                 Log("QTE: the game awaits %s (action 0x%02X): %s, %s%s%s [trigger %08X, bus %08X]", qtelist::ActionName(t.action), t.action, qte::KeyName(key),
-                    t.hold ? "held" : "tapped", t.pending ? ", its add not yet applied" : "",
-                    !qtelist::Gated(t.action) ? ""
-                    : scripted                ? " (play's own action: answered, this being a scripted moment)"
-                                              : " (play's own action: answered only in a scripted moment)",
-                    t.entity, t.bus);
+                    t.hold ? "held" : "tapped", t.pending ? ", its add not yet applied" : "", own, t.entity, t.bus);
         } else if (t.action == qtelist::kThrottle) {
             // (A climb on the stick: no key of the grips'; input.cpp sends the left stick's own forward, unturned by the head, while it's live.)
             if (Line())
@@ -506,11 +514,33 @@ void SayPrompts(const qtefight::Frame& f, unsigned seen, bool seenRead, ULONGLON
     }
 }
 
+// weapon.txt "qtegrips 1": play's own keys riding along in a scripted moment, as Update has just taken them out (qtelist::Riding, qtewatch::Ride): said as
+// a key comes to be left out, once while it stays so (as the barred ones).
+void SayRide(const qtelist::Ride& r, unsigned ride) {
+    static unsigned s_said = 0;
+    if ((ride & ~s_said) && Line()) {
+        char keys[96], own[96], beside[128] = "no quick-time event's own key beside it", fire[200] = "";
+        if (r.own)
+            std::snprintf(beside, sizeof(beside), "beside the quick-time event's own %s", qte::KeyNames(r.own, own, sizeof(own)));
+        if (ride & r.fire & ~s_said)
+            std::snprintf(fire, sizeof(fire),
+                          r.fireCheck ? "; play's Fire a fire check's (a MeleeAttack trigger, action 0x1E, live on its bus %08X: the level's "
+                                        "Gameplay/Logic/PlayerFireCheck) [trigger %08X]"
+                                      : "; play's Fire with no fire check's MeleeAttack trigger on its bus %08X (unsure: never the gun's Fire from a grip all "
+                                        "the same) [trigger %08X]",
+                          r.fireBus, r.fireTrigger);
+        Log("QTE: play's own action on %s awaited in a scripted moment, %s: not a quick-time event's own key, the grips never press it; a grip held from "
+            "before presses the event's own key as ever (weapon.txt qtegrips 1; the right trigger fires the gun as ever)%s",
+            qte::KeyNames(ride & ~s_said, keys, sizeof(keys)), beside, fire);
+    }
+    s_said = ride;
+}
+
 }  // namespace
 
 namespace qtewatch {
 
-Frame Update(bool scripted, bool fights, unsigned barred) {
+Frame Update(bool scripted, bool fights, unsigned barred, bool ride) {
     Frame frame;
     const bool found = Found();
     if (g_base && g_proved == Proved::kNotYet)
@@ -534,7 +564,7 @@ Frame Update(bool scripted, bool fights, unsigned barred) {
     // A fist fight's open prompt from its gates, and every other trigger's keys as before (a fight's six left out of them, read or not).
     const qtefight::Frame f = qtefight::Step(g_watch, read, g_fightTypes, list, scripted, ms, fights && g_proved == Proved::kYes);
     SayFightEvents(f, fights);
-    SayChanges(list, scripted, f.skip, fights && g_proved == Proved::kYes);
+    SayChanges(list, scripted, f.skip, fights && g_proved == Proved::kYes, ride);
     frame.await = f.await;
     frame.hold = f.hold;
     frame.prompt = f.prompt;
@@ -555,6 +585,14 @@ Frame Update(bool scripted, bool fights, unsigned barred) {
             qte::KeyName(frame.barred & ~s_barredSaid));
     s_barredSaid = frame.barred;
     frame.quick &= ~frame.barred;  // (a barred key, the left mouse button with a launcher in a hand, is never a held grip's either)
+    // weapon.txt "qtegrips 1": play's own keys riding along in a scripted moment out of it too, never a fight's open prompt's (its answer the fights'
+    // reader's alone), nor on a frame the fights couldn't be read (nothing awaited then anyway). (quick and proper never hold one: Riding leaves every
+    // key a quick-time action proper awaits.)
+    if (ride && !f.prompt && !f.unknown) {
+        const qtelist::Ride r = qtelist::Riding(list, scripted, &f.skip);
+        Ride(frame, r.keys);
+        SayRide(r, frame.ride);  // (a fight's prompt between keeps what was said: no line a prompt)
+    }
     frame.read = list.status == qtelist::Status::kOk || list.status == qtelist::Status::kNone;
     frame.climb = qtelist::Climb(list);
     // The game's own input: its quick-time keys and Throttle with the list read, as before (also with nothing awaited: the frame a trigger goes, its
@@ -568,6 +606,18 @@ Frame Update(bool scripted, bool fights, unsigned barred) {
     frame.inputRead = own.read;
     SayPrompts(f, frame.seen, frame.seenRead, ms, scripted);
     return frame;
+}
+
+bool FireDown(bool* read) {
+    if (read)
+        *read = false;
+    const uint32_t base = g_base ? g_base : static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+    if (!base)
+        return false;
+    const qtelist::Input input = qtelist::ReadInput(GameReader(), base + qtelist::kGameContext);
+    if (read)
+        *read = input.read;
+    return qtelist::ActionOn(input, 0x07);
 }
 
 }  // namespace qtewatch

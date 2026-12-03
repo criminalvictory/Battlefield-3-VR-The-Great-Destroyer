@@ -618,6 +618,34 @@ int main() {
            "12b a line a frame, its fields");
     Expect(Logged("the M416 x1.5", mark) && Logged("no gun called \"no such gun\"", mark), "12c the scale said, the unknown name said");
     Expect(recoilrun::GunScaleOf(recoilrun::g_gun.row) == 1.5f, "12d the M416's scale 1.5 (by its blueprint's name, any case)");
+    // The M320 under the M416 (Rock and a Hard Place's, set up by its name: M320Name) has a row of its own after the standalone M320's, whose name and
+    // blueprint come first: an old file's "gun M320" line still scales it, as when that line's row was its own (the review of 2026-12-02).
+    const recoilguns::Row* underbarrel = recoilrun::g_m320.row;
+    const recoilguns::Row* standalone = recoilguns::ByName("M320");
+    const bool twoRows = underbarrel && standalone && underbarrel != standalone && std::strcmp(underbarrel->name, "M320 (under the M416)") == 0 &&
+                         std::strcmp(standalone->blueprint, underbarrel->blueprint) == 0;
+    WriteRecoilTxt("gun M320 0\n");
+    const float byName = recoilrun::GunScaleOf(underbarrel), standaloneByName = recoilrun::GunScaleOf(standalone);
+    WriteRecoilTxt("gun m320 0.25\ngun weapons/gadgets/m320/m320 2\n");
+    const float byLastPart = recoilrun::GunScaleOf(underbarrel);
+    WriteRecoilTxt("gun weapons/gadgets/m320/m320 2\n");
+    const float byBlueprint = recoilrun::GunScaleOf(underbarrel);
+    Expect(twoRows && byName == 0.0f && standaloneByName == 0.0f && byLastPart == 0.25f && byBlueprint == 2.0f,
+           "12e \"gun M320 0\" scales the M320 under the M416 as before the standalone's row (by the name, the blueprint's last part or the whole "
+           "blueprint, the first line that names it), the standalone's with it",
+           "two rows %s; \"M320\" x%g (the standalone's x%g), \"m320\" x%g, the blueprint x%g", twoRows ? "yes" : "NO", byName, standaloneByName,
+           byLastPart, byBlueprint);
+    WriteRecoilTxt("gun M320 0\ngun M320 (under the M416) 0.5\n");
+    const float ownLine = recoilrun::GunScaleOf(underbarrel), standaloneOwn = recoilrun::GunScaleOf(standalone);
+    WriteRecoilTxt("gun m320alone 0\n");
+    const float byShape = recoilrun::GunScaleOf(underbarrel), standaloneShape = recoilrun::GunScaleOf(standalone);
+    WriteRecoilTxt("gun SMAW 0\ngun Stinger 0\ngun Javelin 0\ngun RPG-7 0\n");  // (the shipped recoil.txt: no M320 line)
+    const float shipped = recoilrun::GunScaleOf(underbarrel), standaloneShipped = recoilrun::GunScaleOf(standalone);
+    Expect(ownLine == 0.5f && standaloneOwn == 0.0f && byShape == 1.0f && standaloneShape == 0.0f && shipped == 1.0f && standaloneShipped == 1.0f,
+           "12f its own name's line sets it alone, wherever it stands; the standalone's shape (m320alone) names the standalone alone; the shipped "
+           "file scales neither",
+           "its own line x%g (the standalone x%g); \"m320alone\" x%g (the standalone x%g); shipped x%g and x%g", ownLine, standaloneOwn, byShape,
+           standaloneShape, shipped, standaloneShipped);
     WriteRecoilTxt(nullptr);
 
     std::printf("-- 13. the eye at the ACOG\n");
@@ -1132,7 +1160,7 @@ int main() {
         };
         const int heldAcog = columnOf(7, 3.44f), heldAcogOff = columnOf(7, 1.0f), m416Acog = columnOf(10, 3.44f), irons = columnOf(-1, 1.0f);
         const bool others = columnOf(0, 3.44f) == 4 && columnOf(1, 6.0f) == 5 && columnOf(2, 2.95f) == 3 && columnOf(3, 1.82f) == 2 && columnOf(4, 1.0f) == 1 &&
-                            columnOf(5, 1.0f) == 2 && columnOf(6, 6.84f) == 7;
+                            columnOf(5, 1.0f) == 2 && columnOf(6, 6.84f) == 7 && columnOf(8, 1.0f) == 1;  // (8 the RX01: the red dots' column, the Kobra's)
         Expect(heldAcog == 6 && heldAcogOff == 6 && m416Acog == 6 && irons == 0 && others,
                "23 the held ACOG (kHeldSights' row 7, the bridge M249's) the ACOG's column as the M416's ACOG (10), its magnifying off too; every other row's as "
                "before; irons the gun's own",

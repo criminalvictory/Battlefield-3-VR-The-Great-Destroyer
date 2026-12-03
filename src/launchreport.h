@@ -32,6 +32,8 @@ void Inside(Where where);                        // the drawing thread's place, 
 void Warn(const char* fmt, ...);                 // a "LAUNCH PROBLEM: ..." line of no step (what the player should know and send)
 void Line(const char* fmt, ...);                 // a "LAUNCH: ..." line of no step (worth knowing in a report, not a problem)
 void Vdxr();                                     // the game runs on Virtual Desktop's own runtime (VDXR): the hints name it, not SteamVR
+// A film plays (filmwatch.h) or no more: its picture is neither the level's for step 8 nor a black level's (blackwatch.h).
+void Film(bool on);
 bool IsVdxr();
 // Each VR frame, on the render thread: whether the player is in a level (the player's soldier is there), and the game's
 // picture (its back buffer) for the brightness reading, taken at most once a second.

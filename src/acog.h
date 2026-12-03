@@ -1,5 +1,6 @@
 // The M416's own ACOG as a sight of a held gun (skin.cpp's kHeldSights): the bridge M249's on Operation Swordbreaker's overpass (measured 2026-11-19 with
-// nobody in the headset: build\survey\M249ACOG_*, docs/research/m249.md), its numbers in one place, which skin.cpp builds its row from and
+// nobody in the headset: build\survey\M249ACOG_*, docs/research/m249.md), and Uprising's G3A3's (its socket names the same two meshes: g3a3sights.h,
+// docs/research/g3a3-sights.md), its numbers in one place, which skin.cpp builds its row from and
 // tools/m249acogtest.cpp holds to the dumps and the recordings (an edit here is an edit the test sees). The M416's own ACOG on the M416 (skin.cpp's DrawArms:
 // kScopeBody, g_acogEyepiece, kSightsFall) is its own, as it was approved, untouched. Pure, no game.
 //

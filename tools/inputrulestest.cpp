@@ -86,7 +86,14 @@
 //      (XHoldDrops, with input.cpp's X tap modelled): a real X tap let go on the frame a refused hold is cut kept, a test's own hold cut short dropped
 //      with nothing tapped, a real X still down never dropped, a hold over before a frame took it never down; 18g input.cpp dropping it so in both
 //      branches, hands.cpp's stretch check while the stand-in holds the gun
-// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g)
+//  19  weapon.txt "zoom 1" with nobody in the headset (ZoomAlone; Uprising's run of 2026-12-02: the word logged "held" and the FOV stayed 55): the right
+//      mouse button held by the mod itself only with the word, the stand-in on and the game in front (one of the 8 ways); 19b input.cpp asks it so in
+//      Sync's not-focused branch, lets it go in ReleaseAll, hands it to the zoom's mapping as the session focuses again (HandAloneButtons)
+//  20  the session of 2026-12-02 (the 870 by hand): FireButton's TubeDry branch holds the pump's pull that fired off without a word (TubeDrySaid: refused
+//      aloud in the shot's own millisecond before), a fresh pull said, the M1014's as before; a film's pull begins on its first frame held
+//      (FilmPullBegins); 20c input.cpp lets FireButton's latches go as a film's pull begins while its pulls are the fire button's, and gives a film
+//      dropped mid-pull one frame let go (the next film's pull pressed nothing before)
+// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g, 19b, 20c)
 // The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -2686,6 +2693,94 @@ void RowFilmWiring() {
            input.empty() || hands.empty() ? " (src\\input.cpp or src\\hands.cpp not read: run from the project's folder)" : "");
 }
 
+// ---- 19: weapon.txt "zoom 1" with nobody in the headset (ZoomAlone) ----
+void RowZoomAlone() {
+    int held = 0, ways = 0;
+    bool onlyAll = true;
+    for (int w = 0; w < 8; ++w, ++ways) {
+        const bool word = (w & 1) != 0, standIn = (w & 2) != 0, front = (w & 4) != 0;
+        const bool on = inputrules::ZoomAlone(word, standIn, front);
+        held += on;
+        onlyAll = onlyAll && on == (word && standIn && front);
+    }
+    Report("19a", "weapon.txt zoom with nobody in the headset: the right mouse button held only with the word, the stand-in on and the game in front",
+           onlyAll && held == 1, "held in %d of %d ways", held, ways);
+    const std::string input = ReadSource("src\\input.cpp");
+    if (!input.empty() && input.find("void ZoomAlone() {") == std::string::npos) {
+        // (A tree from before ZoomAlone, such as the project's main read from the project's folder while this lane isn't merged: nothing to check there.)
+        std::printf("19b  SKIP  src\\input.cpp has no ZoomAlone (a tree from before it): its wiring not checked\n");
+        return;
+    }
+    const std::string sync = Squashed(BodyOf(input, "void Sync(XrSession session")), release = Squashed(BodyOf(input, "void ReleaseAll(")),
+                      hand = Squashed(BodyOf(input, "void HandAloneButtons() {")), zoom = Squashed(BodyOf(input, "void ZoomAlone() {"));
+    const size_t knife = sync.find("KnifeAlone();");
+    const bool asked = knife != std::string::npos && sync.find("ZoomAlone();", knife) != std::string::npos;
+    const bool rule = zoom.find("if (!inputrules::ZoomAlone(g_holdZoom.load(std::memory_order_relaxed), g_standIn.load(std::memory_order_relaxed), GameHasFocus())) {") !=
+                      std::string::npos;
+    const bool letGo = release.find("!inputrules::ZoomAlone(g_holdZoom.load(std::memory_order_relaxed), g_standIn.load(std::memory_order_relaxed), GameHasFocus())) ZoomAloneUp();") !=
+                       std::string::npos;
+    const bool handed = hand.find("|| g_zoomAloneDown;") != std::string::npos && hand.find("g_zoomAloneDown = false;") != std::string::npos;
+    Report("19b", "input.cpp: ZoomAlone in Sync's not-focused branch after the tests' own, by the rule; ReleaseAll lets it go by the rule; HandAloneButtons hands "
+                  "it to the zoom's mapping",
+           !input.empty() && asked && rule && letGo && handed, "asked %d, by the rule %d, let go %d, handed %d%s", asked, rule, letGo, handed,
+           input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
+}
+
+// ---- 20: a tube shotgun's pull with nothing to fire (TubeDrySaid) and a film's pull a fresh pull (FilmPullBegins): the session of 2026-12-02 ----
+void RowTubeDryFilmFresh() {
+    // 20a: the pump's pull that fired, still held, held off without a word; a fresh pull said; the M1014's said whatever the pull (as before).
+    int said = 0;
+    bool rule = true;
+    for (int w = 0; w < 4; ++w) {
+        const bool sent = (w & 1) != 0, pump = (w & 2) != 0;
+        const bool s = inputrules::TubeDrySaid(sent, pump);
+        said += s;
+        rule = rule && s == !(sent && pump);
+    }
+    Report("20a", "FireButton's TubeDry branch: the pump's pull that fired held off without a word (the session's 11:28:04.902: refused aloud in the shot's "
+                  "own millisecond), a fresh pull said, the M1014's said whatever the pull",
+           rule && said == 3 && !inputrules::TubeDrySaid(true, true) && inputrules::TubeDrySaid(true, false), "said in %d of 4 ways", said);
+    // 20b: which frame a film's pull begins, from FilmPullStep's pull last said (its number twice, plus 1 while held; -1 none): the first held frame of
+    // each pull, never a held frame after it, a let-go frame or none; a film begun again after one dropped (said back to -1) begins afresh.
+    const int saidSeq[] = {-1, 1, 1, 1, 2, 2, 3, 3, 4, -1, -1, 1, 1, -1, 3};
+    const bool begins[] = {false, true, false, false, false, false, true, false, false, false, false, true, false, false, true};
+    int right = 0, began = 0;
+    for (size_t i = 1; i < std::size(saidSeq); ++i) {
+        const bool b = inputrules::FilmPullBegins(saidSeq[i - 1], saidSeq[i]);
+        right += b == begins[i];
+        began += b;
+    }
+    Report("20b", "a film's pull begins on its first frame held: once a pull, never held on, let go or none; again after a film dropped", right == 14 && began == 4,
+           "%d of 14 frames right, %d pulls begun", right, began);
+    // 20c: input.cpp: FilmPullStep says the frame a pull begins and gives a begun film dropped mid-pull one frame let go; Sync lets FireButton's latches
+    // go (FilmPullFresh) as a pull begins, only while the film's pulls are the fire button's (FireAlone's, with nobody in the headset; FilmPullFocused's,
+    // focused), before FireButton runs. (The second of the session's film pulls, at 11:28:08.568, pressed nothing and said nothing: the first's drop at
+    // .918 had left the latches set.)
+    const std::string input = ReadSource("src\\input.cpp");
+    if (!input.empty() && input.find("void FilmPullFresh() {") == std::string::npos) {
+        // (A tree from before it, such as the project's main read from the project's folder while this lane isn't merged: nothing to check there.)
+        std::printf("20c  SKIP  src\\input.cpp has no FilmPullFresh (a tree from before it): its wiring not checked\n");
+        return;
+    }
+    const std::string step = Squashed(BodyOf(input, "bool FilmPullStep() {")), sync = Squashed(BodyOf(input, "void Sync(XrSession session")),
+                      fresh = Squashed(BodyOf(input, "void FilmPullFresh() {"));
+    const size_t dropped = step.find("if (begun) {");
+    const bool says = step.find("const bool begins = inputrules::FilmPullBegins(g_filmPullSaid.load(std::memory_order_relaxed), said);") != std::string::npos &&
+                      step.find("return begins;") != std::string::npos;
+    const bool letGo = dropped != std::string::npos && step.find("input::SetFilmTrigger(hand, 0.0f);", dropped) != std::string::npos &&
+                       step.find("input::SetFilmTrigger(hand, 0.0f);", dropped) < step.find("dropped during its pulls", dropped);
+    const size_t asked = sync.find("const bool filmPullBegins = FilmPullStep();"), alone = sync.find("if (fireAlone && filmPullBegins) FilmPullFresh();"),
+                 aloneFire = sync.find("if (fireAlone) FireAlone(filmPull);"), focused = sync.find("if (filmFire && filmPullBegins) FilmPullFresh();"),
+                 loop = sync.find("for (Mapping& m : g_buttons) {");
+    const bool wired = asked != std::string::npos && alone != std::string::npos && aloneFire != std::string::npos && asked < alone && alone < aloneFire &&
+                       focused != std::string::npos && loop != std::string::npos && focused < loop && sync.find("const bool filmFire = !filmFireOff;") < focused;
+    const bool latches = fresh.find("g_fireHeldOff = false, g_pullSent = false") != std::string::npos;
+    Report("20c", "input.cpp: FilmPullStep says the frame a pull begins and gives a film dropped mid-pull one frame let go; Sync lets FireButton's latches go "
+                  "as a pull begins, only while the film's pulls are the fire button's, before it runs",
+           !input.empty() && says && letGo && wired && latches, "says %d, let go at a drop %d, wired %d, latches %d%s", says, letGo, wired, latches,
+           input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
+}
+
 }  // namespace
 
 int main() {
@@ -2710,6 +2805,8 @@ int main() {
     RowXHold();
     RowXDrop();
     RowFilmWiring();
+    RowZoomAlone();
+    RowTubeDryFilmFresh();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

@@ -618,8 +618,8 @@ Difficulty: **Built** (done, foundations left); **Easy** (blocks that exist, new
 
 | Attachment | Kind | Guns and missions | Mod today | VR needs | Difficulty |
 | --- | --- | --- | --- | --- | --- |
-| Kobra | 1x reflex (game zoom 1.43x) | drops nearly everywhere (AK-74M, KH2002, AKS-74u, RPK, AN-94, Saiga, AEK, DAO-12, USAS-12, PDW-R, MP7); AS Val (CO kit); AKS-74u (UP kit); M1014 (forced kit); pickups | Built (power 1.0, marks) | nothing by hand | Built |
-| RX01 | 1x reflex (1.43x) | G3A3, RPK; CO's G36C, SG 553, UMP-45, P90; KA's SCAR-H, M27 IAR, F2000, M60E4, Type 88, PDW-R, MP7, shotguns | none | a sight row and its marks | Easy |
+| Kobra | 1x reflex (game zoom 1.43x) | drops nearly everywhere (AK-74M, KH2002, AKS-74u, RPK, AN-94, Saiga, AEK, DAO-12, USAS-12, PDW-R, MP7); AS Val (CO kit); AKS-74u (UP kit); M1014 (forced kit); pickups | Built (power 1.0, marks; 2026-12-02 its marks at the game's own projection 6.314, not yet filmed: the old size by weapon.txt `kobrafov 15`; the AKS-74u's own line behind `kobraline 1`: aks74u-attachments.md) | nothing by hand | Built |
+| RX01 | 1x reflex (1.43x) | G3A3, RPK; CO's G36C, SG 553, UMP-45, P90; KA's SCAR-H, M27 IAR, F2000, M60E4, Type 88, PDW-R, MP7, shotguns | Its row and dot measured on the G3A3 (2026-12-02), drawn behind weapon.txt `rx01lens 1`: g3a3-sights.md R3; no other gun's | a sight row and its marks | Easy |
 | EoTech | Holographic (game zoom 1.82x) | M4A1 (SB, TR, FE kits); MP7 (NS kit); F2000 pickup; many drops in CO, KA, GD | none | a sight row and marks; a decision on its power (1.82x as the game, or 1x as a real one) | Easy |
 | PK-AS | Holographic (1.82x) | Saiga (KA kit), AEK (OG pickup), M39 (KA pickup), drops | Built (a window in its closed tube) | nothing | Built |
 | PK-A | 2.95x | AKS-74u (CO kit), AEK (KA kit and pickup), USAS-12 (KA pickup), drops | Built (real picture) | nothing | Built |
@@ -631,12 +631,12 @@ Difficulty: **Built** (done, foundations left); **Easy** (blocks that exist, new
 | Ballistic scope | the game's 12x (10.3x) | M98B (OG pickup) | none | a sight row at about 10x | Easy-Medium |
 | IRNV | 1x thermal (1.43x) | KA courtyard drops (AEK, AK-74M, RPK, SCAR-H, F2000, Type 88, DAO-12, USAS-12); GD guards' MP7 and Saiga | none | a thermal picture inside the glass only; the second renderer switched on by need, not by power | Hard |
 | 8.5x thermal sniper scope (the game's 10x) | Campaign-only unlocks | M40A5 (NS), M82A3 (KA) | none | the same thermal picture at 8.5x | Hard |
-| Suppressor | Barrel | AKS-74u (UP kit), MP7 (NS kit), M40A5 (NS); the AS Val's built-in | none | the muzzle point and the gun's length | Easy |
+| Suppressor | Barrel | AKS-74u (UP kit), MP7 (NS kit), M40A5 (NS); the AS Val's built-in | The AKS-74u's (2026-12-02): its muzzle for the smoke, the bullets and the hull behind weapon.txt `suppressor 1` (aks74u-attachments.md) | the muzzle point and the gun's length | Easy |
 | Flash suppressor | Barrel | M98B (OG); GD guards' MP7 | none | the muzzle point | Easy |
 | Heavy barrel | Barrel | AEK (OG pickup), SG 553 (GD kit), GIGN G36C and SG 553 | none | nothing (no mesh; a heavier bullet) | Easy |
 | Foregrip | Rail | AEK (KA kit, pickups), SG 553 (GD kit), AK-74M (CO pickup), the KA basement guns, drops | none | a vertical-grip support hold from the game's own foregrip pose | Easy-Medium |
 | Bipod | Rail | M249 (SB), M98B (OG), RPK (most of them, in every level it drops in), AK-74M, SCAR-H, Type 88 (KA) | drawn on the RPK, no deploy | legs by hand; resting on surfaces | Medium |
-| Flashlight | Rail | AKS-74u (UP kit), MP7 (NS sewers), AEK and Saiga (KA kit), the KA basement guns; the enemies' light on many drops | none | a switch by either hand; the light moved to the drawn gun | Medium-Hard |
+| Flashlight | Rail | AKS-74u (UP kit), MP7 (NS sewers), AEK and Saiga (KA kit), the KA basement guns; the enemies' light on many drops | none; the AKS-74u's researched (2026-12-02: the light is an entity on the gun's socket, moved by a CPU write: aks74u-attachments.md 4) | a switch by either hand; the light moved to the drawn gun | Medium-Hard |
 | Laser | Rail | 870 (OG kit), AEK and Saiga (KA kit), drops in CO, KA, GD | none | the same switch; the dot and beam from the drawn gun | Medium-Hard |
 | M320 HE | Underbarrel | M416 (RH) | Built (left) | either hand (in the working copy) | Built |
 | Extended magazine or tube | Magazine | MP7 (NS kit), M1014 (train), M249 (SB), KA drops | none | per-magazine fits in the magazine module; 200-round belts | Easy-Medium |
@@ -1433,9 +1433,13 @@ the game's own shotgun-shell sounds [data]. In the game all three can fire in th
 - Draws [data, read offline]: body 12246/0 (bone 0 trigger, 1 a small part on top at the rear: the
   rear sight [inferred], 2 the fore-end with its action bars and bolt, 3 frame), shell 450/12246, a
   sight dot 24/12696, depth 12720/12720; the fore-end is 16 cm long, 0.32-0.48 m along the gun.
+  Corrected from the mesh and the skeleton at rest (r870.md, 2026-11-25): bone 1 is the carrier under
+  the receiver (at rest (0.0012, -0.0808, 0.2292)), not the rear sight. The 0.32-0.48 m are on the
+  slide's own bone; on the frame at rest (the slide's bone at z 0.2656) the fore-end is 0.593-0.738.
 - VR: the support hand's fore-end grip becomes a slider (only full strokes count; it still steers);
   no shot until a full cycle, and the game's own pump hidden; shells into the tube; the port load when
-  empty; a live round pumped out falls as a loose shell; the laser's switch.
+  empty; a live round pumped out falls as a loose shell; the laser's switch. Built offline 2026-11-25
+  (r870.md) but the laser's switch, never run in the game.
 
 **M1014.**
 - Real [web]: a gas-operated Benelli M4: the large bolt handle on the right moves with the bolt; the
@@ -1512,6 +1516,10 @@ first, swaps the magazine, then closes the bolt [data].
   2.83-2.90 s, forward 3.95-4.02 s, down 4.18-4.26 s.
 - VR: the M40A5's set with its own numbers; the bipod; the 12x scope ("substantial sway unless a bipod
   is used" [web]).
+- Built offline 2026-12-02 (`docs/research/m98b.md`): held behind weapon.txt `m98b 1`, its bolt and
+  reload still the game's; the turn bolt by hand built and tested offline (`src/turnbolt.cpp`, one
+  module for the three: `src/turnbolts.h`), not wired till a recording measures its lift and travel;
+  the ballistic scope's row (10.28x), its lens waiting for the zoomed eye.
 
 **SV-98.**
 - Real [web]: 7.62x54R, three front lugs (about 60 degrees [inferred]), a 10-round box (the release's

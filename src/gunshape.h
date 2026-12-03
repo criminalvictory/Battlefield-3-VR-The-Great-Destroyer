@@ -13,6 +13,16 @@ bool Distance(const float* p, float& distance);
 // Which gun's shape Distance reads from now on. Loaded the first time it's asked for. False when it has none: Distance then says so, and nothing's kept out.
 bool Use(const char* name);
 
+// As Use, but never a file read on the caller's thread (hands.cpp's, the drawing thread: a shape is 2.5 to 15 MB, a Stinger's read from a hard disk
+// would hold the picture a good part of a second; Uprising's run, 2026-12-02: a gun's first moments in the hands must never freeze it). A shape not
+// loaded yet is read on a thread of its own, asked for by the first call; till it's there the gun has none (false, pending true: nothing's kept out,
+// and nobody should make it: shapemake.h), and the first call after it's read has it, as Use would (pending false; false and not pending: it has
+// none, its file isn't there). No thread to be had: read here, as Use. Only with SetSoon on; off (the default) it is Use itself.
+bool UseSoon(const char* name, bool& pending);
+// weapon.txt "firsthold 1" turns it on (off without the line, and with "firsthold 0": UseSoon reads on the caller's thread, as Use, pending never
+// true, as hands.cpp did before 2026-12-02). Never run in the game yet: docs/research/missions/uprising.md section 7.1.
+void SetSoon(bool on);
+
 // A shape made since it was found missing (shapemake.h): its file is loaded now, on the caller's thread, in place of the "none" kept for its name,
 // so the next Use(name) has it. A shape already loaded is never replaced (Distance may be reading it). True when the name has a shape now.
 bool Reload(const char* name);

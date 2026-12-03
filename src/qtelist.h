@@ -444,6 +444,74 @@ inline unsigned ProperKeys(const List& list, const Skip* fights = nullptr) {
     return keys;
 }
 
+// ---- Play's own keys riding along: weapon.txt "qtegrips 1" (off by default; qtewatch.cpp's Update takes them out of the grips' keys: qtewatch::Ride) ----
+// Uprising's van push with the level's fire check live (the run of 2026-12-02, 07:33-07:36): play's own Fire (0x07, bus E76F8600) awaited in the
+// push's scripted moment beside the push's own InteractDrag (0x3C, E). A grip held from the use pressed nothing for 185.56 s (a held grip never
+// presses play's own keys, and the push has no timer); a fresh squeeze pressed E and the left mouse button together, then the left button alone after
+// E went (22 presses): a squeeze fires the gun wherever a scripted moment has the check live. The check is the shared Gameplay/Logic/PlayerFireCheck
+// (the Venice-EBX dump: a LogicPrefabBlueprint of two PlayerInputTriggerEntityData, EIAFire and EIAMeleeAttack, both off from the start and enabled
+// together by the level: the run's "a live trigger for action 0x1E, none the grips answer" is its EIAMeleeAttack, the entity made 0x30 bytes after the
+// Fire's). Of the campaign's fifteen play Fire input triggers (the dump) none is a quick-time event's own key: each a level's watch for the player's
+// shot (the fire check; Semper Fidelis's train's two hidden ones and The Great Destroyer's one, "the first shot wakes two idling guards", each disabling
+// itself on the shot; Kaffarov's main room, the shot that starts its scene; Swordbreaker's roof, the AT4's; Night Shift's steady-aim hint; Rock and a
+// Hard Place's E4384A8E, live from the Stinger's pickup on and never disabled, each shot a step of its counter 468FD42B), one the level fires itself
+// (Kaffarov's rail), or a seat's (the jet's five, the tank's one): every one the trigger's to answer, never a grip's. So, of the keys awaited in a
+// scripted moment (Awaited's, the same buses), the grips leave out:
+//   - play's Fire (0x07), always: a fire check's when a MeleeAttack trigger (0x1E) is live on its bus (fireCheck: sure), and by this rule when not
+//     (unsure: a grip never presses the gun's Fire; the right trigger fires it as ever);
+//   - play's Jump (0x0C) and Interact (0x23) while a single quick-time event's own trigger (0x3C-0x41, not a fight's) is live and their key isn't
+//     its key: they ride along beside it. Alone in a scripted moment they're answered as before.
+// A key a quick-time action proper awaits is never left out, whoever else awaits it too (the train's hanging: JumpClimb and play's Jump, both Space; a
+// fire check's Fire beside the quick-time Fire: the left mouse button, the event's own). A fight's buses and a bus with all six live are left out as
+// Awaited leaves them (a fight's open prompt is the fights' reader's alone: qtewatch.cpp takes nothing out of it). In play play's own keys aren't
+// awaited at all: nothing to leave out. Pure.
+constexpr uint32_t kFire = 0x07, kMeleeAttack = 0x1E;
+// A MeleeAttack trigger live on that bus (PlayerFireCheck's pair beside a Fire), the bus known (0: never).
+inline bool FireCheckOn(const List& list, uint32_t bus) {
+    if (list.status != Status::kOk || !bus)
+        return false;
+    for (int i = 0; i < list.count; ++i)
+        if (list.at[i].bus == bus && list.at[i].action == kMeleeAttack)
+            return true;
+    return false;
+}
+struct Ride {
+    unsigned keys = 0;       // the keys the grips leave out now (qte::Key bits)
+    unsigned fire = 0;       // ... play's Fire's key (the left mouse button), if among them
+    unsigned beside = 0;     // ... play's Jump's and Interact's keys riding beside a single's own key
+    uint32_t fireTrigger = 0, fireBus = 0;  // the first play Fire trigger left out, and its bus
+    bool fireCheck = false;  // ... a fire check's by a MeleeAttack trigger on that bus (else unsure: left out all the same)
+    unsigned own = 0;        // the keys a single's quick-time action proper awaits beside them (ProperKeys), for the log
+};
+inline Ride Riding(const List& list, bool scripted, const Skip* fights = nullptr) {
+    Ride r;
+    if (list.status != Status::kOk || !scripted)
+        return r;
+    r.own = ProperKeys(list, fights);
+    for (int i = 0; i < list.count; ++i) {
+        const Trigger& t = list.at[i];
+        const unsigned key = KeyOf(t.action);
+        if (!key || !Gated(t.action) || (key & r.own))
+            continue;
+        if ((fights && fights->Has(t.bus)) || QuickTimeOn(list, t.bus) == qte::kKeysV2)
+            continue;  // (Awaited leaves them out too)
+        if (t.action == kFire) {
+            r.keys |= key;
+            r.fire |= key;
+            const bool check = FireCheckOn(list, t.bus);
+            if (!r.fireTrigger || (check && !r.fireCheck)) {
+                r.fireTrigger = t.entity;
+                r.fireBus = t.bus;
+                r.fireCheck = check;
+            }
+        } else if (r.own) {
+            r.keys |= key;
+            r.beside |= key;
+        }
+    }
+    return r;
+}
+
 // The game's own input state for the local player: the digital actions as a mask (bit = action - 10), the analog ones 0-9 as floats.
 constexpr uint32_t kContextPlayers = 0x30, kPlayersLocal = 0xBC, kPlayerInput = 0x3E0;
 constexpr uint32_t kInputAnalog = 0x10, kInputDigital = 0x1E0;

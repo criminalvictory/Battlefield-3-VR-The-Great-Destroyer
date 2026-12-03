@@ -14,6 +14,7 @@
 #include "camera.h"
 #include "config.h"
 #include "god.h"
+#include "grenade.h"
 #include "gunprofile.h"
 #include "hands.h"
 #include "input.h"
@@ -68,6 +69,7 @@ struct Gun {
 };
 
 uintptr_t g_soldier = 0;  // the server's soldier the guns below belong to
+std::atomic<unsigned> g_lifeSerial{0};  // one more at each new life, checkpoint or soldier gone (LifeSerial)
 uintptr_t g_firing = 0;   // the gun in hand
 uintptr_t g_weapon = 0, g_blueprint = 0;  // its weapon and blueprint: a new gun at an old address is still a new gun
 ULONGLONG g_firingSince = 0;  // when the gun in hand last changed (the old rifle is still drawn a while)
@@ -252,8 +254,21 @@ struct Tube {
     // The reload key as this gun has it: down only while it is the gun in the hands, from a press begun there (a key meant for another gun is nothing to it).
     tubeask::Key key;
     const char* name = "shotgun";
+    // A pump action (the 870's: skin.cpp's kHeldTubes row says so): its shots leave the hull chambered, its fore-end works it (shotgunammo.h's pump).
+    bool pump = false;
+    ULONGLONG shotAt = 0;  // when a look last saw it fire (the game's own pump after it: input.cpp waits it out)
 };
 Tube g_tube;
+// The tube shotguns put away in the slots while another was drawn (two carried at once: Operation Guillotine's 870 in the kit's slot 1 and the M1014 off
+// the bank's floor in slot 0; Comrades' drops): each as the mod counted it, its hidden round still on top of the game's count of it (so the game never
+// reloads it by itself), taken up again as the counted one when it's drawn (UpdateTube: its fired hull, its open action, its shells as they were). Only
+// one is counted at a time: before, the second was worked on the first one's count (shells pushed into the M1014 counted into the 870's tube, its
+// trigger refused for the 870's hull). Given back to the game (the hidden round out) when its shells are no longer by hand; forgotten once it has left
+// the slots, with a new life, by a swap of the game's. Render thread; their firing states for any thread (Firing leaves them out, as the counted one).
+constexpr int kMostTubesAway = 3;
+Tube g_tubesAway[kMostTubesAway];
+int g_tubesAwayCount = 0;
+std::atomic<uintptr_t> g_tubeAwayFiring[kMostTubesAway] = {};
 // The counted shotgun the game swapped out by itself with its hidden round in its count (Swapped: not a hand's take, whose hand-over writes the count
 // without it): the pickup it went into (0: that one went with the take, the gun into a new one), its name, its count as the game had it; and the gun
 // that came out of it again (its firing state), met as already carrying that round if its count is still that one.
@@ -268,19 +283,32 @@ uint32_t g_tubeCameFiring = 0;
 int g_tubeCameRaw = 0;
 bool g_tubeByHand = false;
 std::atomic<bool> g_tubeLive{false}, g_tubeDry{false}, g_tubeLocked{false}, g_tubeChambered{false}, g_tubePort{false}, g_tubeGameReload{false};
+std::atomic<bool> g_tubeGameReloading{false};  // its own reload running: the hidden round out of its count, or shells of its own landing (TubeGameReloading)
 std::atomic<int> g_tubeShells{0}, g_tubeCapacity{4}, g_tubeCount{0}, g_tubeSpare{0}, g_tubeBelly{0}, g_tubeSlotNow{-1};
 std::atomic<uintptr_t> g_tubeFiringNow{0};
 std::atomic<unsigned> g_tubeLockedShots{0};
 std::atomic<bool> g_tubeAskHeld{false};       // X held with it in the hands (input.cpp: TubeAsk)
 std::atomic<bool> g_tubeHiddenOut{false};     // its hidden round out of the game's count, as the last look left it
 std::atomic<bool> g_tubeEndAsk{false};        // the trigger pulled on its last shell with that round out (input.cpp: TubeEndAsk): the asking ends at the next look
+// The pump's (the 870's), as the last look or move left it.
+std::atomic<bool> g_tubePump{false}, g_tubeOpen{false}, g_tubeActionLocked{false}, g_tubeNeedsPump{false}, g_tubePortFree{false};
+std::atomic<bool> g_tubeHull{false}, g_tubePumpFull{false};  // the pump's hull chambered; its tube full (X held asks for nothing)
+std::atomic<unsigned long long> g_tubeShotAt{0};
+
+bool TubeAway(uintptr_t firing) {
+    for (const std::atomic<uintptr_t>& away : g_tubeAwayFiring)
+        if (firing && away.load(std::memory_order_relaxed) == firing)
+            return true;
+    return false;
+}
 
 uintptr_t Firing() {
     if (skin::TrainPistolInHand())
         return 0;
     const uintptr_t firing = FiringInSlot(g_handSlot.load(std::memory_order_relaxed));
-    // (The pistol's "in hand" drops a frame now and then: its count stays its own. A tube shotgun the mod counts has its own count too.)
-    return firing && (firing == g_pistol.firing || firing == g_tube.firing) ? 0 : firing;
+    // (The pistol's "in hand" drops a frame now and then: its count stays its own. A tube shotgun the mod counts has its own count too, and so has one
+    // put away while another was drawn, in its first frames back in the hands before it's taken up again.)
+    return firing && (firing == g_pistol.firing || firing == g_tube.firing || TubeAway(firing)) ? 0 : firing;
 }
 
 // The game's own counts.
@@ -458,6 +486,10 @@ SlotRead g_slots[kSlots];
 std::atomic<unsigned> g_carried{0};    // bit s: slot s holds a weapon with a firing state, as last read
 std::atomic<unsigned> g_launchers{0};  // bit s: ... a launcher by its kind
 std::atomic<int> g_gameSlot{-1};       // the game's own current weapon as this frame read it, for holsters (GameSlot); -1 none read
+std::atomic<int> g_gameSlotRaw{-1};    // ... never hidden (GameSlotRaw)
+std::atomic<int> g_hideSlot{-1};       // a grenade's throw by hand: the game's switch to this slot kept from GameSlot ...
+std::atomic<ULONGLONG> g_hideSlotUntil{0};  // ... till then (GetTickCount64)
+int g_shownBefore = -1;                // the last slot GameSlot showed as read (Update's)
 
 void ReadSlots() {
     const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -698,7 +730,9 @@ pickrules::Drawn DrawnNow() {
         return pickrules::Drawn::kOwnPath;
     if (skin::HeldGunInHand()) {
         const int row = gunprofile::RowOf(skin::HeldShape());
-        return row == gunprofile::kStingerRow || row == gunprofile::kAt4Row ? pickrules::Drawn::kOwnPath : pickrules::Drawn::kHeld;
+        // (The Javelin as the Stinger: a launcher out of slots 0 and 1, its count the game's own. The standalone M320 is a held gun of slot 0 or 1.)
+        return row == gunprofile::kStingerRow || row == gunprofile::kAt4Row || row == gunprofile::kJavelinRow ? pickrules::Drawn::kOwnPath
+                                                                                                              : pickrules::Drawn::kHeld;
     }
     if (skin::RifleInHand())
         return pickrules::Drawn::kRifle;
@@ -722,7 +756,9 @@ void UpdateHandSlot() {
             continue;
         in.weapon |= 1u << s;
         const char* name = g_slotNames[s].name;
-        if (g_slotNames[s].handGun)
+        // (Its row's body, and the mod's as things are: not an opt-in held row with its weapon.txt word off, the 870's or the SCAR-H's, which the hands
+        // then don't hold and the mod doesn't count. Asked here each frame, not where the name is read: the word may change while the gun stays.)
+        if (g_slotNames[s].handGun && skin::HeldBodyOn(g_slotNames[s].row->body))
             in.handGun |= 1u << s;
         if (row && name[0] && recoilguns::SameName(name, row->blueprint))
             in.byName |= 1u << s;
@@ -742,9 +778,18 @@ void UpdateHandSlot() {
                   g_slots[was].blueprint == g_blueprint;
     uintptr_t unknownType = 0;
     in.current = ReadGameSlot(unknownType);
-    // Holsters' answer (GameSlot): this read while that slot holds a weapon with a firing state as this frame read the slots, else none read.
+    // Holsters' answer (GameSlot): this read while that slot holds a weapon with a firing state as this frame read the slots, else none read. Through a
+    // grenade's throw by hand (HideGameSlot), the game's short switch to its grenade shows the slot before it (grenade.h's ShownSlot); only then.
     const bool currentCarried = in.current >= 0 && g_slots[in.current].firing;
-    g_gameSlot.store(currentCarried ? in.current : -1, std::memory_order_relaxed);
+    {
+        const int raw = currentCarried ? in.current : -1;
+        g_gameSlotRaw.store(raw, std::memory_order_relaxed);
+        const bool window = GetTickCount64() < g_hideSlotUntil.load(std::memory_order_relaxed);
+        const int shown = grenade::ShownSlot(window, raw, g_hideSlot.load(std::memory_order_relaxed), g_shownBefore);
+        if (shown == raw && raw >= 0)
+            g_shownBefore = raw;
+        g_gameSlot.store(shown, std::memory_order_relaxed);
+    }
     // The game's own current weapon, said each time it changes (a key's switch, a script's, a take, a load; none read while there's no soldier), at most
     // 8 lines in 5 s, the rest counted into the next.
     {
@@ -1071,7 +1116,17 @@ void PublishTube(int raw, int spare) {
     const Tube& t = g_tube;
     const bool live = t.firing != 0;
     g_tubeLive.store(live, std::memory_order_relaxed);
-    g_tubeDry.store(live && (t.state.chamber != shotgunammo::Chamber::kLive || t.state.locked), std::memory_order_relaxed);
+    // (Nothing to fire: the M1014's no live shell chambered or its bolt held open; the pump's also its hull chambered, its action open, or a live shell
+    // under its hammer: anything the trigger wouldn't fire.)
+    g_tubeDry.store(live && shotgunammo::OnPull(t.state, false) != shotgunammo::Pull::kFires, std::memory_order_relaxed);
+    g_tubePump.store(live && t.state.pump, std::memory_order_relaxed);
+    g_tubeOpen.store(live && t.state.open, std::memory_order_relaxed);
+    g_tubeActionLocked.store(live && shotgunammo::ActionLocked(t.state), std::memory_order_relaxed);
+    g_tubeNeedsPump.store(live && shotgunammo::OnPull(t.state, false) == shotgunammo::Pull::kNeedsPump, std::memory_order_relaxed);
+    g_tubePortFree.store(live && shotgunammo::PortFree(t.state), std::memory_order_relaxed);
+    g_tubeHull.store(live && t.state.chamber == shotgunammo::Chamber::kSpent, std::memory_order_relaxed);
+    g_tubePumpFull.store(live && shotgunammo::PumpTubeFull(t.state, t.capacity), std::memory_order_relaxed);
+    g_tubeShotAt.store(live ? t.shotAt : 0, std::memory_order_relaxed);
     g_tubeLocked.store(live && t.state.locked, std::memory_order_relaxed);
     g_tubeChambered.store(live && t.state.chamber == shotgunammo::Chamber::kLive, std::memory_order_relaxed);
     g_tubePort.store(live && t.state.port, std::memory_order_relaxed);
@@ -1091,6 +1146,7 @@ void PublishTube(int raw, int spare) {
         g_tubeSpare.store(0, std::memory_order_relaxed);
         g_tubeBelly.store(0, std::memory_order_relaxed);
         g_tubeGameReload.store(false, std::memory_order_relaxed);
+        g_tubeGameReloading.store(false, std::memory_order_relaxed);
         g_tubeHiddenOut.store(false, std::memory_order_relaxed);
     }
 }
@@ -1105,11 +1161,15 @@ void ForgetTube() {
     hands::TubeForgotten();  // (nothing of it left in a hand, its bolt as the next count has it)
 }
 
-// The shotgun in words: "3 in the tube, one in the chamber, the bolt home".
+// The shotgun in words: "3 in the tube, one in the chamber, the bolt home"; the pump's "... the action closed and locked".
 const char* TubeWords(const shotgunammo::State& s, char* out, size_t size) {
-    std::snprintf(out, size, "%d in the tube, %s, %s%s", s.tube,
+    std::snprintf(out, size, "%d in the tube, %s, %s%s%s", s.tube,
                   s.chamber == shotgunammo::Chamber::kLive ? "one in the chamber" : s.chamber == shotgunammo::Chamber::kSpent ? "a fired hull in the chamber" : "the chamber empty",
-                  s.locked ? "the bolt held open" : "the bolt home", s.port ? ", a shell lying in the port" : "");
+                  !s.pump                        ? (s.locked ? "the bolt held open" : "the bolt home")
+                  : s.open                       ? "the action open"
+                  : shotgunammo::ActionLocked(s) ? "the action closed and locked"
+                                                 : "the action closed, its hammer down",
+                  s.lifted ? ", one on the carrier" : "", s.port ? ", a shell lying in the port" : "");
     return out;
 }
 
@@ -1163,12 +1223,15 @@ void StepTube(bool said) {
             spare = out.spare;
     }
     char words[160];
+    if (out.shot)
+        t.shotAt = now;  // (the pump's: the game's own pump after it runs its BoltActionTime, input.cpp)
     if (out.fired > 0 || out.firedTube > 0) {
         if (out.lockedNow) {
             g_tubeLockedShots.fetch_add(1, std::memory_order_relaxed);
             Log("Shotgun: %d fired, the last shell: empty, the bolt held open (%d spare): the trigger fires nothing till a shell is in and the bolt home", out.fired, spare);
         } else if (out.fired > 0) {
-            Log("Shotgun: %d fired: %s (%d spare)", out.fired, TubeWords(t.state, words, sizeof(words)), spare);
+            Log("Shotgun: %d fired: %s (%d spare)%s", out.fired, TubeWords(t.state, words, sizeof(words)), spare,
+                t.state.pump ? ": no shot again till the fore-end is drawn back and pushed home" : "");
         }
         if (out.firedTube > 0)
             Log("Shotgun: the game fired %d with nothing chambered (the mouse passes no trigger's stop): each took a shell of the tube's: %s", out.firedTube,
@@ -1218,6 +1281,8 @@ void StepTube(bool said) {
     // (The asking's times and its latch, with the hidden round as this look left it.)
     tubeask::After(t.ask, out, asked, keySince, now, gun.hidden);
     g_tubeGameReload.store(asked || out.waiting || !gun.hidden, std::memory_order_relaxed);
+    // (Its reload running, not only asked for: X held on a full tube leaves the hidden round in, and the game starts nothing.)
+    g_tubeGameReloading.store(out.waiting || !gun.hidden, std::memory_order_relaxed);
     g_tubeHiddenOut.store(!gun.hidden, std::memory_order_relaxed);
     // (God mode keeps the spare shells up, as the rifles': testing the reload by hand over and over emptied them. Not while shells of the game's own wait to
     // be given back: their sum is the count's to settle.)
@@ -1228,16 +1293,121 @@ void StepTube(bool said) {
     PublishTube(raw, spare);
 }
 
+// The slot a counted tube shotgun is in (its firing state, weapon and blueprint), -1 none.
+int SlotOfTube(const Tube& t) {
+    for (int s = 0; s < kSlots; ++s)
+        if (g_slots[s].firing == t.firing && g_slots[s].weapon == t.weapon && (g_slots[s].blueprint == t.blueprint || !g_slots[s].blueprint || !t.blueprint))
+            return s;
+    return -1;
+}
+
+// Its shells by hand still: weapon.txt "tubebyhand" on with the hands, and a pump action's (the 870's) its own word too ("pumpbyhand 1").
+bool TubeKept(const Tube& t) {
+    return g_tubeByHand && (!t.pump || skin::PumpByHand());
+}
+
+// A counted tube shotgun given back to the game: the hidden round out of its count (empty, the game reloads it). False: not read or not written (tried
+// again next frame).
+bool TubeGiveBack(const Tube& t, const char* what) {
+    int raw = 0, spare = 0;
+    if (!ReadRaw(t.firing, raw, spare))
+        return false;
+    Gun& gun = g_guns[t.firing];
+    if (gun.hidden && raw >= 1) {
+        if (!WriteInt(t.firing + kLoaded, raw - 1))
+            return false;
+        raw -= 1;
+    }
+    gun.hidden = 0;
+    gun.last = raw;
+    Log("Shotgun: %sits shells the game's own again (weapon.txt tubebyhand 0%s, or the hands off): %d loaded, %d spare%s", what,
+        t.pump ? " or pumpbyhand 0" : "", raw, spare, raw < 1 ? ": empty, the game reloads it by itself" : "");
+    return true;
+}
+
+void PublishTubesAway() {
+    for (int i = 0; i < kMostTubesAway; ++i)
+        g_tubeAwayFiring[i].store(i < g_tubesAwayCount ? g_tubesAway[i].firing : 0, std::memory_order_relaxed);
+}
+
+void DropTubeAway(int i) {
+    for (int k = i; k + 1 < g_tubesAwayCount; ++k)
+        g_tubesAway[k] = g_tubesAway[k + 1];
+    if (i >= 0 && i < g_tubesAwayCount)
+        g_tubesAway[--g_tubesAwayCount] = Tube{};
+    PublishTubesAway();
+}
+
+void ForgetTubesAway() {
+    for (Tube& away : g_tubesAway)
+        away = Tube{};
+    g_tubesAwayCount = 0;
+    PublishTubesAway();
+}
+
+// Those put away, each frame: still in the slots (else forgotten after 1 s, as the counted one); given back when their shells are no longer by hand.
+void KeepTubesAway(ULONGLONG now) {
+    for (int i = 0; i < g_tubesAwayCount;) {
+        Tube& away = g_tubesAway[i];
+        bool drop = false;
+        if (const int slot = SlotOfTube(away); slot < 0) {
+            if (!away.goneAt)
+                away.goneAt = now;
+            if (now - away.goneAt > 1000) {
+                Log("Shotgun: the %s put away is no longer in the soldier's slots: its shells no longer counted", away.name);
+                g_guns.erase(away.firing);
+                drop = true;
+            }
+        } else {
+            away.goneAt = 0;
+            away.slot = slot;
+            drop = !TubeKept(away) && TubeGiveBack(away, "the one put away: ");
+        }
+        if (drop)
+            DropTubeAway(i);
+        else
+            ++i;
+    }
+}
+
+// The slot of a tube shotgun drawn in the hands with its shells by hand: the hands' slot, that slot's row the drawn gun's (not a switch's frame, the
+// slot still the gun before's); -1 none.
+int DrawnTubeSlot() {
+    if (!g_tubeByHand || !skin::HeldTubeGun() || skin::TrainPistolInHand())
+        return -1;
+    const int slot = g_handSlot.load(std::memory_order_relaxed);
+    if (slot < 0 || slot >= kSlots)
+        return -1;
+    const recoilguns::Row* row = g_slotNames[slot].row;
+    const char* shape = skin::HeldShape();
+    if (!g_slots[slot].firing || !row || !row->shape || !shape || std::strcmp(row->shape, shape) != 0 || row->kind != recoil::Kind::kShotgun)
+        return -1;
+    return slot;
+}
+
+// The counted one put away as it is (another tube shotgun drawn): kept with its hidden round in the game's count, the hands let go of it.
+void PutTubeAway() {
+    Tube& t = g_tube;
+    if (g_tubesAwayCount >= kMostTubesAway)
+        DropTubeAway(0);  // (never in a campaign's kits: the oldest forgotten; its hidden round in its count, it's met so again: tubeask::Meet's)
+    g_tubesAway[g_tubesAwayCount++] = t;
+    PublishTubesAway();
+    char words[160];
+    Log("Shotgun: another shotgun drawn: the %s put away in slot %d as it is (%s; its hidden round kept in the game's count): taken up again as it is when "
+        "it's drawn",
+        t.name, t.slot, TubeWords(t.state, words, sizeof(words)));
+    ForgetTube();  // (nothing of it left in a hand: its shells, its fore-end)
+}
+
 // Each frame (Update, the slots read): the shotgun found and counted by the mod once it's drawn in the hands with its shells by hand; followed in its
-// slot from then on (in the hands or not); given back to the game when its shells are no longer by hand; forgotten once it has left the slots.
+// slot from then on (in the hands or not); given back to the game when its shells are no longer by hand; forgotten once it has left the slots. Another
+// tube shotgun drawn: this one put away as it is (g_tubesAway) and that one counted, taken up again as it was if it was put away before.
 void UpdateTube() {
     Tube& t = g_tube;
     const ULONGLONG now = GetTickCount64();
+    KeepTubesAway(now);
     if (t.firing) {
-        int slot = -1;
-        for (int s = 0; s < kSlots && slot < 0; ++s)
-            if (g_slots[s].firing == t.firing && g_slots[s].weapon == t.weapon && (g_slots[s].blueprint == t.blueprint || !g_slots[s].blueprint || !t.blueprint))
-                slot = s;
+        const int slot = SlotOfTube(t);
         if (slot < 0) {
             // (Not the slots unread for a moment: forgotten then and met again, a second hidden round went on top of the first.)
             if (!t.goneAt)
@@ -1251,38 +1421,56 @@ void UpdateTube() {
         }
         t.goneAt = 0;
         t.slot = slot;
-        if (g_tubeByHand) {
+        if (!TubeKept(t)) {
+            // Its shells the game's own again (weapon.txt "tubebyhand 0", the 870's "pumpbyhand 0", the hands turned off): the hidden round out of its
+            // count; empty, the game reloads it.
+            if (TubeGiveBack(t, ""))
+                ForgetTube();
+            return;
+        }
+        // Another tube shotgun drawn in the hands: this one put away as it is, that one counted (below). Else this one's look.
+        const int drawn = DrawnTubeSlot();
+        if (drawn < 0 || g_slots[drawn].firing == t.firing) {
             StepTube(false);
             return;
         }
-        // Its shells the game's own again (weapon.txt "tubebyhand 0", the hands turned off): the hidden round out of its count; empty, the game reloads it.
-        int raw = 0, spare = 0;
-        if (!ReadRaw(t.firing, raw, spare))
-            return;
-        Gun& gun = g_guns[t.firing];
-        if (gun.hidden && raw >= 1) {
-            if (!WriteInt(t.firing + kLoaded, raw - 1))
-                return;
-            raw -= 1;
-        }
-        gun.hidden = 0;
-        gun.last = raw;
-        Log("Shotgun: its shells the game's own again (weapon.txt tubebyhand 0, or the hands off): %d loaded, %d spare%s", raw, spare,
-            raw < 1 ? ": empty, the game reloads it by itself" : "");
-        ForgetTube();
-        return;
+        StepTube(false);  // (a last look: a shot since the last)
+        PutTubeAway();
     }
-    if (!g_tubeByHand || !skin::HeldTubeGun() || skin::TrainPistolInHand())
-        return;
-    // The gun drawn in the hands is in the hands' slot, and that slot's row is the drawn gun's (not a switch's frame, the slot still the gun before's).
-    const int slot = g_handSlot.load(std::memory_order_relaxed);
-    if (slot < 0 || slot >= kSlots)
+    const int slot = DrawnTubeSlot();
+    if (slot < 0)
         return;
     const SlotRead& read = g_slots[slot];
     const recoilguns::Row* row = g_slotNames[slot].row;
-    const char* shape = skin::HeldShape();
-    if (!read.firing || !row || !row->shape || !shape || std::strcmp(row->shape, shape) != 0 || row->kind != recoil::Kind::kShotgun)
+    // Put away before, while another was drawn: taken up again as it was counted (its asking as a new gun's: a press made with the other one asks
+    // nothing of it).
+    for (int i = 0; i < g_tubesAwayCount; ++i) {
+        const Tube& away = g_tubesAway[i];
+        if (away.firing != read.firing || away.weapon != read.weapon || !(away.blueprint == read.blueprint || !read.blueprint || !away.blueprint))
+            continue;
+        t = away;
+        DropTubeAway(i);
+        t.slot = slot;
+        t.goneAt = 0;
+        t.ask = tubeask::State{};
+        t.key = tubeask::Key{};
+        char words[160];
+        Log("Shotgun: the %s back in the hands (slot %d): counted as it was put away: %s", t.name, slot, TubeWords(t.state, words, sizeof(words)));
+        StepTube(true);
         return;
+    }
+    // (A gun whose palms aren't measured, the 870's, is met only once its rest is learned: till then its trigger and reload are the game's, and the
+    // hands don't hold it, so a shot before then would leave a hull no hand could pump out: one shot, then a dead trigger.)
+    if (!skin::HeldPalmsKnown() || (skin::HeldTubePump() && !skin::PumpByHand())) {
+        static uintptr_t s_said = 0;
+        if (s_said != read.firing) {
+            s_said = read.firing;
+            Log("Shotgun: the %s's shells by hand wait till the hands hold it (its palms learned from the game's own at rest): its trigger and reload "
+                "the game's till then",
+                row->name);
+        }
+        return;
+    }
     int raw = 0, spare = 0;
     if (!ReadRaw(read.firing, raw, spare))
         return;
@@ -1314,10 +1502,11 @@ void UpdateTube() {
     t.slot = slot;
     t.capacity = capacity;
     t.name = row->name;
-    t.state = shotgunammo::FromCount(total);
+    t.pump = skin::HeldTubePump();
+    t.state = t.pump ? shotgunammo::FromCountPump(total) : shotgunammo::FromCount(total);
     char words[160];
-    Log("Shotgun: its rounds by hand from now (slot %d, the %s): %s; the tube holds %d%s, %d spare; %s, so the game never reloads it by itself", slot, row->name,
-        TubeWords(t.state, words, sizeof(words)), capacity, longer ? " (the longer tube)" : "", spare, how);
+    Log("Shotgun: its rounds by hand from now (slot %d, the %s%s): %s; the tube holds %d%s, %d spare; %s, so the game never reloads it by itself", slot, row->name,
+        t.pump ? ", a pump action: its fore-end by hand" : "", TubeWords(t.state, words, sizeof(words)), capacity, longer ? " (the longer tube)" : "", spare, how);
     StepTube(true);
 }
 
@@ -1345,6 +1534,15 @@ void Picked(int slot) {
 
 int GameSlot() {
     return g_gameSlot.load(std::memory_order_relaxed);
+}
+
+int GameSlotRaw() {
+    return g_gameSlotRaw.load(std::memory_order_relaxed);
+}
+
+void HideGameSlot(int slot, unsigned ms) {
+    g_hideSlot.store(slot, std::memory_order_relaxed);
+    g_hideSlotUntil.store(GetTickCount64() + ms, std::memory_order_relaxed);
 }
 
 bool SlotCarried(int slot) {
@@ -1410,6 +1608,7 @@ void Update() {
         // (The game's thread may be freeing these weapons: nothing read, nothing written, for a second at most. The slots stay as last read; the
         // game's own current weapon is none read meanwhile, so holsters bridge a moment on their last read and then decide nothing on it.)
         g_gameSlot.store(-1, std::memory_order_relaxed);
+        g_gameSlotRaw.store(-1, std::memory_order_relaxed);
         return;
     }
     g_unwrittenSaid = false;
@@ -1422,9 +1621,11 @@ void Update() {
         s_goneAt = GetTickCount64();
     if (soldier ? soldier != g_soldier : g_soldier && GetTickCount64() - s_goneAt > 1000) {
         g_soldier = soldier;
+        g_lifeSerial.fetch_add(1, std::memory_order_relaxed);  // (LifeSerial: skin.cpp's Javelin looks for its data afresh)
         g_guns.clear();
         ForgetPistol();  // (met again below as the new life has it, its magazine in)
         ForgetTube();    // (the shotgun alike: met again as the new life's count has it)
+        ForgetTubesAway();  // (and any put away: the new life's guns are new)
         g_tubeWent = TubeWent{};
         g_tubeCameFiring = 0;
         skin::InsertMagazine();
@@ -1922,6 +2123,20 @@ bool TubeGameReload() {
     return g_tubeGameReload.load(std::memory_order_relaxed);
 }
 
+bool TubeGameReloading() {
+    return g_tubeGameReloading.load(std::memory_order_relaxed);
+}
+
+bool TubeDrawn() {
+    const Tube& t = g_tube;
+    if (!t.firing || t.slot != g_handSlot.load(std::memory_order_relaxed) || t.slot < 0 || t.slot >= kSlots || g_slots[t.slot].firing != t.firing)
+        return false;
+    // (And the gun drawn is that slot's: not a switch's frame with the next gun's body drawn while the hands' slot is still this one's.)
+    const recoilguns::Row* row = g_slotNames[t.slot].row;
+    const char* shape = skin::HeldShape();
+    return row && row->shape && shape && std::strcmp(row->shape, shape) == 0;
+}
+
 bool TubeHiddenOut() {
     return g_tubeLive.load(std::memory_order_relaxed) && g_tubeHiddenOut.load(std::memory_order_relaxed);
 }
@@ -1967,18 +2182,21 @@ shotgunammo::Load TubePortLoad() {
     const shotgunammo::Load load = shotgunammo::PortLoad(t.state, g_tubeBelly.load(std::memory_order_relaxed));
     StepTube(true);
     if (load == shotgunammo::Load::kIn)
-        Log("Shotgun: a shell dropped into the ejection port: it lies on the carrier (counted when the bolt takes it; %d spare)", g_tubeSpare.load(std::memory_order_relaxed));
+        Log("Shotgun: a shell dropped into the ejection port: it lies on the carrier (counted when the %s takes it; %d spare)", t.state.pump ? "fore-end going home" : "bolt",
+            g_tubeSpare.load(std::memory_order_relaxed));
     else
         Log("Shotgun: a shell at the ejection port not laid in: %s",
-            load == shotgunammo::Load::kBoltHome ? "the bolt isn't held open" : load == shotgunammo::Load::kTaken ? "one lies there already, or the chamber isn't empty"
-                                                                                                                  : "no shell left at the belly for it");
+            load == shotgunammo::Load::kBoltHome ? (t.state.pump ? "the action isn't open" : "the bolt isn't held open")
+            : load == shotgunammo::Load::kTaken  ? (t.state.pump ? "one lies there already, one is on the carrier, or the chamber isn't empty"
+                                                                 : "one lies there already, or the chamber isn't empty")
+                                                 : "no shell left at the belly for it");
     return load;
 }
 
 shotgunammo::Bolt TubeBoltHome() {
     Tube& t = g_tube;
     shotgunammo::Bolt b;
-    if (!t.firing)
+    if (!t.firing || t.state.pump)  // (the M1014's release and handle: a pump's action is its fore-end's, TubePumpBack and TubePumpHome)
         return b;
     StepTube(false);
     b = shotgunammo::BoltHome(t.state);
@@ -1994,7 +2212,7 @@ shotgunammo::Bolt TubeBoltHome() {
 shotgunammo::Bolt TubeRack() {
     Tube& t = g_tube;
     shotgunammo::Bolt b;
-    if (!t.firing)
+    if (!t.firing || t.state.pump)  // (as TubeBoltHome: never a pump's)
         return b;
     StepTube(false);
     b = shotgunammo::Rack(t.state);
@@ -2017,12 +2235,84 @@ shotgunammo::Pull TubePull(bool handleHeld) {
     const shotgunammo::Pull pull = shotgunammo::Pulled(t.state, handleHeld);
     if (pull != shotgunammo::Pull::kFires)
         Log("Shotgun: the trigger didn't fire: %s (%d in the tube, %d spare)%s",
-            handleHeld       ? "the handle is held"
+            t.state.pump ? (handleHeld                                          ? "the fore-end is off home"
+                            : t.state.open                                      ? "the action is open"
+                            : pull == shotgunammo::Pull::kNeedsPump             ? "the hull it fired is still chambered: draw the fore-end back and push it home"
+                                                                                : "nothing in the chamber")
+            : handleHeld     ? "the handle is held"
             : t.state.locked ? "the bolt is held open"
                              : "nothing in the chamber",
             t.state.tube, g_tubeSpare.load(std::memory_order_relaxed), pull == shotgunammo::Pull::kClick ? ": a click" : "");
     PublishTube(-1, 0);
     return pull;
+}
+
+shotgunammo::Bolt TubePumpBack() {
+    Tube& t = g_tube;
+    shotgunammo::Bolt b;
+    if (!t.firing || !t.state.pump)
+        return b;
+    StepTube(false);
+    b = shotgunammo::PumpBack(t.state);
+    if (b.threw)
+        ++t.lost;
+    StepTube(true);
+    char words[160];
+    if (b.moved)
+        Log("Shotgun: the fore-end drawn back: %s; %s; %s (%d spare)",
+            b.threwHull ? "the fired hull thrown out of the port" : b.threw ? "a live shell thrown out of the port (lost)" : "nothing in the chamber to throw out",
+            b.lifted ? "one let out of the tube onto the carrier" : "the tube empty: nothing onto the carrier", TubeWords(t.state, words, sizeof(words)),
+            g_tubeSpare.load(std::memory_order_relaxed));
+    return b;
+}
+
+shotgunammo::Bolt TubePumpHome() {
+    Tube& t = g_tube;
+    shotgunammo::Bolt b;
+    if (!t.firing || !t.state.pump)
+        return b;
+    StepTube(false);
+    b = shotgunammo::PumpHome(t.state);
+    StepTube(true);
+    char words[160];
+    if (b.moved)
+        Log("Shotgun: the fore-end home: %s; %s (%d spare)",
+            b.fromTube ? "the carrier's shell chambered" : b.fromPort ? "the port's shell chambered" : "on an empty chamber", TubeWords(t.state, words, sizeof(words)),
+            g_tubeSpare.load(std::memory_order_relaxed));
+    return b;
+}
+
+bool TubePump() {
+    return g_tubePump.load(std::memory_order_relaxed);
+}
+
+bool TubeOpen() {
+    return g_tubeOpen.load(std::memory_order_relaxed);
+}
+
+bool TubeActionLocked() {
+    return g_tubeActionLocked.load(std::memory_order_relaxed);
+}
+
+bool TubeNeedsPump() {
+    return g_tubeNeedsPump.load(std::memory_order_relaxed);
+}
+
+bool TubePortFree() {
+    return g_tubePortFree.load(std::memory_order_relaxed);
+}
+
+bool TubeHullChambered() {
+    return g_tubeHull.load(std::memory_order_relaxed);
+}
+
+bool TubePumpFull() {
+    return g_tubePumpFull.load(std::memory_order_relaxed);
+}
+
+unsigned long long TubeSinceShot() {
+    const unsigned long long at = g_tubeShotAt.load(std::memory_order_relaxed);
+    return at ? GetTickCount64() - at : ~0ULL;
 }
 
 bool LauncherGet(int& loaded, int& spare) {
@@ -2181,6 +2471,19 @@ bool RoundsInSlot(int slot, int& loaded) {
     return firing && ReadRaw(firing, loaded, spare);
 }
 
+bool LoadedInSlot(int slot, int& loaded) {
+    const uintptr_t firing = FiringOf(slot);
+    int count = 0;
+    if (!firing || !camera::SafeRead(firing + kLoaded, &count, sizeof(count)) || count < 0 || count >= 10000)
+        return false;
+    loaded = count;
+    return true;
+}
+
+unsigned LifeSerial() {
+    return g_lifeSerial.load(std::memory_order_relaxed);
+}
+
 unsigned CountWrites() {
     return g_countWrites.load(std::memory_order_relaxed);
 }
@@ -2245,12 +2548,20 @@ void Swapped(const pickups::Swap& swap) {
         if (landed >= 0)
             g_handLanded = landed, g_handPicked = -1;  // (a pick made while the take was open came before it)
     }
-    // The shotgun the mod counts, swapped out by the game itself with its hidden round in its count: the pickup carries that round (a hand's take
-    // wrote its count without it: HandOverCount). Before its record goes below.
-    for (int k = 0; k < changed && g_tube.firing && !swap.byHand; ++k) {
-        if (swap.wentFiring[k] != static_cast<uint32_t>(g_tube.firing) || !swap.went[k][0])
+    // The shotgun the mod counts (or one it put away: g_tubesAway), swapped out by the game itself with its hidden round in its count: the pickup
+    // carries that round (a hand's take wrote its count without it: HandOverCount). Before its record goes below.
+    auto countedTube = [](uint32_t firing) {
+        if (firing && firing == static_cast<uint32_t>(g_tube.firing))
+            return true;
+        for (int i = 0; i < g_tubesAwayCount; ++i)
+            if (firing && firing == static_cast<uint32_t>(g_tubesAway[i].firing))
+                return true;
+        return false;
+    };
+    for (int k = 0; k < changed && !swap.byHand; ++k) {
+        if (!countedTube(swap.wentFiring[k]) || !swap.went[k][0])
             continue;
-        const auto it = g_guns.find(g_tube.firing);
+        const auto it = g_guns.find(swap.wentFiring[k]);
         if (it == g_guns.end() || !it->second.hidden || it->second.last < 1)
             continue;
         g_tubeWent = TubeWent{};
@@ -2284,10 +2595,19 @@ void Swapped(const pickups::Swap& swap) {
     for (int k = 0; k < changed && g_pistol.firing; ++k)
         if (swap.wentFiring[k] == static_cast<uint32_t>(g_pistol.firing) || swap.cameFiring[k] == static_cast<uint32_t>(g_pistol.firing))
             ForgetPistol();
-    // The shotgun the mod counts, alike (the gun, its times and its latch: a swap asks for nothing).
+    // The shotgun the mod counts, alike (the gun, its times and its latch: a swap asks for nothing); and any it put away.
     for (int k = 0; k < changed && g_tube.firing; ++k)
         if (swap.wentFiring[k] == static_cast<uint32_t>(g_tube.firing) || swap.cameFiring[k] == static_cast<uint32_t>(g_tube.firing))
             ForgetTube();
+    for (int i = 0; i < g_tubesAwayCount;) {
+        bool gone = false;
+        for (int k = 0; k < changed && !gone; ++k)
+            gone = swap.wentFiring[k] == static_cast<uint32_t>(g_tubesAway[i].firing) || swap.cameFiring[k] == static_cast<uint32_t>(g_tubesAway[i].firing);
+        if (gone)
+            DropTubeAway(i);
+        else
+            ++i;
+    }
     // The gun in hand, and the grenade launcher's count, only when the swap is theirs: the new gun's path then runs once for what is there now, and the
     // grenade launcher's count is taken from the game's when it's next seen (the count the hand-over wrote).
     const bool rifle = pickrules::Forgets(swap.slot, swap.wentFiring, changed, handSlot, static_cast<uint32_t>(g_firing));

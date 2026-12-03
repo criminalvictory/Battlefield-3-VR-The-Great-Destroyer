@@ -7,11 +7,15 @@
 #include "flap.h"
 #include "handmag.h"
 #include "handpose.h"
+#include "pump.h"
 #include "shellload.h"
 
 struct ID3D11Resource;
 struct ID3D11DeviceContext;
 struct IDXGISwapChain;
+namespace suppressors {
+struct Fitted;  // (suppressors.h)
+}
 
 namespace skin {
 
@@ -167,8 +171,9 @@ bool GameGunPort(float (&world)[3]);
 // An eye's place in the world, from the camera its view is built with: says where the arms' space is (views.cpp).
 void NoteWorldEye(const float* eye);
 // A view build's main cameras, turned to the head and moved with it, both eyes': what the world's picture is drawn from
-// (views.cpp), and the game's own eye they were made from.
-void NoteMainCamera(const float* gameEye, const float* leftEye, const float* rightEye);
+// (views.cpp), and the game's own eye they were made from and its rows (right, up, back: nine floats) as the game built it (null: the build's rows were
+// the mod's own from the build before, views.cpp's rowsStale).
+void NoteMainCamera(const float* gameEye, const float* gameRows, const float* leftEye, const float* rightEye);
 // The gun's move from where the game holds it to the right hand, to where the gun is seen from the middle of the eyes in the
 // world's picture, in the world: a 4x4 (rows; column vectors). False while the gun isn't moved.
 bool GunDeltaWorld(float (&out)[16]);
@@ -258,13 +263,16 @@ struct HandTargets {
     float heldOldRock[12] = {};
     // A tube shotgun's shells by hand (shellload.h; set by hands.cpp only with such a gun held and its reload by hand on: heldTube; the M1014). Its bolt
     // group drawn heldBoltBack back from home on the frame whatever the game's animation has it at (above 0: held open, drawn by the handle, on its way
-    // home; 0: as the game moves it, so its own stroke at each shot shows). The shell the game itself draws on the gun (parked on the lifter, in its own
+    // home; 0: as the game moves it, so its own stroke at each shot shows). A pump action's (the 870's) slide is its bolt group: drawn heldBoltBack back
+    // always while in a hand, home too (the game pumps its own after every shot), and its carrier held at its rest, but while the game's own reload
+    // runs (heldPumpGame: its hidden round out, or shells of its own landing; never X held on a full gun alone, which starts nothing). The shell the game itself draws on the gun (parked on the lifter, in its own
     // reload pushed up by its hand) is drawn only while the game's own reload plays (heldShellGame); the shell's mesh is drawn again at each of
     // heldShells places, the bone of its own draw there: on the gun's frame (heldShellOnGun: on the loading port's way, lying in the ejection port)
     // or in the view's space (in a hand; ToArms takes those on into the draw's). Loose shells lying or falling are drawn with them (loose).
     bool heldTube = false;
     float heldBoltBack = 0.0f;
     bool heldShellGame = false;
+    bool heldPumpGame = false;
     int heldShells = 0;
     bool heldShellOnGun[3] = {};
     float heldShellPose[3][12] = {};
@@ -371,8 +379,67 @@ struct HandTargets {
     // away, set on every frame of it, a take off the ground's too until the taken gun is the game's: a frame without it, and with no gun, gunDrawn or launcherDrawn, has
     // the game's own draws, at its hold.
     bool stowed = false;
+    // The knife drawn in a hand (knifehand.h, weapon.txt "knifehand"; hands.cpp's gate): 0 the left, 1 the right, -1 none (every draw as before). Its
+    // glove is the player's own with the game's own hand on the knife, taken on the game's palm (the right: kRightOwn at rightGlovePose with rightFingers
+    // the game's; the left: left, leftPose with leftFingers the game's right hand mirrored), and skin.cpp draws the knife's own draws on that glove
+    // (DrawKnifePart) and both gloves with the arms solved (DrawArms), whatever gun was drawn lately; the player's own gun's draws in the frames the
+    // targets still have the knife in a hand (a switch's first frame of the gun) drawn nowhere (another soldier's never: checked first).
+    int knifeHand = -1;
+    // The knife's draws drawn nowhere (knifehand::Hide), with knifeHand -1: the knife in the hand on and wanted in a hand that can't hold it this frame
+    // (a switch's gun still drawn, its first pair not taken yet, its put-away after a gun came): never at the view as the game draws it; the wait for a
+    // first pair 10 frames at most (knifehand::kFirstPairFrames: a level whose draws don't pair gets the game's own knife, as before). False: as before.
+    bool knifeHide = false;
+    // Empty hands (emptyhands.h; hands.cpp's gate, weapon.txt "emptyhands", on by default): the knife the game's weapon and drawn, no gun in hand. Both
+    // gloves the player's own at their controllers (the right kRightOwn at rightGlovePose with its fingers by the controller, or kRightHidden unseen; the
+    // left by leftPose while left, else folded away), the arms solved, drawn by DrawArms though no gun was drawn lately; never the game's own arm of its
+    // knife pose at the view. hideKnife: the player's own first-person knife (its four draws, knifehand.h's) not drawn at all: with empty hands, or with
+    // free hands drawn on a gun drawn in the last 30 frames while the knife is already the game's weapon (not through the bridge after: the game's arms).
+    bool emptyHands = false;
+    bool hideKnife = false;
+    // Carried gear the hands don't know up with empty hands on (emptyhands::kGear: the M224 mortar at Guillotine's start): its own first-person draws not
+    // drawn (the player's own palette, the first-person stencil), never the game's carry at the view without the hands on it.
+    bool hideGear = false;
 };
 void SetHands(const HandTargets* targets);  // nullptr = off: the game's own arms
+
+// weapon.txt "emptyhands 0/1" (emptyhands.h; 1, the default, with no line): the player's own hands with the knife up and no gun in hand, the knife not
+// drawn; 0 the game's own arm and knife as before.
+int EmptyHandsMode();
+// weapon.txt "emptygear 1" (off by default till its check in the game passes): carried gear the hands don't know (emptyhands.h kGear, the M224 mortar)
+// gets empty hands too, the gear not drawn; off, the gear is the game's own carry, as before.
+bool EmptyGearOn();
+// The bare hands' gate as xr_runtime.cpp last set it (SetBareHandsAllowed): no cutscene or scripted turn for a while. Empty hands go by it too.
+bool BareHandsAllowedNow();
+// weapon.txt "knifehold" measuring the game's own hold now (its pictures are of the game's hand: empty hands give way).
+bool KnifeHoldMeasuring();
+// The player's own first-person knife draws left out since the last call (HandTargets::hideKnife): for hands.cpp's line.
+uint32_t TakeKnifeHiddenDraws();
+// The carried gear's own draws left out since the last call (HandTargets::hideGear): for hands.cpp's line.
+uint32_t TakeGearHiddenDraws();
+// The Marines' gloves (the arms' colour draw 13755 from 15051) drawn with the player's own palette in the last 30 frames: the arms empty hands can draw
+// at the controllers (a level of another arm mesh, Dima's, has none: the game's own arm and knife there).
+bool MarineGlovesLately();
+
+// The knife in the hand (knifehand.h): weapon.txt "knifehand" (0 off, the default; 1 on; 2 the measuring session's test), its test's left hand, and the
+// game's own right hand on the knife relative to its palm (each of 23-44 as inverse(32) * bone, [bone - 23]: knifehand.h's kAnchor) as the gloves'
+// colour draw had it in the frame of the latest pair (the knife's colour draw paired with it, in the last two frames: the pair the next frame's knife
+// draws are placed by, knifehand::Keep); false with none (the knife not drawn lately, or not watched). KnifePaired: such a pair stands (the knife's draws
+// pairing with the game's hand lately), for free hands' sleep while the knife takes the hands (knifehand::TakesHands). KnifeGlovesSeen: the Marines'
+// gloves' colour draw read in the last two frames (a pair can come: knifehand::Hide waits for one only then; another level's arms never give one).
+// KnifeUnpairedFrames: how many frames the knife has been shown with no pair standing (knifehand::UnpairedFrames; 0 paired, or not shown lately): Hide
+// waits for a first pair kFirstPairFrames frames at most.
+int KnifeHandMode();
+bool KnifeTestLeft();
+// weapon.txt "knifehand path": the knife in the hand follows the game's own slash in the fingers (knifehand::Hold::kPath); false, the default: held
+// still at its rest in the hand (kSteady: the owner's "I want my knife to be in my hand no matter what", 2026-12-02).
+bool KnifeHandPath();
+// weapon.txt "knifehand loose": the fingers on the knife as the game has them; false, the default: made firm round the handle (kniferows.h kGrip,
+// knifehand::GloveHand).
+bool KnifeHandLoose();
+bool KnifeGameHand(float (*table)[12]);
+bool KnifePaired();
+bool KnifeGlovesSeen();
+int KnifeUnpairedFrames();
 
 // Where the game's own right hand holds the gun, in the gun's model space (from the hand's and the
 // gun's bones as the game animates them). False until both have been drawn.
@@ -392,6 +459,24 @@ const flap::Aerial* HeldAerial();
 bool HeldByHand();
 // It's a tube shotgun whose shells go in by hand (the M1014; shellload.h): its places on its frame; null otherwise (or with launcherhands 0).
 const shellload::Gun* HeldTubeGun();
+// ... and a pump action (the 870 MCS): its fore-end's numbers (pump.h); null for any other (the M1014's bolt is its own).
+const pump::Gun* HeldPumpGun();
+bool HeldTubePump();
+// ... its shells by hand refused in play: a tube gun whose hand on a shell isn't fitted from its own animation (the 870's: r870rows.h kShellHoldFitted;
+// its reload the game's own by X held, its fore-end still by hand), unless weapon.txt "unfitted 1" (a measuring session's scripted test only). Said once
+// a gun. False for the M1014 (its own fitted pinch) and any other gun.
+bool TubeShellsRefused();
+// weapon.txt "pumpbyhand 1": the 870 MCS held and worked by the mod (its hold, its pump, its shells by hand). Off without the line: the 870 is then a gun
+// the mod doesn't know (drawn, fired and reloaded by the game, as before its rows were added); the M1014's shells by hand are tubebyhand's alone.
+bool PumpByHand();
+// Whether the gun with this body (its colour draw's index count: a profile's id, recoilguns.h's Row::body) is the mod's as things are: false only for a
+// held row that is opt-in (the 870's "pumpbyhand", the SCAR-H's "scarh", the Javelin's "javelinbyhand", the standalone M320's "m320alone", the
+// M98B's "m98b") with its word off, so free hands, holsters, pickups and the hands' slot take it for a gun they don't know, as before its row was
+// added; true for every other body.
+bool HeldBodyOn(uint32_t body);
+// The palms of the gun in hand known: measured (its row's), or, for a gun whose row has only a stand-in (the 870's) or none, the game's own rest learned
+// in play (heldpalms.h, a second at rest). ammo.cpp meets the 870's shells by hand only then (before, the hands don't hold it: no fore-end to pump).
+bool HeldPalmsKnown();
 // ... weapon.txt "tubebyhand 0" turns its reload by hand off (the game's own reload, as before); "shelltest N" a scripted hand (hands.cpp), "shelllog 1" its state
 // each frame.
 bool TubeByHand();
@@ -422,8 +507,9 @@ int RocketTest();
 // "rocketgame": as X held with the launcher empty, the game's own reload (once).
 bool TakeRocketGameTest();
 // The game's own left glove on the launcher as its animation has it just now: each of its bones (handpose.cpp's 0-22) from the gloves'
-// bind space into the launcher's frame. False until drawn with the launcher in hand.
-bool LauncherLeftGrip(float (*bones)[12]);
+// bind space into the launcher's frame. False until drawn with the launcher in hand. atRest (gameleft.h's GripAtRest: the left the player's tracked hand):
+// where the game's arms rest on it once that rest is kept, whatever the game's own moves (its reload) do with its left hand meanwhile.
+bool LauncherLeftGrip(float (*bones)[12], bool atRest = false);
 // The gun in hand's sights as its own row has them, for recoil's sight at the eye (design 6): the M416's, a held gun's (kHeldKinds). False for
 // none (the SMAW, the Stinger, the train pistol, a gun not drawn by the mod, a gun no hand holds). Render thread, from the last drawn frames (under
 // g_handsMutex); logged once a gun and sight.
@@ -434,7 +520,8 @@ struct SightNow {
     float eyeZ = 0.13f;      // the game's zoomed eye along z (the M416 0.148; the held guns 0.122-0.134)
     float power = 1.0f;      // the magnified sight drawn on it last frame (1: irons or a reflex, or the magnifying switched off)
     int sight = -1;          // which: kHeldSights' row (0 PSO-1, 1 PKS-07, 2 PK-A, 3 PK-AS, 4 Kobra, 5 EoTech, 6 the rifle scope, 7 the ACOG on a held gun: the
-                             // bridge M249's), 10 the M416's ACOG on the M416, -1 none (irons)
+                             // bridge M249's, the G3A3's; 8 the RX01; 9 the ballistic scope, the M98B's), 10 the M416's ACOG on the M416 (row 10 of the
+                             // table is free: a row 10 needs another number for the M416's), -1 none (irons)
     float glassZ = 0.0f;     // its rear glass along z (model), when haveGlass: any sight with glass drawn on it, magnifying or not (the Kobra's too)
     bool haveGlass = false;
     float rearZ = 0.0f;      // the gun's nearest point on that line toward the eye, along z (model): its rear glass; with none, where the gun itself
@@ -488,12 +575,24 @@ struct HeldNowOut {
     const char* shape = nullptr;
 };
 void HeldNow(HeldNowOut& out);
+// Through the mod's grenade throw with "throwview hands", the launcher (the SMAW) was the rig's gun at its key: hands.cpp keeps it in hand for the hands
+// while the game draws no gun (its profile, grips, gloves, left arm and shape), as HeldNow keeps a held gun (the game's own 30 frames of "in hand" end
+// mid-throw); its rockets and reload go by what's drawn. Any thread.
+bool ThrowHoldsLauncher();
 // The AT4 (Operation Swordbreaker's, kHeldKinds' at4 row) drawn in hand by the mod: drawn last as the held gun and placed by the hands (as HeldAerial
 // says the Stinger is). Any thread.
 bool At4Held();
+// The Javelin (Operation Guillotine's, javelin.h's row: weapon.txt "javelinbyhand 1") and the standalone M320 (m320alone.h's: "m320alone 1") drawn in
+// hand by the mod, as At4Held. Any thread.
+bool JavelinHeld();
+bool M320AloneHeld();
+// The gun in hand is held by two handgrips side by side (the Javelin's, under its CLU): each hand's grip is the game's own palm on its own side's grip,
+// never the right's mirrored across x = 0, and the hand on the other grip doesn't steer it. Any thread.
+bool HeldHandgrips();
 // The attachments drawn with the held gun in hand in the last 2 frames (gunbodies::kAttach's draws), each one's points on the gun's frame, at most
-// "most" in all; set changes when the set of attachments does. How many points.
-int AttachmentsOnGun(float (*points)[3], int most, uint32_t& set);
+// "most" in all; set changes when the set of attachments does. How many points. With weapon.txt "suppressor 1" a fitted suppressor drawn on it too:
+// its row in *tube (nullptr: none), in the set but not among the points (its hull: suppressors::HullWith).
+int AttachmentsOnGun(float (*points)[3], int most, uint32_t& set, const suppressors::Fitted** tube = nullptr);
 // The M416's grenade launcher has been met with the rifle on this level (its tube's draw, M320PartOf's part 1). Sticky while the rifle is out; forgotten
 // after 10 s with no rifle drawn. False: free hands give the M416 its body without the M320.
 bool RifleM320Seen();
@@ -503,6 +602,22 @@ bool RifleM320Seen();
 // game's own eye in the world (the soldier's: its feet are the stance's eye height below). weapon.txt "loose 0" turns them off (the old straight fall).
 bool LatestSeenFrom(float* seenFrom, float* origin);
 bool GameEyeWorld(float* out);
+// The game's own eye in the world as the newest view build had it (its main camera's: the eye the launchers' starts are measured from, ShotStart's
+// seenEye), false when none was built in the last 250 ms. Grenades by hand (grenades.cpp) measure a throw's start from it. Any thread.
+bool GameShotEye(float* out);
+// weapon.txt "fpunknown"'s lines asked for the next frames (grenades.cpp's probe: the game's own grenade drawn in the first person during its throw?).
+void ProbeFirstPersonDraws(int frames);
+// Frames since the game last drew a gun the mod knows (the rifle, a held gun, the launcher): 0 this frame; -1 none ever. grenades.cpp's probe: whether
+// the game's throw puts the gun away, frame by frame (RifleInHand and the rest keep a gun "in hand" 30 frames after its last draw). Any thread.
+int GunDrawnFramesAgo();
+// Frames since the game last drew the player's own first-person knife (its colour or depth draw, knifehand.h's, the player's own palette, the
+// first-person stencil; noted whether or not the mod's hands were handed): 0 this frame; -1 never. Empty hands' gate (emptyhands.h: only while the
+// game draws its knife, never while it still draws what was in hand before it). Any thread.
+int KnifeDrawnFramesAgo();
+// Frames since the game last drew the player's own carried gear (emptyhands::kGear's draws: the M224 mortar's body, its round, its depth pass; the
+// player's own palette, the first-person stencil; noted whether or not the mod's hands were handed): 0 this frame; -1 never. Empty hands' gate for the
+// gear, as the knife's. Any thread.
+int GearDrawnFramesAgo();
 bool LooseOn();
 
 }

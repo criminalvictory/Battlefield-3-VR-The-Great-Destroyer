@@ -551,6 +551,122 @@ inline constexpr float kPkpHull[22][3] = {
 inline constexpr loose::Spec kPkp{.name = "pkpgun", .boxMin = {-0.0384f, -0.1235f, -0.0790f}, .boxMax = {0.0304f, 0.1155f, 1.1304f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 8.2000f, .massRound = 0.0260f, .capacity = 100, .bounce = 0.8000f, .keep = true, .hull = kPkpHull, .hullPoints = 22};
 
+// 870 MCS: 12246@0, frame bone 3, core bone 3 (2846 of 3664 vertices), nothing left out;
+// kept 3664 vertices; its middle (0.000 0.070 0.462), its footprint 3.1 cm wide, its keel at x 0.006; 22 hull points, the rest from 13.
+inline constexpr float kR870Hull[22][3] = {
+    {0.0057f, -0.0443f, 0.0374f},  // keel back
+    {0.0057f, -0.0518f, 0.3030f},  // keel middle
+    {0.0148f, 0.0544f, 0.0131f},  // back end
+    {0.0057f, 0.0908f, 0.9658f},  // front end
+    {-0.0052f, 0.1322f, 0.6245f},  // gap
+    {-0.0004f, 0.1302f, 0.9395f},  // gap
+    {-0.0192f, 0.0386f, 0.0167f},  // gap
+    {-0.0078f, 0.0677f, 0.0170f},  // gap
+    {0.0130f, 0.1154f, 0.3569f},  // gap
+    {-0.0157f, -0.0447f, 0.2920f},  // guard
+    {-0.0116f, 0.1016f, 0.9658f},  // gap
+    {-0.0112f, 0.1176f, 0.3567f},  // gap
+    {-0.0100f, -0.0332f, 0.0343f},  // guard
+    {0.0235f, 0.0725f, 0.6396f},  // gap
+    {0.0196f, 0.0141f, 0.0215f},  // gap
+    {-0.0232f, 0.0727f, 0.6396f},  // gap
+    {0.0148f, -0.0447f, 0.2920f},  // guard
+    {0.0070f, 0.0704f, 0.0307f},  // gap
+    {0.0052f, 0.1113f, 0.9658f},  // gap
+    {-0.0163f, 0.0550f, 0.0143f},  // gap
+    {0.0057f, -0.0104f, 0.0268f},  // gap
+    {-0.0177f, -0.0054f, 0.0268f},  // guard
+};
+inline constexpr loose::Spec kR870{.name = "r870gun", .boxMin = {-0.0203f, -0.0221f, -0.0139f}, .boxMax = {0.0197f, 0.1621f, 0.9388f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 3.4000f, .massRound = 0.0450f, .capacity = 5, .bounce = 1.0000f, .keep = true, .hull = kR870Hull, .hullPoints = 22};
+
+// SCAR-H: 15030@0, frame bone 3, core bone 3 (5338 of 5931 vertices), nothing left out;
+// kept 5931 vertices; its middle (0.000 0.002 0.412), its footprint 2.5 cm wide, its keel at x 0.006; 22 hull points, the rest from 18.
+inline constexpr float kScarhHull[22][3] = {
+    {0.0056f, -0.0830f, 0.0162f},  // keel back
+    {0.0056f, -0.1482f, 0.4239f},  // keel middle
+    {0.0056f, -0.1336f, 0.5034f},  // keel front
+    {-0.0002f, 0.0472f, 0.0136f},  // back end
+    {0.0019f, 0.0188f, 0.8164f},  // front end
+    {0.0087f, 0.0761f, 0.6948f},  // gap
+    {-0.0289f, 0.0180f, 0.6948f},  // gap
+    {-0.0075f, 0.0781f, 0.2642f},  // gap
+    {0.0285f, 0.0180f, 0.6948f},  // gap
+    {0.0056f, -0.1174f, 0.2668f},  // gap
+    {-0.0163f, -0.1124f, 0.2668f},  // guard
+    {-0.0173f, 0.0370f, 0.0166f},  // gap
+    {-0.0028f, 0.0365f, 0.8154f},  // gap
+    {0.0203f, 0.0651f, 0.2568f},  // gap
+    {0.0170f, 0.0370f, 0.0166f},  // gap
+    {-0.0090f, 0.0761f, 0.6948f},  // gap
+    {-0.0100f, -0.0728f, 0.0174f},  // gap
+    {0.0296f, 0.0627f, 0.5553f},  // gap
+    {-0.0126f, -0.1290f, 0.5010f},  // guard
+    {-0.0206f, 0.0651f, 0.2715f},  // gap
+    {-0.0289f, 0.0357f, 0.6948f},  // gap
+    {-0.0126f, -0.1421f, 0.4302f},  // guard
+};
+inline constexpr loose::Spec kScarh{.name = "scarhgun", .boxMin = {-0.0291f, -0.1024f, 0.0104f}, .boxMax = {0.0283f, 0.1068f, 0.8132f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 3.5000f, .massRound = 0.0240f, .capacity = 20, .bounce = 1.0000f, .keep = true, .hull = kScarhHull, .hullPoints = 22};
+
+// M320 (standalone): 12450@0, frame bone 0, core bone 0 (3581 of 4908 vertices), nothing left out;
+// kept 4908 vertices; its middle (0.008 0.046 0.335), its footprint 3.4 cm wide, its keel at x 0.000; 22 hull points, the rest from 20.
+inline constexpr float kM320AloneHull[22][3] = {
+    {0.0000f, -0.0698f, -0.0027f},  // keel back
+    {0.0000f, -0.0970f, 0.2732f},  // keel middle
+    {0.0000f, -0.0301f, 0.5361f},  // keel front
+    {0.0004f, -0.0109f, -0.0139f},  // back end
+    {0.0086f, 0.0662f, 0.5370f},  // front end
+    {0.0416f, 0.0290f, 0.5370f},  // bottom, wide
+    {0.0004f, 0.1149f, -0.0027f},  // gap
+    {0.0516f, 0.1674f, 0.4998f},  // gap
+    {-0.0287f, 0.0876f, 0.4792f},  // gap
+    {-0.0305f, 0.0215f, -0.0027f},  // gap
+    {0.0312f, 0.0215f, -0.0027f},  // gap
+    {0.0598f, 0.1407f, 0.3279f},  // gap
+    {0.0000f, -0.0970f, 0.2463f},  // gap
+    {0.0176f, -0.0920f, 0.2463f},  // guard
+    {-0.0166f, -0.0920f, 0.2717f},  // guard
+    {-0.0252f, 0.0060f, 0.5132f},  // gap
+    {-0.0193f, 0.1014f, -0.0027f},  // gap
+    {0.0196f, -0.0526f, -0.0027f},  // guard
+    {0.0000f, -0.0408f, -0.0027f},  // gap
+    {-0.0246f, -0.0358f, -0.0027f},  // guard
+    {0.0598f, 0.1343f, 0.5010f},  // gap
+    {-0.0242f, 0.0771f, 0.5190f},  // gap
+};
+inline constexpr loose::Spec kM320Alone{.name = "m320alonegun", .boxMin = {-0.0373f, -0.0863f, 0.0603f}, .boxMax = {0.0533f, 0.1785f, 0.6104f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 1.5000f, .massRound = 0.2300f, .capacity = 1, .bounce = 1.0000f, .keep = true, .hull = kM320AloneHull, .hullPoints = 22};
+
+// M98B: 17274@0, frame bone 3, core bone 3 (5069 of 6079 vertices), nothing left out;
+// kept 6079 vertices; its middle (-0.001 0.046 0.500), its footprint 3.7 cm wide, its keel at x 0.005; 22 hull points, the rest from 18.
+inline constexpr float kM98bHull[22][3] = {
+    {0.0055f, -0.1072f, 0.0845f},  // keel back
+    {0.0055f, -0.1119f, 0.3447f},  // keel middle
+    {0.0055f, 0.0571f, 1.4395f},  // keel front
+    {0.0001f, 0.0789f, 0.0275f},  // back end
+    {-0.0724f, 0.0449f, 0.4353f},  // gap
+    {-0.0072f, 0.1090f, 0.8677f},  // gap
+    {-0.0242f, -0.0449f, 0.0324f},  // gap
+    {0.0079f, 0.1135f, 0.0894f},  // gap
+    {-0.0060f, 0.0880f, 1.4395f},  // gap
+    {0.0244f, -0.0449f, 0.0324f},  // gap
+    {0.0244f, 0.0753f, 0.0324f},  // gap
+    {-0.0226f, 0.0789f, 0.0324f},  // gap
+    {0.0149f, 0.0793f, 1.4395f},  // gap
+    {-0.0147f, 0.0670f, 1.4395f},  // gap
+    {0.0055f, -0.1059f, 0.3293f},  // gap
+    {-0.0183f, -0.1009f, 0.3293f},  // guard
+    {-0.0158f, -0.0986f, 0.0845f},  // guard
+    {-0.0147f, 0.1088f, 0.0894f},  // gap
+    {0.0283f, 0.0834f, 0.8779f},  // gap
+    {0.0055f, -0.1036f, 0.0686f},  // gap
+    {0.0204f, 0.1015f, 0.0894f},  // gap
+    {0.0001f, -0.0514f, 0.0284f},  // gap
+};
+inline constexpr loose::Spec kM98b{.name = "m98bgun", .boxMin = {-0.0293f, -0.0671f, -0.2088f}, .boxMax = {0.0282f, 0.1599f, 1.2090f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 6.1000f, .massRound = 0.0460f, .capacity = 5, .bounce = 1.0000f, .keep = true, .hull = kM98bHull, .hullPoints = 22};
+
 // SMAW (its case on): 21756@21756, frame bone 0, core bone 2 (3886 of 4163 vertices), nothing left out;
 // kept 4163 vertices; its middle (-0.009 0.071 0.036), its footprint 3.9 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // its case: bone 1's 257 vertices, at home (their middle 5.4 mm from it).
@@ -630,6 +746,10 @@ inline constexpr Body kBodies[] = {
     {"at4", &kAt4, {-0.0797f, -0.0911f, -0.0011f}, {0.0768f, 0.1578f, 0.9985f}, kPolymer, 19},
     {"saiga12k", &kSaiga12k, {-0.0447f, -0.1312f, -0.0122f}, {0.0249f, 0.0897f, 0.8374f}, kMetal, 11},
     {"pkp", &kPkp, {-0.1360f, -0.1859f, 0.0045f}, {0.1539f, 0.1167f, 1.2139f}, kHeavy, 18},
+    {"r870", &kR870, {-0.0233f, -0.0518f, 0.0131f}, {0.0235f, 0.1323f, 0.9658f}, kMetal, 13},
+    {"scarh", &kScarh, {-0.0289f, -0.1482f, 0.0136f}, {0.0296f, 0.0784f, 0.8164f}, kMetal, 18},
+    {"m320alone", &kM320Alone, {-0.0308f, -0.0970f, -0.0139f}, {0.0598f, 0.1677f, 0.5370f}, kPolymer, 20},
+    {"m98b", &kM98b, {-0.0725f, -0.1119f, 0.0275f}, {0.0283f, 0.1151f, 1.4453f}, kMetal, 18},
     {"smaw", &kSmaw, {-0.1099f, -0.1771f, -0.7259f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 21},
     {"smaw_bare", &kSmawBare, {-0.1099f, -0.1771f, -0.1912f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 20},
 };
@@ -660,6 +780,12 @@ inline constexpr Attach kAttach[] = {
     {9273, 12, 0, 8,  // the ACOG
      {{-0.0140f, -0.0035f, -0.0164f}, {0.0230f, -0.0029f, -0.0064f}, {-0.0166f, 0.0482f, -0.0439f}, {0.0176f, 0.0482f, -0.0439f},
       {-0.0140f, -0.0035f, 0.0715f}, {0.0227f, -0.0029f, 0.0604f}, {-0.0153f, 0.0472f, 0.0622f}, {0.0135f, 0.0536f, 0.0602f}}},
+    {6642, 210, 0, 8,  // the RX01
+     {{-0.0148f, -0.0031f, -0.0402f}, {0.0200f, -0.0038f, -0.0276f}, {-0.0162f, 0.0237f, -0.0527f}, {0.0157f, 0.0237f, -0.0527f},
+      {-0.0165f, 0.0084f, 0.0538f}, {0.0201f, -0.0044f, 0.0203f}, {-0.0137f, 0.0440f, 0.0538f}, {0.0132f, 0.0440f, 0.0538f}}},
+    {10077, 0, 0, 8,  // the ballistic scope
+     {{-0.0150f, 0.0197f, -0.1333f}, {0.0151f, 0.0197f, -0.1333f}, {-0.0150f, 0.0498f, -0.1333f}, {0.0151f, 0.0498f, -0.1333f},
+      {-0.0163f, 0.0185f, 0.1938f}, {0.0164f, 0.0185f, 0.1938f}, {-0.0219f, 0.0640f, 0.1686f}, {0.0220f, 0.0640f, 0.1686f}}},
 };
 
 // The M416 without its M320 (a later level's): gunbody::kM416 less the M320's five hull points (its tube's four, its grip's bottom), 3.9 kg (the

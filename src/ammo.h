@@ -43,6 +43,12 @@ void Picked(int slot);
 // a firing state. -1 none read: no soldier, the object its weapons keep it in not found or not read, a take's window open, or a slot holding no such
 // weapon (holster.h keeps its last read a moment, then decides nothing on it). Any thread.
 int GameSlot();
+// The same as this frame read it, never hidden (grenades.cpp's throw and its probe): -1 none read. Any thread.
+int GameSlotRaw();
+// Grenades by hand (grenades.cpp, at the game's throw): for ms from now, the game's short switch to that slot (its grenade, the throw's own) is kept
+// from GameSlot, which shows the slot before it meanwhile (grenade.h's ShownSlot; DanInDev's "#83": the hands, the holsters and the pickups never take
+// the throw for a change of gun). Nothing else changes. Any thread.
+void HideGameSlot(int slot, unsigned ms);
 // A weapon with a firing state in that slot of the player's soldier (SecondaryCarried, for any slot). Any thread.
 bool SlotCarried(int slot);
 // That slot's gun is a launcher by its kind, its row in the guns' table (recoilguns.h) by its name: kRocket (the SMAW), kMissile (the Stinger, the
@@ -133,6 +139,9 @@ pistolammo::Pull PistolPull(bool slideByHand);
 void SetTubeByHand(bool on);
 // Counted by the mod just now (the answers below mean something). Any thread.
 bool TubeLive();
+// ... and it is the gun drawn in the hands (the hands' slot, that slot's row the drawn gun's): the hands work it. Another tube shotgun drawn (the 870 and
+// the M1014 carried together) isn't worked on this one's count: UpdateTube puts this one away as it is and counts that one. Render thread.
+bool TubeDrawn();
 // No shell to fire: nothing live in its chamber, or its bolt held open: the trigger fires nothing (input.cpp). Any thread.
 bool TubeDry();
 // Its bolt held open; a live shell chambered; a shell lying in its ejection port. Any thread.
@@ -150,6 +159,9 @@ int TubeBelly();
 shotgunammo::Take TubeCanTake(int inHand);
 // The game's own reload of it is asked for just now (X held, or shells of it still landing): the hands stand aside. Any thread.
 bool TubeGameReload();
+// ... and running: its hidden round out of the game's count (asked for with room in the tube), or shells of the game's own still landing. Not X held on a
+// full gun alone (the hidden round stays in: the game starts nothing). A pump's fore-end stands aside only for this (pump.h). Any thread.
+bool TubeGameReloading();
 // How many times a shot has left its bolt held open (the last shell fired), for the hands' buzz. Any thread.
 unsigned TubeLockedShots();
 // X held with it in the hands (input.cpp, before it sends R: the hidden round is out of the game's count by the next look, so a gun one short of full
@@ -166,12 +178,33 @@ void TubeEndAsk();
 shotgunammo::Load TubeLoadShell();
 // A shell laid into the ejection port with the bolt held open: it lies there, counted when the bolt takes it.
 shotgunammo::Load TubePortLoad();
-// The bolt sent home off its hold (the release, a tug of the handle): the port's shell chambered, else one from the tube, else home empty.
+// The bolt sent home off its hold (the release, a tug of the handle): the port's shell chambered, else one from the tube, else home empty. (The M1014's
+// alone: nothing for a pump's count, whose action is its fore-end's.)
 shotgunammo::Bolt TubeBoltHome();
-// The handle drawn back from home and let go: what is chambered thrown out (a live shell lost), the next fed, or the bolt left open.
+// The handle drawn back from home and let go: what is chambered thrown out (a live shell lost), the next fed, or the bolt left open. (Likewise.)
 shotgunammo::Bolt TubeRack();
-// The trigger pulled with nothing to fire (input.cpp held it off): a click with the bolt home on an empty chamber, once; else nothing.
+// The trigger pulled with nothing to fire (input.cpp held it off): a click with the bolt home on an empty chamber, once; else nothing. (The pump's
+// handleHeld: its fore-end off home.)
 shotgunammo::Pull TubePull(bool handleHeld);
+// A pump action (the 870 MCS: shotgunammo.h's pump; skin.cpp's kHeldTubes row says so when it's met), its fore-end worked by the hand (pump.h,
+// hands.cpp). Render thread, each a look, the move, a look, and said:
+// the fore-end drawn all its way back: what is chambered thrown out of the port (a live shell lost), one let out of the tube onto the carrier;
+shotgunammo::Bolt TubePumpBack();
+// ... pushed home after it: the carrier's shell chambered, else the port's, else none.
+shotgunammo::Bolt TubePumpHome();
+// The counted tube is a pump; its action open (a stroke back, not home since); closed and cocked (the action locked: the fore-end held home); the hull
+// it fired still chambered (the trigger refused till it's worked); a shell laid into its ejection port would lie there now. Any thread.
+bool TubePump();
+bool TubeOpen();
+bool TubeActionLocked();
+bool TubeNeedsPump();
+bool TubePortFree();
+// The hull a pump's shot left still in its chamber (the state lines say so: "the chamber empty" was said of it); its tube full, so X held asks the game for
+// nothing (shotgunammo::PumpTubeFull: the M1014's never). Any thread.
+bool TubeHullChambered();
+bool TubePumpFull();
+// Since a look last saw it fire, ms (~0 never): the game's own pump after a shot (its BoltActionTime) fires nothing till it's over. Any thread.
+unsigned long long TubeSinceShot();
 
 // The rifle the mod knows is in hand with its own firing state, not the grenade launcher under it
 // (which holds a round at a time): a rifle magazine may go in. Render thread.
@@ -224,6 +257,12 @@ int M320Spare();
 // gun's own WeaponFiringData); that slot's rounds count as the game keeps it (the mod's hidden round in it too). Render thread.
 uintptr_t FiringOf(int slot);
 bool RoundsInSlot(int slot, int& loaded);
+// That slot's loaded count alone, as the game keeps it (0-9999; false: none read): for a gun whose spare count may read below none, as the Javelin's
+// data's -1 ("unlimited") would, which RoundsInSlot's full read refuses (hands.cpp's shot of the Javelin and the standalone M320). Render thread.
+bool LoadedInSlot(int slot, int& loaded);
+// One more at each new life (a death, a checkpoint loaded: a new soldier) and when the soldier has been gone a second: what was found in the game's
+// memory may have moved (skin.cpp's Javelin looks for its data afresh). Any thread.
+unsigned LifeSerial();
 // One more for every rounds count the mod writes (Eject, Insert, the hidden rounds, the launchers', the grenade launcher's, the Stinger's, Refill,
 // Empty, the spare rounds kept up): a count that went down while this moved isn't shots. Any thread.
 unsigned CountWrites();

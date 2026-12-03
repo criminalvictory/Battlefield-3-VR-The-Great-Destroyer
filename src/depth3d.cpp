@@ -849,6 +849,7 @@ ID3D11Texture2D* g_burst[kBurstMost] = {};
 std::atomic<int> g_burstFrames{0};
 std::atomic<int> g_burstEvery{1};  // one picture each this many frames: a slower film of a few seconds
 std::atomic<bool> g_burstGo{false};
+std::atomic<int> g_burstAfter{0};  // frames before the first picture (BurstArm's after), taken as its textures are made
 int g_burstMade = 0, g_burstTaken = 0, g_burstWait = 0;
 
 void BurstStep(ID3D11Device* device, ID3D11Texture2D* picture) {
@@ -863,6 +864,10 @@ void BurstStep(ID3D11Device* device, ID3D11Texture2D* picture) {
             if (SUCCEEDED(device->CreateTexture2D(&d, nullptr, &g_burst[i])))
                 g_burstMade = i + 1;
         Log("Depth 3D: burst: %d textures ready", g_burstMade);
+        if (const int after = g_burstAfter.exchange(0); after > 0) {
+            g_burstWait = after;
+            Log("Depth 3D: burst: its first picture %d frames from its start", after);
+        }
     }
     if (!g_burstGo.load())
         return;
@@ -890,10 +895,11 @@ void BurstStep(ID3D11Device* device, ID3D11Texture2D* picture) {
 }
 }
 
-void BurstArm(int frames, int every) {
-    g_burstFrames = std::clamp(frames, 1, kBurstMost);
-    g_burstEvery = std::clamp(every, 1, 72);
+void BurstArm(int frames, int every, int after) {
     g_burstWait = 0;
+    g_burstAfter = std::clamp(after, 0, 72 * 20);  // (before the frames: the step that makes the textures takes it, and sets the wait after this one)
+    g_burstEvery = std::clamp(every, 1, 72);
+    g_burstFrames = std::clamp(frames, 1, kBurstMost);
 }
 
 void BurstStart() {

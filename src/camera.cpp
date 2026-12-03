@@ -21,6 +21,7 @@
 
 #include "headtest.h"
 #include "log.h"
+#include "mountseat.h"
 #include "views.h"
 #include "viewturn.h"
 
@@ -1289,6 +1290,13 @@ void BeginViews() {
     }
     g_buildKinds[0] = g_buildKinds[1] = g_buildKinds[2] = 0;
     g_frameView = g_view[g_viewIndex.load(std::memory_order_acquire)];
+    // A mounted gun's eye (ViewTurn::seat) only while the seat is still the gun's (mountseat::State, kept each frame by mountseat::Frame, the headset on
+    // or not): with the headset idle and no stand-in nothing publishes a turn (xr_runtime.cpp's BuildStereo doesn't run), and a seat left meanwhile
+    // (Uprising's rocket moving the player out) had kept every camera, the window's and OBS's picture and the game's culling at the old gunner's place
+    // till the headset asked for frames again (the review of lane-mount50-1202, its fifth finding). On the gun, a turn not published lately is still
+    // the gunner's eye, as it should be.
+    if (g_frameView.turn.seat && mountseat::State() != mountgun::State::kGun)
+        g_frameView.turn.seat = false;
     g_frameLatched = true;
     g_frameFirst = true;
     g_refCameraYaw = g_lastCameraYaw;
@@ -1301,6 +1309,17 @@ void BeginViews() {
     g_bodyNoted = false;  // the build's main camera goes to the body lock (NoteBodyTurn)
     g_frameBodyHave = false;
     g_buildPoseNoted = false;
+}
+
+bool FrameSeatEye(float* eye) {
+    if (!g_frameLatched || !g_frameView.active || !g_frameView.turn.seat)
+        return false;
+    for (int i = 0; i < 3; ++i)
+        if (!std::isfinite(g_frameView.turn.seatEye[i]))
+            return false;
+    for (int i = 0; i < 3; ++i)
+        eye[i] = g_frameView.turn.seatEye[i];
+    return true;
 }
 
 void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads) {
@@ -1715,7 +1734,11 @@ void LogTurns(int seconds) {
 }
 
 bool GameWeaponAngles(float& yaw, float& pitch) {
-    if (GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) > 200)
+    return GameWeaponAnglesWithin(yaw, pitch, 200);
+}
+
+bool GameWeaponAnglesWithin(float& yaw, float& pitch, unsigned freshMs) {
+    if (GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) > freshMs)
         return false;
     yaw = g_weaponYaw.load(std::memory_order_relaxed);
     pitch = g_weaponPitch.load(std::memory_order_relaxed);

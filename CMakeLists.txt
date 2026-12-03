@@ -71,8 +71,10 @@ add_library(bf3vr SHARED
     src/collide.cpp
     src/pouch.cpp
     src/handmag.cpp
+    src/grenades.cpp
     src/flap.cpp
     src/scopezoom.cpp
+    src/shadercache.cpp
     src/scopeview.cpp
     src/framemem.cpp
     src/footsteps.cpp
@@ -84,6 +86,7 @@ add_library(bf3vr SHARED
     src/pickparts.cpp
     src/m320.cpp
     src/shellload.cpp
+    src/pump.cpp
     src/rocket.cpp
     src/pistolmag.cpp
     src/pistolslide.cpp
@@ -258,6 +261,30 @@ target_compile_definitions(shotgunammotest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # poked, never hovered on), the handle racked or tugged, the bolt as drawn, either hand, the hand or the gun lost, numbers not finite.
 add_executable(shellloadtest tools/shellloadtest.cpp src/shellload.cpp)
 target_compile_definitions(shellloadtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The 870 MCS's pump by hand (src/pump.cpp: the fore-end; src/shotgunammo.h's pump: the count) and its rows (src/r870rows.h), offline: the count's pump rules
+# (a shot leaves the hull, firing again refused till a stroke, the stroke back throws out what's chambered and lets one onto the carrier, home chambers it, the
+# double pump, the port with the action open), the hand's fore-end (a full stroke, a short one, the locked action, either hand, the lefty, held by its front
+# alone, let go of part way, past its stop, the game's own reload), the two together, its shells up its own loading port (shellload on its rows), random
+# sessions with no shell made or lost, and the rows against the gun's own mesh (build\mesh_12246_0_*: made by gamesounds --mesh; skipped, and named, without).
+add_executable(pumptest tools/pumptest.cpp src/pump.cpp src/shellload.cpp)
+target_compile_definitions(pumptest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The SCAR-H as a held gun, offline (Operation Guillotine's kit primary; src/scarhrows.h, src/sidehandles.h: the mod's only with weapon.txt "scarh 1"): its
+# rows in order, the side handle family's table, its magazine and handle by either hand through the very module hands.cpp runs (src/handmag.cpp), the
+# sources that make it opt-in (this program's own ..\src), and its rows against the gun's own mesh, its irons, the M4A1's grip and the family's other
+# meshes (build\mesh_15030_0_*, build\gamemesh\*: made by gamesounds --mesh; skipped, and named, without). scarhtest --rest writes its dumps at rest.
+add_executable(scarhtest tools/scarhtest.cpp src/handmag.cpp src/pouch.cpp)
+target_compile_definitions(scarhtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(scarhtest PRIVATE OpenXR::headers)
+
+# The M98B as a held gun and the turn bolt by hand, offline (Operation Guillotine's bank; src/m98brows.h, src/turnbolts.h: the mod's only with weapon.txt
+# "m98b 1"; src/turnbolt.cpp, the bolt by hand, not wired into play): its rows in order, the turn bolt family's table, the bolt's lift, back, forward and
+# down by either hand through its own module, the sources that keep it opt-in and the bolt unwired, and its rows against the gun's own mesh, its
+# attachments', the M4A1's grip and the family's other meshes (build\mesh_17274_0_*, build\gamemesh\*: made by gamesounds --mesh; skipped, and named,
+# without). m98btest --rest writes its dumps at rest.
+add_executable(m98btest tools/m98btest.cpp src/turnbolt.cpp)
+target_compile_definitions(m98btest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The asking for the game's own reload of a tube shotgun (src/tubeask.h, header only, as ammo.cpp's StepTube keeps it around each look of shotgunammo.h) on a
 # stand-in for the game's count and a clock: the key's 3 s, each kept shell's 1.5 s, a shot ending it (the key held through it asking again only pressed anew),
@@ -434,6 +461,17 @@ add_executable(holstertest tools/holstertest.cpp src/pouch.cpp)
 target_compile_definitions(holstertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef: the headers only, no loader
 
+# Grenades by hand (src/grenade.h, header only, as src/grenades.cpp runs it) without the game: scripted frames at 72 Hz for a seated body: grenades.txt,
+# the take at the left chest by either hand and its refusals, the pin by the other hand's trigger (and the teeth), the let-go (back, thrown, dropped),
+# the release velocity's look-back, the safety rules, the launch in the game's shot frame (ShotStart's lines word for word from src\skin.cpp), the
+# flying copy, the game's throw timed (and Uprising's second session of 2026-12-02 replayed: the key, the give-up, the bridge, the next take; the first
+# run's 2.40 s explained), the game's short switch to its grenade kept from the hands, what's seen through the game's throw (its grenade left out, the
+# arms held on the gun till its return: read from src\skin.cpp, src\hands.cpp and src\grenades.cpp), the probe's look for the grenade's flight
+# (src\grenadewalk.h walking this program's own memory), and every offset of the game's data against bf3_mem.exe's own reflection (build\bf3_mem.exe;
+# SKIP without it). From the project's folder.
+add_executable(grenadetest tools/grenadetest.cpp)
+target_compile_definitions(grenadetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # input.cpp's and ammo.cpp's rules that need no game (src/inputrules.h) and the controllers' tracking record (src/tracking.h), header only, as input.cpp
 # and ammo.cpp run them: a lone release of a mouse button owed to the game (Operation Swordbreaker's roof replayed), the fire button's sends said, a film
 # round's real rounds, X held waiting for the game's reload (Rock and a Hard Place's rise, Swordbreaker's refusals), the record's states, changes, caps and
@@ -493,6 +531,62 @@ target_compile_definitions(mountguntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # Left Ctrl's read with no trigger manager yet.
 add_executable(qtetest tools/qtetest.cpp)
 target_compile_definitions(qtetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The left glove on a launcher-pose gun through the game's own moves (src/gameleft.h, header only, as hands.cpp runs it): the left tracked never the game's
+# (the owner's KH2002 run dry at Uprising, 2026-12-02, replayed), the left not tracked the game's as before (the SMAW's own reload, a held gun's), the hold
+# at the gun's rest, the raise after a scene not followed (the owner's three replayed), weapon.txt gameleft 1 as before; hands.cpp's and skin.cpp's wiring
+# read from src (run from the project folder or a lane's; SKIP elsewhere).
+add_executable(gamelefttest tools/gamelefttest.cpp)
+target_compile_definitions(gamelefttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The game's pause menu from the controllers (src/pausemenu.h, header only, as input.cpp's PauseStep runs it) at 72 Hz: B held 1.5 s taps Escape once a
+# hold, never off, behind, in a quick-time event, at a prompt, in a scene, on the claymore's hold or with Ctrl, Alt or a Windows key down (the real
+# crouch's Left Ctrl: Ctrl+Esc is Windows' Start menu); Escape never left down; B bound on the Steam Frame, the Quest's Touch, the Index and the Touch
+# layout's others, and input.cpp's and skin.cpp's wiring, read from src (SKIP elsewhere).
+add_executable(pausetest tools/pausetest.cpp)
+target_compile_definitions(pausetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The knife's prompts on the game's Fire (src/knifeprompt.h: Uprising's stab at the bazaar door, Night Shift's stairs guard, answered by the trigger as
+# ever and by a fresh squeeze of either grip with the knife up) and B's slot keys (src/slotkeys.h: the knife and the claymore), header only, as input.cpp
+# runs them, on scripted frames at 72 Hz with a made-up game whose input shows the mod's Fire a frame on: the names from the game's data, which prompts,
+# one tap a squeeze and its 120 ms, a grip held from before, a gun up, quick-time keys and fights, the trigger's own press, bf3 out of front, the game's
+# input not showing it, the test's grip; Uprising's door and stab and Night Shift's stairs guard replayed; B's tap and hold on Uprising's, Night
+# Shift's, Rock and a Hard Place's and The Great Destroyer's kits, its refusals, its timing, the gun before; B bound on every controller (src\input.cpp).
+add_executable(knifetest tools/knifetest.cpp)
+target_compile_definitions(knifetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The knife in the hand (src/knifehand.h, header only, as skin.cpp and hands.cpp run it; src/kniferows.h's hold row; src/handpose.cpp's mirror): the knife's
+# draws as Uprising's run measured them, the game's own right hand's numbers, the placing on the right glove and on the left (the right's mirror, a
+# proper turn), the hand's table round the knife, the gate (on by default since the owner's look of 2026-12-02, "knifehand 1" waiting for the hold
+# row, the test), kniferows.h's rows, the meter "knifehold" runs (a rest, a rigid slash, a slipping knife, the run's pairing by milliseconds), the grip
+# made firmer on the game's meshes (F), the knife held still through the recorded slashes (N), the wiring read from src\skin.cpp and src\hands.cpp
+# beside the build folder, the time.
+add_executable(knifehandtest tools/knifehandtest.cpp src/handpose.cpp)
+target_compile_definitions(knifehandtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The knife's real-time swings (src/knifestrike.h, header only, as hands.cpp runs it; the owner, 2026-12-02: "I want real-time swings"): the blade cast
+# through the game's world each frame of a fast move, a soldier met at a swing's speed pressing the knife's own attack once a swing, the game aimed at
+# the point; its own body passed by, too slow, the pace, the reach, barred, the tip's path, lost casts, the aim; the wiring read from src\.
+add_executable(knifestriketest tools/knifestriketest.cpp)
+target_compile_definitions(knifestriketest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The knife's grip made firmer (the owner, 2026-12-02: "have the fingers really grip the grip of the knife"): the game's own idle hold on the knife (the
+# second session's recording) closed finger by finger, joint by joint, until each segment's skin touches the knife's own mesh, never through it; prints
+# the gaps before and after and kniferows.h's kGrip row (tools/knifegripfit.h; knifehandtest's F rows measure it again). Not run by the self-test: a
+# fitting tool, as rocketfit.
+add_executable(knifegrip tools/knifegrip.cpp src/handpose.cpp)
+target_compile_definitions(knifegrip PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# Empty hands and the hand-over's jumps (src/emptyhands.h, src/aimrules.h's JudgeJump and CalmStep, header only, as hands.cpp, aim.cpp and
+# xr_runtime.cpp run them; docs/research/knife.md "Hands with the knife only (2026-12-02)"): with the knife up and drawn and no gun in hand the
+# player's own hands at the controllers, the knife not drawn (the owner's moment on, each refusal, a gun in hand never, the knife not drawn never, the
+# knife going away while its draws go on, a read missing, a switch's first frames and its bridge, the finished missions' kits, a gun the mod doesn't
+# stamp both ways, the rifle's sleeping mechanics held off); the arms' draw choice; the owner's 117.9 and 166.5 degree misreads (SteamVR's menu)
+# replayed from the log and put back by the session's focus alone, the game's real scripted turns still seen, a source switch, a recenter and the
+# stick turn never a hand-over; the log's "Bare hands: allowed" times reproduced and the menus never taking the hands away; the wiring read from
+# src\skin.cpp, hands.cpp, aim.cpp, xr_runtime.cpp and input.cpp beside the build folder.
+add_executable(emptyhandstest tools/emptyhandstest.cpp)
+target_compile_definitions(emptyhandstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # A held gun's magazine's seat with bare arms (src/seatrest.h, header only, as skin.cpp runs it): with gloves and the palms known nothing changes, with
 # gloves and no palms only a seat not known is taken at rest; the magazine's rest on its frame; the game's own reloads of the AKS-74u and the UMP-45
@@ -575,6 +669,21 @@ target_link_libraries(saiga12ktest PRIVATE OpenXR::headers)
 add_executable(pkptest tools/pkptest.cpp src/handmag.cpp src/pouch.cpp src/handpose.cpp src/gunshape.cpp src/log.cpp src/loose.cpp)
 target_compile_definitions(pkptest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(pkptest PRIVATE OpenXR::headers)
+
+# The G3A3's sights (Uprising's drops: the ACOG, the RX01), offline: src/g3a3sights.h, src/rx01.h and src/sightmodels.h against the game's own files (its
+# meshes as gamesounds --mesh writes them into build\gamemesh, the public dump's data in build\gamedata), the game's own dumps of the M416's ACOG and of the
+# G3A3 (build), skin.cpp's own lines (SKIP without them); the G3A3's sights along its gun's line, every other row along the gun's z unless weapon.txt
+# "sightsline 1", the RX01's lens refused on each gun till that gun's numbers are in, the Kobra's and the RX01's one glass by the latest body (sightpick.h).
+add_executable(g3a3sighttest tools/g3a3sighttest.cpp)
+target_compile_definitions(g3a3sighttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The AKS-74u's attachments on Uprising, offline: the Kobra's own measured line (src/sightlines.h: its aim, its lens, its marks baked from the game's
+# zoomed view, weapon.txt "kobraline"), its suppressor (src/suppressors.h: the muzzle at its front for the flash and smoke, the bullets, and the hull
+# with its Kobra within loose's 22 points, "suppressor"), the Kobra's old marks (src/kobrafov.h, "kobrafov 15"), against the run of 2026-12-02, the
+# game's meshes and blueprint (build\gamemesh, build\gamedata, build\survey\up1202: SKIP without them) and skin.cpp's and hands.cpp's own lines; the
+# light's entity where the research says (docs/research/aks74u-attachments.md).
+add_executable(aks74uattachtest tools/aks74uattachtest.cpp)
+target_compile_definitions(aks74uattachtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # Blackburn's bare arms by their draws (src/barestate.h, header only, as skin.cpp's draw hook asks it): handcuffed and with the cuffs off (the same arm
 # mesh from another start, the body's draws moved) both taken; everywhere else the answer is the old table's; no draw recorded on a level with gloves
@@ -746,3 +855,38 @@ target_compile_definitions(reporttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICO
 # the rest as before, release\settings\bf3vr.ini unchanged. From the project's folder.
 add_executable(packagetest tools/packagetest.cpp)
 target_compile_definitions(packagetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+# The standalone M320 (Operation Guillotine's pickup, src/m320alone.h, header only, as skin.cpp's row takes it with weapon.txt "m320alone 1") without the
+# game: its rest table and palettes, its rows against its own mesh at rest (build\mesh_12450_0_*, mesh_1440_12450_*: gamesounds --mesh, then this
+# program's --rest; SKIP without them), the places in src\skin.cpp that take it (run from the project folder or the worktree), its name, recoil and body
+# rows. "m320alonetest --rest <folder>" writes the dumps' palettes at rest (docs/research/javelin.md's data steps).
+add_executable(m320alonetest tools/m320alonetest.cpp)
+target_compile_definitions(m320alonetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The FGM-148 Javelin (Operation Guillotine's plaza, src/javelin.h, header only, as skin.cpp takes it with weapon.txt "javelinbyhand 1" and its lock with
+# "javelinlock") without the game: its rows against its own mesh (build\mesh_22698_72_*, build\gamemesh\fgm148_sp_1p_mesh\mesh_72_0_*: gamesounds --mesh;
+# SKIP without them), its shot's and its lock's identities in its data, the lock's word and its putting back, when (in the hands, half a second out), the
+# profile's two handgrips, its holster, and the places in src\*.cpp that take it (run from the project folder or the worktree).
+add_executable(javelintest tools/javelintest.cpp)
+target_compile_definitions(javelintest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# Operation Guillotine's start, the M224 mortar carried (docs/research/m224-carry.md) without the game: its row (no recoil, no held gun, never a faster
+# bullet), holsters' gear rule and the SCAR-H kit given mid-scene, the set-up prompt a hand's, and the places in src\*.cpp that keep the mortar the game's
+# own (run from the project folder or the worktree); its mesh (build\gamemesh\m224_sponly_1p_mesh: gamesounds --mesh; SKIP without it).
+add_executable(m224carrytest tools/m224carrytest.cpp)
+target_compile_definitions(m224carrytest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The game's films told from play and put on a screen in the room (src/filmwatch.h), and the launch report's black picture (src/blackwatch.h), without
+# the game: Uprising's opening as the run of 2026-12-02 logged it (the load, the 52 s film at one picture a frame, the level's two eyes), play, menus,
+# loads and stray frames never a film, holes in a film, a slow PC's film, the film's place in the window, the screen's place and size, and the
+# launch report quiet through a film and its dark next scene but telling a level black for 20 s.
+add_executable(filmtest tools/filmtest.cpp)
+target_compile_definitions(filmtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# A gun's first moments in the hands without a frozen frame (Uprising's AKS-74u after the stab, 2026-12-02: one frame of 368 ms): the gun-moment
+# shaders (src/gunshaders.h) timed as they were compiled on the drawing thread, and from the warm-up's cache (src/shadercache.cpp: at once, the same
+# code, never twice, eight threads at it, a broken one); the shader objects made from it on this PC's graphics card; a gun's shape read on a thread of
+# its own (gunshape::UseSoon: back at once, there a moment later), and the owner's AKS-74u shape as before and so (from the project's folder).
+add_executable(firstholdtest tools/firstholdtest.cpp src/shadercache.cpp src/gunshape.cpp src/log.cpp)
+target_compile_definitions(firstholdtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(firstholdtest PRIVATE d3d11 d3dcompiler)

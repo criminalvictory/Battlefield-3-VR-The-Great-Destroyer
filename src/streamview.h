@@ -40,4 +40,12 @@ void SetTilt(float degrees);
 // The head's view jumped (a recenter, a mode switch): the steadying starts again from where it looks.
 void Reset();
 
+// A film on the headset's screen (filmwatch.h, weapon.txt "filmscreen 1"), in place of Draw: the window shows the film, not the left eye's half of
+// it. The film's part of the back buffer (x, y, width, height: as the game fits it) is copied out and drawn over the whole back buffer, stretched so
+// the window's shape (Aspect) shows it in proportion, black at its sides or above and below where the shapes differ. Off (Home, "streamview 0"),
+// or the window in its own 2:1 shape: nothing, the window as the game drew it (the film with its bars). GPU copies only.
+void DrawFilm(ID3D11Device* device, ID3D11Texture2D* back, int x, int y, int width, int height);
+// The film over: its copy let go of (about 40 MB of the graphics card's memory at the headset's picture size).
+void FilmOver();
+
 }
