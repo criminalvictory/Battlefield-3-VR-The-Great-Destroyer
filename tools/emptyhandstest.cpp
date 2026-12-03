@@ -26,8 +26,9 @@
 //   G1-G6 carried gear the hands don't know (emptyhands.h kGear, 2026-12-02 night: the M224 mortar at Guillotine's start, the run's "Start, run 2"):
 //         its name and draws told; the carry moment on with the gear hidden (never the knife's); each refusal; a gun in hand, the gear's draws not seen,
 //         another weapon never on, the gear hidden only while on; the rifle's sleeping mechanics held off with it; a read missing a moment.
-//   S5    its wiring: hands.cpp's reads (only with weapon.txt "emptygear 1", off by default) and its HandTargets::hideGear, skin.cpp's SetHands and the
-//         draw's GearPart (the player's own palette, the first-person stencil), the hands handed or not.
+//   S5    its wiring: hands.cpp's reads (weapon.txt "emptygear", ON by default since the owner's play of 2026-12-03; "emptygear 0" off) and its
+//         HandTargets::hideGear, skin.cpp's SetHands and the draw's GearPart (the player's own palette, the first-person stencil, then drawn in the
+//         hands carrying it or left out: m224carrytest c8), the hands handed or not.
 
 #include <windows.h>
 
@@ -1162,8 +1163,9 @@ void RowsSource() {
         const bool resets = !reset.empty() && !Has(reset, "aimrules::HandOver(") && Has(reset, "g_reanchor = true;") &&
                             Has(aim, "void NoteFocus(bool focused) {\n    aimrules::NoteFocus(g_jumps, focused, GetTickCount64());");
         const bool focus = Before(runtime, "aim::NoteFocus(g_sessionState == XR_SESSION_STATE_FOCUSED);", "if (useHand != g_aimingWithHand || knifeLeft != s_knifeLeftWas) {") &&
-                           Has(runtime, "skin::SetBareHandsAllowed(aimrules::CalmStep(s_calm, g_cutscene, aim::Scripted(), GetTickCount64()));") &&
-                           !Has(runtime, "s_calmSince");
+                           Has(runtime, "skin::SetBareHandsAllowed(aimrules::CalmStep(s_calm, g_cutscene, aim::Scripted(), GetTickCount64(), skin::SceneSnap(), "
+                                        "input::QteFightLive(), g_sceneRaw ? 1 : 0));") &&
+                           Has(runtime, "        g_sceneRaw = s_cutsceneRun > 0;") && !Has(runtime, "s_calmSince");
         Report("S3", "aim.cpp: each jump judged by JudgeJump (the window's front noted every frame, before the search), a reset no hand-over, the session's "
                      "focus told; xr_runtime.cpp: the focus told every frame (before a source switch's reset), the bare hands' calm by CalmStep",
                jumps && resets && focus, "aim.cpp's jumps %d, resets and focus %d, xr_runtime.cpp %d", jumps, resets, focus);
@@ -1190,22 +1192,22 @@ void RowsSource() {
         } else {
             const bool reads = Has(hands, "in.gear = skin::EmptyGearOn() && in.weaponKnown && !in.knife && ammo::SlotCarried(slot) ? "
                                           "emptyhands::GearOf(ammo::NameInSlot(slot)) : -1;") &&
-                               Has(skin, "std::atomic<bool> g_emptyGear{false};") && Has(skin, "    int emptyGear = 0; ") &&
+                               Has(skin, "std::atomic<bool> g_emptyGear{true};") && Has(skin, "    int emptyGear = 1; ") &&
                                Has(skin, "        if (const char* eg = weaponwords::WordAt(line, \"emptygear\")) {") &&
-                               Has(skin, "        g_emptyGear.store(false, std::memory_order_relaxed);") &&
+                               Has(skin, "        g_emptyGear.store(true, std::memory_order_relaxed);") &&
                                Has(hands, "in.gearFramesAgo = skin::GearDrawnFramesAgo();") && Has(hands, "t.hideGear = o.hideGear;");
             const std::string set = BodyOf(skin, "void SetHands(const HandTargets* targets) {");
-            const std::string part = BodyOf(skin, "bool GearPart(ID3D11DeviceContext* ctx, bool hideWanted) {");
+            const std::string part = BodyOf(skin, "bool GearPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, bool hideWanted) {");
             const std::string drawIndexed = BodyOf(skin, "void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
             const bool sets = Has(set, "g_gearHiddenNow.store(targets && targets->hideGear, std::memory_order_relaxed);");
             const bool own = Before(part, "!PlayersOwn(u.bytes)", "g_gearSeenFrame.store(") && Before(part, "if (stencil != kFirstPersonStencil)", "g_gearSeenFrame.store(") &&
                              Before(part, "g_gearSeenFrame.store(", "if (!hideWanted || !g_gearHiddenNow.load(std::memory_order_relaxed))");
-            const bool hook = Has(drawIndexed, "if (emptyhands::GearDrawOf(count, start) >= 0 && GearPart(ctx, true))\n                return;") &&
-                              Has(drawIndexed, "} else if (emptyhands::GearDrawOf(count, start) >= 0) {\n            GearPart(ctx, false);") &&
-                              Before(drawIndexed, "GearPart(ctx, true)", "const ArmDraw* arms = FindArmDraw(key);");
-            Report("S5", "carried gear wired: hands.cpp reads the slot's weapon by its name and the gear's draws seen, only with weapon.txt emptygear 1 (off "
-                         "without its line), hands hideGear on; skin.cpp's SetHands keeps it; the draw's GearPart notes the player's own (palette, "
-                         "first-person stencil) before leaving it out, the hands handed or not",
+            const bool hook = Has(drawIndexed, "if (emptyhands::GearDrawOf(count, start) >= 0 && GearPart(which, ctx, count, start, base, true))\n                return;") &&
+                              Has(drawIndexed, "} else if (emptyhands::GearDrawOf(count, start) >= 0) {\n            GearPart(which, ctx, count, start, base, false);") &&
+                              Before(drawIndexed, "GearPart(which, ctx, count, start, base, true)", "const ArmDraw* arms = FindArmDraw(key);");
+            Report("S5", "carried gear wired: hands.cpp reads the slot's weapon by its name and the gear's draws seen, with weapon.txt emptygear on (the "
+                         "default, no line; emptygear 0 off), hands hideGear on; skin.cpp's SetHands keeps it; the draw's GearPart notes the player's own "
+                         "(palette, first-person stencil) before drawing it in the hands or leaving it out, the hands handed or not",
                    reads && sets && own && hook, "reads %d, SetHands %d, GearPart %d, the draw %d", reads, sets, own, hook);
         }
     }

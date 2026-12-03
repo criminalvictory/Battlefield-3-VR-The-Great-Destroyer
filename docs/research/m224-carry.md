@@ -1,10 +1,12 @@
 # The M224 mortar carried (Operation Guillotine's start)
 
 Lane guilllaunch, 2026-12-02, from main d1aa118, brought up to main 96ba2a3 the same day (the SCAR-H as a held gun, `scarh`, off by default).
-**Since 2026-12-02 night (lane-next-1202, section 7), with weapon.txt `emptygear 1` (OFF by default till section 7's check passes in the
-game): the carry is the player's own tracked hands at the controllers and the mortar is not drawn** (empty hands' carried gear), never the game's
-carry arms flat at the view: the Guillotine run found those at the start of play, 0 px between the eyes, a blocker by the owner's rule. Sections 1-6 are the lane guilllaunch study as it was written, the rows below marked where 7
-changed them.
+**Since 2026-12-03 (section 8): the carry is the player's own tracked hands with the mortar drawn IN them, on by default** (weapon.txt
+`emptygear` and `gearcarry`, both on with no line): the right hand carries it as the game's own right hand holds it, the left takes its tube by
+its grip; never the game's carry arms flat at the view, never hidden. Section 7 (2026-12-02 night, lane-next-1202) gave the player's own hands
+with the mortar not drawn; the owner played that on 2026-12-03 ("the mortar disappears while I'm running through the field") and liked the grip's
+set-down ("pressing grip to sort of put the mortar down ... That's good"). Sections 1-6 are the lane guilllaunch study as it was written, the rows
+below marked where 7 and 8 changed them.
 
 Read from the game's own files and the mod's code: **nothing here has run in the game.** No behaviour of the mod changes for it: the mortar
 stays the game's own, its carry arms as the game draws them, and this note and `tools/m224carrytest.cpp` hold the rules that keep it so. The
@@ -148,3 +150,95 @@ start; the owner's save backed up and put back; weapon.txt the hand-over lines w
 3. Walk to the wall (walk.ps1 as R2, R4): `usetest 60`, the prompt answered (`Use: ... the game's own use asked`), the scene's own arms and mortar
    (`Empty hands: off: a cutscene ...`), and after it the SCAR-H the game's (or held with `scarh 1`), never hidden.
 Only the owner can say whether an empty carry is right for that minute or the carry in the hands (section 3) is wanted.
+
+## 8. The mortar carried in the hands (2026-12-03, lane-scarhmortar-1203)
+
+**Why.** The owner played section 7's carry (main 461f153, `emptygear 1`) on 2026-12-03 about 02:15: "the mortar disappears while I'm running
+through the field. I do like the idea of pressing grip to sort of put the mortar down to where they want it to be placed. That's good." His own
+hands and the grip's set-down approved; a carry with nothing in the hands is not.
+
+**The game's own carry, measured** (`tools\m224carryfit.cpp` on `build\survey\M224_carry.bin`, R2's recording: 1124 frames over 8.0 s of
+walking, the mortar's body 13155/0 and the Marines' gloves 13755/15051 paired by frame; pictures of that frame, mortar and gloves posed:
+`m224carryfit` gives the numbers, the rows are in `src\m224hold.h`):
+
+| What | Measured |
+| --- | --- |
+| The mortar's frame | its palette's bone 0 (3362 of the body's 4889 vertices: the tube, the bracket under it, the breech's ball); the folded bipod's two legs, the sight, the collar and two levers ride it as the game moves them (bones 1-6) |
+| One rigid carry | the frame on the game's right palm (bone 32) at most 0.30 mm and 0.000 degrees off one row through the whole walk; on the left palm (bone 1) 0.39 mm; the fingers on their palms 0.00 mm (only the wrists' and forearms' own bones move) |
+| The RIGHT palm | on the tube's side, 35 cm ahead of the breech's ball: its middle (-0.080 -0.014 0.573) on the frame, 36.6 mm off the tube's surface, 7.7 cm from the tube's line; the fingers over the top of the tube |
+| The LEFT palm | wrapped round the tube's other side and underneath, 10.7 cm nearer the breech, by the bracket under it: its middle (0.058 -0.068 0.679), 32.6 mm off the tube, 7.7 cm from its line |
+| Why there | the game's own animation puts both palms on the TUBE, where it balances, frame for frame (the owner's rule: the game's own hold first). 3.3 to 3.7 cm from a palm's middle (inside the glove) to the surface is the glove and the fingers' wrap, as on the measured guns (the SCAR-H's right palm 2.2 cm off its grip's side). No palm is on the baseplate's plate: the bracket under the tube is the baseplate's frame, and the left hand holds the tube beside it |
+| Its round | a draw of its own (696/13155) on a palette of its own, parked by the game 1.1 m off the frame during the carry; the depth pass (13851/13851) has the body's bones 0-6 as the colour draw's (the same matrices in all 562 frames with every draw) and the round on its bone 7 |
+
+**The rule in the hands** (`src\m224hold.h`, `hands.cpp`'s `GearCarryStep`, `skin.cpp`'s `DrawGearCarried`):
+
+- **The right hand carries it.** Its glove at its own place (the free right glove's, as the knife in the hand's, which the owner approved) with
+  the game's own right hand of the carry on its palm, and the mortar on that palm exactly as the game has it: wherever the right controller goes,
+  the mortar goes, rigid. Never dropped when a grip opens (it is the kit, the scene needs it), no trigger (the restriction), no recoil (its row has
+  none), never on a shoulder (holster.h: gear).
+- **The left holds it.** Squeeze the left grip with the left palm within 20 cm of its place on the tube (the game's left hold as the right carries
+  it) and the left glove goes onto the tube there with the game's own left hand, eased over 5 frames; let go and it eases back to the controller.
+  Never a squeeze a prompt's use, a quick-time event or a grenade owns.
+- **Held till the grip opens** (the review of 2026-12-03; the handguard's rules, the owner's "locked no matter what until I let go"). A frame or
+  more with the left controller not seen, or the right not seen (the left carrying it alone), takes the glove off the tube at once (folded away, or
+  at its controller with the mortar) but keeps the hold: seen again with the grip still squeezed, it goes back on (eased), wherever the hand is.
+  Before, a moment unseen let go for good till the grip was let go and squeezed again. Beyond the arm's reach (its hold's wrist over 0.80 m from
+  the square left shoulder AND the real hands over 0.62 m apart: the right swung far out with the mortar, the left left behind) the glove eases off
+  the tube to the real hand, still held, and back on under 0.74 m or 0.52 m, the handguard's numbers (hands.cpp holds them equal): no sleeve
+  stretched across the chest ("Mr. Elastic"). Lines: `Gear carry: the left hand's hold on the tube ... out of the arm's reach ...` / `... back on the
+  tube`.
+- **Why not a steer by the left.** The game's palms are 10.7 cm apart along the tube and 13.8 cm across it: the line between them runs mostly
+  ACROSS the tube. A two-hand steer by that line (the rifle's rule) would turn the mortar about 0.31 degrees for every millimetre the left hand
+  moved, mostly about its own length and across it (the muzzle 75 cm out swinging about 4 mm per millimetre of the left hand's tracking noise), and
+  a hand slid along the tube would roll it. The game itself holds both palms still on it (above): one rigid carry in the right hand with the left on
+  it is that carry, with no jitter of its own.
+- **A hand not seen.** The right not seen: the left carries it alone the same way (its own row); neither seen: not drawn (an untracked hand shows
+  nothing, nor what it holds).
+- **Its draws.** Every bone of the body's draw and of its depth pass moved by ONE rigid move, the game's frame bone onto the place the hands give it
+  (per eye, from the same targets the gloves are drawn with: both eyes and both passes agree); the depth pass's round bone folded to nothing; the
+  round's own colour draw not drawn (never a round floating a metre off the hands). A frame the game hides (scaled to 1e-4) stays hidden.
+- **Unchanged.** The set-up prompt is the left grip's click while it shows (usepoint.h; the owner likes it): letting go of the tube at the wall is
+  that click. Its scene (DeployMortar, the player an actor) is the game's own arms and mortar. The SCAR-H kit after it is a gun (section 7).
+
+**Switches** (`build\weapon.txt`): no line, both on. `gearcarry 0`: the mortar not drawn while the hands are your own (the 2026-12-03 build's way).
+`emptygear 0`: the game's own carry back (its arms at the view, as before section 7).
+
+**Lines** (`build\bf3vr.log`): `Empty hands: on: the M224 mortar carried ... drawn in your hands (weapon.txt gearcarry 1, the default) ...`;
+`Gear carry: the M224 mortar in your right hand as the game's own right hand holds it ...`; `Gear carry: the left hand took hold of the mortar's
+tube (N mm from its place, the grip at X)` / `... let go of the mortar's tube ...`; `Gear carry: the right hand not seen: the M224 mortar carried by
+the left alone ...`; every 10 s `... the carried gear's L, the carried gear's drawn in your hands C` (L its round's draws left out, C the body's
+and its depth pass's drawn in the hands).
+
+**Tests.** `m224carrytest` c8 (with c1-c7: 28 checks with the recording and the mesh in the build folder, 24 and 3 skipped without them): its rows rigid
+and one carry; against the recording every frame within 1 mm and 0.1 degrees of the rows and the fingers within 1 mm of the tables; against the
+mesh both palms 15 to 45 mm off the tube; who carries it; the left's take, hold and let-go; its draws placed (the frame on the place, its parts
+kept, the depth's round folded, a hidden frame refused); the sources wired, both words on by default. `emptyhandstest` S5 (the defaults).
+`build\m224carryfit` re-derives the rows (`header <file>`).
+
+**THE CHECK IN THE GAME.**
+
+*In the headset (the owner; no `emptygear` or `gearcarry` line in weapon.txt):*
+1. Guillotine from the start (or `og_SaveBeforeIntro`): after the trench scene the mortar comes into your RIGHT hand, its tube in the palm, the
+   fingers over its top, the folded bipod along it. Turn the wrist, raise and lower the hand: the mortar goes with it, in both eyes at its depth
+   (never flat, never doubled).
+2. Bring the left hand to the tube, beside the right hand toward its back end, and squeeze the left grip: the left glove goes onto the tube (the
+   log: `Gear carry: the left hand took hold of the mortar's tube ...`). Let go: back to your controller (`... let go ...`).
+3. Run across the field to the wall, turning and looking down: the mortar stays in the hand the whole way (the 10 s line's `drawn in your hands`
+   above 0 every time, `Gear carry: ... no longer drawn` never before the wall).
+4. At the wall, when the prompt shows, a click of the left grip (or letting go of the tube) sets it up: the game's own DeployMortar scene plays.
+5. Say: is the mortar where your hand would hold it (the right hand on the tube, the angle of the tube in the hand), and does the left belong
+   where it goes.
+
+*Without the headset (the next game session; nobody in it):* Guillotine from `build\saves\og_SaveBeforeIntro_2026-12-02d` (the owner's save
+backed up and put back); weapon.txt the hand-over lines with `forceheadless 1`, `standin 1 0 0`, no `emptygear`/`gearcarry` lines.
+1. The log at the carry, within 1 s of `Bare hands: allowed`: `Empty hands: on: the M224 mortar carried ... drawn in your hands ...` and
+   `Gear carry: the M224 mortar in your right hand ...`; every 10 s `drawn in your hands` about 2 x 72 x 10 x 2 = 2880 (body and depth, both eyes)
+   and `the carried gear's` about 1440 (the round); no `Empty hands: off` before the prompt's scene.
+2. `burstnow 4 9` with the head level, 25 and 50 degrees down, and with the shake file of mounted_gun.md 16.5 (40 degrees, 0.8 a second): the
+   mortar in the stand-in's right glove in both eyes, at depth (`tools\disparity.ps1`, the tube against the ground: never 0 px against the ground's
+   14 px), the glove's fingers over the tube (no finger through it, no gap you can see), moving with the hand as the head turns. Then
+   `gearcarry 0` one burst: the mortar gone, the hands empty; `emptygear 0` one burst: the game's carry at the view (0 px, the before picture).
+3. Walk to the wall (walk.ps1 as R2), `usetest 60`: the prompt answered (`Use: ... the game's own use asked`), the scene's own arms and mortar
+   (`Empty hands: off: a cutscene ...`, `Gear carry: ... no longer drawn: the carry is over ...`), and after it the SCAR-H.
+4. Side by side (the owner's rule for every held thing): the game's own carry (`emptygear 0`) and ours in pictures of the same moment, the hands
+   judged finger by finger (thumb side, palm contact, nothing through the tube) before the owner is told.

@@ -16,16 +16,20 @@
 //   gamesounds --final          final\<part>_<shape>.wav and final\report.txt, from the table g_cuts: the parts of each gun's reload at the liked clips' loudness
 //   gamesounds --gain <dB>      with --final, another gain than kFinalGainDb (never with --sounds: build\sounds holds every clip at the table's gain)
 //   gamesounds --sounds <name>  also write the clip of g_cuts that the mod plays by that name into build\sounds\<name>.wav, the folder beside this
-//                               program (the name is the cut's part and shape, or its part alone for a "generic" one: take, stow); nothing else
+//                               program, or --mod's other folder (the name is the cut's part and shape, or its part alone for a "generic" one: take, stow); nothing else
 //                               there is touched, and a file already holding the same bytes is not written again (more than one --sounds is fine;
 //                               exit code 2 when one of them fails)
 //   gamesounds --verify         final\verify.txt: each clip's cut correlated with build\survey\lever_kh2002.wav and lever_m240.wav (identity only; nothing of them goes into a clip)
 //   gamesounds --mod            every clip the mod plays (each row of g_cuts and g_modClips) into the sounds folder beside this program, and nothing else
 //                               written anywhere: a player's first start makes the mod's sounds from their own copy of the game (tools\launch_vr.ps1);
-//                               exit code 2 when a clip failed, 3 when the game's folder wasn't found
-//   gamesounds --missing        as --mod, but only the clips that aren't in the sounds folder yet (a player who updates the mod in place has the
+//                               exit code 2 when a clip failed, 3 when the game's folder wasn't found, 4 when there's nowhere to write them. The
+//                               folder is src\soundsdir.h's choice (said in its "sounds folder:" line): build\sounds, the mod's own, inside the game's
+//                               folder too (nothing else of the game's folder is touched), else %LOCALAPPDATA%\BF3 VR\sounds when build\sounds can't be
+//                               written (Program Files, read-only, a full disk) or OneDrive syncs it; a clip that can't be written goes there too
+//   gamesounds --missing        as --mod, but only the clips that aren't in either folder yet, whole (a player who updates the mod in place has the
 //                               older version's clips: only a new gun's are made, none of those there is made again or touched); with none missing
 //                               it says so and ends at once, the game's files not read at all. The same exit codes
+//   gamesounds --where          where --mod would write, and why ("sounds folder: ..."), and nothing else (exit code 4: nowhere)
 //   gamesounds --list           the name of every clip the mod plays (--mod's list), one a line, and nothing else: the game isn't looked for or read
 //   gamesounds --fit <file.wav> <wave>   where in the game's wave (a name as in g_cuts) a clip already cut lies: its place, the correlation and the
 //                               gain from the wave to the clip (more than one --fit is fine; nothing written)
@@ -55,6 +59,8 @@
 #include <tuple>
 #include <unordered_map>
 #include <vector>
+
+#include "../src/soundsdir.h"
 
 namespace fs = std::filesystem;
 using u8 = uint8_t;
@@ -2441,9 +2447,13 @@ static const Cut* cutNamed(const std::string& name) {
         if (!cut && soundsName(c) == name) cut = &c;
     return cut;
 }
-static int writeSounds(const fs::path& soundsDir, const std::vector<std::string>& names, double gainDb) {
+// Each clip into the folder soundsdir::Choose picked (soundsDir), written whole or not at all (soundsdir::WriteWhole); one that can't be written
+// there (a disk full half-way, an antivirus refusing it) goes to the Windows user's own folder instead, and the rest after it (soundsDir is moved
+// there: the caller's summary names it).
+static int writeSounds(fs::path& soundsDir, const std::vector<std::string>& names, double gainDb) {
     int failed = 0;
     char m[400];
+    const fs::path userDir = soundsdir::UserFolder();
     for (const std::string& want : names) {
         const Cut* cut = cutNamed(want);
         if (!cut) { printf("--sounds %s: no cut in g_cuts or g_modClips is played by that name\n", want.c_str()); ++failed; continue; }
@@ -2462,18 +2472,26 @@ static int writeSounds(const fs::path& soundsDir, const std::vector<std::string>
         if (fs::exists(file, ec)) {
             try { there = readAll(file); } catch (const std::exception&) { there.clear(); }
         }
-        const char* done = "written";
+        std::string done = "written";
         if (!there.empty() && there == bytes) done = "already there with the same bytes: not written";
         else {
-            fs::create_directories(soundsDir, ec);
-            std::ofstream o(file, std::ios::binary);
-            o.write((const char*)bytes.data(), std::streamsize(bytes.size()));
-            o.close();  // (a write that fails only as it's flushed counts too)
-            if (o.fail()) { done = "COULD NOT BE WRITTEN"; ++failed; }
+            DWORD error = soundsdir::MakeFolder(soundsDir.wstring());
+            if (!error) error = soundsdir::WriteWhole(file.wstring(), bytes.data(), bytes.size());
+            if (error && !userDir.empty() && soundsdir::Lower(soundsdir::Full(soundsDir.wstring())) != soundsdir::Lower(soundsdir::Full(userDir.wstring()))) {
+                const DWORD userError = soundsdir::CanWrite(userDir.wstring());
+                if (!userError && !soundsdir::WriteWhole((userDir / (want + ".wav")).wstring(), bytes.data(), bytes.size())) {
+                    printf("sounds folder: %s couldn't be written in %s (%s): it and the rest go to %%LOCALAPPDATA%%\\BF3 VR\\sounds (%s)\n", want.c_str(),
+                           shown(soundsDir).c_str(), soundsdir::ErrorWords(error).c_str(), shown(userDir).c_str());
+                    soundsDir = userDir;
+                    done = "written in the Windows user's own folder";
+                    error = 0;
+                }
+            }
+            if (error) { done = "COULD NOT BE WRITTEN (" + soundsdir::ErrorWords(error) + ")"; ++failed; }
         }
         const Level l = levelOf(v, 48000);
         sprintf_s(m, "%s.wav: %s take %d, %.3f-%.3f s at %.1f dB: %.3f s  peak %.1f  loudest %.1f  active %.1f  median %.1f; %s\n", want.c_str(), cut->wave, cut->variation, cut->from,
-                  cut->to, rowGain, l.seconds, l.peak, l.loudest, l.active, l.median, done);
+                  cut->to, rowGain, l.seconds, l.peak, l.loudest, l.active, l.median, done.c_str());
         printf("%s", m);
     }
     printf("--sounds: %zu asked for, %d failed, in %s\n", names.size(), failed, shown(soundsDir).c_str());
@@ -2609,7 +2627,7 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t self[MAX_PATH];
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     fs::path outDir = fs::path(self).parent_path() / "gamesounds";
-    bool all = false, modOnly = false, missingOnly = false, listOnly = false;
+    bool all = false, modOnly = false, missingOnly = false, listOnly = false, whereOnly = false;
     std::string dumpText, rawText;
     std::vector<std::string> wavTexts, checkTexts, soundsNames;
     std::vector<std::pair<fs::path, std::string>> fits;
@@ -2624,6 +2642,7 @@ int wmain(int argc, wchar_t** argv) {
         else if (a == L"--mod") modOnly = true;
         else if (a == L"--missing") modOnly = missingOnly = true;
         else if (a == L"--list") listOnly = true;
+        else if (a == L"--where") whereOnly = true;
         else if (a == L"--fit" && i + 2 < argc) { fits.push_back({fs::path(argv[i + 1]), narrow(argv[i + 2])}); i += 2; }
         else if (a == L"--reloads") reloads = true;
         else if (a == L"--study") doStudy = true;
@@ -2655,8 +2674,10 @@ int wmain(int argc, wchar_t** argv) {
             for (float& v : meshSeat.at) v = float(_wtof(argv[++i]));
         }
     }
-    // --sounds writes into the mod's own folder of clips: build\sounds beside this program (and beside the DLL), whatever --out says.
-    const fs::path soundsDir = fs::path(self).parent_path() / "sounds";
+    // The mod's clips: build\sounds beside this program (and beside the DLL), whatever --out says, or the Windows user's own folder when that one
+    // can't be used (src/soundsdir.h: the same rules the mod plays them by). modSounds: build\sounds; soundsDir: where they're written.
+    const fs::path modDir = fs::path(self).parent_path(), modSounds = modDir / "sounds";
+    fs::path soundsDir = modSounds;
     // Every clip the mod plays, each name once (a name in both tables is g_cuts' row: cutNamed).
     std::vector<std::string> modNames;
     auto addName = [&](const Cut& c) {
@@ -2669,17 +2690,23 @@ int wmain(int argc, wchar_t** argv) {
         for (const std::string& name : modNames) printf("%s\n", name.c_str());
         return 0;
     }
-    // --missing: the clips not there yet (or cut short: no more than a wave file's header), found before the game is looked for.
+    // --where: where the clips would be written, and why, and nothing else (the game's folder only looked for: nothing of it read).
+    if (whereOnly) {
+        if (game.empty()) { std::string how; game = findGame(how); }
+        const soundsdir::Choice c = soundsdir::Choose(modDir.wstring(), game.wstring());
+        if (c.folder.empty()) { printf("sounds folder: %s\n", c.why.c_str()); return 4; }
+        printf("sounds folder: %s (%s)\n", shown(c.folder).c_str(), c.why.c_str());
+        return 0;
+    }
+    // --missing: the clips not there yet in either folder (or cut short: soundsdir::Whole), found before the game is looked for.
     size_t modThere = 0;
     if (modOnly) {
         for (const std::string& name : modNames) {
-            std::error_code ec;
-            const fs::path file = soundsDir / (name + ".wav");
-            if (missingOnly && fs::is_regular_file(file, ec) && fs::file_size(file, ec) > 44 && !ec) { ++modThere; continue; }
+            if (missingOnly && !soundsdir::Find(modSounds.wstring(), name).empty()) { ++modThere; continue; }
             soundsNames.push_back(name);
         }
         if (missingOnly && soundsNames.empty()) {
-            printf("--missing: all %zu clips the mod plays are there in %s: nothing made\n", modNames.size(), shown(soundsDir).c_str());
+            printf("--missing: all %zu clips the mod plays are there in %s: nothing made\n", modNames.size(), shown(modSounds).c_str());
             return 0;
         }
         if (missingOnly) {
@@ -2700,19 +2727,22 @@ int wmain(int argc, wchar_t** argv) {
         printf("%s holds no Data\\cas.cat: not Battlefield 3's folder\n", shown(game).c_str());
         return 3;
     }
-    // Inside the game's folder (or the same): nothing is ever written there.
-    auto inside = [&](const fs::path& p) {
-        std::wstring a = p.wstring(), g = game.wstring();
-        for (wchar_t& c : a) c = towlower(c);
-        for (wchar_t& c : g) c = towlower(c);
-        while (!g.empty() && (g.back() == L'\\' || g.back() == L'/')) g.pop_back();
-        return a.find(g) != std::wstring::npos;
-    };
+    // Inside the game's folder (or the same; by whole folder names): nothing but the mod's own clips is ever written there.
+    auto inside = [&](const fs::path& p) { return soundsdir::Inside(p.wstring(), game.wstring()); };
     if (!modOnly) {
         if (inside(outDir)) { printf("refusing to write inside the game's folder\n"); return 1; }
         fs::create_directories(outDir);
     }
-    if (!soundsNames.empty() && inside(soundsDir)) { printf("refusing to write inside the game's folder\n"); return 1; }
+    if (!soundsNames.empty()) {
+        // build\sounds, the mod's own (inside the game's folder too: the mod's build folder is no folder of the game's), else the Windows user's.
+        const soundsdir::Choice c = soundsdir::Choose(modDir.wstring(), game.wstring());
+        if (c.folder.empty()) {
+            printf("sounds folder: %s\n", c.why.c_str());
+            return 4;
+        }
+        soundsDir = c.folder;
+        printf("sounds folder: %s (%s)\n", shown(soundsDir).c_str(), c.why.c_str());
+    }
     // Every clip the mod plays is at the table's one gain (take.wav among them): another gain is for listening in final\, never for its folder.
     if (!soundsNames.empty() && finalGain != kFinalGainDb) {
         printf("--sounds: the mod's clips are cut at the table's %.1f dB only (--gain is for --final): nothing written\n", kFinalGainDb);

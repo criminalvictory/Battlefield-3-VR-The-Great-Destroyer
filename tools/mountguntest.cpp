@@ -4780,8 +4780,15 @@ void SeatArmsWired() {
                                   "                SeatBody(data, p.size);\n"),
                  rescale = skin.find("            RescaleProjections(data, p.size, kSmall);\n");
     const bool order = lock != std::string::npos && seat != std::string::npos && rescale != std::string::npos && lock < seat && seat < rescale;
-    const bool gates = has(skin, "bool SeatArmsWanted() {\n    return mountseat::ArmsMode() != 0 && views::Active();\n}") &&
-                       has(skin, "    const int mode = mountseat::ArmsMode();\n    if (!mode || !views::Active() || camera::BodyTurnWanted())\n        return;") &&
+    // The gate: the seat's mode alone (main before the van's knock-back), or SeatArmsMode (the seat's mode, else 1 through Swordbreaker's van knock-back's
+    // scene: src/vanknock.h, weapon.txt "vanknock 1" alone; vanknocktest v13), never in a scripted picture either way.
+    const bool seatGate = has(skin, "bool SeatArmsWanted() {\n    return mountseat::ArmsMode() != 0 && views::Active();\n}") &&
+                          has(skin, "    const int mode = mountseat::ArmsMode();\n    if (!mode || !views::Active() || camera::BodyTurnWanted())\n        return;");
+    const bool sceneGate =
+        has(skin, "int SeatArmsMode() {\n    const int mode = mountseat::ArmsMode();\n    return mode ? mode : vanknock::InScene() ? 1 : 0;\n}") &&
+        has(skin, "bool SeatArmsWanted() {\n    return SeatArmsMode() != 0 && views::Active();\n}") &&
+        has(skin, "    const int mode = SeatArmsMode();\n    if (!mode || !views::Active() || camera::BodyTurnWanted())\n        return;");
+    const bool gates = (seatGate || sceneGate) &&
                        has(skin, "seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1);") &&
                        has(skin, "seatbody::PlaceViewProjection(f, builds, count, pass, g_seatPasses, false, scales, 2);") &&
                        has(skin, "            camera::BodyTurnWanted()) ||\n           SeatArmsWanted();");

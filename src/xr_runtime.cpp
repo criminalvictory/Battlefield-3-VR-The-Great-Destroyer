@@ -21,6 +21,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -61,9 +62,11 @@
 #include "sceneview.h"
 #include "streamview.h"
 #include "scopeview.h"
+#include "vanknockrun.h"
 #include "views.h"
 #include "window.h"
 #include "xr_runtime.h"
+#include "xrcheck.h"
 #include "xrpick.h"
 #include "xrprofiles.h"
 #include "spacechange.h"
@@ -228,6 +231,7 @@ bool g_unturnedLogged = false;
 // the look angles alone and the free hands off, as the unturned picture alone did.
 bool g_scriptedLogged = false;
 bool g_cutscene = false;
+bool g_sceneRaw = false;  // this picture's own evidence of a scene (no head's turn, or a scripted view), before the flag's 3-picture run
 // The scenes (sceneview.h): a scripted scene's forward shown where the head faced as it began, its number in every view turn (the view builder
 // takes the straight ahead at a scene's first scripted camera); a new one after a second of play, and at every recenter.
 sceneview::Scenes g_scenes;
@@ -239,8 +243,212 @@ bool Check(XrResult result, const char* what) {
     char name[XR_MAX_RESULT_STRING_SIZE] = "?";
     if (g_instance)
         xrResultToString(g_instance, result, name);
+    else if (const char* known = xrcheck::ResultName(static_cast<int>(result)))  // (no instance to ask: xrCreateInstance's own failure said "?")
+        strcpy_s(name, known);
     Log("%s failed: %s (%d)", what, name, static_cast<int>(result));
     return false;
+}
+
+// The OpenXR runtime and the API layers the loader will take, checked before it takes them and again after it failed (xrcheck.h): what's
+// wrong said in the launch report and the log in plain words, with the one thing to do (a player's report, 2026-12-03: "xrCreateInstance
+// failed: ? (-32)" every 5 s, nothing more; the owner: "Make the mod check itself"). The loader's own lines about them go into the log too.
+struct RuntimeCheck {
+    bool done = false;              // the check before the loader's first start
+    std::wstring manifest;          // the runtime's manifest the loader takes
+    xrcheck::Runtime kind = xrcheck::Runtime::kOther;
+    bool runtimeTested = false;     // its library test-loaded
+    bool layersTested = false;      // the layers' libraries test-loaded
+    std::string problem;            // what stops the runtime, for the launch report's step 3 (empty: nothing found)
+    bool notReady = false;          // the last start's -51 was the runtime's own answer (loaded, not ready yet), not the loader's
+    size_t loaderTold = 0;          // the loader's last story in the log (a hash): the same isn't told again every 5 s
+    std::vector<xrcheck::Layer> layers;
+} g_xrCheck;
+
+std::wstring SteamVr32Manifest();
+
+// A runtime's finding that stops it: a LAUNCH PROBLEM line, and step 3's reason.
+void TellRuntimeProblem(const xrcheck::Finding& f) {
+    launchreport::Warn("%s (%s) can't work in this game: %s. What to do: %s", xrcheck::RuntimeName(g_xrCheck.kind), f.name.c_str(), f.what.c_str(),
+                       f.todo.c_str());
+    g_xrCheck.problem = std::string(xrcheck::RuntimeName(g_xrCheck.kind)) + " can't work: " + f.what;
+}
+
+// VDXR asked for (Start BF3 VR (VDXR).bat) can't load on this PC, by a reason the check found or the loader's own (-51: it couldn't load it at
+// all): SteamVR's own 32-bit runtime is tried instead, once (found as PreferSteamVr finds it: the registry, openvrpaths.vrpath, Steam's folder),
+// never back to VDXR. If that one works, the game plays on SteamVR. Nothing of the SteamVR way changes (this is the VDXR start's alone).
+bool g_vdxrFellBack = false;
+void FallBackFromVdxr(const std::string& why) {
+    if (g_vdxrFellBack || g_xrCheck.kind != xrcheck::Runtime::kVdxr || !launchreport::IsVdxr())
+        return;
+    g_vdxrFellBack = true;
+    const std::wstring steamVr = SteamVr32Manifest();
+    if (steamVr.empty()) {
+        launchreport::Warn("VDXR can't work on this PC (%s), and SteamVR's 32-bit runtime isn't on this PC to try instead. What to do: fix VDXR as "
+                           "said above, or install SteamVR from Steam (free), start it once, and start the game with Start BF3 VR.bat",
+                           why.c_str());
+        return;
+    }
+    const xrcheck::Finding s = xrcheck::CheckRuntime(steamVr, false);
+    if (!s.ok) {
+        launchreport::Warn("VDXR can't work on this PC (%s), and SteamVR's runtime can't either: %s. What to do: %s", why.c_str(), s.what.c_str(),
+                           s.todo.c_str());
+        return;
+    }
+    if (xrcheck::Elevated()) {
+        launchreport::Warn("VDXR can't work on this PC (%s), and SteamVR's runtime can't be put in its place: the game runs as administrator, so "
+                           "the OpenXR loader takes the PC's own runtime. What to do: start Steam, the EA app and the game normally, not as "
+                           "administrator",
+                           why.c_str());
+        return;
+    }
+    SetEnvironmentVariableW(L"XR_RUNTIME_JSON", steamVr.c_str());
+    launchreport::Vdxr(false);
+    g_xrCheck.manifest = steamVr;
+    g_xrCheck.kind = xrcheck::Runtime::kSteamVr;
+    g_xrCheck.runtimeTested = false;
+    g_xrCheck.problem.clear();
+    launchreport::Warn("VDXR can't work on this PC (%s), so the game tries SteamVR's own OpenXR runtime instead, once (%ls). Virtual Desktop "
+                       "plays SteamVR games too: on the headset, connect Virtual Desktop to this PC, and if SteamVR doesn't start by itself, "
+                       "start it from Virtual Desktop's menu. To play on VDXR another time, fix it as said above",
+                       why.c_str(), steamVr.c_str());
+}
+
+// The layer turned off in this game alone (its own disable_environment set for the game: xrcheck::TurnOff), marked so in the list.
+bool TurnLayerOff(const xrcheck::Layer& layer) {
+    if (!xrcheck::TurnOff(layer))
+        return false;
+    for (xrcheck::Layer& l : g_xrCheck.layers)
+        if (l.manifest == layer.manifest) {
+            l.loads = false;
+            l.skipped = "turned off in this game by the mod (" + l.m.disableEnv + " set): it can't load into a 32-bit game";
+        }
+    return true;
+}
+
+// An API layer's finding that stops every start (the loader's -32), and the layer turned off in this game alone: the loader passes it over
+// then, as it does any layer turned off by its own switch, so the runtime can start. A layer that can't load does nothing in this game but
+// stop it: nothing that works is lost.
+void TellLayerProblem(const xrcheck::Layer& layer, const xrcheck::Finding& f) {
+    const bool off = TurnLayerOff(layer);
+    launchreport::Warn("another program's OpenXR add-on (the API layer %s, registered for every 32-bit OpenXR program%s: %ls) can't load into this "
+                       "32-bit game: %s. While it's on, no OpenXR runtime can start in this game (the loader's error -32). %s%s",
+                       f.name.c_str(), layer.user ? " of this Windows user" : "", layer.manifest.c_str(), f.what.c_str(),
+                       off ? "The mod turns it off in this game alone (its own switch, set for the game; nothing on the PC is changed), so the "
+                             "runtime can start. To be rid of it for good: "
+                           : "What to do: ",
+                       f.todo.c_str());
+}
+
+// The check before the loader's first start: the manifest it will take for the runtime (its file, its library there and 32-bit; a test
+// load of the library for any runtime but SteamVR's: the owner's way through SteamVR stays exactly as it was, its library test-loaded only
+// after the loader's own load of it failed), and the implicit API layers it will load into the game.
+void CheckBeforeLoader() {
+    if (g_xrCheck.done)
+        return;
+    g_xrCheck.done = true;
+    const xrcheck::Target t = xrcheck::LoaderTarget();
+    g_xrCheck.manifest = t.manifest;
+    g_xrCheck.kind = xrcheck::RuntimeOf(t.manifest);
+    if (t.envIgnored)
+        launchreport::Warn("the game runs as administrator, so the OpenXR loader ignores the runtime the mod points it at (%ls) and takes this PC's "
+                           "own 32-bit one (%ls). What to do: start Steam, the EA app and the game normally, not as administrator (nothing in "
+                           "their Properties, Compatibility set to run as administrator)",
+                           t.env.c_str(), t.manifest.empty() ? L"none" : t.manifest.c_str());
+    const bool test = !t.manifest.empty() && g_xrCheck.kind != xrcheck::Runtime::kSteamVr;
+    const xrcheck::Finding f = xrcheck::CheckRuntime(t.manifest, test);
+    g_xrCheck.runtimeTested = test;
+    if (f.ok) {
+        Log("OpenXR check: %s (%ls, %s): %s", xrcheck::RuntimeName(g_xrCheck.kind), t.manifest.c_str(), t.from, f.what.c_str());
+    } else {
+        TellRuntimeProblem(f);
+        FallBackFromVdxr(f.what);
+    }
+    g_xrCheck.layers = xrcheck::ImplicitLayers();
+    if (g_xrCheck.layers.empty())
+        Log("OpenXR check: no OpenXR API layer (another program's add-on to every OpenXR program) is registered for 32-bit programs on this PC");
+    const std::vector<xrcheck::Layer> layers = g_xrCheck.layers;
+    for (const xrcheck::Layer& l : layers) {
+        if (!l.loads) {
+            Log("OpenXR check: the API layer %s (%ls): %s", l.m.name.empty() ? "?" : l.m.name.c_str(), l.manifest.c_str(), l.skipped.c_str());
+            continue;
+        }
+        const xrcheck::Finding lf = xrcheck::CheckLayer(l, false);
+        if (lf.ok)
+            Log("OpenXR check: the API layer %s (%ls) loads into every 32-bit OpenXR program, this game too: %s", lf.name.c_str(), l.manifest.c_str(),
+                lf.what.c_str());
+        else
+            TellLayerProblem(l, lf);
+    }
+}
+
+// After each start the loader made (xrCreateInstance): its own lines about the runtime and the layers into the log (a story told once, again
+// only when it changes); after a failure, what it means, and the libraries it couldn't load test-loaded once for Windows' own error.
+void AfterLoader(XrResult made) {
+    const std::vector<std::string> lines = xrcheck::LoaderLines();
+    if (!lines.empty()) {
+        std::string all;
+        for (const std::string& l : lines)
+            all += l + '\n';
+        const size_t story = std::hash<std::string>{}(all);
+        if (story != g_xrCheck.loaderTold) {
+            g_xrCheck.loaderTold = story;
+            for (const std::string& l : lines)
+                Log("OpenXR loader: %s", l.c_str());
+        }
+    }
+    if (XR_SUCCEEDED(made))
+        return;
+    const int result = static_cast<int>(made);
+    g_xrCheck.notReady = false;
+    // (-51: the loader couldn't load the runtime, by its own lines (or there was no runtime to load at all); else the runtime loaded and
+    // answered -51 itself: not ready yet (its program not running, the headset not connected). Then nothing is test-loaded and nothing given
+    // up on: the same runtime is asked again in 5 s, as before. Without the loader's lines (its words not caught), taken for not ready.)
+    const bool loaderFailed = result == XR_ERROR_RUNTIME_UNAVAILABLE && (g_xrCheck.manifest.empty() || xrcheck::LoaderCouldntLoadRuntime(lines));
+    if (result == XR_ERROR_RUNTIME_UNAVAILABLE && !loaderFailed) {
+        g_xrCheck.notReady = true;
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            Log("OpenXR check: %s loaded and answered that it isn't available yet (XR_ERROR_RUNTIME_UNAVAILABLE, its own answer: the loader's "
+                "lines %s); asked again every 5 s",
+                xrcheck::RuntimeName(g_xrCheck.kind), xrcheck::Capturing() ? "say no failure to load it" : "weren't caught, so taken for that");
+        }
+    }
+    std::string unavailable = "the OpenXR loader couldn't load it: its own lines in build\\bf3vr.log say why";
+    if (loaderFailed && !g_xrCheck.runtimeTested && !g_xrCheck.manifest.empty()) {
+        g_xrCheck.runtimeTested = true;
+        const xrcheck::Finding f = xrcheck::CheckRuntime(g_xrCheck.manifest, true);
+        if (!f.ok) {
+            TellRuntimeProblem(f);
+            unavailable = f.what;
+        } else {
+            Log("OpenXR check: %s's library loads by itself (a test load, freed at once): the loader's own lines above say why it wasn't taken",
+                xrcheck::RuntimeName(g_xrCheck.kind));
+        }
+    }
+    // (VDXR the loader couldn't load at all: SteamVR's runtime instead, once. Never on VDXR's own -51, not ready yet: the player asked for VDXR
+    // and may connect a moment later. Not for -32, a layer's: turned off below, VDXR tried again.)
+    if (loaderFailed)
+        FallBackFromVdxr(unavailable);
+    if (result == XR_ERROR_FILE_ACCESS_ERROR && !g_xrCheck.layersTested) {
+        g_xrCheck.layersTested = true;
+        int failing = 0;
+        const std::vector<xrcheck::Layer> layers = g_xrCheck.layers;
+        for (const xrcheck::Layer& l : layers) {
+            if (!l.loads)
+                continue;
+            const xrcheck::Finding f = xrcheck::CheckLayer(l, true);
+            if (f.ok)
+                continue;
+            ++failing;
+            TellLayerProblem(l, f);
+        }
+        if (!failing)
+            launchreport::Warn("the OpenXR loader couldn't load an API layer (another program's add-on to every OpenXR program; its error -32), and the "
+                               "mod's own check of the %d registered for 32-bit programs finds none that fails: the loader's own lines in "
+                               "build\\bf3vr.log (\"OpenXR loader: ... skipping layer\") name it. What to do: send build\\bf3vr.log",
+                               static_cast<int>(g_xrCheck.layers.size()));
+    }
 }
 
 // The Steam Frame's controllers have a profile of their own (X and Y on the right hand, a D-pad on
@@ -298,10 +506,28 @@ bool CreateInstance() {
         Log("Controllers: the instance made again without the other controllers' extensions: %s", XR_SUCCEEDED(made) ? "made" : "refused too");
     }
     input::SetProfileExtensions(profileExtensions);
-    if (!Check(made, "xrCreateInstance")) {
-        launchreport::Note(launchreport::kRuntime, launchreport::IsVdxr()
-                               ? "Virtual Desktop's OpenXR runtime (VDXR) wouldn't start (xrCreateInstance failed: is the Virtual Desktop Streamer running?)"
-                               : "the OpenXR runtime wouldn't start (xrCreateInstance failed: is SteamVR installed and running?)");
+    const bool madeIt = Check(made, "xrCreateInstance");
+    AfterLoader(made);
+    if (!madeIt) {
+        // (Step 3's reason: what the check found, else what the loader's result means.)
+        const char* named = xrcheck::ResultName(static_cast<int>(made));
+        if (!g_xrCheck.problem.empty())
+            launchreport::Note(launchreport::kRuntime, "%s (xrCreateInstance: %s)", g_xrCheck.problem.c_str(), named ? named : "?");
+        else if (g_xrCheck.notReady)
+            launchreport::Note(launchreport::kRuntime, launchreport::IsVdxr()
+                                   ? "Virtual Desktop's OpenXR runtime (VDXR) is there and loads, but says it isn't ready yet (xrCreateInstance: %s): start "
+                                     "the Virtual Desktop Streamer on this PC and connect Virtual Desktop on the headset to it; the game asks again every 5 s"
+                                   : "the OpenXR runtime is there and loads, but says it isn't ready yet (xrCreateInstance: %s): start SteamVR and make "
+                                     "sure the headset shows in it; the game asks again every 5 s",
+                               named ? named : "?");
+        else if (made == XR_ERROR_FILE_ACCESS_ERROR)
+            launchreport::Note(launchreport::kRuntime, "%s (xrCreateInstance: %s; the LAUNCH PROBLEM lines above name it)",
+                               xrcheck::CreateInstanceWords(static_cast<int>(made)), named);
+        else
+            launchreport::Note(launchreport::kRuntime, launchreport::IsVdxr()
+                                   ? "Virtual Desktop's OpenXR runtime (VDXR) wouldn't start: %s (xrCreateInstance: %s; is the Virtual Desktop Streamer running?)"
+                                   : "the OpenXR runtime wouldn't start: %s (xrCreateInstance: %s; is SteamVR installed and running?)",
+                               xrcheck::CreateInstanceWords(static_cast<int>(made)), named ? named : "?");
         return false;
     }
 
@@ -405,8 +631,10 @@ bool Init(ID3D11Device* device) {
     return CreateInstance() && CheckGraphicsRequirements(device) && CreateSession(device);
 }
 
-// The OpenXR loader explains why it can't find or load a runtime, but only on stderr.
-// Send that to bf3vr_xr.log, and note any OpenXR/VR settings the game inherited from its launcher.
+// The OpenXR loader explains which runtime and API layers it found and loaded, and why one failed: its errors on stderr, and with
+// XR_LOADER_DEBUG=all everything (its warnings too: a layer it skipped) on stdout, which only stderr was sent on from (to bf3vr_xr.log):
+// a game has no standard output, so the rest was lost. Both now go to bf3vr_xr.log (xrcheck::CaptureLoader), and the lines about the runtime
+// and the layers into bf3vr.log after each start (AfterLoader). And any OpenXR/VR settings the game inherited from its launcher are noted.
 void EnableLoaderDiagnostics() {
     wchar_t path[MAX_PATH];
     HMODULE self = nullptr;
@@ -415,9 +643,10 @@ void EnableLoaderDiagnostics() {
     GetModuleFileNameW(self, path, MAX_PATH);
     if (wchar_t* slash = wcsrchr(path, L'\\'))
         wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"bf3vr_xr.log");
-    FILE* f = nullptr;
-    if (_wfreopen_s(&f, path, L"w", stderr) == 0)
+    if (xrcheck::CaptureLoader(path))
         SetEnvironmentVariableA("XR_LOADER_DEBUG", "all");
+    else
+        Log("OpenXR loader: its own lines can't be kept (build\\bf3vr_xr.log can't be made: error %lu)", GetLastError());
 
     if (wchar_t* env = GetEnvironmentStringsW()) {
         for (const wchar_t* var = env; *var; var += wcslen(var) + 1) {
@@ -673,6 +902,7 @@ bool TryInit(IDXGISwapChain* swap) {
         EnableLoaderDiagnostics();
         FixRuntimeOverride();
         PreferSteamVr();
+        CheckBeforeLoader();  // (the runtime and the API layers the loader will take, checked: xrcheck.h)
         diagnosticsOn = true;
     }
     static ULONGLONG nextAttempt = 0;
@@ -1398,7 +1628,9 @@ XrSwapchainSubImage HalfImage(const Swapchain& sc, int eye) {
 // render camera was lost (2026-10-30, after the opening ride) the game drew its own 55 degrees,
 // and showing that over the wide angle magnified everything 1.8x (blurry, gun and arms big).
 // sideBySide: the picture holds both eyes side by side, each half of it.
-XrFovf GameFov(bool sideBySide) {
+// The same for a picture of one eye's width and height in pixels (GameFov's math: the swapchain's size with a session, the back buffer's
+// without one, DrawNoHeadset).
+XrFovf GameFovFor(float width, float height) {
     const config::Settings& s = config::Get();
     float fullV = s.gameVerticalFovDeg * kPi / 180.0f;
     if (s.renderFovDeg > 0.0f) {
@@ -1406,9 +1638,12 @@ XrFovf GameFov(bool sideBySide) {
         fullV = rendered > 0.0f ? rendered : s.renderFovDeg * kPi / 180.0f;
     }
     float halfV = fullV * 0.5f;
-    float width = sideBySide ? g_scWidth / 2.0f : static_cast<float>(g_scWidth);  // one eye's part
-    float halfH = std::atan(std::tan(halfV) * width / g_scHeight);
+    float halfH = std::atan(std::tan(halfV) * width / height);
     return {-halfH, halfH, halfV, -halfV};
+}
+XrFovf GameFov(bool sideBySide) {
+    float width = sideBySide ? g_scWidth / 2.0f : static_cast<float>(g_scWidth);  // one eye's part
+    return GameFovFor(width, static_cast<float>(g_scHeight));
 }
 XrFovf GameFov() {
     return GameFov(g_sideBySide);
@@ -2471,7 +2706,29 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // then the drive) never leaves the look angles to be written or looked for in between.
         s_scriptedRun = scripted > 0 ? s_scriptedRun + 1 : 0;
         s_cutsceneRun = none || scripted > 0 ? s_cutsceneRun + 1 : 0;
+        const bool cutsceneWas = g_cutscene;
         g_cutscene = s_cutsceneRun >= 3;
+        g_sceneRaw = s_cutsceneRun > 0;
+        // weapon.txt "sceneburst N" (a test): N pictures of both eyes from this picture on, the frame a scene's end is known (the burst's first copy is this
+        // Present's picture, below), so the hand-over is seen frame by frame (tools\scenesnapcheck.ps1). Readied as the scene begins (its textures made
+        // then, in the scene, never a stall at the hand-over), taken at its end; one not readied (the word written mid-scene) made and taken at the end.
+        {
+            static bool s_burstReady = false;
+            const int frames = skin::SceneBurst();
+            if (!cutsceneWas && g_cutscene && frames > 0) {
+                depth3d::BurstArm(frames);
+                s_burstReady = true;
+            } else if (cutsceneWas && !g_cutscene && frames > 0) {
+                if (s_burstReady)
+                    depth3d::BurstStart();
+                else
+                    effects::BurstNow(frames, 1, 0);
+                Log("Views: a scene's end: %d pictures of both eyes from this one (weapon.txt sceneburst; the hands' gate %s)", frames,
+                    skin::SceneSnap() ? "opens now (scenesnap 1)" : "as before (scenesnap 0)");
+            }
+            if (cutsceneWas && !g_cutscene)
+                s_burstReady = false;
+        }
         // A second of play after a scene: the next scripted camera begins a new one (sceneview.h), its straight ahead where the head faces then.
         g_sceneNumber = sceneview::StepScenes(g_scenes, GetTickCount64(), g_cutscene);
         if ((s_scriptedRun >= 3) != g_scriptedLogged) {
@@ -2718,8 +2975,10 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             // Half a second after a cutscene's picture or a load (the game's own hands showed 3 s longer:
             // "it's not right away", 16:25); 3 s after a scripted turn, which the QTE fight is made of.
             // (aimrules.h CalmStep, as it was here: tools/emptyhandstest.cpp runs it through the owner's menus of 2026-12-02. Empty hands go by it too.)
+            // weapon.txt "scenesnap" (on by default since 2026-12-03, the owner: "I want my arms back immediately"): open the frame the scene or the
+            // scripted turn is over, a fist fight's turns kept 3 s as before (tools/scenesnaptest.cpp runs it through the owner's play of 2026-12-03).
             static aimrules::CalmGate s_calm;
-            skin::SetBareHandsAllowed(aimrules::CalmStep(s_calm, g_cutscene, aim::Scripted(), GetTickCount64()));
+            skin::SetBareHandsAllowed(aimrules::CalmStep(s_calm, g_cutscene, aim::Scripted(), GetTickCount64(), skin::SceneSnap(), input::QteFightLive(), g_sceneRaw ? 1 : 0));
         }
         // The picture takes the hand's turn back out of the game's camera, which follows the hand
         // only while the look angles are written. Until they are (a new level, a checkpoint), the
@@ -3163,6 +3422,44 @@ void RenderFrame(IDXGISwapChain* swap) {
     }
 }
 
+// No VR session running (none started yet, or the runtime gone): in per-eye stereo (a level) the game's picture holds both eyes side by side,
+// and the window showed them as they are (a player's report, 2026-12-03: VR never started, and his monitor, which Virtual Desktop streamed to
+// him, showed the two eyes: "The game doesn't start in VR"). The window shows the left eye alone instead, as the stream view does with a
+// session (streamview::DrawIdle: the middle of its picture, whatever the stream view's switch), and once 5 s of a level have gone by without a
+// session the launch report says the headset isn't connected yet and what to try. From the session's first frame on, all as before
+// (RenderFrame's own stream view).
+bool PerEyeNoSession() {
+    return config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews && views::Active() && g_device && !(g_running && !g_failed);
+}
+
+void DrawNoHeadset(IDXGISwapChain* swap) {
+    static ULONGLONG s_since = 0;  // when a level was first drawn without a session (0: not now)
+    static bool s_asked = false;   // the launch report asked about this stretch without a session (once each)
+    if (!PerEyeNoSession()) {
+        s_since = 0;
+        s_asked = false;
+        return;
+    }
+    ID3D11Texture2D* back = nullptr;
+    if (FAILED(swap->GetBuffer(0, IID_PPV_ARGS(&back))))
+        return;
+    D3D11_TEXTURE2D_DESC desc;
+    back->GetDesc(&desc);
+    streamview::DrawIdle(g_device, back, GameFovFor(desc.Width / 2.0f, static_cast<float>(desc.Height)));
+    back->Release();
+    const ULONGLONG now = GetTickCount64();
+    if (!god::PlayerClientSoldier()) {
+        s_since = 0;
+        return;
+    }
+    if (!s_since)
+        s_since = now;
+    if (now - s_since >= 5000 && !s_asked) {
+        s_asked = true;
+        launchreport::NoHeadsetYet(g_failed);
+    }
+}
+
 }
 
 namespace vr {
@@ -3208,10 +3505,11 @@ void OnPresent(IDXGISwapChain* swap) {
         markers::Update();  // the HUD's world markers and heading: hooked only when weapon.txt asks (markers.h)
         window::SetWide(perEye);
         // The window fitted to the monitor in the shape of the picture it shows: the stream view's while it's drawn
-        // (on, and the headset's frame loop running, which draws it); else both eyes side by side, 2:1 (the review:
-        // without SteamVR, the 2:1 picture was squeezed into a 16:9 window).
+        // (on, and the headset's frame loop running, which draws it; or no session running, when one eye is drawn all
+        // the same: DrawNoHeadset); else both eyes side by side, 2:1 (the review: without SteamVR, the 2:1 picture was
+        // squeezed into a 16:9 window).
         const bool streamDrawn = perEye && streamview::On() && g_running && !g_failed && g_scWidth;
-        window::SetShape(streamDrawn ? streamview::Aspect() : 0.0f);
+        window::SetShape(streamDrawn || PerEyeNoSession() ? streamview::Aspect() : 0.0f);
         // The game's own fullscreen leaves its window to it (window.cpp); looked at twice a second.
         static int s_fullscreenCheck = 0;
         if (++s_fullscreenCheck >= 36) {
@@ -3236,6 +3534,7 @@ void OnPresent(IDXGISwapChain* swap) {
     mountseat::Frame();
     input::WatchPose();  // (the soldier's pose from the game, headset or not: the stick's stance acts on it, and the stance for the floor below)
     footsteps::OnFrame();
+    vanknock::OnFrame();  // (weapon.txt "vanknock 1" alone: Swordbreaker's van knock-back over both cars' outline; without it nothing)
     fpbatch::OnFrame();  // (weapon.txt "fpbatchlog 1" alone: the first-person batches probe; without it nothing)
     // The game's own ground for things let go of (ground.h): its eye and stance for the feet and the probe, and on foot (no cutscene's or ride's scripted camera)
     // in his body's own pose (the floor the soldier stands on kept where the rays see none, stood.h), then its frame (hooks once asked, the probe, the log).
@@ -3255,6 +3554,7 @@ void OnPresent(IDXGISwapChain* swap) {
     overlay::SetFilm(false);
     if (g_failed || !TryInit(swap)) {
         input::LetGo(SessionLost());  // (lost for good, by its event or a call's result: nothing kept down; otherwise none made yet)
+        DrawNoHeadset(swap);          // (one eye in the window, never both side by side)
         return;
     }
     PollEvents();
@@ -3262,6 +3562,8 @@ void OnPresent(IDXGISwapChain* swap) {
         RenderFrame(swap);
     else
         input::LetGo(SessionLost());
+    if (!g_running)
+        DrawNoHeadset(swap);  // (one eye in the window, never both side by side)
 }
 
 void OnResize() {

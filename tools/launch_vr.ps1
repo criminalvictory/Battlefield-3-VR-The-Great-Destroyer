@@ -387,11 +387,38 @@ if ($bytes) {
 # older version's clips are there and a new gun's aren't: gamesounds.exe names every clip the mod plays (--list, at once, the game not
 # read) and makes only the ones not there (--missing: a few seconds to half a minute; no clip that's there is made again or touched).
 $sounds = Join-Path $build 'sounds'
+# The Windows user's own folder of the mod's clips (src\soundsdir.h, the rules the sound maker writes and the mod plays by): used when build\sounds
+# can't be written (the mod under Program Files, a read-only folder, a full disk) or OneDrive syncs it. A clip plays from whichever holds it.
+$userRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'BF3 VR' } elseif ($env:USERPROFILE) { Join-Path $env:USERPROFILE 'AppData\Local\BF3 VR' } else { '' }
+$userSounds = if ($userRoot) { Join-Path $userRoot 'sounds' } else { '' }
 $cutter = Join-Path $build 'gamesounds.exe'
 # (Start-Process reads its working folder as a pattern: given escaped. The sound cutter's output goes to its log through .NET's own start,
 # as Start-Process can't write to a file in a folder named with [ ] at all.)
 function Literal([string]$path) { [Management.Automation.WildcardPattern]::Escape($path) }
-function SoundsThere { @(Get-ChildItem -LiteralPath $sounds -Filter '*.wav' -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 44 } | ForEach-Object { $_.BaseName.ToLowerInvariant() }) }
+# A clip there whole (soundsdir.h's Whole): a wave file whose header's size the file holds, more than a header. One cut short (the game closed, or
+# a disk full, as it was written) isn't, and is made again.
+function WholeWav([string]$file) {
+    try {
+        $stream = [IO.File]::Open($file, 'Open', 'Read', 'ReadWrite, Delete')
+        try {
+            if ($stream.Length -le 44) { return $false }
+            $head = New-Object byte[] 12
+            if ($stream.Read($head, 0, 12) -ne 12) { return $false }
+            return ([Text.Encoding]::ASCII.GetString($head, 0, 4) -eq 'RIFF') -and ([Text.Encoding]::ASCII.GetString($head, 8, 4) -eq 'WAVE') -and
+                   ([long][BitConverter]::ToUInt32($head, 4) + 8 -le $stream.Length)
+        } finally { $stream.Dispose() }
+    } catch { return $false }
+}
+function SoundsIn([string]$dir) {
+    if (-not $dir) { return @() }
+    @(Get-ChildItem -LiteralPath $dir -Filter '*.wav' -File -ErrorAction SilentlyContinue | Where-Object { WholeWav $_.FullName } | ForEach-Object { $_.BaseName.ToLowerInvariant() })
+}
+function SoundsThere { @(@(SoundsIn $sounds) + @(SoundsIn $userSounds) | Select-Object -Unique) }
+# Where they are: build\sounds, the user's own folder, or both with their counts.
+function SoundsWhere {
+    $inMod = @(SoundsIn $sounds).Count; $inUser = @(SoundsIn $userSounds).Count
+    if (-not $inUser) { $sounds } elseif (-not $inMod) { "$userSounds (the Windows user's own folder)" } else { "$inMod in $sounds, $inUser in $userSounds" }
+}
 function ShortList([string[]]$names) { if ($names.Count -gt 8) { (($names | Select-Object -First 8) -join ', ') + " and $($names.Count - 8) more" } else { $names -join ', ' } }
 $soundsThere = @(SoundsThere)
 # Every clip this version plays, as gamesounds.exe itself lists them (nothing when it isn't there, was blocked, or is an older one).
@@ -419,8 +446,8 @@ $soundsMissing = @($soundsAll | Where-Object { $soundsThere -notcontains $_ })
 # All of them (none there yet: the first start), or only the missing ones (an update in place); nothing when all are there.
 $soundsWhole = if ($soundsAll.Count) { $soundsMissing.Count -eq $soundsAll.Count } else { $soundsThere.Count -eq 0 }
 if (-not $soundsWhole -and -not $soundsMissing.Count) {
-    if ($soundsAll.Count) { Say "The mod's sounds: all $($soundsAll.Count) there ($sounds)." }
-    elseif ($Check) { Say "The mod's sounds: $($soundsThere.Count) there ($sounds); build\gamesounds.exe $(if (FileThere $cutter) { "didn't list this version's" } else { "isn't there" }), so not checked for new ones." }
+    if ($soundsAll.Count) { Say "The mod's sounds: all $($soundsAll.Count) there ($(SoundsWhere))." }
+    elseif ($Check) { Say "The mod's sounds: $($soundsThere.Count) there ($(SoundsWhere)); build\gamesounds.exe $(if (FileThere $cutter) { "didn't list this version's" } else { "isn't there" }), so not checked for new ones." }
 } else {
     if (FileThere $cutter) {
         if ($soundsWhole) { Say 'First start: making the mod''s sounds from your own copy of the game (once; about a minute)...' }
@@ -441,35 +468,51 @@ if (-not $soundsWhole -and -not $soundsMissing.Count) {
             $cut = [Diagnostics.Process]::Start($start)
         } catch {
             Say ("build\gamesounds.exe, which makes the sounds, couldn't be started ($($_.Exception.Message)): your antivirus may have blocked it. " +
-                 'The mod works without them (the reloads by hand are then silent); allow that file there to have them. This is tried again next time.')
+                 'The mod works without them (the reloads by hand are then silent); to have them, allow build\gamesounds.exe in your antivirus ' +
+                 '(Windows Security: Protection history, Allow) or add this folder to its exclusions. This is tried again next time, and as the game starts.')
         }
         if ($cut) {
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $said = $cut.StandardOutput.ReadToEndAsync(); $errors = $cut.StandardError.ReadToEndAsync()
-            if (-not $cut.WaitForExit(600000)) { try { $cut.Kill() } catch {}; Say 'Making the sounds took more than 10 minutes: stopped.' }
+            $timedOut = $false
+            if (-not $cut.WaitForExit(600000)) { try { $cut.Kill() } catch {}; $timedOut = $true; Say 'Making the sounds took more than 10 minutes: stopped.' }
             $cut.WaitForExit()
-            try { [IO.File]::WriteAllText((Join-Path $build 'gamesounds.log'), $said.Result + $(if ($errors.Result) { "`r`n" + $errors.Result } else { '' })) } catch {}
+            # Its words into build\gamesounds.log, or the Windows user's own folder's (build\ not writable).
+            $words = $said.Result + $(if ($errors.Result) { "`r`n" + $errors.Result } else { '' })
+            try { [IO.File]::WriteAllText((Join-Path $build 'gamesounds.log'), $words) }
+            catch { try { if ($userRoot) { $null = New-Item -ItemType Directory -Force -Path $userRoot -ErrorAction Stop; [IO.File]::WriteAllText((Join-Path $userRoot 'gamesounds.log'), $words) } } catch {} }
+            # Where it wrote them ("sounds folder: ...", said when that's the Windows user's own folder), and what its ending means.
+            $folderLine = [string]([regex]::Matches($words, '(?m)^sounds folder: .*$') | Select-Object -Last 1 | ForEach-Object { $_.Value.TrimEnd() })
+            if ($folderLine -match 'LOCALAPPDATA') { Say ("The sound maker says: " + $folderLine) }
+            $code = if ($timedOut) { $null } else { [int]$cut.ExitCode }
+            $why = ''
+            if ($null -eq $code) { $why = 'it took more than 10 minutes' }
+            elseif ($code -eq 2) { $why = 'build\gamesounds.log says which and why' }
+            elseif ($code -eq 3) { $why = "Battlefield 3's own sound files weren't found in $gameDir (no Data\cas.cat): the mod makes the sounds itself as the game starts, from the game's own folder; if they stay silent, have the game's files checked (Steam: Verify integrity of game files; the EA app: Manage, Repair)" }
+            elseif ($code -eq 4) { $why = "there's nowhere to write them ($folderLine): free some disk space, or move the mod's folder to one you can write to (not under Program Files)" }
+            elseif ($code -ne 0) { $why = ("build\gamesounds.exe stopped before it finished (exit code 0x{0:X8}): an antivirus most likely stopped it; allow build\gamesounds.exe in it (Windows Security: Protection history, Allow) or add this folder to its exclusions" -f $code) }
             $took = [int]$watch.Elapsed.TotalSeconds
             $now = @(SoundsThere)
             if ($soundsWhole) {
                 $made = $now.Count
-                if ($cut.ExitCode -eq 0) { Say "Made $made sounds in $sounds ($took s)." }
+                if ($code -eq 0) { Say "Made $made sounds in $(SoundsWhere) ($took s)." }
                 else {
-                    Say (("The mod's sounds couldn't all be made ({0} made; build\gamesounds.log says why). The mod works without them: the reloads by " +
-                          "hand are then silent. This is tried again next time.") -f $made)
+                    Say (("The mod's sounds couldn't all be made ({0} made): {1}. The mod works without them: the reloads by hand are then silent. " +
+                          "This is tried again next time.") -f $made, $why)
                 }
             } else {
                 $newlyMade = @($soundsMissing | Where-Object { $now -contains $_ })
                 $still = @($soundsMissing | Where-Object { $now -notcontains $_ })
-                if ($newlyMade.Count) { Say ("New sounds made in {1} ({2} s): {0}, {3}. {4} of {5} there now." -f $newlyMade.Count, $sounds, $took, (ShortList $newlyMade), ($soundsAll.Count - $still.Count), $soundsAll.Count) }
+                if ($newlyMade.Count) { Say ("New sounds made in {1} ({2} s): {0}, {3}. {4} of {5} there now." -f $newlyMade.Count, (SoundsWhere), $took, (ShortList $newlyMade), ($soundsAll.Count - $still.Count), $soundsAll.Count) }
                 if ($still.Count) {
-                    Say (("{0} of the mod's sounds couldn't be made ({1}; build\gamesounds.log says why). The mod works without them: only those " +
-                          "are silent. This is tried again next time.") -f $still.Count, (ShortList $still))
+                    Say (("{0} of the mod's sounds couldn't be made ({1}): {2}. The mod works without them: only those are silent. This is tried " +
+                          "again next time.") -f $still.Count, (ShortList $still), $(if ($why) { $why } else { 'build\gamesounds.log says why' }))
                 }
             }
         }
     } elseif ($soundsWhole) {
-        Say 'No sounds yet (build\sounds is empty) and build\gamesounds.exe isn''t there to make them: the reloads by hand will be silent.'
+        Say ('No sounds yet and build\gamesounds.exe isn''t there to make them (an antivirus may have removed it): the reloads by hand will be silent. ' +
+             'Unzip the release again into this folder; if it goes missing again, allow it in your antivirus.')
     }
 }
 

@@ -31,7 +31,13 @@ void HeadsetFrame();                             // each frame handed to the hea
 void Inside(Where where);                        // the drawing thread's place, around the waits on the headset
 void Warn(const char* fmt, ...);                 // a "LAUNCH PROBLEM: ..." line of no step (what the player should know and send)
 void Line(const char* fmt, ...);                 // a "LAUNCH: ..." line of no step (worth knowing in a report, not a problem)
-void Vdxr();                                     // the game runs on Virtual Desktop's own runtime (VDXR): the hints name it, not SteamVR
+// The game runs on Virtual Desktop's own runtime (VDXR): the hints name it, not SteamVR; off again when VDXR can't work and SteamVR's runtime is
+// tried in its place (xr_runtime.cpp FallBackFromVdxr).
+void Vdxr(bool on = true);
+// In a level with no VR session running (xr_runtime.cpp DrawNoHeadset: the window shows one eye, never both side by side): one LAUNCH PROBLEM line,
+// once a launch, saying the headset isn't connected yet and what to try (the first step not reached's own hint); the session stopped after VR was
+// up (steps 1-7 reached): said so, at each loss (the caller asks once a stretch), failed or not; failed before VR was ever up: VR can't start.
+void NoHeadsetYet(bool failed);
 // A film plays (filmwatch.h) or no more: its picture is neither the level's for step 8 nor a black level's (blackwatch.h).
 void Film(bool on);
 bool IsVdxr();

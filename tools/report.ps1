@@ -94,6 +94,84 @@ function RepHklmValue([string]$subkey, [string]$name, [switch]$Bits32) {
 }
 # The 64-bit Program Files, whichever PowerShell this runs in.
 $repPrograms = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+# The Windows user's own folder of the mod's (src\soundsdir.h): its clips when build\sounds can't be written, and the sound maker's log then.
+$repUserRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'BF3 VR' } elseif ($env:USERPROFILE) { Join-Path $env:USERPROFILE 'AppData\Local\BF3 VR' } else { '' }
+$repUserSounds = if ($repUserRoot) { Join-Path $repUserRoot 'sounds' } else { '' }
+# A clip there whole (soundsdir.h's Whole): a wave file whose header's size the file holds, more than a header.
+function RepWholeWav([string]$file) {
+    try {
+        $stream = [IO.File]::Open($file, 'Open', 'Read', 'ReadWrite, Delete')
+        try {
+            if ($stream.Length -le 44) { return $false }
+            $head = New-Object byte[] 12
+            if ($stream.Read($head, 0, 12) -ne 12) { return $false }
+            return ([Text.Encoding]::ASCII.GetString($head, 0, 4) -eq 'RIFF') -and ([Text.Encoding]::ASCII.GetString($head, 8, 4) -eq 'WAVE') -and
+                   ([long][BitConverter]::ToUInt32($head, 4) + 8 -le $stream.Length)
+        } finally { $stream.Dispose() }
+    } catch { return $false }
+}
+# The clips whole in a folder, by name (lower case).
+function RepSoundsIn([string]$dir) {
+    if (-not $dir) { return @() }
+    @(Get-ChildItem -LiteralPath $dir -Filter '*.wav' -File -ErrorAction SilentlyContinue | Where-Object { RepWholeWav $_.FullName } | ForEach-Object { $_.BaseName.ToLowerInvariant() })
+}
+# Where they are, in the report's words.
+function RepSoundsWhere([int]$inMod, [int]$inUser) {
+    if (-not $inUser) { 'build\sounds' } elseif (-not $inMod) { '%LOCALAPPDATA%\BF3 VR\sounds, the Windows user''s own folder' } else { "$inMod in build\sounds, $inUser in %LOCALAPPDATA%\BF3 VR\sounds" }
+}
+# A program file's kind from its header (the machine it's built for): '32-bit', '64-bit', ..., or why it can't be told.
+function RepBits([string]$path) {
+    try {
+        $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite, Delete')
+        try {
+            $b = New-Object byte[] 4096
+            $n = $stream.Read($b, 0, 4096)
+            if ($n -lt 64 -or $b[0] -ne 0x4D -or $b[1] -ne 0x5A) { return 'not a program file' }
+            $pe = [BitConverter]::ToInt32($b, 0x3C)
+            if ($pe -lt 0 -or $pe + 6 -gt $n -or [Text.Encoding]::ASCII.GetString($b, $pe, 4) -ne "PE`0`0") { return 'not a program file' }
+            $machine = [BitConverter]::ToUInt16($b, $pe + 4)
+            if ($machine -eq 0x014C) { return '32-bit' }
+            if ($machine -eq 0x8664) { return '64-bit' }
+            if ($machine -eq 0xAA64) { return '64-bit ARM' }
+            return ('for another processor (0x{0:X4})' -f $machine)
+        } finally { $stream.Dispose() }
+    } catch { return 'unreadable (' + $_.Exception.Message + ')' }
+}
+# An OpenXR manifest (a runtime's, or with -Layer an API layer's) as the OpenXR loader reads it: its library_path, beside the manifest when it's a
+# relative one, whether that file is there and its kind. -Game32: say it plainly when the library can't load into the 32-bit game.
+function RepManifestLibrary([string]$manifest, [switch]$Layer, [switch]$Game32) {
+    if (-not $manifest) { return 'none set' }
+    if (-not (RepFileThere $manifest)) { return "$manifest, its manifest MISSING" }
+    $json = $null
+    try { $json = [IO.File]::ReadAllText($manifest) | ConvertFrom-Json -ErrorAction Stop } catch { return "$manifest, its manifest NOT VALID JSON ($($_.Exception.Message))" }
+    $part = if ($Layer) { $json.api_layer } else { $json.runtime }
+    $lib = if ($part) { [string]$part.library_path } else { '' }
+    $name = if ($part -and $part.name) { ' "' + [string]$part.name + '"' } else { '' }
+    if (-not $lib) { return "$manifest$name, its manifest NAMES NO library_path" }
+    if ($lib -notmatch '[\\/]') { return "$manifest${name}: its library $lib, a name alone (found the way Windows finds DLLs)" }
+    $full = $lib
+    try { if (-not [IO.Path]::IsPathRooted($lib)) { $full = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $manifest) $lib)) } } catch {}
+    if (-not (RepFileThere $full)) { return "$manifest${name}: its library $full is MISSING" }
+    $bits = RepBits $full
+    $words = "$manifest${name}: its library $full is there, $bits"
+    if ($Game32 -and $bits -ne '32-bit') { $words += ': IT CAN''T LOAD INTO THE 32-BIT GAME' }
+    $words
+}
+# The 32-bit Microsoft Visual C++ runtime (the x86 Redistributable's files in SysWOW64, which many runtimes' 32-bit libraries need), in a line.
+function RepVcRuntime32([string]$folder) {
+    $files = 'vcruntime140.dll', 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'concrt140.dll'
+    $there = @(); $gone = @()
+    foreach ($f in $files) {
+        $p = Join-Path $folder $f
+        if (RepFileThere $p) {
+            $v = try { [string][Diagnostics.FileVersionInfo]::GetVersionInfo($p).FileVersion } catch { '' }
+            $there += $(if ($v) { "$f $v" } else { $f })
+        } else { $gone += $f }
+    }
+    if (-not $gone.Count) { return 'all there: ' + ($there -join ', ') }
+    'MISSING: ' + ($gone -join ', ') + $(if ($there.Count) { '; there: ' + ($there -join ', ') } else { '' }) +
+        ' (Microsoft''s Visual C++ Redistributable for x86 installs them: https://aka.ms/vs/17/release/vc_redist.x86.exe)'
+}
 # A log: all of it up to `last` lines, or its first `first` lines and its last `last`. A big one (a long play's mod log can be
 # hundreds of megabytes) is read from its two ends only.
 function RepLog([string]$title, [string]$path, [int]$first, [int]$last) {
@@ -161,7 +239,11 @@ function MakeReport([string]$why, [string]$note = '') {
                 RepAdd ('  The source (git) is at commit {0}{1}' -f $repHead, $(if ($repBuilt -and -not $repBuilt.StartsWith("commit $repHead")) { ': NOT the build above (built before the source changed)' } else { '' }))
             }
         }
-        $repWavs = @(Get-ChildItem -LiteralPath (Join-Path $repBuild 'sounds') -Filter *.wav -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 44 } | ForEach-Object { $_.BaseName.ToLowerInvariant() })
+        # The clips there whole in either folder the mod plays from (src\soundsdir.h): build\sounds, and the Windows user's own (used when build\sounds
+        # can't be written, or OneDrive syncs it).
+        $repInMod = @(RepSoundsIn (Join-Path $repBuild 'sounds'))
+        $repInUser = @(RepSoundsIn $repUserSounds)
+        $repWavs = @(@($repInMod) + @($repInUser) | Select-Object -Unique)
         # Which of this version's sounds aren't there (a new gun's, after an update in place): gamesounds.exe lists every one the mod plays
         # (--list: at once, the game not read); the launcher and the mod make the missing ones at the next start.
         $repPlays = @()
@@ -182,7 +264,8 @@ function MakeReport([string]$why, [string]$note = '') {
             }
         } catch {}
         $repGone = @($repPlays | Where-Object { $repWavs -notcontains $_ })
-        RepAdd ("  Sounds made: {0} (build\sounds){1}" -f $repWavs.Count, $(if (-not $repPlays.Count) { '' } elseif ($repGone.Count) { "; this version plays $($repPlays.Count), NOT THERE: $($repGone -join ', ') (made at the next start from the game's own files)" } else { "; all $($repPlays.Count) this version plays are there" }))
+        RepAdd ("  Sounds made: {0} ({1}){2}" -f $repWavs.Count, (RepSoundsWhere $repInMod.Count $repInUser.Count),
+                $(if (-not $repPlays.Count) { '' } elseif ($repGone.Count) { "; this version plays $($repPlays.Count), NOT THERE: $($repGone -join ', ') (made at the next start from the game's own files)" } else { "; all $($repPlays.Count) this version plays are there" }))
         $rt = Join-Path $repBuild 'runtime.txt'
         if (Test-Path -LiteralPath $rt) {
             RepAdd ("  build\runtime.txt: {0} (written {1:yyyy-MM-dd HH:mm})" -f ((Get-Content -LiteralPath $rt | Where-Object { $_ -notmatch '^\s*#' }) -join ' '), (Get-Item -LiteralPath $rt).LastWriteTime)
@@ -316,13 +399,39 @@ function MakeReport([string]$why, [string]$note = '') {
 
     RepSection 'VR'
     RepTry {
-        RepAdd ('  OpenXR runtime, 64-bit: ' + (RepHklmValue 'SOFTWARE\Khronos\OpenXR\1' 'ActiveRuntime'))
-        RepAdd ('  OpenXR runtime, 32-bit (the game''s): ' + (RepHklmValue 'SOFTWARE\Khronos\OpenXR\1' 'ActiveRuntime' -Bits32))
+        # Each active runtime's manifest, its library as the OpenXR loader finds it, there or not, and its kind (the game needs the 32-bit one's to be
+        # 32-bit: a player's VDXR start, 2026-12-03, couldn't tell why nothing started).
+        RepAdd ('  OpenXR runtime, 64-bit: ' + (RepManifestLibrary (RepHklmValue 'SOFTWARE\Khronos\OpenXR\1' 'ActiveRuntime')))
+        RepAdd ('  OpenXR runtime, 32-bit (the game''s): ' + (RepManifestLibrary (RepHklmValue 'SOFTWARE\Khronos\OpenXR\1' 'ActiveRuntime' -Bits32) -Game32))
         $avail = RepHklm 'SOFTWARE\Khronos\OpenXR\1\AvailableRuntimes' -Bits32
         if ($avail) { RepAdd ('  32-bit runtimes registered: ' + ($avail.GetValueNames() -join '; ')) }
+        # The OpenXR API layers: other programs' add-ons loaded into every OpenXR program. One registered for 32-bit programs (the 32-bit view, or the
+        # Windows user's own list, which both see) whose library can't load into the game stopped every start (the loader's -32); the mod turns such
+        # a one off for the game since 2026-12-03, and names it in build\launch.log.
+        $layerLists = @(
+            @{ Key = (RepHklm 'SOFTWARE\Khronos\OpenXR\1\ApiLayers\Implicit' -Bits32); For = '32-bit programs (the game''s)'; Game = $true },
+            @{ Key = (Get-Item -LiteralPath 'HKCU:\Software\Khronos\OpenXR\1\ApiLayers\Implicit' -ErrorAction SilentlyContinue); For = 'this Windows user''s programs, 32- and 64-bit (the game''s too)'; Game = $true },
+            @{ Key = (RepHklm 'SOFTWARE\Khronos\OpenXR\1\ApiLayers\Implicit'); For = '64-bit programs'; Game = $false })
+        $layers = 0
+        foreach ($list in $layerLists) {
+            if (-not $list.Key) { continue }
+            foreach ($n in $list.Key.GetValueNames()) {
+                $layers++
+                $on = $list.Key.GetValue($n) -eq 0
+                RepAdd ('  OpenXR API layer for {0}{1}: {2}' -f $list.For, $(if ($on) { '' } else { ' (switched off)' }), (RepManifestLibrary $n -Layer -Game32:($list.Game -and $on)))
+            }
+        }
+        if (-not $layers) { RepAdd '  OpenXR API layers (other programs'' add-ons to every OpenXR program): none registered' }
+        RepAdd ('  Microsoft Visual C++ runtime, 32-bit (SysWOW64): ' + (RepVcRuntime32 (Join-Path $env:WINDIR 'SysWOW64')))
         $vrpaths = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'openvr\openvrpaths.vrpath'
         RepAdd $(if (Test-Path -LiteralPath $vrpaths) { '  SteamVR: started on this PC before (openvrpaths.vrpath there)' } else { '  SteamVR: never started on this PC (no openvrpaths.vrpath)' })
-        if (Test-Path -LiteralPath (Join-Path $repPrograms 'Virtual Desktop Streamer')) { RepAdd '  Virtual Desktop Streamer: installed' }
+        if (Test-Path -LiteralPath (Join-Path $repPrograms 'Virtual Desktop Streamer')) {
+            RepAdd '  Virtual Desktop Streamer: installed'
+            foreach ($vd in 'virtualdesktop-openxr-32.json', 'virtualdesktop-openxr.json') {
+                $p = Join-Path $repPrograms "Virtual Desktop Streamer\OpenXR\$vd"
+                if (RepFileThere $p) { RepAdd ('  VDXR, ' + $(if ($vd -like '*-32.json') { '32-bit (the game''s)' } else { '64-bit' }) + ': ' + (RepManifestLibrary $p -Game32:($vd -like '*-32.json'))) }
+            }
+        }
     } 'VR'
 
     RepSection 'Running now'
@@ -383,7 +492,7 @@ function MakeReport([string]$why, [string]$note = '') {
         # Use grips, Use test: a scripted prompt by a hand's grip (the prompt the game shows, the grip's squeeze, the use asked and made, or why not),
         # word right after the log's time alike. Interact: what each click of a hand came to (a prompt's use, the use key tapped, or why nothing), its word
         # right after the log's time too.)
-        $keys = '(?i)Held gun|Ammo: the gun in (hand|the hands)|Ammo: the soldier''s slots|Free hands|Hands: draws placed|Holster:|\] Host: |\] Use( grips| test)?: |\] Interact: |Weapon: bones|Swapchains|Window: fitted|Render FOV|Display FOV|the player''s own view|FOV: source|Mode -> |Controllers: |Tracking: |Bare arms: (allowed|off|on)|Arms: |Recoil: (on|the gun)|Pickups?: |Magazine: in a hand but not drawn|a new soldier stands|stands the soldier up|Keys: |Aim: (no look angles|the look angles|the search took|the view steered|mouse aim|the scripted moment|trying the last|firing with the gun|the reach read)|QTE: .*(in play|holds something)|QTE fight: .*outside|Scope view: (held back|the frame|with it on, under 60)|CRASH|PROBLEM|didn''t|refused|not known|unknown gun'
+        $keys = '(?i)Held gun|Ammo: the gun in (hand|the hands)|Ammo: the soldier''s slots|Free hands|Hands: draws placed|Holster:|\] Host: |\] Use( grips| test)?: |\] Interact: |Weapon: bones|Swapchains|Window: fitted|Render FOV|Display FOV|the player''s own view|FOV: source|Mode -> |Controllers: |Tracking: |Bare arms: (allowed|off|on)|Arms: |Recoil: (on|the gun)|Pickups?: |Magazine: in a hand but not drawn|a new soldier stands|stands the soldier up|Keys: |Aim: (no look angles|the look angles|the search took|the view steered|mouse aim|the scripted moment|trying the last|firing with the gun|the reach read)|QTE: .*(in play|holds something)|QTE fight: .*outside|Scope view: (held back|the frame|with it on, under 60)|OpenXR (check|loader): |CRASH|PROBLEM|didn''t|refused|not known|unknown gun'
         $last = @{}
         $hits = @(Select-String -LiteralPath $mlog -Pattern $keys -Encoding UTF8 -ErrorAction Stop | ForEach-Object { $_.Line })
         # A line that repeats every second (with numbers changing) is kept once, its last time, with how many times it came. (The count in its
@@ -407,9 +516,16 @@ function MakeReport([string]$why, [string]$note = '') {
         }
     } 'the mod''s log''s key lines'
     RepLog 'The mod''s log (build\bf3vr.log): its start and its end' (Join-Path $repBuild 'bf3vr.log') 80 80
+    # The OpenXR loader's own lines (every one since 2026-12-03: which runtime and layers it took, and why one failed), and Virtual Desktop's own
+    # runtime's log (VDXR's), their ends.
+    RepLog 'The OpenXR loader''s own lines (build\bf3vr_xr.log): its end' (Join-Path $repBuild 'bf3vr_xr.log') 0 60
+    RepLog 'Virtual Desktop''s own OpenXR runtime, VDXR (%ProgramData%\Virtual Desktop\OpenXR.log): its end' (RepJoin $env:ProgramData 'Virtual Desktop\OpenXR.log') 0 60
     RepLog 'The game start before that: its launch report (build\launch.prev.log)' (Join-Path $repBuild 'launch.prev.log') 0 60
     RepLog 'The game start before that: its mod log''s end (build\bf3vr.prev.log)' (Join-Path $repBuild 'bf3vr.prev.log') 0 80
-    RepLog 'The sound maker (build\gamesounds.log): its end' (Join-Path $repBuild 'gamesounds.log') 0 15
+    # (Its log in the Windows user's own folder when build\ couldn't be written.)
+    $repMakerLog = Join-Path $repBuild 'gamesounds.log'
+    if (-not (Test-Path -LiteralPath $repMakerLog) -and $repUserRoot -and (Test-Path -LiteralPath (Join-Path $repUserRoot 'gamesounds.log'))) { $repMakerLog = Join-Path $repUserRoot 'gamesounds.log' }
+    RepLog 'The sound maker (build\gamesounds.log): its end' $repMakerLog 0 15
     RepLog 'The gun shape maker (build\guns\gunshape.log): its last run''s end' (Join-Path $repBuild 'guns\gunshape.log') 0 15
 
     RepSection 'Steam''s own log: its lines about Battlefield 3 (logs\console_log.txt)'

@@ -1092,12 +1092,27 @@ inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, ui
 // left the view to the player a while: kCalmAfterCutsceneMs after a cutscene's picture or a load (the game's own hands showed 3 s longer: "it's not right
 // away", the user, 2026-10-31 16:25), kCalmAfterScriptedMs after a scripted turn, which a QTE fight is made of. So a jump read as a scripted moment hides
 // the hands 1.5 s (the game's quiet) and 3 s more: the owner's menus of 2026-12-02 (JudgeJump above).
+// snap (weapon.txt "scenesnap", on by default since 2026-12-03): the owner after Semper Fidelis and Swordbreaker in the headset, "like once the whatever
+// animation you're going through is over, like I want my arms back immediately ... as quick as a snap": his log had the game's own arms 503-529 ms past
+// every one of 15 scene ends (the train's, the defuse, the breach), each scene's gun raised by the game's arms meanwhile, and 4.5 s past each scripted
+// turn. With it the gate opens the frame the scene's flag or the scripted turn is down (the next picture is the player's own hands), but for a scripted
+// turn that ends while a fist fight runs (fight: input::QteFightLive): the fight's own turns come and go, so its calm stays kCalmAfterScriptedMs, as
+// before. Without it (snap false, "scenesnap 0") all as before. A frame the flag is up is never calm, either way.
+// Settled 2026-12-03: while a fist fight is live the snap waits, after a scene's camera as after a turn (a fight's scene ended at 03:06:18.893 with its
+// triggers read till 19.271: the snap alone gave the player's arms 378 ms into a live fight); the gate opens the frame the fight is over, or by the
+// old timing. And the snap opens only once the scene's own evidence (sceneRaw: xr_runtime.cpp's per-picture "no head's turn or a scripted view", the
+// flag's 3-picture run before it) has been down kSnapConfirmFrames pictures in a row: the flag drops on one picture without it, so a camera cut inside
+// a scene showed the player's arms for the 3 pictures the flag takes to come back. That costs a real end one picture (14 ms at 72 a second). Once open
+// it stays open till the flag or a turn is up again. sceneRaw < 0: the flag itself.
 constexpr uint64_t kCalmAfterCutsceneMs = 500, kCalmAfterScriptedMs = 3000;
+constexpr int kSnapConfirmFrames = 2;
 struct CalmGate {
     uint64_t calmSince = 0;
     bool afterScripted = false;
+    int rawDown = 0;       // pictures in a row without the scene's own evidence
+    bool snapped = false;  // the snap opened since the flag or a turn was last up
 };
-inline bool CalmStep(CalmGate& g, bool cutscene, bool scripted, uint64_t now) {
+inline bool CalmStep(CalmGate& g, bool cutscene, bool scripted, uint64_t now, bool snap = false, bool fight = false, int sceneRaw = -1) {
     const bool calm = !cutscene && !scripted;
     if (scripted)
         g.afterScripted = true;
@@ -1107,6 +1122,14 @@ inline bool CalmStep(CalmGate& g, bool cutscene, bool scripted, uint64_t now) {
         g.calmSince = 0;
     else if (!g.calmSince)
         g.calmSince = now;
+    const bool raw = sceneRaw < 0 ? cutscene : sceneRaw != 0;
+    g.rawDown = raw ? 0 : (g.rawDown < 1000 ? g.rawDown + 1 : g.rawDown);
+    if (!calm)
+        g.snapped = false;
+    else if (snap && !fight && g.rawDown >= kSnapConfirmFrames)
+        g.snapped = true;
+    if (calm && snap && g.snapped)
+        return true;
     return calm && now - g.calmSince > (g.afterScripted ? kCalmAfterScriptedMs : kCalmAfterCutsceneMs);
 }
 

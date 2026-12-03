@@ -432,25 +432,13 @@ void Aim(const XrQuaternionf* image, float dt, const float extent[2], const floa
     g_cam.pitch.value = pitch + lo * (g_cam.pitch.value - pitch);
 }
 
-}
-
-namespace streamview {
-
-void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov) {
-    Load();
-    static bool s_drawing = false;
-    if (!g_on.load()) {
-        if (s_drawing) {
-            s_drawing = false;
-            Log("Stream view: off, the window shows both eyes side by side");
-        }
-        g_cam.started = false;
-        return;
-    }
+// The back buffer drawn over with the left eye's picture (Draw's and DrawIdle's work): true when it was. across and shape: the view's width (a
+// tangent) and shape as drawn, fit whether fitted, for the caller's line.
+bool Paint(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov, float& across, float& shape, bool& fit) {
     D3D11_TEXTURE2D_DESC desc;
     back->GetDesc(&desc);
     if (desc.SampleDesc.Count != 1 || desc.Width != 2 * desc.Height || !CreateFixed(device))
-        return;
+        return false;
     ID3D11RenderTargetView* target = nullptr;
     if (!PrepareEye(device, desc) || FAILED(device->CreateRenderTargetView(back, nullptr, &target))) {
         static bool s_logged = false;
@@ -458,7 +446,7 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
             s_logged = true;
             Log("Stream view: the window's picture (format %d) can't be drawn over; it shows both eyes", desc.Format);
         }
-        return;
+        return false;
     }
 
     static LARGE_INTEGER s_frequency{}, s_last{};
@@ -478,22 +466,20 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
                               std::tan(fov.angleDown)};
     if (!(picture[1] - picture[0] > 0.01f) || !(picture[2] - picture[3] > 0.01f)) {
         target->Release();
-        return;  // no field of view known (nothing to map the window onto)
+        return false;  // no field of view known (nothing to map the window onto)
     }
     const float inside[4] = {picture[0] * 0.99f, picture[1] * 0.99f, picture[2] * 0.99f, picture[3] * 0.99f};
     const float asked = std::tan(0.5f * std::clamp(g_fovDeg.load(), 20.0f, 170.0f) * kPi / 180.0f);
-    const float shape = g_aspect.load() > 0.0f ? std::clamp(g_aspect.load(), 0.5f, 4.0f)
-                                               : static_cast<float>(desc.Width) / static_cast<float>(desc.Height);
-    const bool fit = g_fit.load();
+    shape = g_aspect.load() > 0.0f ? std::clamp(g_aspect.load(), 0.5f, 4.0f) : static_cast<float>(desc.Width) / static_cast<float>(desc.Height);
+    fit = g_fit.load();
     // Fitted: as tall as the picture, the shape's width; what's off the picture to the sides is black. Steadied, the
     // window turns on the picture to keep the horizon level as the head rolls, so the circle its corners turn on
     // must fit in the picture (with an eye picture no wider than the window, it could be level at no roll at all).
     const float tall = std::min(picture[2], -picture[3]);
     const float smallest = std::min({-inside[0], inside[1], inside[2], -inside[3]});
     const float room = g_steady.load() ? std::sqrt(1.0f + 1.0f / (shape * shape)) : 1.0f;
-    const float across = fit ? tall * shape
-                             : std::min({asked, -inside[0], inside[1], shape * inside[2], -shape * inside[3],
-                                         smallest / room});
+    across = fit ? tall * shape
+                 : std::min({asked, -inside[0], inside[1], shape * inside[2], -shape * inside[3], smallest / room});
     const float extent[2] = {across, across / shape};
     float toImage[3][3];
     if (fit) {
@@ -545,7 +531,28 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
     target->Release();
     context->Release();
     depth3d::SaveFinalIfAsked(device, back, L"stream_view.bmp");  // depth3d.txt "save N"
+    return true;
+}
 
+}  // namespace
+
+namespace streamview {
+
+void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov) {
+    Load();
+    static bool s_drawing = false;
+    if (!g_on.load()) {
+        if (s_drawing) {
+            s_drawing = false;
+            Log("Stream view: off, the window shows both eyes side by side");
+        }
+        g_cam.started = false;
+        return;
+    }
+    float across = 0.0f, shape = 0.0f;
+    bool fit = false;
+    if (!Paint(device, back, image, fov, across, shape, fit))
+        return;
     static bool s_fitShown = false;
     if (!s_drawing || s_fitShown != fit) {
         s_drawing = true;
@@ -560,6 +567,19 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
                 2.0f * std::atan(across) * 180.0f / kPi, shape,
                 !g_steady.load() ? ", as the head moves" : image ? ", steadied with the horizon level" : "",
                 image ? "" : " (no headset frame yet: the middle of the eye's picture)");
+    }
+}
+
+void DrawIdle(ID3D11Device* device, ID3D11Texture2D* back, const XrFovf& fov) {
+    Load();
+    float across = 0.0f, shape = 0.0f;
+    bool fit = false;
+    static bool s_said = false;
+    if (Paint(device, back, nullptr, fov, across, shape, fit) && !s_said) {
+        s_said = true;
+        Log("Stream view: no VR session running: the window shows the left eye alone (the middle of its picture, %.0f degrees across, drawn "
+            "%.2f:1), never both eyes side by side, until the headset takes the game",
+            2.0f * std::atan(across) * 180.0f / kPi, shape);
     }
 }
 

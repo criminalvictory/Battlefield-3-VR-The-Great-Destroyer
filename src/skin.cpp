@@ -102,6 +102,7 @@
 #include "pkprows.h"
 #include "r870rows.h"
 #include "scarhrows.h"
+#include "m224hold.h"
 #include "sidehandles.h"
 #include "m98brows.h"
 #include "lidride.h"
@@ -133,6 +134,7 @@
 #include "postpin.h"
 #include "scopeview.h"
 #include "seatbody.h"
+#include "vanknockrun.h"
 #include "views.h"
 #include "viewturn.h"
 #include "weaponwords.h"
@@ -673,9 +675,15 @@ std::atomic<uint32_t> g_knifeHiddenDraws{0};
 std::atomic<bool> g_gearHiddenNow{false};
 std::atomic<uint32_t> g_gearHiddenDraws{0};
 std::atomic<uint32_t> g_gearSeenFrame{0};
-// weapon.txt "emptygear 1" (OFF by default till its check in the game passes: docs/research/m224-carry.md section 7): carried gear the hands don't know
-// (emptyhands.h kGear, the M224 mortar) gets empty hands too; without it the carry is the game's own, as before.
-std::atomic<bool> g_emptyGear{false};
+// weapon.txt "emptygear" (ON by default since the owner's play of 2026-12-03: his own hands and the grip's set-down approved, docs/research/m224-carry.md
+// section 8; "emptygear 0" off): carried gear the hands don't know (emptyhands.h kGear, the M224 mortar) gets empty hands too; off, the carry is the
+// game's own, as before.
+std::atomic<bool> g_emptyGear{true};
+// weapon.txt "gearcarry" (on by default; "gearcarry 0" off): the carried gear drawn in those hands (m224hold.h: the right hand carrying it as the game's own
+// right hand holds it, the left on its tube by its grip); off, left out (the 2026-12-03 build's way: "the mortar disappears", the owner). Its draws
+// drawn so are counted (DrawGearCarried).
+std::atomic<bool> g_gearCarry{true};
+std::atomic<uint32_t> g_gearCarriedDraws{0};
 // The frame the Marines' gloves' colour draw (kArmDraws[0], 13755 from 15051) was last drawn with the player's own palette, as the game sent it (0 never):
 // the arms the mod can draw at the controllers. A level whose arms are another mesh (Dima's in Comrades, Kaffarov's) has none: its own arm and knife
 // stay the game's there, never an empty fist of the game's at the view (empty hands' gate: skin::MarineGlovesLately).
@@ -689,6 +697,33 @@ void SetEmptyHands(int mode) {
             "knife not drawn till it can be drawn in the hand (weapon.txt emptyhands 1, the default)");
     else
         Log("Empty hands: off (weapon.txt emptyhands 0): with the knife up and no gun in hand, the game's own arm and knife in front of the eyes, as before");
+}
+// ---- The hand-over after a scripted moment (weapon.txt "scenesnap 0/1", 1 the default with no line; aimrules.h CalmStep, xr_runtime.cpp) ----
+// On: the player's own hands from the frame the game hands play back (a scene's camera gone, a scripted turn over), no half second of the game's
+// arms raising its gun (the owner, 2026-12-03, after Semper Fidelis and Swordbreaker: "I want my arms back immediately"). Off: as before (0.5 s after
+// a scene, 3 s after a scripted turn). "sceneburst N" (a test, off with no line): N pictures of both eyes from the frame each scene's end is known
+// (build\eye_burst_0.bmp on; the next scene's write over them: tools\scenesnapcheck.ps1 copies each set away).
+std::atomic<bool> g_sceneSnap{true};
+std::atomic<int> g_sceneBurst{0};
+void SetSceneSnap(bool on) {
+    if (g_sceneSnap.exchange(on, std::memory_order_relaxed) == on)
+        return;
+    if (on)
+        Log("Hands: after a scripted moment your own hands come back the frame the game hands play back: a scene's camera gone, a scripted turn over (a "
+            "fist fight's turns keep the game's arms 3 s, as before) (weapon.txt scenesnap 1, the default)");
+    else
+        Log("Hands: after a scripted moment the game's own arms a while longer, as before: 0.5 s after a scene, 3 s after a scripted turn (weapon.txt "
+            "scenesnap 0)");
+}
+void SetSceneBurst(int frames) {
+    frames = std::clamp(frames, 0, 16);
+    if (g_sceneBurst.exchange(frames, std::memory_order_relaxed) == frames)
+        return;
+    if (frames)
+        Log("Hands: %d pictures of both eyes will be saved from each scene's end, as the game hands play back (weapon.txt sceneburst %d: a test; "
+            "build\\eye_burst_0.bmp on, the next scene's over them)", frames, frames);
+    else
+        Log("Hands: no pictures at a scene's end (sceneburst off)");
 }
 // ---- Grenades by hand: what's seen through the game's own throw (grenades.txt "throwview", grenades::ThrowViewHands) ----
 // From the frame the mod's throw goes to the game (its key) till it's over and the game draws the gun again (at most grenades.txt "hide": grenade::
@@ -1249,6 +1284,10 @@ bool ToArms(skin::HandTargets& t, ID3D11DeviceContext* ctx, int* eyeOut = nullpt
         Compose(v, t.rightGlovePose, pose);
         std::memcpy(t.rightGlovePose, pose, sizeof(pose));
     }
+    if (t.gearCarry) {  // the carried gear in the hands (m224hold.h): in the view's space as the gloves holding it, converted alike
+        Compose(v, t.gearPose, pose);
+        std::memcpy(t.gearPose, pose, sizeof(pose));
+    }
     if (t.mag) {
         Compose(v, t.magPose, pose);
         std::memcpy(t.magPose, pose, sizeof(pose));
@@ -1440,16 +1479,16 @@ std::atomic<bool> g_m320RoundIn{true};
 std::atomic<int> g_m320TestMode{0};   // weapon.txt "m320test N" (m320.h Frame::test)
 std::atomic<bool> g_m320Log{false};   // weapon.txt "m320log 1": the reload by hand's state each frame
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
-// weapon.txt "pumpbyhand 1": the 870 MCS held and worked by the mod (its hold, its pump and its shells by hand: r870rows.h). Off without the line (the
-// line taken away, off again at the next read): built from the game's files and its rows measured from the game's own animation (2026-12-02), never run by
-// the mod in the game, so a player's 870 stays the game's own, as before it (drawn and reloaded by the game, the M1014's shells by hand untouched) till it
-// has been tried (docs/research/r870.md, section 7).
-std::atomic<bool> g_pumpByHand{false};
-// weapon.txt "scarh 1": the SCAR-H held and worked by the mod (its hold, its magazine by hand, its handle, its bolt held open: scarhrows.h). Off without
-// the line (the line taken away, off again at the next read): built from the game's files, never run in the game, so a player's SCAR-H stays the game's
-// own, as before it (drawn and reloaded by the game), till it has been measured and tried (docs/research/scar-h.md, section 10). Its magazine, handle
+// weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump and its shells by hand: r870rows.h). ON without the line since the
+// owner tried it in the headset and wanted it (Operation Guillotine, 2026-12-03: "the pump feels good"; docs/research/r870.md, section 9.4); "pumpbyhand 0"
+// gives the 870 back to the game (drawn and reloaded by the game, as before it; the M1014's shells by hand untouched either way). Its shells by hand still
+// wait for their own fitted hand (kShellHoldFitted: the game's own reload by X held, but for "unfitted 1"); its hold and its pump are the mod's.
+std::atomic<bool> g_pumpByHand{true};
+// weapon.txt "scarh": the SCAR-H held and worked by the mod (its hold, its magazine by hand, its handle, its bolt held open: scarhrows.h). ON by default
+// since 2026-12-03 (the owner played it in the headset with "scarh 1": "the scope is nice. Yeah, it works. And the handling is good too"); "scarh 0"
+// gives the game's own SCAR-H back, as before it (drawn and reloaded by the game; the line taken away, on again at the next read). Its magazine, handle
 // and bolt by hand wait for its own reload's hands besides (HeldKind::reloadUnfitted, g_unfitted below).
-std::atomic<bool> g_scarh{false};
+std::atomic<bool> g_scarh{true};
 // weapon.txt "unfitted 1", a measuring session's test word only (never a player's): the magazine, handle and bolt by hand of a held gun whose reload's
 // hands aren't fitted from its own recorded reload yet (HeldKind::reloadUnfitted: the SCAR-H's), and the shells by hand of a tube gun whose hand on a
 // shell isn't (HeldTube::holdUnfitted: the 870's), worked all the same, with the stand-in hands, for a scripted test with nobody in the headset
@@ -1502,7 +1541,10 @@ void ReadWeaponSelection() {
         hands::SetKnifeStrike(knifestrike::kModeOff);  // (the knife's real-time swings off, as with no line)
         StartKnifeHold(0.0f);
         SetEmptyHands(static_cast<int>(emptyhands::kDefault));  // (empty hands as with no line: on)
-        g_emptyGear.store(false, std::memory_order_relaxed);  // (carried gear as the game carries it: "emptygear" off without its line)
+        g_emptyGear.store(true, std::memory_order_relaxed);  // (carried gear in your own hands as with no line: "emptygear" on)
+        g_gearCarry.store(true, std::memory_order_relaxed);  // (... and drawn in them: "gearcarry" on)
+        g_scarh.store(true, std::memory_order_relaxed);  // (the SCAR-H the mod's as with no line: "scarh" on)
+        vanknock::SetOn(false);  // (Swordbreaker's van throws as the game has it: "vanknock" off without its line)
         // The file back with the write time it had (a Recycle Bin restore, a copy or move that keeps it) is read again: its lines were let go of above
         // (the review of the fix of finding 5: a weapon.txt with "scopegov 1" deleted and restored so stayed unread, the guard only watching, nothing said).
         lastWrite = {};
@@ -1610,6 +1652,11 @@ void ReadWeaponSelection() {
     //                        game's own (zoomed only); no line: as javelinbyhand (javelin.h)
     //   "m320alone 1"        the standalone M320 (Guillotine's pickup) held in the hands, its count and reload the game's
     //                        ("m320alone 0", the default: the game's own, as before; m320alone.h)
+    //   "scenesnap 0"        after a scripted moment the game's own arms a while longer, as before: 0.5 s after a scene, 3 s
+    //                        after a scripted turn ("scenesnap 1", the default: the player's own hands the frame the game hands
+    //                        play back; aimrules.h CalmStep)
+    //   "sceneburst 10"      a test: 10 pictures of both eyes from each scene's end (build\eye_burst_N.bmp; off with no line;
+    //                        tools\scenesnapcheck.ps1)
     //   "cutsceneturn 0"     a scripted camera (a cutscene's or a ride's) not turned to the head: the picture
     //                        held still in the room as before ("cutsceneturn 1", the default, turns it; camera.cpp)
     //   "scenefacing 0"      a scripted scene's forward shown at the room's straight ahead, wherever the head is, as
@@ -1753,7 +1800,7 @@ void ReadWeaponSelection() {
     int handleRuns = 2;             // "handleruns": likewise, 2 unless a line says otherwise
     int lyingHost = 1, lyingHostExact = 0;  // "lyinghost", "lyinghostexact": on, and relaxed, unless a line says otherwise (the line taken away, as so again)
     int stretchCheck = 0;                   // "stretchcheck": off unless a line says otherwise (the line taken away, off again)
-    int pumpByHand = 0;                     // "pumpbyhand": the 870 the mod's, off unless a line says otherwise (likewise)
+    int pumpByHand = 1;                     // "pumpbyhand": the 870 the mod's, ON unless a line says 0 (the owner tried it, 2026-12-03)
     int mountGun = 0;                       // "mountgun": the gunner's seat steered by the hands, off unless a line says otherwise (likewise)
     float mountTurn = 0.0f;                 // "mountturn": the seat's stick turn, its default unless a line says otherwise (likewise)
     int seatFix = -1;                       // "seatfix": the plain fixes; -1 without its line (the Humvee's gunner seat alone), 1 every seat he controls, 0 off
@@ -1761,7 +1808,7 @@ void ReadWeaponSelection() {
     bool seatArmsAny = false;               // ... "any" after it: in any seat the player controls, not only one told by its vehicle's measured name
     int seatFold = 0;                       // "seatfold": the soldier's own body folded onto each eye in a gun's seat, off unless a line says otherwise
     bool sawMountTest = false;              // ("mounttest": its line taken away stops the seat's test, or drops one asked, at the next read)
-    int scarh = 0;                          // "scarh": the SCAR-H the mod's, off unless a line says otherwise (likewise)
+    int scarh = 1;                          // "scarh": the SCAR-H the mod's, on unless a line says otherwise ("scarh 0"; the line taken away, on again)
     int unfitted = 0;                       // "unfitted": a reload by hand with unfitted hands worked for a test, off unless a line says otherwise (likewise)
     int javelinByHand = 0, javelinLock = -1;  // "javelinbyhand", "javelinlock": the Javelin the mod's, and its lock with no zoom (-1: as javelinbyhand)
     int m320Alone = 0;                        // "m320alone": the standalone M320 the mod's, off unless a line says otherwise (likewise)
@@ -1787,10 +1834,14 @@ void ReadWeaponSelection() {
     bool sawKnifeHip = false, sawKnifeSwing = false;                        // ("knifehip", "knifeswing": likewise)
     bool sawKnifeStrike = false;                                            // ("knifestrike": off again)
     bool sawGameLeft = false;                                               // ("gameleft": likewise, 0 again: the tracked left never the game's)
+    bool sawSceneSnap = false, sawSceneBurst = false;                       // ("scenesnap": likewise, 1 again; "sceneburst": off again)
     bool sawPauseButton = false;                                            // ("pausebutton": likewise, 1 again: B held opens the pause menu)
     bool sawKnifeHand = false, sawKnifeHold = false;                        // ("knifehand", "knifehold": likewise, off again)
     bool sawEmptyHands = false;                                             // ("emptyhands": likewise, its default again: on)
-    int emptyGear = 0;                                                      // "emptygear": carried gear's own hands, off unless a line says otherwise
+    int emptyGear = 1;                                                      // "emptygear": carried gear's own hands, on unless a line says otherwise
+    int gearCarry = 1;                                                      // "gearcarry": ... drawn in them, on unless a line says otherwise
+    int vanKnock = 0;  // "vanknock": Swordbreaker's van knock-back over both cars' whole outline (vanknock.h), off unless a line says otherwise
+    bool vanKnockBurst = false;  // ... "vanknock 1 burst": with the eyes' pictures through each throw (a test's)
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     int grenadeProbe = 0;  // "grenadeprobe": grenades by hand's probe lines, likewise
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
@@ -2195,6 +2246,22 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* ss = weaponwords::WordAt(line, "scenesnap")) {  // the player's own hands the frame a scene or a scripted turn is over (aimrules.h CalmStep)
+            int on = 1;
+            sscanf_s(ss + 9, "%d", &on);
+            SetSceneSnap(on != 0);
+            sawSceneSnap = true;
+            line = next;
+            continue;
+        }
+        if (const char* sb = weaponwords::WordAt(line, "sceneburst")) {  // a test: pictures of the first frames after each scene's end (xr_runtime.cpp)
+            int frames = 10;
+            sscanf_s(sb + 10, "%d", &frames);
+            SetSceneBurst(frames);
+            sawSceneBurst = true;
+            line = next;
+            continue;
+        }
         if (const char* kst = weaponwords::WordAt(line, "knifestrike")) {  // the knife's real-time swings (knifestrike.h, hands.cpp): "knifestrike 1"
             const char* rest = kst + 11;
             int mode = knifestrike::kModeAll;
@@ -2245,10 +2312,25 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (const char* eg = weaponwords::WordAt(line, "emptygear")) {  // carried gear's own empty hands (emptyhands.h kGear): "emptygear 1", off without it
+        if (const char* vk = weaponwords::WordAt(line, "vanknock")) {  // Swordbreaker's van knock-back within 2.5 m of either car (vanknock.h): "vanknock 1"
+            int on = 1;
+            sscanf_s(vk + 8, "%d", &on);
+            vanKnock = on;
+            vanKnockBurst = weaponwords::WordAt(vk + 8, "burst") != nullptr;  // "vanknock 1 burst": the throw's eye pictures too
+            line = next;
+            continue;
+        }
+        if (const char* eg = weaponwords::WordAt(line, "emptygear")) {  // carried gear's own empty hands (emptyhands.h kGear): "emptygear 0", on without it
             int on = 1;
             sscanf_s(eg + 9, "%d", &on);
             emptyGear = on;
+            line = next;
+            continue;
+        }
+        if (const char* gc = weaponwords::WordAt(line, "gearcarry")) {  // ... the gear drawn in them (m224hold.h): "gearcarry 0", on without it
+            int on = 1;
+            sscanf_s(gc + 9, "%d", &on);
+            gearCarry = on;
             line = next;
             continue;
         }
@@ -2921,7 +3003,7 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        // "pumpbyhand 1": the 870 MCS held and worked by the mod (g_pumpByHand; the word where it stands alone).
+        // "pumpbyhand 0": the 870 MCS the game's own again (g_pumpByHand: the mod's without the line; the word where it stands alone, on).
         if (const char* pb = weaponwords::WordAt(line, "pumpbyhand")) {
             pumpByHand = 1;
             sscanf_s(pb + 10, "%d", &pumpByHand);
@@ -3590,6 +3672,10 @@ void ReadWeaponSelection() {
         hands::SetKnifeHip(false);
     if (!sawGameLeft)
         hands::SetGameLeft(false);
+    if (!sawSceneSnap)
+        SetSceneSnap(true);
+    if (!sawSceneBurst)
+        SetSceneBurst(0);
     if (!sawPauseButton)
         input::SetPauseButton(true);
     if (!sawKnifeSwing)
@@ -3603,9 +3689,14 @@ void ReadWeaponSelection() {
     if (!sawEmptyHands)
         SetEmptyHands(static_cast<int>(emptyhands::kDefault));
     if (g_emptyGear.exchange(emptyGear != 0, std::memory_order_relaxed) != (emptyGear != 0))
-        Log("Empty hands: %s", emptyGear ? "carried gear the hands don't know (the M224 mortar) gets your own hands too, the gear not drawn (weapon.txt emptygear 1: "
-                                           "a test till its check in the game passes, docs/research/m224-carry.md section 7)"
-                                         : "carried gear (the M224 mortar) as the game carries it (emptygear 0, or no line)");
+        Log("Empty hands: %s", emptyGear ? "carried gear the hands don't know (the M224 mortar) gets your own hands too, never the game's carry at the view "
+                                           "(weapon.txt emptygear 1, the default since the owner's play of 2026-12-03: docs/research/m224-carry.md section 8)"
+                                         : "carried gear (the M224 mortar) as the game carries it (weapon.txt emptygear 0)");
+    if (g_gearCarry.exchange(gearCarry != 0, std::memory_order_relaxed) != (gearCarry != 0))
+        Log("Empty hands: carried gear %s", gearCarry ? "drawn in your hands: the M224 mortar in the right hand as the game's own hand holds it, the left on "
+                                                        "its tube by its grip (weapon.txt gearcarry 1, the default: m224hold.h)"
+                                                      : "not drawn while your hands are your own (weapon.txt gearcarry 0: the 2026-12-03 build's way)");
+    vanknock::SetOn(vanKnock != 0, vanKnockBurst);  // (said only when it changes)
     fpbatch::SetLog(fpBatchLog != 0);
     grenades::SetProbe(grenadeProbe);  // (said only when it changes)
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
@@ -3661,9 +3752,9 @@ void ReadWeaponSelection() {
                                                               "the drawing thread, the first sight seen stalling it");
     }
     if (g_pumpByHand.exchange(pumpByHand != 0) != (pumpByHand != 0))
-        Log("Shotgun: the 870 MCS %s", pumpByHand ? "held and worked by the mod (weapon.txt pumpbyhand 1: its hold, its pump and its shells by hand, measured from "
-                                                    "the game's own; never tried in the game before: docs/research/r870.md, section 7)"
-                                                  : "the game's own, as before it (its hold, its pump and its reload: pumpbyhand 0, or no line)");
+        Log("Shotgun: the 870 MCS %s", pumpByHand ? "held and worked by the mod (its hold, its pump and its shells by hand, measured from the game's own; on "
+                                                    "without a line since the owner tried it, 2026-12-03: docs/research/r870.md, section 9)"
+                                                  : "the game's own, as before it (its hold, its pump and its reload: weapon.txt pumpbyhand 0)");
     mountseat::SetGun(mountGun != 0);  // (said as it changes)
     mountseat::SetTurnMost(mountTurn);
     mountseat::SetSeatFix(seatFix < 0    ? mountgun::FixSeats::kNamed
@@ -3678,16 +3769,23 @@ void ReadWeaponSelection() {
     if (!sawMountTest)
         mountseat::StartTest(0.0f, false);  // (the line taken away: a test running stopped, one asked dropped)
     if (g_scarh.exchange(scarh != 0) != (scarh != 0))
-        Log("Held gun: the SCAR-H %s", !scarh                      ? "the game's own, as before it (its hold and its reload: scarh 0, or no line)"
-                                       : scarhrows::kReloadMeasured ? "held and worked by the mod (weapon.txt scarh 1: its hold, its magazine by hand, its handle and "
-                                                                      "its bolt held open; never run in the game before: docs/research/scar-h.md, section 10)"
-                                                                    : "held by the mod (weapon.txt scarh 1: its hold, its trigger, its kick; never run in the game "
-                                                                      "before: docs/research/scar-h.md, section 10); its reload the game's own till its own "
-                                                                      "reload's hands are fitted (scarhrows.h kReloadMeasured; a test's \"unfitted 1\" works it "
-                                                                      "by hand meanwhile)");
+        Log("Held gun: the SCAR-H %s", !scarh                      ? "the game's own, as before it (its hold and its reload: weapon.txt scarh 0)"
+                                       : scarhrows::kReloadMeasured ? "held and worked by the mod (weapon.txt scarh 1, the default: its hold, its magazine by hand, "
+                                                                      "its handle and its bolt held open: docs/research/scar-h.md, section 12)"
+                                       : scarhrows::kStandInReload  ? "held and worked by the mod (weapon.txt scarh 1, the default since the owner's play of "
+                                                                      "2026-12-03: its hold, its trigger, its kick, its scope, and its magazine, its handle and its "
+                                                                      "bolt held open by hand on stand-in hands till its own reload is recorded, no reload by "
+                                                                      "itself: scarhrows.h kStandInReload, docs/research/scar-h.md, sections 12.1 and 12.2)"
+                                                                    : "held by the mod (weapon.txt scarh 1, the default since the owner's play of 2026-12-03: its "
+                                                                      "hold, its trigger, its kick, its scope: docs/research/scar-h.md, section 12); its reload the "
+                                                                      "game's own till its own reload's hands are fitted (scarhrows.h kReloadMeasured; a test's \"unfitted 1\" "
+                                                                      "works it by hand meanwhile)");
     if (g_unfitted.exchange(unfitted != 0) != (unfitted != 0))
-        Log("Held gun: a gun whose reload's hands aren't fitted from its own animation yet (the SCAR-H's magazine, the 870 MCS's shells) %s",
-            unfitted ? "has its reload by hand all the same, on stand-in hands (weapon.txt unfitted 1: a measuring session's scripted test only, never a "
+        Log("Held gun: a gun whose reload's hands aren't fitted from its own animation yet (%s) %s",
+            scarhrows::kStandInReload ? "the 870 MCS's shells; the SCAR-H's magazine is by hand for every player already, on its stand-ins: scarhrows.h "
+                                        "kStandInReload"
+                                      : "the SCAR-H's magazine, the 870 MCS's shells",
+            unfitted ?"has its reload by hand all the same, on stand-in hands (weapon.txt unfitted 1: a measuring session's scripted test only, never a "
                        "player's)"
                      : "has the game's own reload (unfitted 0, or no line)");
     if (g_javelinByHand.exchange(javelinByHand != 0) != (javelinByHand != 0))
@@ -4686,13 +4784,22 @@ ULONGLONG g_seatArmsAt = 0;   // the last upload looked at: a gap of 2 s is anot
 bool g_seatArmsSaid = false;
 bool g_seatVpSaid = false;    // this seat's first view-projection of the weapon camera's (or at a place of it, another field of view) dumped
 
+// The gunner's arms' mode (mountseat::ArmsMode); with none, 1 through Operation Swordbreaker's van knock-back (vanknock::InScene: weapon.txt "vanknock 1"
+// alone, the throw's 4.5 s): there the game draws the soldier's own first-person arms and legs, thrown, from ONE camera for both eyes as it does in a
+// gunner's seat, and its views are placed for each eye the same way, told by where they are (a scripted camera's are the body lock's: SeatBody leaves
+// those). The soldier's own body's fold (SeatFoldDraw, "seatfold") stays a seat's alone.
+int SeatArmsMode() {
+    const int mode = mountseat::ArmsMode();
+    return mode ? mode : vanknock::InScene() ? 1 : 0;
+}
+
 bool SeatArmsWanted() {
-    return mountseat::ArmsMode() != 0 && views::Active();
+    return SeatArmsMode() != 0 && views::Active();
 }
 
 // A small upload of size bytes (352: per-view constants; 80: a view-projection in the world), before the FOV fix and before anything else reads it.
 void SeatBody(uint8_t* data, UINT size) {
-    const int mode = mountseat::ArmsMode();
+    const int mode = SeatArmsMode();
     if (!mode || !views::Active() || camera::BodyTurnWanted())
         return;
     seatbody::Build builds[kMainCameras];
@@ -4836,9 +4943,9 @@ void SeatBody(uint8_t* data, UINT size) {
     }
 }
 
-// Once a second (Probe), while seatarms is on in a seat: what became of the gunner's views.
+// Once a second (Probe), while seatarms is on in a seat (or through the van's knock-back: SeatArmsMode): what became of the gunner's views.
 void LogSeatArms() {
-    const int mode = mountseat::ArmsMode();
+    const int mode = SeatArmsMode();
     SeatArmsStats s;
     ULONGLONG lastAt = 0;  // (read under the lock: a 64-bit number isn't read whole at once in a 32-bit build)
     {
@@ -11144,11 +11251,14 @@ struct HeldKind {
     // reloadUnfitted: the hands of its reload by hand aren't fitted from its own recorded reload (the SCAR-H's: scarhrows::kReloadMeasured false; its
     // hand on the magazine another gun's moved onto it, its release and its handle's travel derived from the mesh): its magazine, handle and bolt by
     // hand are refused (HeldMagGun gives none: its reload is the game's own, and the mod doesn't count it), but for the measuring session's scripted
-    // tests (weapon.txt "unfitted 1"). Every row whose magazine has no fitted hand is one (UnfittedRowsRefused): a guessed hand is never in play.
+    // tests (weapon.txt "unfitted 1"). Every row whose magazine has no fitted hand is one (UnfittedRowsRefused): a guessed hand is never in play, but for
+    // standInReload: its reload by hand on its stand-in hands all the same, for players (the owner's ask of 2026-12-03, the SCAR-H's alone:
+    // scarhrows::kStandInReload, StandInReloadScarhOnly), its line saying what of it is the game's, what its mesh's, what a stand-in (HeldMagGun).
     bool palmsLearned = false;
     bool eyeUnmeasured = false;
     int optIn = 0;
     bool reloadUnfitted = false;
+    bool standInReload = false;
 };
 constexpr int kOptInPump = 1, kOptInScarh = 2, kOptInJavelin = 3, kOptInM320Alone = 4;
 constexpr int kOptInM98b = 5;  // "m98b 1", the M98B's (m98brows.h; after the launchers' 3 and 4)
@@ -11350,8 +11460,8 @@ constexpr HeldKind kHeldKinds[] = {
     // The 870 MCS (Uprising's Parking Lot, measured 2026-12-02 from the game's own animation: build\survey\R870_*.bin; r870rows.h, docs/research/r870.md): a
     // pump action, its shells by hand (kHeldTubes), no HeldMagBones. Frame bone 3 in both passes (0 the trigger, 1 the carrier, 2 the slide: the fore-end
     // with its bolt, 4 the depth pass's shell). Zoomed (FOV 25) the view on its frame is at (-0.0002 0.1358 0.1766) looking 0.35 degrees down, across the
-    // tops of its rear sight and front post; its muzzle; its port's hole; its palms the game's at rest (R870_rest.bin). Only with weapon.txt "pumpbyhand 1"
-    // (optIn): else the game's own 870, as before it.
+    // tops of its rear sight and front post; its muzzle; its port's hole; its palms the game's at rest (R870_rest.bin). Not with weapon.txt "pumpbyhand 0"
+    // (optIn; on without the line since 2026-12-03): then the game's own 870, as before it.
     {r870rows::kBody, r870rows::kFrameBone, r870rows::kUp, {r870rows::kSights[0], r870rows::kSights[1], r870rows::kSights[2]},
      {r870rows::kMuzzle[0], r870rows::kMuzzle[1], r870rows::kMuzzle[2]}, {r870rows::kPort[0], r870rows::kPort[1], r870rows::kPort[2]},
      {r870rows::kRightPalm[0], r870rows::kRightPalm[1], r870rows::kRightPalm[2]}, {r870rows::kLeftPalm[0], r870rows::kLeftPalm[1], r870rows::kLeftPalm[2]},
@@ -11363,13 +11473,14 @@ constexpr HeldKind kHeldKinds[] = {
     // post's dot, 0.05 degrees below z (with the kit's ACOG the irons aren't drawn: the ACOG's line falls with it); its muzzle the flash hider's end; its
     // port its shell effect's place. Its palms the game's own at rest and its zoomed eye through the kit's ACOG, both measured in the Guillotine run of
     // 2026-12-02 (scarhrows.h: the held line, its recording; palmsLearned and eyeUnmeasured false, its kHeldEyes row). Its reload's hands aren't fitted from
-    // its own recorded reload (reloadUnfitted: its reload the game's own till they are). Only with weapon.txt "scarh 1" (optIn): else the game's own
-    // SCAR-H, as before it.
+    // its own recorded reload (reloadUnfitted), worked all the same on its stand-ins for players (standInReload: the owner's ask of 2026-12-03). The
+    // mod's with weapon.txt "scarh" on, the default (optIn): "scarh 0" the game's own SCAR-H, as before it.
     {scarhrows::kBody, scarhrows::kFrameBone, scarhrows::kUp, {scarhrows::kSights[0], scarhrows::kSights[1], scarhrows::kSights[2]},
      {scarhrows::kMuzzle[0], scarhrows::kMuzzle[1], scarhrows::kMuzzle[2]}, {scarhrows::kPort[0], scarhrows::kPort[1], scarhrows::kPort[2]},
      {scarhrows::kRightPalm[0], scarhrows::kRightPalm[1], scarhrows::kRightPalm[2]},
      {scarhrows::kLeftPalm[0], scarhrows::kLeftPalm[1], scarhrows::kLeftPalm[2]}, &kScarhBones, scarhrows::kDepth, scarhrows::kSpreadRow,
-     scarhrows::kShape, scarhrows::kBodyStart, -1, 0, 0.0f, !scarhrows::kPalmsMeasured, !scarhrows::kEyeMeasured, kOptInScarh, !scarhrows::kReloadMeasured},
+     scarhrows::kShape, scarhrows::kBodyStart, -1, 0, 0.0f, !scarhrows::kPalmsMeasured, !scarhrows::kEyeMeasured, kOptInScarh, !scarhrows::kReloadMeasured,
+     scarhrows::kStandInReload},
     // The FGM-148 Javelin (Operation Guillotine's plaza; read from the game's own files, NOT measured in play: javelin.h, docs/research/javelin.md): one
     // bone, rigid; its body 72 indices in (after its two lenses), its depth pass from 22770. Its sights' line the CLU's (its eyepiece to its objective:
     // 0.66 degrees above z, 0.50 right of it), its muzzle the tube's front opening, its ejection port's place the rear end cap (the back blast). Its palms a stand-in
@@ -11489,6 +11600,19 @@ constexpr bool UnfittedRowsRefused() {
     return true;
 }
 static_assert(UnfittedRowsRefused(), "every held row whose magazine has no fitted hand refuses its reload by hand (reloadUnfitted)");
+// ... but for the reload by hand on stand-in hands for players (standInReload): the SCAR-H's alone (the owner's ask of 2026-12-03), and only on a row
+// that refuses it otherwise (reloadUnfitted). The 870's shells are its tube row's (TubeShellsRefused): as they are.
+constexpr bool StandInReloadScarhOnly() {
+    int rows = 0;
+    for (const HeldKind& k : kHeldKinds)
+        if (k.standInReload) {
+            if (k.optIn != kOptInScarh || !k.reloadUnfitted || !(k.mag && k.mag->gun))
+                return false;
+            ++rows;
+        }
+    return rows <= 1;
+}
+static_assert(StandInReloadScarhOnly(), "the reload by hand on stand-in hands is the SCAR-H's alone, on its unfitted row");
 // Each handle drawn apart (handleruns.h) a held gun's of the table above, one with no lever bone (nothing else moves it), on that gun's own two passes'
 // draws, its runs and its stem's top inside them (handleruns::Gaps takes them).
 constexpr bool HandleRowsFit() {
@@ -13503,11 +13627,46 @@ void NoteKnifeDrawn(ID3D11DeviceContext* ctx, int d) {
     g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);
 }
 
+// The carried gear in the hands (m224hold.h; HandTargets::gearCarry, hands.cpp's GearCarryStep): every bone of its draw by one rigid move, the game's
+// own frame bone (the body's and the depth pass's bone 0, the same matrix in both: the recording) onto the place the hands give it (gearPose, into this
+// draw's arms' space by ToArms, per eye), so its parts (the folded bipod, the sight, the collar) ride it as the game has them; the depth pass's round
+// (its bone 7) folded to nothing, the round's own colour draw never drawn (the game parks it 1.1 m off the frame: never floating by the hands). One
+// place for every draw of a frame: the targets' (both eyes, both passes alike, the gloves drawn by the same targets). False: no place (the carry off,
+// no hand carrying it, no view known, the game hiding its frame): the caller leaves it out.
+bool DrawGearCarried(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    if (count == m224hold::kRoundCount && start == m224hold::kRoundStart)
+        return false;
+    const bool depth = count == m224hold::kDepthCount && start == m224hold::kDepthStart;
+    if (!depth && !(count == m224hold::kBodyCount && start == m224hold::kBodyStart))
+        return false;
+    const Upload& u = t_upload;
+    float place[12];
+    {
+        std::lock_guard lock(g_handsMutex);
+        if (!g_handsOn || !g_hands.gearCarry)
+            return false;
+        skin::HandTargets t = g_hands;
+        if (!ToArms(t, ctx))
+            return false;  // (no view known: left out this draw)
+        std::memcpy(place, t.gearPose, sizeof(place));
+    }
+    thread_local std::vector<uint8_t> t_gear;
+    t_gear = u.bytes;
+    if (!m224hold::PlaceBones(place, reinterpret_cast<float*>(t_gear.data()), depth))
+        return false;
+    NoNearCut nearEye(ctx, !g_gunNearCut.load(std::memory_order_relaxed));
+    if (!DrawWithPalette(which, ctx, count, start, base, u.resource, t_gear.data(), kGloveUploadSize))
+        return false;
+    ++g_handsMovedDraws;
+    return true;
+}
+
 // A draw of carried gear's (emptyhands::kGear: the M224 mortar's body, its round, its depth pass): the player's own (its palette within reach of the arms'
 // space's origin, PlayersOwn; the first-person stencil: never a mortar of anyone else's or one in the world), its frame noted for empty hands' gate
-// (GearDrawnFramesAgo), and left out (true: not drawn) while empty hands are on with it (HandTargets::hideGear): the player's own hands at the
-// controllers, never the game's carry at the view without them. Anything else: false, drawn as the game draws it.
-bool GearPart(ID3D11DeviceContext* ctx, bool hideWanted) {
+// (GearDrawnFramesAgo), and, while empty hands are on with it (HandTargets::hideGear), drawn in the hands carrying it (DrawGearCarried: weapon.txt
+// "gearcarry", on by default) or else left out (true either way: never the game's carry at the view without the hands on it). Anything else: false,
+// drawn as the game draws it.
+bool GearPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, bool hideWanted) {
     const Upload& u = t_upload;
     if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
         return false;
@@ -13522,6 +13681,10 @@ bool GearPart(ID3D11DeviceContext* ctx, bool hideWanted) {
     g_gearSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);
     if (!hideWanted || !g_gearHiddenNow.load(std::memory_order_relaxed))
         return false;
+    if (DrawGearCarried(which, ctx, count, start, base)) {
+        g_gearCarriedDraws.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
     g_gearHiddenDraws.fetch_add(1, std::memory_order_relaxed);
     return true;
 }
@@ -13885,8 +14048,9 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
             // ("knifehand"); else on as before.
             if (const int kd = knifehand::DrawOf(count, start, base); kd >= 0 && DrawKnifePart(which, ctx, count, start, base, kd))
                 return;
-            // Carried gear's draws (emptyhands::kGear: the M224 mortar): noted, and left out while empty hands are on with it.
-            if (emptyhands::GearDrawOf(count, start) >= 0 && GearPart(ctx, true))
+            // Carried gear's draws (emptyhands::kGear: the M224 mortar): noted, and while empty hands are on with it drawn in the hands carrying it
+            // (gearcarry) or left out.
+            if (emptyhands::GearDrawOf(count, start) >= 0 && GearPart(which, ctx, count, start, base, true))
                 return;
             // The game's own grenade in first person through the mod's throw (grenades.txt "throwview hands", grenades on): left out.
             if (GrenadeFirstPerson(ctx, count, start, base))
@@ -13933,7 +14097,7 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         } else if (const int kd = knifehand::DrawOf(count, start, base); kd >= 0) {
             NoteKnifeDrawn(ctx, kd);  // (the mod's hands not handed this frame: the knife's draws noted for empty hands' gate all the same, drawn as the game draws them)
         } else if (emptyhands::GearDrawOf(count, start) >= 0) {
-            GearPart(ctx, false);  // (likewise the carried gear's: noted, drawn as the game draws it)
+            GearPart(which, ctx, count, start, base, false);  // (likewise the carried gear's: noted, drawn as the game draws it)
         }
         if (g_fpProbeFrames.load(std::memory_order_relaxed) > 0)
             ProbeFirstPerson(ctx, count, start, base);
@@ -14293,12 +14457,28 @@ bool BareHandsAllowedNow() {
     return g_bareAllowed.load(std::memory_order_relaxed);
 }
 
+bool SceneSnap() {
+    return g_sceneSnap.load(std::memory_order_relaxed);
+}
+
+int SceneBurst() {
+    return g_sceneBurst.load(std::memory_order_relaxed);
+}
+
 int EmptyHandsMode() {
     return g_emptyHandsMode.load(std::memory_order_relaxed);
 }
 
 bool EmptyGearOn() {
     return g_emptyGear.load(std::memory_order_relaxed);
+}
+
+bool GearCarryOn() {
+    return g_gearCarry.load(std::memory_order_relaxed);
+}
+
+uint32_t TakeGearCarriedDraws() {
+    return g_gearCarriedDraws.exchange(0, std::memory_order_relaxed);
 }
 
 bool KnifeHoldMeasuring() {
@@ -15385,11 +15565,12 @@ const handmag::Gun* HeldMagGun() {
     // other gun as before, bit for bit.)
     if (kind.palmsLearned && !g_heldPalmsKnown.load(std::memory_order_relaxed))
         return nullptr;
-    // (A gun whose reload's hands aren't fitted from its own recorded reload, the SCAR-H's: no magazine, handle or bolt by hand, so no guessed hand is
-    // ever on it in play; its reload the game's own, uncounted by the mod (no hidden round), till its rows are fitted (scarhrows.h kReloadMeasured), but
-    // for a measuring session's "unfitted 1". Said once a gun, while the hands hold it.)
-    static std::atomic<UINT> s_unfittedSaid{0};
-    if (kind.reloadUnfitted && !g_unfitted.load(std::memory_order_relaxed)) {
+    // (A gun whose reload's hands aren't fitted from its own recorded reload: no magazine, handle or bolt by hand, so no guessed hand is on it in play;
+    // its reload the game's own, uncounted by the mod (no hidden round), till its rows are fitted, but for a measuring session's "unfitted 1", and for a
+    // row the owner asked to have it on its stand-ins (standInReload: the SCAR-H's since 2026-12-03, scarhrows.h kStandInReload). Said once a gun, while
+    // the hands hold it.)
+    static std::atomic<UINT> s_unfittedSaid{0}, s_standInSaid{0};
+    if (kind.reloadUnfitted && !kind.standInReload && !g_unfitted.load(std::memory_order_relaxed)) {
         if (s_unfittedSaid.exchange(kind.bodyIndices, std::memory_order_relaxed) != kind.bodyIndices)
             Log("Held gun: the %s's magazine, handle and bolt by hand wait for its own reload's hands (not fitted from its recorded reload yet: "
                 "docs/research/scar-h.md 10.2): its reload is the game's own (X gives the game's reload; weapon.txt unfitted 1 works it by hand for a "
@@ -15399,6 +15580,19 @@ const handmag::Gun* HeldMagGun() {
     }
     if (kind.reloadUnfitted)
         s_unfittedSaid.store(0, std::memory_order_relaxed);  // (said again once "unfitted" is taken away)
+    // (A gun whose reload by hand is the player's on its stand-in hands, the SCAR-H's since the owner's ask of 2026-12-03: said once a gun while the hands
+    // hold it, what of it is the game's, what its mesh's, what a stand-in.)
+    if (kind.reloadUnfitted && kind.standInReload) {
+        if (s_standInSaid.exchange(kind.bodyIndices, std::memory_order_relaxed) != kind.bodyIndices)
+            Log("Held gun: the %s's magazine, handle and bolt by hand are yours (scarhrows.h kStandInReload, the owner's ask of 2026-12-03). From the "
+                "game: its palms at rest and its handle's travel, %.1f cm (its fire's recording). From its mesh: its magazine's box, its grab below the "
+                "well and the %.1f cm to clear the well's mouth, its knob on the left, the bolt release's place (where the real gun has it). Stand-ins "
+                "till its own reload is recorded: the hand on its magazine (the M416's hold moved onto it) and a fist on the knob. X drops the "
+                "magazine; the bolt holds open on an empty one, sent home by the release or the handle drawn all the way",
+                gunprofile::NameOf(kind.shape), static_cast<double>(scarhrows::kHandleTravel) * 100.0, static_cast<double>(-scarhrows::kMouth) * 100.0);
+    } else {
+        s_standInSaid.store(0, std::memory_order_relaxed);  // (said again when it's back in the hands)
+    }
     const HeldMagBones* mag = kind.mag;
     return mag ? mag->gun : nullptr;
 }

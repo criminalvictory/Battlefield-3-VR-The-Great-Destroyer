@@ -4,6 +4,56 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-03: BF3 VR 0.1.18-prealpha, VR that starts on more PCs, your arms back the moment a scene ends, Guillotine's mortar in your hands (stage: pre-alpha, experimental)
+
+The first download since 0.1.16, so it has everything in 0.1.17 below too. The mortar carry and the SCAR-H and the 870 in your hands
+were tried in the headset before this upload; the rest was checked outside the game. If something's
+off, double-click `Make a report.bat` and send the report.
+
+**New**
+
+- **VR starts on more PCs, by itself.** Some programs (overlays, performance tools, ReShade) install OpenXR add-ons that every VR game
+  loads. Battlefield 3 is a 32-bit game, and an add-on it can't load (a 64-bit one, or a broken one) stopped VR from starting at all:
+  you saw both eyes side by side on your monitor instead. The mod now checks every add-on before VR starts and leaves out of the game
+  any it can't load (only inside Battlefield 3: your PC and your other games keep it), tries once more with all of them out if VR still
+  won't start, and the launch report names the add-on. Virtual Desktop's own runtime (`Start BF3 VR (VDXR).bat`) switches to SteamVR
+  by itself if it can't start.
+- **One picture on your monitor until the headset connects,** never both eyes side by side, and a line in the launch report saying the
+  headset isn't connected yet.
+- **Your arms back the moment a scripted moment ends** (scenes, climbs, doors, the defuse, the breach, fights, getting in and out of a
+  seat): no more half a second of the game's arms raising your gun before your own hands come back. `scenesnap 0` on a line of its own
+  in `build\weapon.txt` brings back the old hand-over.
+- **Operation Guillotine's mortar in your hands:** at the start you carry the M224 in your right hand, as the game's own hand holds it;
+  squeeze the left grip by its tube to hold it with both hands; at the wall the grip still sets it up. `gearcarry 0` hides it again.
+- **The SCAR-H in your hands, on by default** (Operation Guillotine), with its ACOG, its magazine and its left-side charging handle by
+  hand: X drops the magazine, take a fresh one from your belly; when it ran dry the bolt stays back: slap the release or pull the handle.
+  The fingers on the magazine and the handle are still being fitted. `scarh 0` gives the game's own SCAR-H back.
+- **The 870 in your hands, on by default** (Uprising's Parking Lot, Operation Guillotine): pull the fore-end back and push it home after
+  each shot. It only moves when you mean it (a pull of 3 cm, 4.5 cm on the locked action), never from turning or walking, and your aim
+  has no drag. Its shells go in by the game's own reload for now. `pumpbyhand 0` gives the game's own 870 back.
+- **The player report** (`Make a report.bat`) now lists the VR runtimes and add-ons a 32-bit game sees and Virtual Desktop's own log,
+  so a problem like this shows at once.
+
+**Fixed**
+
+- **The mod's reload sounds now play for everyone.** They stayed silent when the mod's folder was inside the game's folder, or in a
+  folder Windows won't let a normal user write to. Now they're made in the mod's own folder, or, if that can't be written, in your own
+  user folder (`%LOCALAPPDATA%\BF3 VR\sounds`), and the launch report says if anything stops them.
+
+**Being tried (off unless you add its line to `build\weapon.txt`)**
+
+- `vanknock 1`: Operation Swordbreaker's parking lot. When the RPG hits the van and you're within about 2.5 m of the van or the car
+  beside it, facing it, the game's own blast throws you back (never into the van).
+
+**Known**
+
+- In Operation Guillotine, the 870's laser dot shows 30 to 50 cm above the gun in your hands.
+
+**What's next**
+
+- Operation Guillotine's other guns (the M98B, the M320, the Javelin) and the SCAR-H's fingers.
+- Comrades with your own hands as Dima.
+
 ## 2026-12-03: BF3 VR 0.1.17-prealpha, the knife in your hand, the .50 gunner's arms in 3D, the game's menu on B (stage: pre-alpha, experimental)
 
 Fixes asked for after playing Uprising in the headset. The knife's place in your hand and both .50 gunner seats (Uprising's Humvee,

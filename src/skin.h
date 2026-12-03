@@ -397,25 +397,39 @@ struct HandTargets {
     bool emptyHands = false;
     bool hideKnife = false;
     // Carried gear the hands don't know up with empty hands on (emptyhands::kGear: the M224 mortar at Guillotine's start): its own first-person draws not
-    // drawn (the player's own palette, the first-person stencil), never the game's carry at the view without the hands on it.
+    // drawn as the game draws them (the player's own palette, the first-person stencil), never the game's carry at the view without the hands on it.
     bool hideGear = false;
+    // ... and carried in the hands (m224hold.h; hands.cpp's GearCarryStep, weapon.txt "gearcarry", on by default): its draws drawn by one rigid move of
+    // the game's own frame bone onto gearPose (the view's space, as the gloves': ToArms converts it), the right glove (or, the right unseen, the left)
+    // holding it with the game's own carry hand; its round not drawn. False with hideGear: left out (neither hand seen, or "gearcarry 0").
+    bool gearCarry = false;
+    float gearPose[12] = {};
 };
 void SetHands(const HandTargets* targets);  // nullptr = off: the game's own arms
 
 // weapon.txt "emptyhands 0/1" (emptyhands.h; 1, the default, with no line): the player's own hands with the knife up and no gun in hand, the knife not
 // drawn; 0 the game's own arm and knife as before.
 int EmptyHandsMode();
-// weapon.txt "emptygear 1" (off by default till its check in the game passes): carried gear the hands don't know (emptyhands.h kGear, the M224 mortar)
-// gets empty hands too, the gear not drawn; off, the gear is the game's own carry, as before.
+// weapon.txt "emptygear" (on by default since the owner's play of 2026-12-03; "emptygear 0" off): carried gear the hands don't know (emptyhands.h
+// kGear, the M224 mortar) gets empty hands too, the game's carry at the view not drawn; off, the gear is the game's own carry, as before.
 bool EmptyGearOn();
+// weapon.txt "gearcarry" (on by default; "gearcarry 0" off): the carried gear drawn in those hands (m224hold.h); off, not drawn (the 2026-12-03 build's way).
+bool GearCarryOn();
 // The bare hands' gate as xr_runtime.cpp last set it (SetBareHandsAllowed): no cutscene or scripted turn for a while. Empty hands go by it too.
 bool BareHandsAllowedNow();
+// weapon.txt "scenesnap 0/1" (1, the default, with no line): the bare hands' gate opens the frame a scene or a scripted turn is over (aimrules.h
+// CalmStep's snap); 0 as before (0.5 s after a scene, 3 s after a scripted turn).
+bool SceneSnap();
+// weapon.txt "sceneburst N" (a test; 0 with no line): N pictures of both eyes saved from each scene's end (xr_runtime.cpp, depth3d's burst).
+int SceneBurst();
 // weapon.txt "knifehold" measuring the game's own hold now (its pictures are of the game's hand: empty hands give way).
 bool KnifeHoldMeasuring();
 // The player's own first-person knife draws left out since the last call (HandTargets::hideKnife): for hands.cpp's line.
 uint32_t TakeKnifeHiddenDraws();
 // The carried gear's own draws left out since the last call (HandTargets::hideGear): for hands.cpp's line.
 uint32_t TakeGearHiddenDraws();
+// ... and drawn in the hands since the last call (HandTargets::gearCarry: DrawGearCarried).
+uint32_t TakeGearCarriedDraws();
 // The Marines' gloves (the arms' colour draw 13755 from 15051) drawn with the player's own palette in the last 30 frames: the arms empty hands can draw
 // at the controllers (a level of another arm mesh, Dima's, has none: the game's own arm and knife there).
 bool MarineGlovesLately();
@@ -466,8 +480,9 @@ bool HeldTubePump();
 // its reload the game's own by X held, its fore-end still by hand), unless weapon.txt "unfitted 1" (a measuring session's scripted test only). Said once
 // a gun. False for the M1014 (its own fitted pinch) and any other gun.
 bool TubeShellsRefused();
-// weapon.txt "pumpbyhand 1": the 870 MCS held and worked by the mod (its hold, its pump, its shells by hand). Off without the line: the 870 is then a gun
-// the mod doesn't know (drawn, fired and reloaded by the game, as before its rows were added); the M1014's shells by hand are tubebyhand's alone.
+// weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump, its shells by hand); on without the line (since the owner tried it,
+// 2026-12-03). "pumpbyhand 0": the 870 is then a gun the mod doesn't know (drawn, fired and reloaded by the game, as before its rows were added); the
+// M1014's shells by hand are tubebyhand's alone.
 bool PumpByHand();
 // Whether the gun with this body (its colour draw's index count: a profile's id, recoilguns.h's Row::body) is the mod's as things are: false only for a
 // held row that is opt-in (the 870's "pumpbyhand", the SCAR-H's "scarh", the Javelin's "javelinbyhand", the standalone M320's "m320alone", the

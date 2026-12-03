@@ -16,6 +16,11 @@ namespace streamview {
 // Nothing happens unless the back buffer holds two square eyes side by side.
 void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov);
 
+// No VR session running (none started yet, or the runtime gone): the same, the middle of the left eye's picture, whether the stream view is on or
+// off: the window never shows the two eyes side by side then (a player's report, 2026-12-03: with no session the window showed both eyes, which
+// Virtual Desktop streamed to his headset as two pictures). Said once in the log.
+void DrawIdle(ID3D11Device* device, ID3D11Texture2D* back, const XrFovf& fov);
+
 // On or off (Home in game, [stereo] stream_view, weapon.txt "streamview 0/1").
 void SetOn(bool on);
 bool On();

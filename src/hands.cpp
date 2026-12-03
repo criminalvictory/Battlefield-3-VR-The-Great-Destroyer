@@ -57,6 +57,7 @@
 #include "m320.h"
 #include "m320alone.h"
 #include "m320carry.h"
+#include "m224hold.h"
 #include "log.h"
 #include "mountseat.h"
 #include "pickrules.h"
@@ -80,6 +81,7 @@
 #include "stretch.h"
 #include "suppressors.h"
 #include "usepoint.h"
+#include "vanknockrun.h"
 #include "views.h"
 #include "workhand.h"
 
@@ -3273,12 +3275,6 @@ float g_shellTestClock = 0.0f;
 // (-1 none), and off home (out of battery: input.cpp).
 float g_pumpDrawn = 0.0f;
 int g_pumpSide = -1;
-// ... and the two hands' steer with the hand on it (LauncherSupport, pump::SteerFor): that hand, working it or stood aside by the game's own reload (-1
-// none); where the fore-end is as the hand has it, with the hand's pull behind it (against the locked action, or the pull that opened it); that hand's
-// distance from the pistol grip's; whether the fore-end moved this frame without the hand; the gun's home (within it, home).
-int g_pumpHolder = -1;
-float g_pumpPlace = 0.0f, g_pumpApart = 0.0f, g_pumpHome = 0.0f;
-bool g_pumpJumped = false;
 std::atomic<bool> g_tubeOutOfBatteryNow{false}, g_tubeNeedsPumpNow{false};
 
 // The game's own sound of the shotgun, if its clip is there (made from the game's files at the first start): its part, for the gun in the hands (tools\
@@ -3641,7 +3637,7 @@ shellload::Result TubeByHand(const skin::HandTargets& t, const float* headPose, 
             Log("Shotgun: the fore-end let go of %.0f mm back%s", pump::Drawn() * 1000.0f, pr.outOfBattery ? ": out of battery, the trigger fires nothing" : "");
         if (pr.againstLock) {
             input::Buzz(pumpSide, 0.25f, 0.030f);
-            Log("Shotgun: the fore-end pulled against the locked action: it stays home (a pull of %.0f mm opens it)", pumpGun->unlock * 1000.0f);
+            Log("Shotgun: the fore-end pulled against the locked action: it stays home (a quick pull of %.0f mm opens it)", pumpGun->unlock * 1000.0f);
         }
         if (pr.forced) {
             input::Buzz(pumpSide, 0.3f, 0.030f);
@@ -3687,11 +3683,6 @@ shellload::Result TubeByHand(const skin::HandTargets& t, const float* headPose, 
     }
     g_pumpDrawn = pumpGun ? pr.pump : 0.0f;
     g_pumpSide = pf.active ? pr.side : -1;
-    g_pumpHolder = pf.active ? pr.holder : -1;
-    g_pumpPlace = pf.active ? pr.place + pr.pull : 0.0f;
-    g_pumpApart = pf.active ? pr.apart : 0.0f;
-    g_pumpJumped = pf.active && pr.jumped;
-    g_pumpHome = pumpGun ? pumpGun->home : 0.0f;
     static const shellload::Gun* s_lastGun = nullptr;  // (a shell let go of as the gun leaves the hands for another: its own gun's shell still)
     if (gun)
         s_lastGun = gun;
@@ -3882,14 +3873,12 @@ void LauncherSupport(skin::HandTargets& t, int side, const float* triggerTurn, c
     const float off[3] = {palm[0] - front[0], palm[1] - front[1], palm[2] - front[2]};
     const float distance = Length(off);
     const ULONGLONG now = GetTickCount64();
-    bool holdTaken = false;  // (the hold point taken this frame, or taken again as it settles)
     if (!on && squeeze > 0.6f && fresh && distance < kLauncherReach) {
         on = true;
         fresh = false;
         std::memcpy(g_launcherHoldPointBy[side], palm, sizeof(palm));
         g_tookHoldAtBy[side] = now;
         g_nearestLauncherBy[side] = distance;
-        holdTaken = true;
         Log("Hands: the %s hand took hold of the launcher's front grip (%.0f mm from it, the grip at %.2f)", kHandName[side], distance * 1000.0f, squeeze);
     } else if (on && squeeze < 0.4f && (!barrelHolder || (ReadOf(side) && !g_scripted.load(std::memory_order_relaxed) && g_barrelArmed[side]))) {
         on = false;
@@ -3898,27 +3887,21 @@ void LauncherSupport(skin::HandTargets& t, int side, const float* triggerTurn, c
     } else if (on && now - g_tookHoldAtBy[side] < kHoldSettle && distance < g_nearestLauncherBy[side]) {
         g_nearestLauncherBy[side] = distance;
         std::memcpy(g_launcherHoldPointBy[side], palm, sizeof(palm));
-        holdTaken = true;
     }
     // (Not by the Javelin's other handgrip: it lies beside the trigger hand's, not ahead of it, so a steer by it would turn the launcher with the line
     // between the hands, a yaw for a hand moved forward: the hand holds it, the trigger hand points it. skin::HeldHandgrips.)
     const bool steering = on && skin::LauncherSteer() && !g_holdOutOfReachBy[side] && steer && !skin::HeldHandgrips();
-    // A pump action's fore-end held by this hand (the 870's, pump.h SteerFor): its stroke slides the fore-end along the gun, it doesn't turn the gun.
-    // While the fore-end is off home (or the hand pulls behind it: against the locked action, or the pull that opened it) the steer is kept as it was,
-    // and the hold point rides the fore-end from where it was when the hold was taken (and the hand's last bit home after it). Through the game's own
-    // reload too, which stands the hand aside from the fore-end, not from the gun (its empty reload closing the action: the hand's way home ridden, not
-    // a swing of the hold point left behind). Any other gun or hand: works is false, back 0 and no coast, the steer as before.
-    static pump::SteerHold s_pumpSteer[2];
-    const pump::SteerOut pumpSteer = pump::SteerFor(s_pumpSteer[side], steering && g_pumpHolder == side && skin::HeldTubePump(), g_pumpPlace, g_pumpApart,
-                                                    holdTaken, g_pumpJumped, g_pumpHome);
     if (!steering)
         return;
     g_seenAtBy[side] = now;
     const float* point = g_launcherHoldPointBy[side];
-    const float model[3] = {point[0] - triggerAnchor[0], point[1] - triggerAnchor[1], point[2] - pumpSteer.back - triggerAnchor[2]};
+    float model[3] = {point[0] - triggerAnchor[0], point[1] - triggerAnchor[1], point[2] - triggerAnchor[2]};
+    // A pump action's fore-end held by this hand (the 870's, pump.h Slide): the hand slides along the gun with the fore-end, so the hold point goes to
+    // the hand's distance along the gun, its offset across kept: a stroke turns nothing and the hand steers the gun all the while, as a rifle's (before,
+    // the steer was kept as it was while the fore-end was off home: the owner's "resistance to my aim", 2026-12-03). Any other gun: as before.
+    if (skin::HeldTubePump())
+        pump::Slide(model, between);
     GiveSteer(model, apart, between, triggerTurn, headTurn);
-    if (pumpSteer.coast)
-        g_steerIn.coast = true;  // (steer.h: the gun stays as the hands last pointed it, the right hand pointing it as it holds it)
 }
 
 // The train pistol of The Great Destroyer in both hands. The user, 2026-10-31: the game's own M9 hold,
@@ -8643,6 +8626,10 @@ void KnifeStrikeStep(const skin::HandTargets& t, const float* headPose) {
 // seat (Update's early returns), its state let go of (EmptyHandsOff): from nothing again once they're back, never a going away from before.
 emptyhands::In g_emptyIn;
 bool g_emptyOnSaid = false;  // "Empty hands: on" said last (its lines' state, EmptyHandsStep's and EmptyHandsOff's)
+int g_emptyGearNow = -1;     // the carried gear empty hands are on for this frame (kGear's index), -1 none: GearCarryStep's
+// The carried gear in the hands (GearCarryStep, m224hold.h): the left hand on its tube, and who carried it last (its lines).
+m224hold::LeftState g_gearLeft;
+int g_gearCarrierWas = -1;
 
 void EmptyHandsRead() {
     emptyhands::In in;
@@ -8653,8 +8640,8 @@ void EmptyHandsRead() {
     in.weaponKnown = slot >= 0 && slot < slotkeys::kSlots;
     in.knife = in.weaponKnown && slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) == slotkeys::Kind::kKnife;
     // Carried gear the hands don't know (emptyhands::kGear: the M224 mortar at Guillotine's start), by the slot's weapon's blueprint name, and its own
-    // first-person draws seen (skin::GearDrawnFramesAgo): the same hands, the gear not drawn. Only with weapon.txt "emptygear 1" (off by default till its
-    // check in the game passes: docs/research/m224-carry.md section 7): without it the carry is the game's own, as before.
+    // first-person draws seen (skin::GearDrawnFramesAgo): the same hands, the gear drawn in them (GearCarryStep, weapon.txt "gearcarry"). On by default
+    // since 2026-12-03 (weapon.txt "emptygear", no line: docs/research/m224-carry.md sections 7 and 8); "emptygear 0" gives the game's own carry back.
     in.gear = skin::EmptyGearOn() && in.weaponKnown && !in.knife && ammo::SlotCarried(slot) ? emptyhands::GearOf(ammo::NameInSlot(slot)) : -1;
     in.gearFramesAgo = skin::GearDrawnFramesAgo();
     in.gunProfile = g_profile.pose != gunprofile::Pose::kNone;  // (a switch's bridge too: the gun kept in the hands)
@@ -8673,6 +8660,8 @@ void EmptyHandsOff(const char* why) {
         Log("Empty hands: off: %s", why);
     g_emptyOnSaid = false;
     g_emptyHands = emptyhands::State{};
+    g_emptyGearNow = -1;
+    g_gearLeft = m224hold::LeftState{};  // (the carry's left hand from nothing again: GearCarryStep)
 }
 
 void EmptyHandsStep(skin::HandTargets& t) {
@@ -8682,6 +8671,7 @@ void EmptyHandsStep(skin::HandTargets& t) {
     t.emptyHands = o.on;
     t.hideKnife = o.hideKnife;
     t.hideGear = o.hideGear;
+    g_emptyGearNow = o.gear;  // (GearCarryStep: the gear drawn in the hands once both gloves are placed)
     // Its lines.
     static emptyhands::Why s_whyWas = emptyhands::Why::kOff;
     bool& s_onWas = g_emptyOnSaid;
@@ -8692,10 +8682,11 @@ void EmptyHandsStep(skin::HandTargets& t) {
     if (o.on != s_onWas) {
         if (o.on && o.gear >= 0)
             Log("Empty hands: on: %s carried (a weapon the hands don't know), no gun in hand: your own hands at the controllers (the wrists, forearms and "
-                "fingers following yours), %s not drawn rather than the game's arms carrying it at the view (weapon.txt emptygear 1: a test, off by "
-                "default till its check in the game, docs/research/m224-carry.md section 7); now the left %s, the right %s",
-                emptyhands::kGear[o.gear].name, emptyhands::kGear[o.gear].name, t.left ? "seen" : "not seen (folded away)",
-                g_rightSeen ? "seen" : "not seen (folded away)");
+                "fingers following yours), %s %s, never the game's arms carrying it at the view (weapon.txt emptygear, on by default: "
+                "docs/research/m224-carry.md section 8); now the left %s, the right %s",
+                emptyhands::kGear[o.gear].name, emptyhands::kGear[o.gear].name,
+                skin::GearCarryOn() ? "drawn in your hands (weapon.txt gearcarry 1, the default)" : "not drawn (weapon.txt gearcarry 0)",
+                t.left ? "seen" : "not seen (folded away)", g_rightSeen ? "seen" : "not seen (folded away)");
         else if (o.on)
             Log("Empty hands: on: the knife up, no gun in hand: your own hands at the controllers (the wrists, forearms and fingers following yours), the "
                 "knife not drawn (weapon.txt emptyhands 1, the default); now the left %s, the right %s",
@@ -8709,6 +8700,7 @@ void EmptyHandsStep(skin::HandTargets& t) {
         s_frames = s_left = s_right = 0;
         skin::TakeKnifeHiddenDraws();
         skin::TakeGearHiddenDraws();
+        skin::TakeGearCarriedDraws();
     } else if (!o.on && o.why != s_whyWas && (in.knife || in.gear >= 0 || o.why == emptyhands::Why::kOff) && now - s_saidAt >= 1000) {
         // (With the knife or carried gear up, why not: a scene, the calm after it, a gun, the knife in a hand. Nothing said with another weapon up.)
         if (o.why != emptyhands::Why::kNotKnife)
@@ -8727,11 +8719,113 @@ void EmptyHandsStep(skin::HandTargets& t) {
         s_right += g_rightSeen ? 1 : 0;
         if (now - s_periodAt >= 10000) {
             Log("Empty hands: the last %.0f s: %u frames, the left hand seen in %u, the right in %u (each unseen one folded away); the knife's draws left "
-                "out %u, the carried gear's %u",
-                static_cast<double>(now - s_periodAt) / 1000.0, s_frames, s_left, s_right, skin::TakeKnifeHiddenDraws(), skin::TakeGearHiddenDraws());
+                "out %u, the carried gear's %u, the carried gear's drawn in your hands %u",
+                static_cast<double>(now - s_periodAt) / 1000.0, s_frames, s_left, s_right, skin::TakeKnifeHiddenDraws(), skin::TakeGearHiddenDraws(),
+                skin::TakeGearCarriedDraws());
             s_periodAt = now;
             s_frames = s_left = s_right = 0;
         }
+    }
+}
+
+// The carried gear in the hands (m224hold.h; weapon.txt "gearcarry", on by default): with empty hands on for carried gear (EmptyHandsStep: the M224
+// mortar at Guillotine's start), once both gloves are placed and before the arms are solved from them (PlaceForearms). The right glove at its own place
+// (EmptyRightGlove: the free glove's, as the knife in the hand's) with the game's own right hand of the carry, the mortar on that palm as the game has it
+// (m224hold::kFrameOnRightPalm): rigid in the right hand, never dropped when a grip opens. The left onto its tube by its grip within reach of its place
+// there (m224hold::LeftStep: a fresh squeeze, never one a prompt's use, a quick-time event or a grenade owns), eased over 5 frames, back to its controller
+// as it's let go; its click at the wall is still the set-up prompt's (usepoint.h, untouched). Held till the grip opens, as the handguard's: unseen a moment,
+// back on as soon as it's seen still squeezed; beyond the arm's reach (the handguard's rule below, Support's g_holdOutOfReach) off to the real hand and
+// back on in reach. The right not seen: the left carries it alone the same way; neither: not drawn (gearCarry false: skin.cpp's GearPart leaves its draws
+// out, as before). Said as it changes.
+static_assert(m224hold::kOutOfReach == kHoldOutOfReach && m224hold::kInReach == kHoldInReach && m224hold::kHandsAway == kHoldHandAway &&
+                  m224hold::kHandsBack == kHoldHandBack,
+              "the mortar's left hand comes off beyond the arm's reach as the handguard's does");
+void GearCarryStep(skin::HandTargets& t, const float* fromHead, const float* toView) {
+    t.gearCarry = false;
+    // (kGear's row 0, the M224: m224hold.h's rows are its own.)
+    const bool on = t.emptyHands && t.hideGear && g_emptyGearNow == 0 && skin::GearCarryOn();
+    const int carrier = on ? m224hold::Carrier(t.rightGlove == skin::kRightOwn, t.left) : -1;
+    float frame[12] = {};
+    if (carrier == 1) {
+        std::memcpy(t.rightFingers, m224hold::kRightHand, sizeof(t.rightFingers));  // (the game's own right hand of the carry, on its palm)
+        m224hold::FrameOn(1, t.rightGlovePose, frame);
+    } else if (carrier == 0) {
+        std::memcpy(t.leftFingers, m224hold::kLeftHand, sizeof(t.leftFingers));  // (the game's own left hand of the carry, on its palm)
+        m224hold::FrameOn(0, t.leftPose, frame);
+        Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+    }
+    // The left on the tube while the right carries it: its palm (the glove's wrist fold) from its place there.
+    if (t.left && carrier == 1)
+        Transform(t.leftPose, g_leftAnchor, t.leftWrist);  // (its free place, as placed this frame)
+    m224hold::LeftIn in;
+    in.rightCarries = carrier == 1;
+    in.seen = t.left;
+    in.squeeze = SqueezeOf(0);
+    in.owned = QteHand(0) || g_useOwnsBy[0] || grenades::Holding(0);
+    float hold[12] = {};
+    if (carrier == 1) {
+        float holdAt[3];
+        m224hold::LeftHoldPose(frame, hold);
+        Transform(hold, g_leftAnchor, holdAt);
+        const float d[3] = {t.leftWrist[0] - holdAt[0], t.leftWrist[1] - holdAt[1], t.leftWrist[2] - holdAt[2]};
+        in.apart = Length(d);
+        // The arm's reach, as the handguard's (Support): its hold's wrist from the square left shoulder, the real hands' grip points apart (the left's
+        // glove at its free place, not yet moved onto the tube).
+        float shoulder[3];
+        if (t.left && SquareShoulder(0, fromHead, toView, shoulder)) {
+            float holdWrist[3], handWrist[3];
+            Transform(hold, armik::kWrist, holdWrist);
+            Transform(t.leftPose, armik::kWrist, handWrist);
+            const float toHold[3] = {holdWrist[0] - shoulder[0], holdWrist[1] - shoulder[1], holdWrist[2] - shoulder[2]};
+            const float handsApart[3] = {t.rightWrist[0] - handWrist[0], t.rightWrist[1] - handWrist[1], t.rightWrist[2] - handWrist[2]};
+            in.reach = Length(toHold);
+            in.away = Length(handsApart);
+        }
+    }
+    const bool outWas = g_gearLeft.outOfReach;
+    const bool leftChanged = m224hold::LeftStep(g_gearLeft, in);
+    if (carrier == 1 && t.left && g_gearLeft.share > 0.0f && Finite(hold, 12)) {
+        float pose[12];
+        BlendAbout(t.leftPose, hold, g_gearLeft.share, g_leftAnchor, pose);
+        std::memcpy(t.leftPose, pose, sizeof(pose));
+        for (int b = 0; b < handpose::kBones; ++b) {
+            float pivot[3], blended[12];
+            handpose::Pivot(b, pivot);  // (each bone about its own joint)
+            BlendAbout(t.leftFingers[b], m224hold::kLeftHand[b], g_gearLeft.share, pivot, blended);
+            std::memcpy(t.leftFingers[b], blended, sizeof(blended));
+        }
+        Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+    }
+    if (carrier >= 0 && m224hold::Finite(frame, 12)) {
+        t.gearCarry = true;
+        std::memcpy(t.gearPose, frame, sizeof(t.gearPose));
+    }
+    // Its lines, as they change.
+    const int carried = t.gearCarry ? carrier : -1;
+    if (carried != g_gearCarrierWas) {
+        if (carried == 1)
+            Log("Gear carry: the M224 mortar in your right hand as the game's own right hand holds it (its tube in the palm, the fingers over its top; "
+                "m224hold.h, weapon.txt gearcarry 1, the default); squeeze the left grip by its tube to hold it there too (the game's own left hand), "
+                "a click of the left grip at the wall still sets it up");
+        else if (carried == 0)
+            Log("Gear carry: the right hand not seen: the M224 mortar carried by the left alone, as the game's own left hand holds it");
+        else if (g_gearCarrierWas >= 0)
+            Log("Gear carry: the M224 mortar no longer drawn in the hands: %s", !on ? "the carry is over (the gear put away, a scene, or gearcarry 0)"
+                                                                                   : "neither hand seen (folded away with them)");
+        g_gearCarrierWas = carried;
+    }
+    if (leftChanged && on) {
+        if (g_gearLeft.holding)
+            Log("Gear carry: the left hand took hold of the mortar's tube (%.0f mm from its place, the grip at %.2f)", in.apart * 1000.0f, in.squeeze);
+        else
+            Log("Gear carry: the left hand let go of the mortar's tube (the grip at %.2f%s)", in.squeeze, in.owned ? ", the squeeze another's" : "");
+    }
+    if (g_gearLeft.outOfReach != outWas) {
+        if (g_gearLeft.outOfReach)
+            Log("Gear carry: the left hand's hold on the tube %.2f m from the left shoulder, out of the arm's reach, the real hands %.2f m apart: the "
+                "glove off the tube until it's back in reach (the grip still held)", in.reach, in.away);
+        else if (g_gearLeft.holding && carrier == 1 && t.left)
+            Log("Gear carry: the left hand's hold on the tube %.2f m from the left shoulder, the real hands %.2f m apart: back on the tube", in.reach, in.away);
     }
 }
 
@@ -8789,6 +8883,20 @@ void Update(const XrPosef& head) {
         ammo::SetLauncherByHand(false);
         for (int s = 0; s < 2; ++s)
             g_emptyNow[s].store(false, std::memory_order_relaxed);  // (the seat's handles in both: no grip held from before presses E there)
+        return;
+    }
+    // Operation Swordbreaker's van knock-back (vanknockrun.h; weapon.txt "vanknock 1" alone): through the throw's scene (4.5 s) the game's own arms and legs
+    // are drawn as it animates them, thrown back and landing, never the tracked hands over them, and nothing of the free hands runs, as in a gun's seat
+    // (skin.cpp places the game's first-person views for each eye then: SeatArmsMode). What the hands had waits as it was and goes on after the throw.
+    if (vanknock::InScene()) {
+        skin::SetHands(nullptr);
+        g_knifeInHand = -1;
+        EmptyHandsOff("in the van's knock-back (the game's own arms and legs)");
+        g_launcherEmptyNow = false;
+        g_tubeInHand = false, g_tubeBoltHeldNow = false;
+        ammo::SetLauncherByHand(false);
+        for (int s = 0; s < 2; ++s)
+            g_emptyNow[s].store(false, std::memory_order_relaxed);  // (no grip held from before presses E as the player lands)
         return;
     }
     // Seconds since the last frame here (the steer's easing; at most 0.1).
@@ -11542,6 +11650,8 @@ void Update(const XrPosef& head) {
         work.heldFist = g_heldFistBy1;
         RightGlove(t, fromHead, toView, work);
     }
+    // The carried gear in the hands (empty hands on for it: the M224 mortar), its gloves on it, before the arms are solved from them.
+    GearCarryStep(t, fromHead, toView);
     // A tube shotgun's bolt and shells as drawn (skin.cpp's DrawHeldPart): its bolt back while held open or drawn by the handle; a shell lying in its
     // ejection port, one on its way up the loading port, one in the hand at work, in the glove as it's finally drawn.
     // (Only the counted one, drawn: another tube shotgun in the hands is drawn as the game has it till it's counted.)
@@ -11894,10 +12004,6 @@ void TubeForgotten() {
     pump::Clear();
     g_pumpDrawn = 0.0f;
     g_pumpSide = -1;
-    g_pumpHolder = -1;
-    g_pumpPlace = 0.0f;
-    g_pumpApart = 0.0f;
-    g_pumpJumped = false;
     g_tubeOutOfBatteryNow = false;
     g_tubeNeedsPumpNow = false;
 }

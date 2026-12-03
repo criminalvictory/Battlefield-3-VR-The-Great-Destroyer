@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -664,13 +665,16 @@ void RowSounds(std::wstring cutter) {
         return;
     }
 
-    // Every clip there (stand-ins: a wave file's header and some bytes; nothing reads them as sound here).
+    // Every clip there (stand-ins: a wave file's header and some bytes; nothing reads them as sound here). The header's size is the file's: since
+    // 2026-12-03 --missing takes a clip whose header says more than the file holds for one cut short, and makes it again (src/soundsdir.h Whole).
     auto path = [&](const std::string& name) { return sounds + L"\\" + std::wstring(name.begin(), name.end()) + L".wav"; };
     auto write = [&](const std::string& name, size_t bytes) {
         std::ofstream f(path(name), std::ios::binary);
-        const std::string body = "RIFF....WAVEfmt a stand-in for " + name + " ";
+        std::string body = "RIFF....WAVEfmt a stand-in for " + name + " ";
+        const uint32_t riff = bytes >= 8 ? static_cast<uint32_t>(bytes - 8) : 0;
+        std::memcpy(body.data() + 4, &riff, 4);
         for (size_t i = 0; i < bytes; ++i)
-            f.put(body[i % body.size()]);
+            f.put(i < 12 ? body[i] : body[12 + (i - 12) % (body.size() - 12)]);
     };
     struct Stamp {
         FILETIME written{};

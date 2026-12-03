@@ -59,6 +59,39 @@ constexpr float kTug = 0.006f;         // m further back on the held-open bolt: 
 constexpr float kOverTravel = 0.012f;  // m the hand may draw it past its stop (the drawing stops 4 mm past)
 constexpr float kBoltHome = 0.07f;     // s for the bolt's whole way home
 constexpr float kMostThrow = 3.0f;     // m/s
+constexpr float kOverWay = 0.015f;     // m: a gun's own catch never takes a nose more than this over the way (at the ejection port, over the receiver)
+constexpr float kOwnStray = 0.06f;     // m: ... the nose this far across the port's line from where it went on takes the shell off the way
+constexpr float kOwnSide = 0.77f;      // ... and never a shell turned more than 50 degrees to the gun's side (its x), however near the way's cone has it
+constexpr float kOwnIn = 0.015f;       // m: ... onto the way past the mouth only with the nose this near it there: in the port already (never from beside
+                                       // the receiver's walls or under the front of the port, 4 cm off a place up the way that's inside the receiver)
+constexpr float kOwnShort = 0.01f;     // m: ... and never further up the way than this short of its catch: a push of the hand always takes it home
+constexpr float kOwnPortSide = 0.012f; // m: ... and with the ejection port taking a shell, never a nose this far to the gun's right of the mouth (the
+                                       // ejection port's side: a shell brought there is the port's)
+
+// The loading port's catch for a gun: its own (Gun::enterReach), or the first build's (the M1014's) for a gun without.
+struct Catch {
+    float reach, cosine, backOut, rearm, stray, at, finish;
+    bool own;  // its own: never from over the way, and pushed on from where it went on (AlongFromEntry) rather than by where its base lies
+};
+Catch CatchOf(const Gun& gun, float length) {
+    Catch c{kEnterReach, kEnterCos, kBackOut, kRearm, kStray, length - gun.latch, kFinish, false};
+    if (gun.enterReach > 0.0f && std::isfinite(gun.enterReach)) {
+        // (Out again 4.5 cm back along the port's line from where it went on, or 6 cm across it, both by the nose from there: nothing of the reach to
+        // clear first, as the first build's base had: it starts at its own place, 0 off. In again only 3 cm further from the mouth than the reach, as the
+        // first build's: never back in at once where it came out.)
+        c.reach = gun.enterReach;
+        c.cosine = gun.enterCos;
+        c.backOut = kBackOut;
+        c.rearm = gun.enterReach + (kRearm - kEnterReach);
+        c.stray = kOwnStray;
+        if (gun.catchAt > 0.0f)
+            c.at = std::min(gun.catchAt, c.at);
+        if (gun.finish > 0.0f)
+            c.finish = gun.finish;
+        c.own = true;
+    }
+    return c;
+}
 
 void Compose(const float* a, const float* b, float* out) {
     float r[12];
@@ -214,6 +247,8 @@ struct State {
     float u = 0.0f;
     bool caught = false;        // ... past the latch
     bool rearm = false;         // a shell pulled out or knocked back: not in again until it's been taken away
+    float entryNose[3] = {};    // a gun's own catch: the hand's shell's nose on the gun as it went onto the way, and where on the way it went on
+    float entryU = 0.0f;
     float shellRoom[12] = {};   // its bone in the room as last known (a hand unseen keeps it there)
     bool haveRoom = false;
     float lastAt[3] = {};       // ... its base there a frame ago, and that frame's length (its speed when let go of)
@@ -239,6 +274,20 @@ struct State {
     bool cleared = true;
 };
 State g;
+
+// A gun's own catch: where the hand has the shell along the way, from where it went on by its nose's way along the port's line since (the way's first
+// stretch: up and forward, as the game's own shell goes up the 870's port, 35 degrees up from its bore); off: the nose's way across that line. However
+// the shell is turned in the hand (up to the catch's 75 degrees from the way), the hand's push up the port counts, not where its base lies: by its base,
+// a shell turned 62 degrees from the way with its nose at the mouth lies 6.6 cm off the way, 9.3 with its nose 4 cm short (thrown off it at once).
+float AlongFromEntry(const Gun& gun, const float* nose, float& off) {
+    float way[3];
+    FirstWay(gun, way);
+    const float d[3] = {nose[0] - g.entryNose[0], nose[1] - g.entryNose[1], nose[2] - g.entryNose[2]};
+    const float along = d[0] * way[0] + d[1] * way[1] + d[2] * way[2];
+    const float across[3] = {d[0] - along * way[0], d[1] - along * way[1], d[2] - along * way[2]};
+    off = std::sqrt(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]);
+    return g.entryU + along;
+}
 
 float g_inGlove[2][12] = {};  // the shell's bone in each glove's bind space, as fitted (the M1014's shell: its base at kHoldBase on its bone)
 const float (*g_fingers)[12] = nullptr;
@@ -361,6 +410,7 @@ Result Update(const Frame& f) {
     UseHold(gun);  // (its own shell held by its base: the 870's lies 6.7 mm further back on its bone than the M1014's the hold was fitted on)
     const int work = f.gunHand == 0 ? 1 : 0;
     const float length = PathLength(*gun);
+    const Catch c = CatchOf(*gun, length);
     float toGun[12] = {};
     const bool gunOk = f.gunTracked && Finite(f.gunPose, 12);
     if (gunOk)
@@ -442,7 +492,7 @@ Result Update(const Frame& f) {
         if (!gunOk) {
             // (The gun unseen this frame: it stays where it is on it.)
         } else if (g.caught) {
-            g.u += kFinish * dt;
+            g.u += c.finish * dt;
             if (g.u >= length) {
                 r.loaded = true;
                 g.have = false, g.onLine = false, g.caught = false, g.haveRoom = false, g.haveLast = false;
@@ -466,15 +516,22 @@ Result Update(const Frame& f) {
             float base[3], off = 0.0f;
             Transform(shellGun, gun->baseOnBone, base);
             // Short of the mouth (it goes onto the way up to kEnterReach before it) the shell is where the hand has it down the port's line; kBackOut
-            // back past the way's start its nose is clear.
-            const float along = AlongWay(*gun, base, g.u, length, off);
-            if (off > kStray || along < -kBackOut) {
+            // back past the way's start its nose is clear. (A gun's own catch: pushed on from where it went on, by its nose: AlongFromEntry.)
+            float along = 0.0f;
+            if (c.own) {
+                float nose[3];
+                Transform(shellGun, gun->noseOnBone, nose);
+                along = AlongFromEntry(*gun, nose, off);
+            } else {
+                along = AlongWay(*gun, base, g.u, length, off);
+            }
+            if (off > c.stray || along < -c.backOut || !std::isfinite(along)) {
                 g.onLine = false;
                 g.rearm = true;
                 r.pulledOut = true;
             } else {
                 g.u = along;
-                if (g.u >= length - gun->latch) {
+                if (g.u >= c.at) {
                     g.caught = true;
                     r.caught = true;
                 }
@@ -506,14 +563,15 @@ Result Update(const Frame& f) {
             float startBase[3], startTilt = 0.0f, startNose[3];
             PathAt(*gun, 0.0f, startBase, startTilt);
             startNose[0] = startBase[0], startNose[1] = startBase[1] + span * std::sin(startTilt), startNose[2] = startBase[2] + span * std::cos(startTilt);
-            if (g.rearm && Distance(nose, startNose) > kRearm)
+            if (g.rearm && Distance(nose, startNose) > c.rearm)
                 g.rearm = false;
             if (f.portOpen && Distance(middle, gun->portAt) <= gun->portReach && axis[2] >= kPortCos) {
                 r.portDrop = true;
                 g.hand[s].sincePort = 0.0f;
                 g.have = false, g.haveRoom = false, g.haveLast = false;
             } else if (!g.rearm && !f.gameReload) {
-                // The nose near the way's first stretch, the shell turned about as it lies there.
+                // The nose near the way's first stretch, the shell turned about as it lies there (a gun's own catch: never from over it; past the
+                // mouth only with the nose in the port; never from the ejection port's side while that port takes a shell).
                 float bestOff = 1e9f, bestU = 0.0f;
                 for (int n = 0; n <= 6; ++n) {
                     const float u = kEnterAlong * static_cast<float>(n) / 6.0f;
@@ -522,16 +580,28 @@ Result Update(const Frame& f) {
                     const float at[3] = {b[0], b[1] + span * std::sin(tilt), b[2] + span * std::cos(tilt)};
                     const float way[3] = {0.0f, std::sin(tilt), std::cos(tilt)};
                     const float turned = axis[0] * way[0] + axis[1] * way[1] + axis[2] * way[2];
-                    if (const float d = Distance(nose, at); turned >= kEnterCos && d < bestOff)
+                    if (c.own && (nose[1] > at[1] + kOverWay || std::fabs(axis[0]) > kOwnSide))
+                        continue;
+                    if (c.own && n > 0 && Distance(nose, at) > kOwnIn)
+                        continue;
+                    if (c.own && f.portOpen && nose[0] < startNose[0] - kOwnPortSide)
+                        continue;
+                    if (const float d = Distance(nose, at); turned >= c.cosine && d < bestOff)
                         bestOff = d, bestU = u;
                 }
-                if (bestOff <= kEnterReach) {
+                if (bestOff <= c.reach) {
                     if (f.canLoad) {
                         g.onLine = true;
                         g.caught = false;
-                        // (Where the hand has it: on the way, or short of the mouth down the port's line.)
-                        float off = 0.0f;
-                        g.u = std::max(AlongWay(*gun, base, bestU, length, off), -kEnterReach);
+                        // (Where the hand has it: on the way, or short of the mouth down the port's line. A gun's own catch: at the mouth, or where its
+                        // nose already is in the port, never within kOwnShort of the catch, and pushed on from there: AlongFromEntry.)
+                        if (c.own) {
+                            g.u = g.entryU = std::min(bestU, std::max(c.at - kOwnShort, 0.0f));
+                            std::memcpy(g.entryNose, nose, sizeof(g.entryNose));
+                        } else {
+                            float off = 0.0f;
+                            g.u = std::max(AlongWay(*gun, base, bestU, length, off), -kEnterReach);
+                        }
                         r.entered = true;
                     } else if (f.tubeFull) {
                         g.rearm = true;

@@ -12,6 +12,12 @@
 //   r5  ... and from a log of many kinds: every kind up to 200, past that the first 50 and the last 150 with a line saying how many are left out between
 //       (the last 150 alone crowded out the start's kinds, the picture's, the controllers', the view's, one more for each hosting kind: the review of
 //       the keys' lane, 2026-11-25)
+//   r6  the mod's clips counted over both folders it plays from (src\soundsdir.h: build\sounds and %LOCALAPPDATA%\BF3 VR\sounds), whole ones only, each
+//       name once, and the report's "Sounds made" line built from them
+//   r7  ... and the launcher's own count (tools\launch_vr.ps1) the same way, the sound maker's endings said
+//   r8  the VR section's pieces: a program file's kind from its header, a runtime's or an API layer's library as the OpenXR loader finds it (there,
+//       MISSING, 64-bit and no use to the 32-bit game, a broken manifest), the 32-bit Visual C++ runtime's files; the loader's and Virtual Desktop's
+//       logs and the OpenXR key lines wired; and the VR section run on this PC (its registry and files read only)
 // Usage: reporttest (from the project's folder: tools\report.ps1 and src\ beside it). Reads only; writes only its own folder under %TEMP%, removed after.
 
 #include <windows.h>
@@ -118,6 +124,99 @@ try {
             $(if ($gaps.Count) { $gaps -join ', ' } else { 'no line' })))
     }
     Say 'r5' $ok ('a long log''s kinds in the section (each kind once): ' + ($res -join '; ') + ' (the first 50 and the last 150 past 200, every one up to it)')
+)PS" R"PS(
+    # r6: the report's clips counted over both folders the mod plays from (src\soundsdir.h): build\sounds and the Windows user's own, whole ones only
+    # (a wave header whose size the file holds), each name once; and its "Sounds made" line built from them.
+    $id = 'r6'
+    $soundFns = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in 'RepWholeWav', 'RepSoundsIn', 'RepSoundsWhere' }, $true))
+    foreach ($fn in $soundFns) { . ([scriptblock]::Create($fn.Extent.Text)) }
+    $modDir = Join-Path $tmp 'sounds'; $userDir = Join-Path $tmp 'user\BF3 VR\sounds'
+    $null = New-Item -ItemType Directory -Force -Path $modDir, $userDir
+    function Clip([string]$path, [int]$riff) {
+        $b = New-Object byte[] 200
+        [Text.Encoding]::ASCII.GetBytes('RIFF').CopyTo($b, 0); [BitConverter]::GetBytes([uint32]$riff).CopyTo($b, 4); [Text.Encoding]::ASCII.GetBytes('WAVE').CopyTo($b, 8)
+        [IO.File]::WriteAllBytes($path, $b)
+    }
+    Clip (Join-Path $modDir 'a.wav') 192; Clip (Join-Path $modDir 'b.wav') 10000   # (b cut short: its header says 10,000)
+    Clip (Join-Path $userDir 'c.wav') 192; Clip (Join-Path $userDir 'a.wav') 192   # (a in both)
+    [IO.File]::WriteAllText((Join-Path $userDir 'd.wav'), 'no wave at all')
+    # (A report.ps1 older than this test, without the three: SKIP, and r7 and r8 still run.)
+    if ($soundFns.Count -ne 3) { Write-Output ('SKIP r6 tools\report.ps1 here is older than this test (has {0} of RepWholeWav, RepSoundsIn, RepSoundsWhere)' -f $soundFns.Count) } else {
+    $inMod = @(RepSoundsIn $modDir | Sort-Object); $inUser = @(RepSoundsIn $userDir | Sort-Object); $both = @(@($inMod) + @($inUser) | Select-Object -Unique)
+    $reportText = [IO.File]::ReadAllText((Join-Path $root 'tools\report.ps1'))
+    $wired = $reportText.Contains('$repInUser = @(RepSoundsIn $repUserSounds)') -and $reportText.Contains('(RepSoundsWhere $repInMod.Count $repInUser.Count)')
+    Say 'r6' ($soundFns.Count -eq 3 -and ($inMod -join ',') -eq 'a' -and ($inUser -join ',') -eq 'a,c' -and $both.Count -eq 2 -and $wired -and
+              (RepSoundsWhere 1 2) -eq '1 in build\sounds, 2 in %LOCALAPPDATA%\BF3 VR\sounds' -and (RepSoundsWhere 3 0) -eq 'build\sounds' -and
+              (RepSoundsWhere 0 3) -like '%LOCALAPPDATA%\BF3 VR\sounds*') (
+        'the report''s clips over both folders: build\sounds {0}, the user''s own {1}, both {2} (a cut-short clip and a text file not counted); its line wired {3}; where: "{4}" / "{5}" / "{6}"' -f
+        ($inMod -join ','), ($inUser -join ','), $both.Count, $wired, (RepSoundsWhere 1 2), (RepSoundsWhere 3 0), (RepSoundsWhere 0 3))
+    }
+
+    # r7: the launcher's own count (tools\launch_vr.ps1's WholeWav, SoundsIn, SoundsThere, SoundsWhere) on the same folders, by the same rule.
+    $id = 'r7'
+    $lTokens = $null; $lErrors = $null
+    $lAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'tools\launch_vr.ps1'), [ref]$lTokens, [ref]$lErrors)
+    $launchFns = @($lAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in 'WholeWav', 'SoundsIn', 'SoundsThere', 'SoundsWhere' }, $true))
+    foreach ($fn in $launchFns) { . ([scriptblock]::Create($fn.Extent.Text)) }
+    if ($lErrors.Count -eq 0 -and $launchFns.Count -ne 4) { Write-Output ('SKIP r7 tools\launch_vr.ps1 here is older than this test (has {0} of WholeWav, SoundsIn, SoundsThere, SoundsWhere)' -f $launchFns.Count) } else {
+    $sounds = $modDir; $userSounds = $userDir
+    $there = @(SoundsThere | Sort-Object); $where = SoundsWhere
+    $launchText = [IO.File]::ReadAllText((Join-Path $root 'tools\launch_vr.ps1'))
+    $codes = $launchText.Contains('elseif ($code -eq 3)') -and $launchText.Contains('elseif ($code -eq 4)') -and $launchText.Contains('stopped before it finished (exit code 0x{0:X8})')
+    Say 'r7' ($lErrors.Count -eq 0 -and $launchFns.Count -eq 4 -and ($there -join ',') -eq 'a,c' -and $where -eq ('1 in ' + $modDir + ', 2 in ' + $userDir) -and $codes) (
+        'tools\launch_vr.ps1 parses ({0} errors); its count over both folders: {1}; where: "{2}"; the maker''s endings said (3, 4, stopped from outside) {3}' -f $lErrors.Count, ($there -join ','), $where, $codes)
+    }
+    Remove-Item -LiteralPath $modDir, (Join-Path $tmp 'user') -Recurse -Force -ErrorAction SilentlyContinue
+)PS" R"PS(
+    # r8: the VR section's own pieces (a player's VDXR start, 2026-12-03: the report couldn't say why nothing started): a program file's kind from its
+    # header; a manifest's library as the loader finds it (beside the manifest), there or MISSING, its kind, and a 64-bit one said to be no use to the
+    # 32-bit game; a broken manifest; an API layer's manifest; the 32-bit Visual C++ runtime's files; and the VR section run on this PC (read only).
+    $id = 'r8'
+    if (-not @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in 'RepManifestLibrary', 'RepVcRuntime32' }, $true)).Count) {
+        Write-Output 'SKIP r8 tools\report.ps1 here is older than this test (no RepManifestLibrary, RepVcRuntime32)'
+        'DONE'
+        exit 0
+    }
+    . (Join-Path $root 'tools\report.ps1')
+    $sys32 = if ([Environment]::Is64BitProcess) { Join-Path $env:WINDIR 'SysWOW64' } else { Join-Path $env:WINDIR 'System32' }
+    $sys64 = if ([Environment]::Is64BitProcess) { Join-Path $env:WINDIR 'System32' } else { Join-Path $env:WINDIR 'Sysnative' }
+    $vr = Join-Path $tmp 'vr'
+    $null = New-Item -ItemType Directory -Force -Path $vr
+    Copy-Item -LiteralPath (Join-Path $sys32 'version.dll') (Join-Path $vr 'lib32.dll')
+    $have64 = Test-Path -LiteralPath (Join-Path $sys64 'version.dll')
+    if ($have64) { Copy-Item -LiteralPath (Join-Path $sys64 'version.dll') (Join-Path $vr 'lib64.dll') }
+    [IO.File]::WriteAllText((Join-Path $vr 'text.dll'), 'no program')
+    function Manifest([string]$name, [string]$text) { $p = Join-Path $vr $name; [IO.File]::WriteAllText($p, $text); $p }
+    $m32 = Manifest 'rt32.json' '{"file_format_version":"1.0.0","runtime":{"name":"Test32","library_path":".\\lib32.dll"}}'
+    $m64 = Manifest 'rt64.json' '{"file_format_version":"1.0.0","runtime":{"library_path":"lib64.dll\\..\\lib64.dll"}}'
+    $gone = Manifest 'gone.json' '{"file_format_version":"1.0.0","runtime":{"library_path":".\\gone.dll"}}'
+    $bad = Manifest 'bad.json' '{"file_format_version":"1.0.0","runtime":{"library_path":"C:\Program Files\x.dll"}}'
+    $layer = Manifest 'layer.json' '{"file_format_version":"1.0.0","api_layer":{"name":"XR_APILAYER_test","library_path":".\\text.dll","api_version":"1.0","implementation_version":"1","disable_environment":"D"}}'
+    $a = RepManifestLibrary $m32 -Game32; $b = RepManifestLibrary $m64 -Game32; $c = RepManifestLibrary $gone; $d = RepManifestLibrary $bad; $e = RepManifestLibrary $layer -Layer
+    $f = RepManifestLibrary (Join-Path $vr 'none.json'); $g = RepManifestLibrary ''
+    $vc = Join-Path $vr 'vc'; $null = New-Item -ItemType Directory -Force -Path $vc
+    Copy-Item -LiteralPath (Join-Path $sys32 'version.dll') (Join-Path $vc 'vcruntime140.dll'); Copy-Item -LiteralPath (Join-Path $sys32 'version.dll') (Join-Path $vc 'msvcp140.dll')
+    $vcSome = RepVcRuntime32 $vc
+    foreach ($n in 'msvcp140_1.dll', 'msvcp140_2.dll', 'concrt140.dll') { Copy-Item -LiteralPath (Join-Path $sys32 'version.dll') (Join-Path $vc $n) }
+    $vcAll = RepVcRuntime32 $vc
+    $pieces = $a -like '*"Test32": its library *\lib32.dll is there, 32-bit' -and (-not $have64 -or $b -like '*lib64.dll is there, 64-bit: IT CAN''T LOAD INTO THE 32-BIT GAME') -and
+              $c -like '*\gone.dll is MISSING' -and $d -like '*NOT VALID JSON*' -and $e -like '*"XR_APILAYER_test": its library *\text.dll is there, not a program file' -and
+              $f -like '*its manifest MISSING' -and $g -eq 'none set' -and $vcSome -like 'MISSING: msvcp140_1.dll, msvcp140_2.dll, concrt140.dll; there: vcruntime140.dll*https://aka.ms/vs/17/release/vc_redist.x86.exe)' -and
+              $vcAll -like 'all there: vcruntime140.dll*'
+    # The VR section itself, as the report runs it, on this PC (the registry and files read only).
+    $script:repNames = @()
+    $script:repLines = New-Object System.Collections.Generic.List[string]
+    $vrCall = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'RepTry' -and $n.CommandElements[-1].Extent.Text -eq '''VR''' }, $true) | Select-Object -First 1
+    if ($vrCall) { RepTry ($vrCall.CommandElements[1].ScriptBlock.GetScriptBlock()) 'VR' }
+    $section = @($script:repLines)
+    $reportText = [IO.File]::ReadAllText((Join-Path $root 'tools\report.ps1'))
+    $logs = $reportText.Contains("RepLog 'The OpenXR loader''s own lines (build\bf3vr_xr.log): its end' (Join-Path `$repBuild 'bf3vr_xr.log') 0 60") -and
+            $reportText.Contains("(RepJoin `$env:ProgramData 'Virtual Desktop\OpenXR.log') 0 60") -and $reportText.Contains('|OpenXR (check|loader): |')
+    $ran = $vrCall -and @($section | Where-Object { $_ -like '  OpenXR runtime, 32-bit (the game''s): *' }).Count -eq 1 -and @($section | Where-Object { $_ -like '  Microsoft Visual C++ runtime, 32-bit (SysWOW64): *' }).Count -eq 1 -and
+           @($section | Where-Object { $_ -like '  OpenXR API layer*' }).Count -ge 1 -and -not @($section | Where-Object { $_ -match 'couldn''t be read' }).Count
+    Say 'r8' ($pieces -and $logs -and $ran) ('the VR section''s pieces {0}: "{1}" | "{2}" | "{3}" | "{4}" | "{5}" | "{6}" | VC++ "{7}" / "{8}"; the logs and key lines wired {9}; the section on this PC ran {10}: {11}' -f
+        $pieces, $a, $b, $c, $d, $e, $f, $vcSome, $vcAll, $logs, $ran, (($section | Select-Object -First 8) -join ' || '))
+    Remove-Item -LiteralPath $vr -Recurse -Force -ErrorAction SilentlyContinue
 } catch {
     Say $id $false ('the check itself failed: ' + $_.Exception.Message)
 }

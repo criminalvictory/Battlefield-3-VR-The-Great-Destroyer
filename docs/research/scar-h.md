@@ -5,15 +5,16 @@ run in the game.** Every number below says where it comes from. Numbers only the
 what the code does with each). The rows are in `src\scarhrows.h` and `src\sidehandles.h`; `tools\scarhtest.cpp` holds them to the gun's own
 mesh, and `tools\otherhandtest.cpp` runs its handle and magazine by either hand.
 
-**Off by default.** All of it is the mod's only with `scarh 1` in `build\weapon.txt`. Without the line (or with `scarh 0`) the SCAR-H is a gun
-the mod doesn't know, exactly as before this work: the game draws it, fires it and reloads it, and free hands, holsters, pickups and the hands'
-slot take it for a gun they don't know (`skin::HeldBodyOn`, section 2; the 870 with `pumpbyhand 0` the same). The runbook (section 10) turns it
-on to measure and test it; it stays off for players until it has been measured, tried and the owner says on.
+**On by default since 2026-12-03 (section 12).** The owner played it in the headset with `scarh 1` and approved its hold, handling and scope.
+With no line (or `scarh 1`) it is the mod's; with `scarh 0` in `build\weapon.txt` the SCAR-H is a gun the mod doesn't know, exactly as before
+this work: the game draws it, fires it and reloads it, and free hands, holsters, pickups and the hands' slot take it for a gun they don't know
+(`skin::HeldBodyOn`, section 2; the 870 with `pumpbyhand 0` the same).
 
-**Its reload by hand is refused in code until its own reload is recorded and fitted.** With `scarh 1` the mod holds it, fires it and kicks it,
-but its magazine, handle and bolt by hand stay off (`scarhrows::kReloadMeasured` false: the hand on its magazine would be the M416's moved onto
-it, and its release's place and its handle's travel are derived from the mesh). Its reload is then the game's own and the mod doesn't count it.
-The test word `unfitted 1` lifts this for a measuring session's scripted tests only (section 10.3); it is never a player's.
+**Its reload by hand is the player's since 2026-12-03 (section 12.2), on the best fit there is.** Its own reload is still not recorded, so
+`scarhrows::kReloadMeasured` stays false; `scarhrows::kStandInReload` (the owner's ask) lets its magazine, handle and bolt by hand run in play all
+the same: from the game, its palms and its handle's travel (0.141 m); from its mesh, the magazine's box, grab, well and mouth, the knob and the
+release's place; stand-ins, the hand on the magazine (the M416's hold moved onto it) and a fist on the knob. The 870's shells are as they were
+(refused in play, `unfitted 1` for a test).
 
 Where it is in the campaign: **Operation Guillotine** gives it in the kit's slot 0 (`UsHumanSpSoldier_SP_Bank`: `U_SCAR-H` + `U_SCAR-H_Acog`)
 11 s after the mortar prompt, and at every start point after it, until the bridge's rift (the fade gives the M4A1 with its ACOG). **Kaffarov**
@@ -552,3 +553,76 @@ default meanwhile.
    steady on the gun as the head turns.
 6. **Then** 10.3 as written. If any of it fails, the rows stay in but `scarh` stays off, and the failing picture and line go into
    this section.
+
+## 12. On for players (2026-12-03)
+
+### 12.1 The SCAR-H held by default (`scarh`, lane-scarhmortar-1203)
+
+**Why.** The owner played Operation Guillotine on 2026-12-03 (~02:15, main 461f153 with `scarh 1`): "the scope is nice. Yeah, it works. And the
+handling is good too." So the SCAR-H is the mod's with no line: its hold on the game's measured palms (section 11), its trigger, its kick (design 6's
+placeholder till its one-round recording), its ACOG's picture and eye. `scarh 0` gives the game's own SCAR-H back (the line taken away, on again at
+the next read; the weapon.txt gone, on).
+
+**What changes for a player.** Guillotine's kit SCAR-H from the mortar's scene on, and Kaffarov's pickups, are held by the mod in both hands as the
+M416 is: free hands, holsters (the primary on the right shoulder), pickups and the hands' slot know it (`skin::HeldBodyOn` true). Its reload is as
+scarhrows.h's `kReloadMeasured` says (the game's own till its reload's hands are fitted, or by hand on its stand-ins with section 12.2).
+
+**Tests.** `scarhtest` S1: the word on without its line (`g_scarh{true}`, `int scarh = 1;`, the file-gone reset on), read alone, said as it changes.
+
+**The check in the game (the owner in the headset; no `scarh` line in weapon.txt):**
+1. Guillotine past the mortar's scene (or `og_SaveAfterWall`): the SCAR-H comes into the hands (the log: `Free hands: awake (the SCAR-H in hand)`,
+   `Held gun: the game's palms rest on it at right (-0.054 -0.105 0.260), left (0.004 -0.035 0.591)` within 1 mm; no `Held gun: the SCAR-H the
+   game's own` line).
+2. The right hand on its pistol grip, the left on its handguard by the left grip, the ACOG's picture through the scope as before; a burst kicks it
+   (`Recoil: ... rounds` every second), the controllers buzz.
+3. `scarh 0` in weapon.txt: within a second `Held gun: the SCAR-H the game's own, as before it ...`, the game's SCAR-H back (its own reload by X);
+   the line taken away: held again.
+
+**NOT RUN: Kaffarov's SCAR-H** (the review of 2026-12-03). The default reaches every SCAR-H, not only Guillotine's kit: Kaffarov's basement pickup
+(an RX01, a foregrip and a light) and its enemies' drops are held by the mod too, and with 12.2 reloaded by hand on its stand-ins. None of that has
+run in the game: the zoomed eye was measured through Guillotine's ACOG only (without it the row's z is used), the SCAR-H has no RX01 row, and its
+palms were measured without a foregrip. Before a release, or the first time a player reaches it: Kaffarov's basement SCAR-H taken, held with both
+hands (the left on the handguard, not through the foregrip), aimed through the RX01 (the dot where the rounds land), the magazine out and a fresh
+one in by hand, the bolt release slapped. If any of it is wrong there, `scarh 0` gives that level the game's own SCAR-H back.
+
+### 12.2 Its magazine, handle and bolt by hand for players (`kStandInReload`, its own commit)
+
+**Why.** The owner, in the headset on 2026-12-03 with `scarh 1`, angry: the SCAR-H "still has like a manual reload animation, and I can't even
+pull the lever ... I remember specifically saying, study the gun's reloads so you can implement it in VR ... I expected to be able to reload it
+myself manually. And I want these levers to work too." Its reload by hand had been refused in code till its own reload's hands were fitted
+(section 3); those recordings (10.2 step 5) are still not made. So it runs now on the best fit there is, the main session having switched
+`unfitted 1` on live at 02:17 for him to try the same stand-ins first (this commit is dropped if that try fails).
+
+**What is fitted from where** (the line `Held gun: the SCAR-H's magazine, handle and bolt by hand are yours ...` says the same, once a gun):
+
+| Part | From | Where |
+| --- | --- | --- |
+| Its palms at rest (the hands' hold) | the game (the Guillotine run's held line and its recording) | scarhrows.h `kRightPalm`, `kLeftPalm` |
+| The handle's travel, 14.1 cm | the game (its fire's recording: bone 2 back 12.6 to 14.08 cm a round, held 14.1 cm back in its empty reload) | `kHandleTravel` |
+| The magazine's box, its grab below the well, the 6.0 cm to clear the well's mouth, the button (X) | its mesh | `kBoxMin`, `kBoxMax`, `kGrab`, `kMouth`, `kMag.button` |
+| The knob on the receiver's left, riding the carrier | its mesh | `kKnob` |
+| The bolt release's place | its mesh, where the real gun has it (the mesh has no part of its own for it) | `kBoltRelease` |
+| The hand on the magazine | STAND-IN: the M416's hold moved onto this magazine's grab | `kHandOffset` |
+| The hand on the knob | STAND-IN: a fist with the real wrist | `kMag.leverHold` null |
+
+**What a player has.** No reload by itself (the mod's hidden round stops the trigger at empty, as on every held gun); X drops the magazine, or
+the hand takes it straight down the well; a fresh one from the belly goes up into the well (the magnet seats it); the bolt holds open on an empty
+magazine and the left hand's slap on the release (or the right's), or the handle drawn all the way back and let go, sends it home with a round;
+either hand works the knob on the gun's left. **Not built:** the knob drawn back while the bolt is held open (the critic's section 4: the game
+draws it home then, the mod's count holding the bolt open by its own logic), and its own reload's hands (10.2 step 5's recordings).
+
+**Tests.** `scarhtest` S3 (the row's `standInReload`, `StandInReloadScarhOnly`, HeldMagGun refusing an unfitted gun only without it, its line),
+S1 (the row with it), B1-B4 (the magazine, the handle by either hand, the bolt: as `unfitted 1` ran them), `pumptest` (the 870's shells still
+refused).
+
+**The check in the game (the owner in the headset; no `scarh` or `unfitted` line in weapon.txt):**
+1. Guillotine with the SCAR-H in the hands: the log says `Held gun: the SCAR-H's magazine, handle and bolt by hand are yours (scarhrows.h
+   kStandInReload ...)` once, and no `... wait for its own reload's hands` line.
+2. Fire the magazine empty: the trigger stops at empty, no reload animation by itself, the bolt held open by the mod (it won't fire; its knob
+   stays forward: not built).
+3. X: the magazine drops (`Held magazine:` lines); or take it with the left hand straight down. A fresh one from the belly into the well: seated.
+4. Slap the release on the receiver's left above the magazine release with the left palm: `Held magazine: the bolt release slapped: a round
+   chambered`. Or, another time, draw the knob on the left all the way back (14 cm) and let go: `Held magazine: the lever let go of, drawn 141 mm`
+   and `a round chambered`. Fire: it fires.
+5. The same with the right hand on the knob (the left holding the gun).
+6. Say: the hand on the magazine and on the knob (stand-ins), and whether the knob should show back while the bolt is held open.

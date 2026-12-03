@@ -19,28 +19,35 @@
 //   P10 the M1014's rules untouched by the pump's (pump false: FromCount, Fire, PortLoad, CanTake, OnPull as before)
 //   H1  the hand's full stroke (the left on the fore-end, the right on the pistol grip): out of battery past 1.2 cm, the stroke made at 7.1 cm, home
 //   H2  a short stroke (5 cm and back): nothing made, out of battery while out
-//   H3  locked: the fore-end stays home under the hand short of 2.5 cm (one knock), opens past it and then follows the hand (a double pump)
+//   H3  locked: the fore-end stays home under a quick pull short of 4.5 cm (one knock) and under a slow one however far; a quick pull past it opens
+//       it, the hand's whole way taken up, and then it follows the hand (a double pump)
 //   H4  either hand: the lefty (the gun in the left, the right on the fore-end); the hand on the pistol grip never works it
 //   H5  held by its front alone (no hand on the pistol grip): nothing to work it against, it stays
 //   H6  let go of part way: it stays (out of battery); taken again it goes on from there
-//   H7  drawn past its stop or pushed past home: the extra goes nowhere (the next move back moves it at once)
+//   H7  drawn past its stop the extra goes nowhere (the next move forward moves it at once); pushed 3 cm past home and the hand settling back, it
+//       stays home (the detent's rest), and a stroke from there is made
 //   H8  the game's own reload: the hand works nothing; the count closing the action brings the fore-end home
 //   H9  its last bit home by itself as drawn (0.5 m/s); the rows' numbers in order (the stop the game's own open, its pump's stroke past the made point
 //       and short of it); the palms the game's: the right on the pistol grip, the left on the fore-end; either hand mirrored by the gun's profile
-//   H10 the two hands' steer through a stroke (pump.h SteerFor with steer.h, as hands.cpp's LauncherSupport feeds it): the hand on the fore-end off the
-//       gun's line as a hand on a controller is, the gun turned by the stroke as before (hands 16 cm apart: 24 degrees; 35 cm: 2), under half a degree
-//       with SteerFor (kept while the fore-end is off home, the hand's last bit home ridden), none at its end
-//   H11 taken again with the action open and pushed home: the steer resumes from the hold point ridden forward with the fore-end (under a degree; as
-//       before, more than 10)
-//   H12 SteerFor: nothing for another hand, gun or a number out of any travel; drawn back without the hand (met open) the hold point stays put, brought
-//       home without it (the count closing the action) the hold point stays with the hand and rides its way home, kept while more than 1.2 cm is left;
-//       a stroke begun again before the hand was back rides back to the first's start; bit for bit as before with nothing to ride
+//   H10 the two hands' steer through a stroke (pump.h Slide with steer.h, as hands.cpp's LauncherSupport feeds it): the hand on the fore-end off the
+//       gun's line as a hand on a controller is, drawn along the gun: with the hold point fixed (a rifle's) the gun turned by the stroke (hands 16 cm
+//       apart: 24 degrees; 35 cm: 2), slid under 0.05; drawn back 9 cm and 3 cm across, the gun turns with the hand (20 degrees) till the hand is on
+//       its place on the fore-end again, fully steered (kept as before, it turned none)
+//   H11 taken again with the action open (as the owner did at 02:20:23) and pushed home: steered fully a quarter second on (it was kept at 28% for 5 s),
+//       the push home turning nothing (fixed, more than 10 degrees)
+//   H12 Slide: at the take nothing moves; nearer, the hold point at the hand's distance along the gun, its offset across kept; the least along it; a
+//       number not finite, a hold point behind the grip, the hands 0 or 2 m apart: untouched; 100000 random holds and distances
 //   H13 the steer through the game's own reload (the fore-end held back, X held, its empty reload closing the action, the hand home after): 24 degrees
-//       as the first round fed the steer, under half a degree now (6.6 with the hand's whole way home ridden by the hands' distance, never kept)
-//   H14 the steer while the hand pulls against the locked action, then past it, a double pump's stroke and home: under 0.6 degrees (before, about 2 at
-//       25 cm apart: turned by the pull and again after the stroke)
-//   H15 a lock pulled open and let back without a stroke is locked again (pushed back to where the pull began, or let go of at home): a resting hand's
-//       1.5 cm drift after it doesn't put the gun out of battery; opened, a millimetre's jitter keeps it open
+//       with the hold point fixed, under 0.05 slid
+//   H14 the steer while the hand pulls against the locked action, then quickly past it, a double pump's stroke and home: under 0.05 degrees slid
+//       (fixed, about 2 at 25 cm apart: turned by each pull)
+//   H15 the pump only when meant (the owner's first try, 2026-12-03): home it stays home under a drift (7 cm, its last 3 at 0.06 m/s), a push home's
+//       overshoot settling back, the hand settling 12 cm on a take (free and locked), and the hand's bounce 14 cm back at 1 m/s within 0.3 s of a
+//       push home on the locked action (02:20:29's live shell); a deliberate yank still opens the lock; a deliberate stroke made by 7.3 cm, not 6.9
+//   H16 the review of 2026-12-03: closed and cocked, the hand pushed home and on 6 cm, kept there 0.3 s and back where it was at home at 0.4 m/s; the
+//       02:20:29 bounce (6 cm on, 14 back at 1 m/s) begun 0 to 0.5 s after home; long after home 5 cm forward, kept 0.3 s, back at 0.4 m/s: home, nothing
+//       opened, and a deliberate yank still opens it after each. A grab that pushes the open action home at once closes it; a hand resting on the
+//       fore-end that takes it and strokes at once makes the stroke (the first 0.25 s after a take held both)
 //   S1  the hand and the count together, as hands.cpp runs them (the module's events into the count, the count's locked and open back): five shots
 //       with a stroke between each, a hull out each time, never a shot without a stroke; empty: the port load and home; firing again
 //   S2  the 870's shells up its own loading port (shellload on r870rows.h): from the belly, up the way in, home in the tube; the ejection port with
@@ -53,6 +60,9 @@
 //   S5  the sources (the session of 2026-12-02's two faults and its state line): input.cpp's FireButton holds the pump's pull that fired off without a
 //       word in its TubeDry branch too (inputrules::TubeDrySaid), X held on a full pump tube asks for nothing (ammo::TubePumpFull), and asked all the
 //       same (a dropped gun, a prompt, pickups off) its line says why; ammo.cpp publishes both, hands.cpp's state line says a fired hull is chambered
+//   S6  the sources: hands.cpp's LauncherSupport slides the 870's hold point (pump::Slide) and never keeps the steer for the fore-end (no SteerFor, no
+//       coast of its own: the owner's "resistance to my aim", 2026-12-03)
+//   S7  the sources: weapon.txt "pumpbyhand" on without its line (the owner tried it, 2026-12-03); "pumpbyhand 0" turns it off; the 870's row reads it
 //   T1  the 870's trigger through a shot at 72 Hz, as FireButton's tube branches read the flags (the count's TubeDry this frame's, the hands' TubeNeedsPump
 //       a frame old): a film's pull fires once and is never refused aloud while it's held (as the old rule did, the session's 11:28:04.902); let go, a
 //       fresh pull refused aloud once; a film's pull dropped mid-pull, then the next: refused aloud once with a pull's beginning a fresh one or the drop's
@@ -93,6 +103,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -512,11 +523,19 @@ void Fresh() {
     pump::Clear();
     g_countOpen = false;
 }
+// Taken `d` from the grip and held still while the hand settles on the fore-end (pump.cpp's first 0.25 s of a hold: nothing the hand does moves it), as
+// a hand takes it; the take's frame.
+pump::Result TakeHold(int side, float d, bool locked, bool grip) {
+    const pump::Result first = Step1(side, d, locked, grip);
+    for (int i = 0; i < 20; ++i)
+        Step1(side, d, locked, grip);
+    return first;
+}
 
 void H1() {
     Fresh();
     Seen seen;
-    const pump::Result first = Step1(0, 0.45f, false, true);
+    const pump::Result first = TakeHold(0, 0.45f, false, true);
     seen.Add(first, r870rows::kSlide);
     const pump::Result back = Move(seen, 0, 0.45f, 0.45f - 0.075f, 12);  // 7.5 cm: past backAt (7.1)
     const bool atBack = seen.back == 1 && back.pump > 0.074f && back.outOfBattery && seen.started == 1;
@@ -530,7 +549,7 @@ void H1() {
 void H2() {
     Fresh();
     Seen seen;
-    Step1(0, 0.45f, false, true);
+    TakeHold(0, 0.45f, false, true);
     Move(seen, 0, 0.45f, 0.40f, 10);
     const pump::Result r = Move(seen, 0, 0.40f, 0.45f, 10);
     Check(seen.back == 0 && seen.home == 0 && seen.shortStroke == 1 && seen.started == 1 && seen.outWhileOut && !r.outOfBattery && seen.most > 0.049f, "H2",
@@ -540,26 +559,34 @@ void H2() {
 void H3() {
     Fresh();
     Seen seen;
-    Step1(0, 0.45f, true, true);
-    const pump::Result held = Move(seen, 0, 0.45f, 0.45f - 0.02f, 8, true);  // 2 cm: short of the lock's 2.5
+    TakeHold(0, 0.45f, true, true);
+    const pump::Result held = Move(seen, 0, 0.45f, 0.45f - 0.04f, 8, true);  // 4 cm at 0.36 m/s: short of the lock's 4.5
     const bool stays = held.pump == 0.0f && !held.outOfBattery && seen.knocks == 1 && seen.forced == 0;
-    Move(seen, 0, 0.43f, 0.45f, 6, true);  // back to rest
-    const pump::Result pulled = Move(seen, 0, 0.45f, 0.45f - 0.03f, 6, true);  // 3 cm: past it
-    const bool opened = seen.forced == 1 && pulled.pump < 0.01f;
+    Move(seen, 0, 0.41f, 0.45f, 6, true);  // back to rest
+    for (int i = 0; i < 36; ++i)
+        Step1(0, 0.45f, true, true);
+    const pump::Result slow = Move(seen, 0, 0.45f, 0.45f - 0.07f, 72, true);  // 7 cm over a second (0.07 m/s): a drift, however far
+    const bool drift = slow.pump == 0.0f && !slow.outOfBattery && seen.forced == 0;
+    Move(seen, 0, 0.38f, 0.45f, 20, true);
+    for (int i = 0; i < 72; ++i)
+        Step1(0, 0.45f, true, true);
+    const pump::Result pulled = Move(seen, 0, 0.45f, 0.45f - 0.06f, 6, true);  // 6 cm at 0.72 m/s: a yank past it
+    const bool opened = seen.forced == 1 && pulled.pump > 0.05f;  // (the hand's whole way taken up, not its last 1.5 cm)
     // Then the fore-end follows the hand: a stroke from there (the count still closed and cocked till its stroke back).
-    const pump::Result back = Move(seen, 0, 0.42f, 0.42f - 0.075f, 12, true);
-    const pump::Result home = Move(seen, 0, 0.345f, 0.42f, 12, false);
-    char what[300];
-    std::snprintf(what, sizeof(what), "locked: home under a 2 cm pull (one knock: %d), opened by a 3 cm pull (%d), then the double pump's stroke (%d back, %d home, "
-                                      "drawn %.3f at its back)", seen.knocks, seen.forced, seen.back, seen.home, back.pump);
-    Check(stays && opened && seen.back == 1 && seen.home == 1 && back.pump > 0.07f && !home.outOfBattery, "H3", what);
+    const pump::Result back = Move(seen, 0, 0.39f, 0.45f - 0.075f, 4, true);
+    const pump::Result home = Move(seen, 0, 0.375f, 0.45f, 12, false);
+    char what[360];
+    std::snprintf(what, sizeof(what), "locked: home under a quick 4 cm pull (one knock: %d), and under a slow 7 cm one (%d); opened by a quick 6 cm pull (%d, drawn "
+                                      "%.3f: the hand's whole way), then the double pump's stroke (%d back, %d home, drawn %.3f at its back)",
+                  seen.knocks, drift, seen.forced, pulled.pump, seen.back, seen.home, back.pump);
+    Check(stays && drift && opened && seen.back == 1 && seen.home == 1 && back.pump > 0.07f && !home.outOfBattery, "H3", what);
 }
 
 void H4() {
     Fresh();
     Seen seen;
     // The lefty: the gun in the left hand (gunHand 0), the right on the fore-end.
-    const pump::Result first = Step1(1, 0.45f, false, true);
+    const pump::Result first = TakeHold(1, 0.45f, false, true);
     seen.Add(first, r870rows::kSlide);
     Move(seen, 1, 0.45f, 0.375f, 12);
     const pump::Result home = Move(seen, 1, 0.375f, 0.45f, 12);
@@ -580,7 +607,7 @@ void H4() {
 void H5() {
     Fresh();
     Seen seen;
-    Step1(0, 0.45f, false, false);
+    TakeHold(0, 0.45f, false, false);
     const pump::Result r = Move(seen, 0, 0.45f, 0.35f, 12, false, false);
     Check(r.pump == 0.0f && seen.back == 0 && r.side == 0, "H5", "held by its front alone (no hand on the pistol grip): nothing to work it against, it stays home");
 }
@@ -588,13 +615,13 @@ void H5() {
 void H6() {
     Fresh();
     Seen seen;
-    Step1(0, 0.45f, false, true);
+    TakeHold(0, 0.45f, false, true);
     Move(seen, 0, 0.45f, 0.41f, 8);  // 4 cm back
     pump::Frame f = HandFrame(0, 0.30f);
     f.hand[0].on = false;  // let go of (the hand goes elsewhere)
     const pump::Result left = pump::Update(f);
     // Taken again 20 cm from the grip: it goes on from 4 cm.
-    Step1(0, 0.20f, false, true);
+    TakeHold(0, 0.20f, false, true);
     const pump::Result on = Move(seen, 0, 0.20f, 0.20f - 0.035f, 8);
     Check(left.letGo && left.side < 0 && std::fabs(left.pump - 0.04f) < 1e-3f && left.outOfBattery && seen.back == 1 && std::fabs(on.pump - 0.075f) < 1e-3f, "H6",
           "let go of 4 cm back: it stays there, out of battery; taken again elsewhere, it goes on from there (to 7.5 cm: the stroke made)");
@@ -603,23 +630,28 @@ void H6() {
 void H7() {
     Fresh();
     Seen seen;
-    Step1(0, 0.45f, false, true);
+    TakeHold(0, 0.45f, false, true);
     const pump::Result stop = Move(seen, 0, 0.45f, 0.33f, 12);  // 12 cm: past its 7.54 stop
     const pump::Result fwd = Move(seen, 0, 0.33f, 0.34f, 4);    // 1 cm forward: 1 cm off the stop at once
     Fresh();
-    Step1(0, 0.45f, false, true);
-    Move(seen, 0, 0.45f, 0.48f, 6);                              // pushed 3 cm past home
-    const pump::Result back = Move(seen, 0, 0.48f, 0.465f, 6);   // 1.5 cm back: out 1.5 cm at once
-    char what[200];
-    std::snprintf(what, sizeof(what), "the stop at %.4f, 1 cm forward from past it: %.4f; 1.5 cm back from 3 cm past home: %.4f", stop.pump, fwd.pump, back.pump);
-    Check(std::fabs(stop.pump - r870rows::kSlide.travel) < 1e-4f && std::fabs(fwd.pump - (r870rows::kSlide.travel - 0.01f)) < 1e-3f && std::fabs(back.pump - 0.015f) < 1e-3f,
+    TakeHold(0, 0.45f, false, true);
+    Seen past;
+    Move(past, 0, 0.45f, 0.48f, 6);                               // pushed 3 cm past home
+    const pump::Result back = Move(past, 0, 0.48f, 0.45f, 6);     // the hand settling 3 cm back (0.36 m/s): still home (before: out 3 cm at once)
+    const pump::Result stroke = Move(past, 0, 0.45f, 0.375f, 12); // then a stroke from there: made
+    char what[300];
+    std::snprintf(what, sizeof(what), "the stop at %.4f, 1 cm forward from past it: %.4f; pushed 3 cm past home and the hand settling 3 cm back: %.4f (home), "
+                                      "a stroke from there made (%d)",
+                  stop.pump, fwd.pump, back.pump, past.back);
+    Check(std::fabs(stop.pump - r870rows::kSlide.travel) < 1e-4f && std::fabs(fwd.pump - (r870rows::kSlide.travel - 0.01f)) < 1e-3f && back.pump == 0.0f &&
+              !back.outOfBattery && past.back == 1 && stroke.pump > 0.07f,
           "H7", what);
 }
 
 void H8() {
     Fresh();
     Seen seen;
-    Step1(0, 0.45f, false, true);
+    TakeHold(0, 0.45f, false, true);
     Move(seen, 0, 0.45f, 0.37f, 10);  // the stroke made (the count open from it)
     // The game's own reload: the hand works nothing; then the count closes the action by itself (its own empty reload).
     pump::Frame f = HandFrame(0, 0.37f, false, true);
@@ -635,7 +667,7 @@ void H8() {
 void H9() {
     Fresh();
     Seen seen;
-    Step1(0, 0.45f, false, true);
+    TakeHold(0, 0.45f, false, true);
     Move(seen, 0, 0.45f, 0.375f, 10);                         // 7.5 cm: the stroke made, short of the 7.54 stop
     Move(seen, 0, 0.375f, 0.4375f, 10);                       // to 1.25 cm off home: still out
     const pump::Result r = Step1(0, 0.4385f, false, true);    // within 1.2: home, drawn easing in
@@ -675,30 +707,28 @@ void H9() {
     Check(r.home && r.pump > 0.0f && r.pump < 0.0121f && next.pump < r.pump && !r.outOfBattery && order && onGrip && onFore && either, "H9", what);
 }
 
-// ---- H10-H12: the two hands' steer with the hand on the fore-end (pump.h SteerFor, as hands.cpp's LauncherSupport and GiveSteer feed steer.h) ----
+// ---- H10-H14: the two hands' steer with the hand on the fore-end (pump.h Slide, as hands.cpp's LauncherSupport and GiveSteer feed steer.h) ----
 // The gun as the pistol grip's hand alone holds it: its model space is the view's here (that hand's own turn none), the grip and that hand's palm at
 // the origin, the gun along +z. The hand on the fore-end at p; its hold point h, where its palm was on the gun when it took hold (a hand on a controller
 // is off the gun's line by a few centimetres: the glove goes onto the game's own hold, the hand stays where it is). Each frame as hands.cpp runs it:
-// the pump's module on the hands' distance (TubeByHand), then SteerFor and the steer's input as GiveSteer makes it (from the grip to the hold point,
-// riding the fore-end; to the real hand) and steer.h's Update (the cone rule, the body's hands-together distance, 3 cm).
+// the pump's module on the hands' distance (TubeByHand), then the steer's input as GiveSteer makes it (from the grip to the hold point, slid to the
+// hand's distance by Slide, or fixed as a rifle's; to the real hand) and steer.h's Update (the body's hands-together distance, 3 cm). Never kept (no
+// coast): the steer is the hands' all the while.
 float Len3(const float* v) {
     return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 }
 struct SteerRun {
-    // How the steer is fed: 2 as hands.cpp feeds it now (SteerFor for the hand on the fore-end, through the game's own reload too, its place with the
-    // hand's pull behind it); 1 as the first round fed it (SteerFor only while the hand works the fore-end, its place alone); 0 none (the hold point fixed
-    // and no coast, as before SteerFor).
-    int mode = 2;
-    float home = r870rows::kSlide.home;  // SteerFor's: the hand's way home ridden within this, the steer kept beyond it (1 m: ridden all the way)
+    bool slide = true;        // the hold point slid by pump::Slide (hands.cpp now); false: fixed where the palm took hold, as a rifle's
     bool gameReload = false;  // the game's own reload running (pump::Frame's)
     bool lockedRun = false;   // the count closed and cocked whenever its action is closed (a shot or a click would uncock it: none here)
     steer::State state;
-    pump::SteerHold hold;
     float h[3] = {};
     bool countOpen = false;
     steer::Quat start;
     float most = 0.0f, end = 0.0f;  // degrees: the turn's furthest from start, and at the last frame
-    int coasted = 0, backs = 0, homes = 0, forced = 0, closed = 0;
+    float weight = 0.0f;            // the steer's weight at the last frame
+    float off = 0.0f;               // degrees: the hold point as the steer turns it, from the hand's line, at the last frame (0: the hand on its place)
+    int backs = 0, homes = 0, forced = 0, closed = 0;
     pump::Result Frame(const float* p, bool on = true, bool taken = false) {
         pump::Frame f;
         f.dt = 1.0f / 72.0f;
@@ -720,16 +750,14 @@ struct SteerRun {
         if (r.home || r.closedByCount)
             countOpen = false;
         if (!on) {
-            pump::SteerFor(hold, false, r.place, r.apart, false, r.jumped, home);
             state = steer::State{};  // (let go of: no steer; the next take eases in from none)
             return r;
         }
         if (taken)
             std::memcpy(h, p, sizeof(h));
-        const bool works = mode == 2 ? r.holder == 0 || taken : r.side == 0 || taken;
-        const float place = mode == 2 ? r.place + r.pull : r.place;
-        const pump::SteerOut ps = mode > 0 ? pump::SteerFor(hold, works, place, r.apart, taken, r.jumped, home) : pump::SteerOut{};
-        const float model[3] = {h[0], h[1], h[2] - ps.back};
+        float model[3] = {h[0], h[1], h[2]};
+        if (slide)
+            pump::Slide(model, Len3(p));
         steer::Input in;
         in.holding = true;
         in.dt = 1.0f / 72.0f;
@@ -739,12 +767,21 @@ struct SteerRun {
         in.lineOk = lm > 0.05f && in.apart > 0.001f;
         for (int i = 0; i < 3; ++i)
             in.from[i] = model[i] / lm, in.to[i] = p[i] / in.apart;
-        in.coast = ps.coast;
-        coasted += ps.coast;
         const steer::Output out = steer::Update(in, state);
         end = steer::AngleOf(steer::Mul(steer::Conjugate(start), out.turn)) / steer::kDegree;
         most = std::fmax(most, end);
+        weight = out.weight;
+        // (The hold point's line turned by the steer: q v q*.)
+        const steer::Quat v{in.from[0], in.from[1], in.from[2], 0.0f};
+        const steer::Quat turned = steer::Mul(steer::Mul(out.turn, v), steer::Conjugate(out.turn));
+        const float t[3] = {turned.x, turned.y, turned.z};
+        off = Between(t, in.to);
         return r;
+    }
+    // The angle (degrees) between two lines from the grip.
+    static float Between(const float* a, const float* b) {
+        const float c = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Len3(a) * Len3(b));
+        return std::acos(std::fmax(-1.0f, std::fmin(1.0f, c))) / steer::kDegree;
     }
     // The hand still at p for n frames, then the turn there is the start.
     void Settle(const float* p, int n) {
@@ -767,45 +804,61 @@ struct SteerRun {
             Frame(p);
     }
 };
-SteerRun SteerStroke(const float* hold, float back, int mode) {
+SteerRun SteerStroke(const float* hold, float back, bool slide) {
     pump::Clear();
     SteerRun run;
-    run.mode = mode;
+    run.slide = slide;
     run.Frame(hold, true, true);
     run.Settle(hold, 30);
     run.Stroke(back);
     return run;
 }
-
 void H10() {
     // A hold as the owner's on the M416 (hands 9 to 11 cm apart in his gun pose: steer.h's notes), a little longer for the shotgun: 16.4 cm, 6.7 cm off
-    // the gun's line; and a long one (35 cm, 4.5 cm off). Each hand travel makes the stroke there (its place follows the hands' distance, which an off-line
-    // hand shortens less than its travel).
+    // the gun's line; and a long one (35 cm, 4.5 cm off). Each stroke drawn along the gun's line, its place by the hands' distance (the stroke made).
     const float close[3] = {0.03f, -0.06f, 0.15f}, far[3] = {0.02f, -0.04f, 0.35f};
-    const SteerRun closeOld = SteerStroke(close, 0.09f, 0), closeNew = SteerStroke(close, 0.09f, 2);
-    const SteerRun farOld = SteerStroke(far, 0.075f, 0), farNew = SteerStroke(far, 0.075f, 2);
+    const SteerRun closeOld = SteerStroke(close, 0.09f, false), closeNew = SteerStroke(close, 0.09f, true);
+    const SteerRun farOld = SteerStroke(far, 0.075f, false), farNew = SteerStroke(far, 0.075f, true);
     const bool strokes = closeOld.backs == 1 && closeOld.homes == 1 && closeNew.backs == 1 && closeNew.homes == 1 && farOld.backs == 1 && farNew.backs == 1 &&
                          farNew.homes == 1;
-    char what[400];
-    std::snprintf(what, sizeof(what), "the steer through a full stroke, the hands 16 cm apart: the gun turned %.1f degrees as before (%.2f at its end), %.3f with "
-                                      "SteerFor (%.3f at its end, kept %d frames); 35 cm apart: %.1f as before, %.3f with it (each stroke made once and home: %d)",
-                  closeOld.most, closeOld.end, closeNew.most, closeNew.end, closeNew.coasted, farOld.most, farNew.most, strokes);
-    // (What's left with SteerFor is the hand's last 1.2 cm home off the gun's line, ridden by the hands' distance, which shortens less than the hand's
-    // way along the gun: 0.19 degrees at 16 cm.)
-    Check(strokes && closeOld.most > 15.0f && farOld.most > 1.0f && closeNew.most < 0.5f && closeNew.end < 0.01f && farNew.most < 0.05f &&
-              farNew.end < 0.01f && closeNew.coasted > 40,
+    // The hand steering it through a stroke: drawn back 9 cm, then 3 cm across the gun: the gun turns with it till the hand is on its place on the
+    // fore-end again (its offset across the gun at its distance along it), fully steered (the first round kept the steer as it was all the while the
+    // fore-end was off home: the gun turned none, the hand 20 degrees off its place).
+    pump::Clear();
+    SteerRun aim;
+    aim.Frame(close, true, true);
+    aim.Settle(close, 30);
+    float p[3] = {close[0], close[1], close[2]};
+    for (int i = 1; i <= 29; ++i)
+        p[2] = close[2] - 0.09f * static_cast<float>(i) / 29.0f, aim.Frame(p);
+    aim.Settle(p, 4);
+    for (int i = 1; i <= 10; ++i)
+        p[0] = close[0] + 0.03f * static_cast<float>(i) / 10.0f, aim.Frame(p);
+    for (int i = 0; i < 10; ++i)
+        aim.Frame(p);
+    const bool follows = aim.end > 15.0f && aim.off < 0.05f && aim.weight > 0.99f && aim.backs == 1;
+    char what[500];
+    std::snprintf(what, sizeof(what), "the steer through a full stroke, the hands 16 cm apart: the gun turned %.1f degrees with the hold point fixed (%.2f at its "
+                                      "end), %.3f with it slid (%.3f at its end); 35 cm apart: %.1f fixed, %.3f slid (each stroke made once and home: %d); "
+                                      "drawn back 9 cm, the hand 3 cm across: the gun turned %.1f degrees with it, the hand %.3f off its place (steered at %.2f)",
+                  closeOld.most, closeOld.end, closeNew.most, closeNew.end, farOld.most, farNew.most, strokes, aim.end, aim.off, aim.weight);
+    Check(strokes && closeOld.most > 15.0f && farOld.most > 1.0f && closeNew.most < 0.05f && closeNew.end < 0.01f && farNew.most < 0.05f &&
+              farNew.end < 0.01f && follows,
           "H10", what);
 }
 
 void H11() {
-    // The action left open (a stroke back, let go of 8 cm back), then taken again where the hand is and pushed home: the steer resumes on the hand
-    // at home, from the hold point ridden forward with the fore-end, not from where it was taken.
-    auto run = [](int mode) {
+    // The action left open (a stroke back, let go of 9 cm back), then taken again where the hand is (as the owner did at 02:20:23, on a fore-end left
+    // 57 mm back) and pushed home: the steer eases in to all of it as on any take (it was kept at its first frame's 28% for 5 s), the hand's aim across
+    // the gun followed, and the push home turns nothing.
+    auto run = [](bool slide) {
         pump::Clear();
         SteerRun r;
-        r.mode = mode;
+        r.slide = slide;
         const float first[3] = {0.03f, -0.06f, 0.15f};
         r.Frame(first, true, true);
+        for (int i = 0; i < 20; ++i)
+            r.Frame(first);  // (the hand settling on it: pump.cpp's first 0.25 s of a hold)
         float p[3] = {first[0], first[1], first[2]};
         for (int i = 1; i <= 29; ++i)
             p[2] = first[2] - 0.09f * static_cast<float>(i) / 29.0f, r.Frame(p);
@@ -813,110 +866,85 @@ void H11() {
             r.Frame(p, false);  // let go of: the fore-end stays back, the action open
         const float left = pump::Drawn();
         r.Frame(p, true, true);  // taken again there
-        r.start = steer::Quat{};
+        float eased = 0.0f;
+        for (int i = 0; i < 18; ++i)
+            r.Frame(p), eased = r.weight;
+        r.start = steer::Slerp(steer::Quat{}, r.state.steer, r.state.weight);
         r.most = r.end = 0.0f;
         const float from = p[2];
         for (int i = 1; i <= 40 && r.homes == 0; ++i)
             p[2] = from + 0.12f * static_cast<float>(i) / 40.0f, r.Frame(p);
         for (int i = 0; i < 30; ++i)
             r.Frame(p);  // still, at home
-        return std::make_pair(r, left);
+        return std::make_tuple(r, left, eased);
     };
-    const auto [before, leftBefore] = run(0);
-    const auto [after, leftAfter] = run(2);
+    const auto [before, leftBefore, easedBefore] = run(false);
+    const auto [after, leftAfter, easedAfter] = run(true);
     char what[300];
-    std::snprintf(what, sizeof(what), "taken again with the action open (%.1f cm back) and pushed home: the gun turned %.1f degrees once home as before, %.2f "
-                                      "with SteerFor (kept %d frames on the way)",
-                  leftAfter * 100.0f, before.end, after.end, after.coasted);
+    std::snprintf(what, sizeof(what), "taken again with the action open (%.1f cm back): steered at %.2f a quarter second on; pushed home, the gun turned %.1f "
+                                      "degrees with the hold point fixed, %.3f slid",
+                  leftAfter * 100.0f, easedAfter, before.end, after.end);
     Check(before.backs == 1 && before.homes == 1 && after.backs == 1 && after.homes == 1 && leftBefore == leftAfter && leftAfter > r870rows::kSlide.backAt &&
-              before.end > 10.0f && after.end < 1.0f && after.coasted > 5,
+              easedAfter > 0.99f && before.end > 10.0f && after.most < 0.05f,
           "H11", what);
 }
 
 void H12() {
-    // Not its hand, not the pump, a number out of any travel: nothing, as before. A jump of the fore-end without the hand: drawn back (met open), the
-    // hold point stays put; brought home (the count closing it), the hold point stays with the hand and rides its way home, the steer kept while more
-    // than `home` of that way is left. A stroke begun again before the hand was back: its last bit rides back to where the first began. The hold
-    // point's arithmetic with nothing to ride (back 0) bit for bit the old one.
-    const float home = r870rows::kSlide.home;
-    pump::SteerHold s;
-    const pump::SteerOut none = pump::SteerFor(s, false, 0.05f, 0.3f, true, false, home);
-    const pump::SteerOut nan = pump::SteerFor(s, true, std::nanf(""), 0.3f, false, false, home);
-    const pump::SteerOut far = pump::SteerFor(s, true, 2.0f, 0.3f, false, false, home);
-    const pump::SteerOut nanApart = pump::SteerFor(s, true, 0.02f, std::nanf(""), false, false, home);
-    // Taken 2 cm off home at 30 cm apart, drawn to 5 (the hand 3 cm behind its hold point), brought home by the count: kept (the hand 5 cm short of
-    // where the fore-end is home, 32 cm), then ridden within 1.2 cm of it (at 31 cm: 1 cm, the hold point 1 cm behind its place at home), and at 32 cm
-    // its place at home (2 cm forward of where it was taken, as the hand is).
-    pump::SteerHold j;
-    pump::SteerFor(j, true, 0.02f, 0.3f, true, false, home);
-    const pump::SteerOut out = pump::SteerFor(j, true, 0.05f, 0.27f, false, false, home);
-    const pump::SteerOut jump = pump::SteerFor(j, true, 0.0f, 0.27f, false, true, home);
-    const pump::SteerOut nearer = pump::SteerFor(j, true, 0.0f, 0.31f, false, false, home);
-    const pump::SteerOut there = pump::SteerFor(j, true, 0.0f, 0.32f, false, false, home);
-    // Taken at home, met open (the fore-end to backAt without the hand): the hold point where it was; pushed home 7.06 cm: the hold point that far forward.
-    pump::SteerHold m;
-    pump::SteerFor(m, true, 0.0f, 0.30f, true, false, home);
-    const pump::SteerOut metOpen = pump::SteerFor(m, true, r870rows::kSlide.backAt, 0.30f, false, true, home);
-    const pump::SteerOut pushedHome = pump::SteerFor(m, true, 0.0f, 0.30f + r870rows::kSlide.backAt, false, false, home);
-    // Home within 1.2 cm with the hand 1 cm short of where the stroke began (30 cm apart): the hold point rides that centimetre, then nothing once back.
-    pump::SteerHold f;
-    pump::SteerFor(f, true, 0.0f, 0.30f, true, false, home);
-    pump::SteerFor(f, true, 0.03f, 0.27f, false, false, home);
-    const pump::SteerOut atHome = pump::SteerFor(f, true, 0.0f, 0.29f, false, false, home);
-    const pump::SteerOut back = pump::SteerFor(f, true, 0.0f, 0.301f, false, false, home);
-    const pump::SteerOut after = pump::SteerFor(f, true, 0.0f, 0.295f, false, false, home);
-    // A stroke from 30 cm, home 1 cm short, drawn again before the hand was back, home again 5 mm short of the first's start: 5 mm ridden (the second's
-    // start, 29 cm, was before: none ridden, the hold point 5 mm ahead of the hand).
-    pump::SteerHold g2;
-    pump::SteerFor(g2, true, 0.0f, 0.30f, true, false, home);
-    pump::SteerFor(g2, true, 0.08f, 0.22f, false, false, home);
-    pump::SteerFor(g2, true, 0.0f, 0.29f, false, false, home);
-    pump::SteerFor(g2, true, 0.02f, 0.27f, false, false, home);
-    const pump::SteerOut second = pump::SteerFor(g2, true, 0.0f, 0.295f, false, false, home);
-    // The hold taken at home on a frame its hand doesn't work the fore-end yet (the module hears of the hold a frame on), then a stroke; out of the arm's
-    // reach a moment mid-stroke (not read), read again: the hold point still stands for home.
-    pump::SteerHold k;
-    pump::SteerFor(k, false, 0.0f, 0.30f, true, false, home);
-    const pump::SteerOut first = pump::SteerFor(k, true, 0.0f, 0.30f, false, false, home);
-    pump::SteerFor(k, true, 0.04f, 0.26f, false, false, home);
-    pump::SteerFor(k, false, 0.05f, 0.25f, false, false, home);
-    const pump::SteerOut again = pump::SteerFor(k, true, 0.05f, 0.25f, false, false, home);
+    // Slide's arithmetic: at the take nothing moves; the hand nearer the grip, the hold point at its distance along the gun, its offset across kept (bit
+    // for bit); a hand nearer than its offset keeps kSlideLeast along; a number not finite, a hold point not ahead of the grip, the hands 2 m apart or
+    // more or none: nothing, bit for bit.
+    const float hold[3] = {0.03f, -0.06f, 0.15f};
+    float atTake[3] = {hold[0], hold[1], hold[2]};
+    pump::Slide(atTake, Len3(hold));
+    float nearer[3] = {hold[0], hold[1], hold[2]};
+    pump::Slide(nearer, 0.10f);  // 6.4 cm nearer
+    const float wantZ = std::sqrt(0.10f * 0.10f - hold[0] * hold[0] - hold[1] * hold[1]);
+    float tight[3] = {hold[0], hold[1], hold[2]};
+    pump::Slide(tight, 0.05f);  // nearer than its 6.7 cm across
+    float bad[6][3];
+    const float apart[6] = {std::nanf(""), 0.0f, -0.1f, 2.0f, 0.3f, 0.3f};
+    for (int k = 0; k < 6; ++k)
+        std::memcpy(bad[k], hold, sizeof(hold));
+    bad[4][2] = -0.05f;          // a hold point behind the grip
+    bad[5][0] = std::nanf("");   // a hold point not finite
+    bool untouched = true;
+    for (int k = 0; k < 6; ++k) {
+        float before[3];
+        std::memcpy(before, bad[k], sizeof(before));
+        pump::Slide(bad[k], apart[k]);
+        untouched = untouched && std::memcmp(before, bad[k], sizeof(before)) == 0;
+    }
     bool exact = true;
     uint32_t seed = 12345;
+    auto rnd = [&]() {
+        seed = seed * 1664525u + 1013904223u;
+        return static_cast<float>(seed >> 8) / 16777216.0f;
+    };
     for (int i = 0; i < 100000; ++i) {
-        seed = seed * 1664525u + 1013904223u;
-        const float a = (static_cast<float>(seed >> 8) / 16777216.0f - 0.5f) * 2.0f;
-        seed = seed * 1664525u + 1013904223u;
-        const float b = (static_cast<float>(seed >> 8) / 16777216.0f - 0.5f) * 2.0f;
-        exact = exact && (a - none.back - b) == (a - b);
+        float m[3] = {(rnd() - 0.5f) * 0.2f, (rnd() - 0.5f) * 0.2f, 0.05f + rnd() * 0.5f};
+        const float x = m[0], y = m[1], d = 0.03f + rnd() * 0.6f;
+        pump::Slide(m, d);
+        const float across = std::sqrt(x * x + y * y);
+        exact = exact && m[0] == x && m[1] == y && (d * d - across * across < pump::kSlideLeast * pump::kSlideLeast ? m[2] == pump::kSlideLeast
+                                                                                                                 : std::fabs(Len3(m) - d) < 2e-6f);
     }
-    const bool jumps = jump.coast && !nearer.coast && std::fabs(nearer.back + 0.01f) < 1e-5f && !there.coast && std::fabs(there.back + 0.02f) < 1e-6f &&
-                       metOpen.coast && std::fabs(metOpen.back) < 1e-6f && !pushedHome.coast && std::fabs(pushedHome.back + r870rows::kSlide.backAt) < 1e-6f;
-    char what[900];
-    std::snprintf(what, sizeof(what),
-                  "not its hand, not the pump, a number out of any travel or reach: no ride and no coast; brought home by the count with the hand 5 cm short: "
-                  "kept (%d), at 1 cm short ridden (%.4f), back where it is home (%.4f); met open: the hold point put (%.4f), pushed home: %.4f forward; home "
-                  "with the hand 1 cm short of the stroke's start: that centimetre ridden, then none once the hand is back (nor after); a stroke again before "
-                  "the hand was back: home 5 mm short of the first's start, %.4f ridden; taken on a frame its hand doesn't work it yet, and read again after a "
-                  "moment out of reach mid-stroke: the hold point still home's (5 cm ridden); the hold point with nothing to ride bit for bit as before",
-                  jump.coast, nearer.back, there.back, metOpen.back, -pushedHome.back, second.back);
-    Check(none.back == 0.0f && !none.coast && !s.on && nan.back == 0.0f && !nan.coast && far.back == 0.0f && !far.coast && nanApart.back == 0.0f &&
-              !nanApart.coast && std::fabs(out.back - 0.03f) < 1e-6f && out.coast && jumps && std::fabs(atHome.back - 0.01f) < 1e-6f && !atHome.coast &&
-              back.back == 0.0f && after.back == 0.0f && !second.coast && std::fabs(second.back - 0.005f) < 1e-5f && first.back == 0.0f && !first.coast &&
-              std::fabs(again.back - 0.05f) < 1e-6f && again.coast && exact,
+    char what[400];
+    std::snprintf(what, sizeof(what), "Slide: at the take the hold point moves %.2g m; 6.4 cm nearer its z %.4f (want %.4f), its offset across kept; nearer than "
+                                      "its offset across: z %.3f; a number not finite, a hold point behind the grip, the hands 0, under 0 or 2 m apart: "
+                                      "untouched (%d); 100000 random holds and distances: the hold point at the hand's distance, its offset kept (%d)",
+                  std::fabs(atTake[2] - hold[2]), nearer[2], wantZ, tight[2], untouched, exact);
+    Check(std::fabs(atTake[2] - hold[2]) < 1e-6f && atTake[0] == hold[0] && atTake[1] == hold[1] && std::fabs(nearer[2] - wantZ) < 1e-6f &&
+              nearer[0] == hold[0] && tight[2] == pump::kSlideLeast && untouched && exact,
           "H12", what);
 }
 
 // H13: the steer through the game's own reload (X held), in hands.cpp's order: the hand draws the fore-end back on an empty gun (the hull out, the tube
 // empty), holds it there, X is held (the game's reload runs: the module stands the hand aside), the game's own empty reload closes the action (the count's
-// open goes, the fore-end home by itself), X let go, the hand comes home. As the first round fed the steer (SteerFor only while the hand works the
-// fore-end) the hold point went back to where the palm took hold while the hand stayed 9 cm behind it: the gun turned 24 degrees through the whole
-// reload. Now the steer is kept, and the hand's way home ridden.
-SteerRun ReloadRun(int mode, float home = r870rows::kSlide.home) {
+// open goes, the fore-end home by itself), X let go, the hand comes home. The hold point fixed turned the gun 24 degrees through it; slid, nothing.
+SteerRun ReloadRun(bool slide) {
     pump::Clear();
     SteerRun run;
-    run.mode = mode;
-    run.home = home;
+    run.slide = slide;
     const float close[3] = {0.03f, -0.06f, 0.15f};
     run.Frame(close, true, true);
     run.Settle(close, 30);
@@ -941,26 +969,22 @@ SteerRun ReloadRun(int mode, float home = r870rows::kSlide.home) {
     return run;
 }
 void H13() {
-    // (And the hand's whole way home ridden by the hands' distance, never kept: what keeping the steer beyond `home` saves.)
-    const SteerRun before = ReloadRun(1), now = ReloadRun(2), riddenAll = ReloadRun(2, 1.0f);
-    char what[360];
+    const SteerRun fixed = ReloadRun(false), slid = ReloadRun(true);
+    char what[300];
     std::snprintf(what, sizeof(what), "the fore-end held back through the game's own reload, its empty reload closing the action, the hand home after: the gun "
-                                      "turned %.1f degrees as the first round fed the steer, %.3f now (%.3f at the end; the action closed by the count: %d); "
-                                      "the hand's whole way home ridden: %.1f",
-                  before.most, now.most, now.end, now.closed, riddenAll.most);
-    Check(before.backs == 1 && now.backs == 1 && now.closed == 1 && before.closed == 1 && before.most > 15.0f && now.most < 0.5f && now.end < 0.01f &&
-              riddenAll.most > now.most,
-          "H13", what);
+                                      "turned %.1f degrees with the hold point fixed, %.3f slid (%.3f at the end; the action closed by the count: %d)",
+                  fixed.most, slid.most, slid.end, slid.closed);
+    Check(fixed.backs == 1 && slid.backs == 1 && slid.closed == 1 && fixed.closed == 1 && fixed.most > 15.0f && slid.most < 0.05f && slid.end < 0.01f, "H13",
+          what);
 }
 
 // H14: the steer while the hand pulls against the locked action (a hand on a controller off the gun's line; the hands 25 cm apart, room for the lock's
-// 2.5 cm and a whole stroke after it): a pull short of the lock and back, then one past it and a double pump's stroke, home, and the hand back where it
-// rested. As the first round fed it (the pull against the lock not told) the gun turned with the pull, and again after the stroke till the hand was back
-// the lock's 2.5 cm further than where the stroke ended. Now the steer is kept beyond a resting hand's 5 mm and the hand's way home ridden.
-SteerRun LockRun(int mode) {
+// 4.5 cm and a whole stroke after it): a pull short of the lock and back, then a quick one past it and a double pump's stroke, home, and the hand back
+// where it rested. Fixed, the gun turned with each pull; slid, nothing.
+SteerRun LockRun(bool slide) {
     pump::Clear();
     SteerRun run;
-    run.mode = mode;
+    run.slide = slide;
     run.lockedRun = true;
     const float hold[3] = {0.03f, -0.06f, 0.24f};
     run.Frame(hold, true, true);
@@ -971,57 +995,176 @@ SteerRun LockRun(int mode) {
         for (int i = 1; i <= frames; ++i)
             p[2] = hold[2] - (from + (back - from) * static_cast<float>(i) / static_cast<float>(frames)), run.Frame(p);
     };
-    to(0.02f, 10), to(0.0f, 10);   // 2 cm against the lock, back to rest
-    to(0.12f, 30), to(0.0f, 30);   // past the lock and a whole stroke (the double pump), home, the hand back to rest
+    to(0.03f, 10), to(0.0f, 10);   // 3 cm against the lock, back to rest
+    to(0.12f, 20), to(0.0f, 30);   // past the lock (0.43 m/s) and a whole stroke (the double pump), home, the hand back to rest
     for (int i = 0; i < 30; ++i)
         run.Frame(p);
     return run;
 }
 void H14() {
-    const SteerRun before = LockRun(1), now = LockRun(2);
+    const SteerRun fixed = LockRun(false), slid = LockRun(true);
     char what[300];
-    std::snprintf(what, sizeof(what), "a pull against the lock and back, then one past it, a double pump's stroke and home: the gun turned %.2f degrees as before, "
-                                      "%.2f now (%.3f at the end); opened by the pull %d, the stroke made %d and home %d",
-                  before.most, now.most, now.end, now.forced, now.backs, now.homes);
-    Check(before.forced == 1 && now.forced == 1 && now.backs == 1 && now.homes == 1 && before.most > 1.5f && now.most < 0.6f && now.end < 0.05f, "H14", what);
+    std::snprintf(what, sizeof(what), "a pull against the lock and back, then one past it, a double pump's stroke and home: the gun turned %.2f degrees with the "
+                                      "hold point fixed, %.3f slid (%.3f at the end); opened by the pull %d, the stroke made %d and home %d",
+                  fixed.most, slid.most, slid.end, slid.forced, slid.backs, slid.homes);
+    Check(fixed.forced == 1 && slid.forced == 1 && slid.backs == 1 && slid.homes == 1 && fixed.most > 1.5f && slid.most < 0.05f && slid.end < 0.01f, "H14",
+          what);
 }
 
-// H15: a lock pulled open and let back without a stroke is locked again: pushed back to where the pull began (then a 1.5 cm drift toward the grip stays
-// home, a knock, not out of battery), or let go of at home; opened, jittered a millimetre each way, it stays open (a stroke follows).
+// H15: the pump only when meant (the owner's first try, 2026-12-03: "it pumps when it's not intentional"; a live shell thrown out at 02:20:29): the
+// detent holds the fore-end home against a drift, a push home's overshoot settling back, the hand settling on a take, and the hand's bounce off a push
+// home on the locked action; a deliberate stroke is as long as before.
 void H15() {
+    // (a) The action free (after a shot): the hand drifting 4 cm toward the grip over 2 s, then 3 cm more over half a second (0.06 m/s: its pull past
+    // the break's 3 cm, too slow for one): home, in battery.
     Fresh();
-    Seen seen;
-    Step1(0, 0.45f, true, true);
-    Move(seen, 0, 0.45f, 0.42f, 6, true);   // 3 cm: opened
-    const bool opened = seen.forced == 1;
-    Move(seen, 0, 0.42f, 0.45f, 6, true);   // back to where its pull began, no stroke
-    const pump::Result drift = Move(seen, 0, 0.45f, 0.435f, 6, true);  // a resting hand's 1.5 cm drift
-    const bool caught = !drift.outOfBattery && drift.pump == 0.0f && seen.knocks >= 2 && seen.forced == 1;
-    // Opened again, then let go of at home: locked again when taken.
+    Seen a;
+    TakeHold(0, 0.45f, false, true);
+    Move(a, 0, 0.45f, 0.41f, 144);
+    const pump::Result drift = Move(a, 0, 0.41f, 0.38f, 36);
+    const bool drifted = drift.pump == 0.0f && !drift.outOfBattery && a.started == 0;
+    // (b) A push home's overshoot: a stroke back, pushed home (closed and cocked from there, as the count has it) and 7 cm on at 0.6 m/s, the hand
+    // settling back 6 cm at 0.4 m/s and resting: home once, never off again (before: the lock's 2.5 cm and the rest of it a stroke).
     Fresh();
-    Seen let;
-    Step1(0, 0.45f, true, true);
-    Move(let, 0, 0.45f, 0.4235f, 6, true);  // 2.65 cm: opened, the fore-end still home
-    pump::Frame f = HandFrame(0, 0.4235f, true);
-    f.hand[0].on = false;
-    pump::Update(f);
-    Step1(0, 0.44f, true, true);
-    const pump::Result after = Move(let, 0, 0.44f, 0.425f, 6, true);  // 1.5 cm toward the grip
-    const bool letGo = let.forced == 1 && !after.outOfBattery && after.pump == 0.0f;
-    // Opened, a millimetre each way: still open, and a stroke follows.
+    Seen b, b2;
+    TakeHold(0, 0.45f, false, true);
+    Move(b, 0, 0.45f, 0.375f, 12);
+    Move(b, 0, 0.375f, 0.44f, 8);
+    Move(b2, 0, 0.44f, 0.51f, 8, true);
+    Move(b2, 0, 0.51f, 0.45f, 11, true);
+    const pump::Result rested = Move(b2, 0, 0.45f, 0.45f, 36, true);
+    const bool overshoot = b.back == 1 && b.home == 1 && b2.started == 0 && b2.forced == 0 && rested.pump == 0.0f && !rested.outOfBattery;
+    // (c) The locked action, as at 02:20:29: a stroke home (closed and cocked from there), the hand on 6 cm past home, then back 14 cm at 1 m/s within
+    // 0.3 s of home: home, nothing opened (before: the lock pulled open by its first 2.5 cm and a whole stroke, a live shell thrown out). Half a second
+    // later a deliberate yank (9 cm at 0.7 m/s) opens it: the double pump's stroke made.
     Fresh();
-    Seen jitter;
-    Step1(0, 0.45f, true, true);
-    Move(jitter, 0, 0.45f, 0.424f, 6, true);
-    Move(jitter, 0, 0.424f, 0.425f, 1, true);
-    Move(jitter, 0, 0.425f, 0.423f, 1, true);
-    Move(jitter, 0, 0.423f, 0.345f, 12, true);
-    const bool stays = jitter.forced == 1 && jitter.back == 1;
-    char what[300];
-    std::snprintf(what, sizeof(what), "a lock pulled open (%d) and pushed back without a stroke: locked again, a 1.5 cm drift after it stays home (%d); opened and "
-                                      "let go of at home: locked again (%d); opened, a millimetre each way: still open, its stroke made (%d)",
-                  opened, caught, letGo, stays);
-    Check(opened && caught && letGo && stays, "H15", what);
+    Seen c, bounce, yank;
+    TakeHold(0, 0.45f, false, true);
+    Move(c, 0, 0.45f, 0.375f, 12);
+    Move(c, 0, 0.375f, 0.44f, 8);
+    Move(bounce, 0, 0.44f, 0.50f, 5, true);
+    const pump::Result bounced = Move(bounce, 0, 0.50f, 0.36f, 10, true);
+    for (int i = 0; i < 36; ++i)
+        Step1(0, 0.36f, true, true);
+    Move(yank, 0, 0.36f, 0.27f, 9, true);
+    const bool locked = c.back == 1 && c.home == 1 && bounce.started == 0 && bounce.forced == 0 && bounced.pump == 0.0f && yank.forced == 1 && yank.back == 1;
+    // (d) The hand settling on a take: taken 12 cm further out than it comes to rest and brought in at 0.6 m/s (0.2 s), the action free and locked:
+    // home, nothing moved.
+    bool takes[2] = {};
+    for (int l = 0; l < 2; ++l) {
+        Fresh();
+        Seen d;
+        d.Add(Step1(0, 0.57f, l == 1, true), r870rows::kSlide);
+        Move(d, 0, 0.57f, 0.45f, 14, l == 1);
+        const pump::Result r = Move(d, 0, 0.45f, 0.45f, 36, l == 1);
+        takes[l] = d.started == 0 && d.forced == 0 && r.pump == 0.0f;
+    }
+    // (e) A deliberate stroke as long as before: from rest at 0.45 m/s, not made with the hand 6.9 cm nearer, made by 7.3 (the break's 3 cm taken up:
+    // the stroke at the mesh's 7.06 and the rest's millimetre of follow).
+    Fresh();
+    Seen e;
+    TakeHold(0, 0.45f, false, true);
+    const pump::Result at69 = Move(e, 0, 0.45f, 0.45f - 0.069f, 11);
+    const bool notYet = e.back == 0 && at69.place > 0.065f;
+    Move(e, 0, 0.45f - 0.069f, 0.45f - 0.073f, 1);
+    char what[500];
+    std::snprintf(what, sizeof(what), "held home: a drift of 7 cm, its last 3 at 0.06 m/s (%d); a push home 6 cm past and the hand settling back (%d); the locked "
+                                      "action and the hand's bounce 14 cm back at 1 m/s within 0.3 s of home, then a deliberate yank opens it (%d); the hand "
+                                      "settling 12 cm on a take, free (%d) and locked (%d); a deliberate stroke not made at 6.9 cm (%d, the fore-end at %.4f), "
+                                      "made by 7.3 (%d)",
+                  drifted, overshoot, locked, takes[0], takes[1], notYet, at69.place, e.back);
+    Check(drifted && overshoot && locked && takes[0] && takes[1] && notYet && e.back == 1, "H15", what);
+}
+
+// H16: the review of 2026-12-03. The locked action's rest never goes past the hand's place on the fore-end home, and a hand gone on past it has its way
+// back taken by the rest till it's still on its place again; a take settles only a hand still coming onto the fore-end, and lets it close the action.
+void H16() {
+    // Pushed home after a stroke (closed and cocked from the home frame on, as the count has it), the hand going on `on` m past at 0.6 m/s, kept there
+    // `kept` s, then back `back` m at `speed`, then still half a second: whether it stayed home (nothing started, nothing opened), then whether a
+    // deliberate yank (9 cm at 0.7 m/s) from there opens it and makes the double pump's stroke.
+    auto bounce = [](float on, float kept, float back, float speed, bool& yanked) {
+        Fresh();
+        Seen s, after, yank;
+        TakeHold(0, 0.45f, false, true);
+        Move(s, 0, 0.45f, 0.375f, 12);
+        Move(s, 0, 0.375f, 0.44f, 8);  // home at the last frame (its place: 0.45)
+        const int onFrames = std::max(1, static_cast<int>(std::lround(on / 0.6f * 72.0f)));
+        Move(after, 0, 0.44f, 0.44f + on, onFrames, true);
+        Move(after, 0, 0.44f + on, 0.44f + on, static_cast<int>(std::lround(kept * 72.0f)), true);
+        const int backFrames = std::max(1, static_cast<int>(std::lround(back / speed * 72.0f)));
+        const float end = 0.44f + on - back;
+        Move(after, 0, 0.44f + on, end, backFrames, true);
+        const pump::Result rested = Move(after, 0, end, end, 36, true);
+        Move(yank, 0, end, end - 0.09f, 9, true);
+        yanked = yank.forced == 1 && yank.back == 1;
+        if (!yanked || after.started || after.forced)
+            std::printf("  H16 bounce %.3f on, kept %.2f s, %.3f back at %.1f m/s: started %d forced %d, rested at %.4f; the yank: forced %d back %d\n", on,
+                        kept, back, speed, after.started, after.forced, rested.pump, yank.forced, yank.back);
+        return s.back == 1 && s.home == 1 && after.started == 0 && after.forced == 0 && rested.pump == 0.0f && !rested.outOfBattery;
+    };
+    bool yanked[7] = {};
+    const bool kept = bounce(0.06f, 0.3f, 0.06f, 0.4f, yanked[0]) && bounce(0.075f, 0.3f, 0.075f, 0.5f, yanked[1]);
+    const float pauses[5] = {0.0f, 0.15f, 0.25f, 0.30f, 0.50f};
+    bool bounces = true;
+    for (int k = 0; k < 5; ++k)
+        bounces = bounce(0.06f, pauses[k], 0.14f, 1.0f, yanked[2 + k]) && bounces;
+    // Long after home (settled 1 s), the hand 5 cm forward at 0.5 m/s, kept 0.3 s, back where it rested at 0.4 m/s: home.
+    Fresh();
+    Seen l, l2, ly;
+    TakeHold(0, 0.45f, false, true);
+    Move(l, 0, 0.45f, 0.375f, 12);
+    Move(l, 0, 0.375f, 0.44f, 8);
+    Move(l2, 0, 0.44f, 0.44f, 72, true);
+    Move(l2, 0, 0.44f, 0.49f, 7, true);
+    Move(l2, 0, 0.49f, 0.49f, 22, true);
+    Move(l2, 0, 0.49f, 0.44f, 9, true);
+    const pump::Result longRest = Move(l2, 0, 0.44f, 0.44f, 36, true);
+    Move(ly, 0, 0.44f, 0.35f, 9, true);
+    const bool longAfter = l2.started == 0 && l2.forced == 0 && longRest.pump == 0.0f && ly.forced == 1 && ly.back == 1;
+    // A grab that closes the open action: a stroke back, let go of there (a shell laid into the ejection port), the hand coming back onto it at 0.4 m/s,
+    // taking it on its way and pushing it home in the same move: home, the stroke's home made.
+    Fresh();
+    Seen g1, g2;
+    TakeHold(0, 0.45f, false, true);
+    Move(g1, 0, 0.45f, 0.375f, 12);
+    auto off = [](float d) {
+        pump::Frame f = HandFrame(0, d, false, g_countOpen);
+        f.hand[0].on = false;
+        return pump::Update(f);
+    };
+    const pump::Result letGo = off(0.375f);
+    for (int i = 0; i < 30; ++i)
+        off(0.30f);
+    for (int i = 1; i <= 14; ++i)
+        off(0.30f + 0.075f * static_cast<float>(i) / 14.0f);
+    const pump::Result grab = Step1(0, 0.3804f, false, true);
+    g2.Add(grab, r870rows::kSlide);
+    Move(g2, 0, 0.3804f, 0.45f, 13);
+    const pump::Result closed = Move(g2, 0, 0.45f, 0.45f, 6);
+    const bool grabClose = g1.back == 1 && letGo.letGo && grab.taken && grab.pump > 0.07f && g2.home == 1 && closed.pump == 0.0f && !closed.outOfBattery;
+    // A hand resting on the fore-end (not holding it yet), then taking it and stroking at once at 0.4 m/s, the action free (after a shot): the stroke.
+    Fresh();
+    Seen h;
+    for (int i = 0; i < 20; ++i) {
+        pump::Frame f = HandFrame(0, 0.45f);
+        f.hand[0].on = false;
+        pump::Update(f);
+    }
+    const pump::Result take = Step1(0, 0.45f, false, true);
+    h.Add(take, r870rows::kSlide);
+    const pump::Result drawn = Move(h, 0, 0.45f, 0.375f, 13);
+    const bool grabStroke = take.taken && h.back == 1 && drawn.pump > 0.07f;
+    bool yanks = true;
+    for (bool y : yanked)
+        yanks = yanks && y;
+    char what[600];
+    std::snprintf(what, sizeof(what), "closed and cocked: pushed home and on 6 cm, kept 0.3 s, back where it was at home at 0.4 m/s, and 7.5 cm at 0.5: home (%d); the "
+                                      "02:20:29 bounce (6 cm on, 14 back at 1 m/s) begun 0.07, 0.22, 0.32, 0.37 and 0.57 s after home: home (%d); long after "
+                                      "home 5 cm forward, kept 0.3 s, back at 0.4 m/s: home (%d); a deliberate yank opens it after each (%d); a grab that pushes "
+                                      "the open action home at once closes it (%d); a hand resting on it that takes it and strokes at once at 0.4 m/s makes the "
+                                      "stroke (%d)",
+                  kept, bounces, longAfter, yanks, grabClose, grabStroke);
+    Check(kept && bounces && longAfter && yanks && grabClose && grabStroke, "H16", what);
 }
 
 // ---- S: the hand and the count together ----
@@ -1061,7 +1204,8 @@ void S1() {
     pump::Clear();
     Run run;
     Meet(run.m, run.g);
-    run.Frame(0.45f);
+    for (int i = 0; i < 21; ++i)
+        run.Frame(0.45f);  // (taken, the hand settling on it: pump.cpp's first 0.25 s of a hold)
     bool order = true;
     for (int k = 0; k < 5; ++k) {
         run.Frame(0.45f, true);           // a shot
@@ -1399,7 +1543,7 @@ void R2() {
     std::snprintf(what, sizeof(what), "%d random runs of the hand with the count (%d strokes home, %d short strokes, %d locks pulled open): every stroke one back "
                                       "and one home, the count open exactly between them, the fore-end within its travel (%d wrong)",
                   runs, strokes, shorts, forced, bad);
-    Check(bad == 0 && runs == 6000 && strokes > 1000 && shorts > 1000 && forced > 100, "R2", what);
+    Check(bad == 0 && runs == 6000 && strokes > 1000 && shorts > 1000 && forced > 20, "R2", what);
 }
 
 // ---- M: the rows against the gun's own mesh (gamesounds --mesh weapons/remington870/remington870mcs_1p_mesh --out build) ----
@@ -2265,6 +2409,50 @@ void S5(const std::string& src) {
     Check(trigger && xFull && xWhy && published && words, "S5", what);
 }
 
+// S6: the sources (this program's own ..\src, as S4): hands.cpp's LauncherSupport slides the 870's hold point by the hands' distance (pump::Slide, after the
+// steer's own reach and before GiveSteer) and never keeps the steer for the fore-end (no SteerFor, no coast of its own: the owner's "resistance to my aim",
+// 2026-12-03, 28 of 53 seconds kept); pump.h has no SteerFor left.
+void S6(const std::string& src) {
+    const std::string hands = ReadSource(src + "\\hands.cpp"), pumpH = ReadSource(src + "\\pump.h");
+    if (hands.empty() || pumpH.empty()) {
+        Skip("S6", ("no " + src + "\\hands.cpp or pump.h").c_str());
+        return;
+    }
+    const size_t fn = hands.find("void LauncherSupport(skin::HandTargets& t, int side,");
+    const size_t fnEnd = fn == std::string::npos ? std::string::npos : hands.find("\n}\n", fn);
+    const std::string body = fn == std::string::npos ? std::string() : hands.substr(fn, fnEnd == std::string::npos ? std::string::npos : fnEnd - fn);
+    const size_t steering = body.find("if (!steering)"), slide = body.find("if (skin::HeldTubePump())\n        pump::Slide(model, between);"),
+                 give = body.find("GiveSteer(model, apart, between, triggerTurn, headTurn);");
+    const bool slid = steering != std::string::npos && slide != std::string::npos && give != std::string::npos && steering < slide && slide < give;
+    const bool neverKept = body.find("coast") == std::string::npos && hands.find("SteerFor") == std::string::npos && hands.find("g_pumpPlace") == std::string::npos &&
+                           pumpH.find("SteerFor") == std::string::npos;
+    char what[400];
+    std::snprintf(what, sizeof(what), "%s: LauncherSupport slides the 870's hold point (pump::Slide) once it steers, before GiveSteer %d; nothing keeps the steer "
+                                      "for the fore-end (no SteerFor, no coast in LauncherSupport, none in pump.h) %d",
+                  src.c_str(), slid, neverKept);
+    Check(slid && neverKept, "S6", what);
+}
+
+// S7: the sources (as S4): weapon.txt "pumpbyhand" on without its line (the owner tried the 870 and wants it, 2026-12-03): skin.cpp's g_pumpByHand starts
+// true and the word's default is 1, so no line keeps it on and "pumpbyhand 0" (the number after the word) turns it off; KindOn and PumpByHand read it.
+void S7(const std::string& src) {
+    const std::string skin = ReadSource(src + "\\skin.cpp");
+    if (skin.empty()) {
+        Skip("S7", ("no " + src + "\\skin.cpp").c_str());
+        return;
+    }
+    const bool start = Has(skin, "std::atomic<bool> g_pumpByHand{true};") && !Has(skin, "std::atomic<bool> g_pumpByHand{false};");
+    const bool word = Has(skin, "    int pumpByHand = 1;") && !Has(skin, "    int pumpByHand = 0;") &&
+                      Has(skin, "if (const char* pb = weaponwords::WordAt(line, \"pumpbyhand\")) {\n            pumpByHand = 1;\n            sscanf_s(pb + 10, \"%d\", &pumpByHand);") &&
+                      Has(skin, "if (g_pumpByHand.exchange(pumpByHand != 0) != (pumpByHand != 0))");
+    const bool read = Has(skin, "    case kOptInPump:\n        return g_pumpByHand.load(std::memory_order_relaxed);") &&
+                      Has(skin, "bool PumpByHand() {\n    return g_pumpByHand.load(std::memory_order_relaxed);");
+    char what[300];
+    std::snprintf(what, sizeof(what), "%s: pumpbyhand on from the start (%d) and without its line, \"pumpbyhand 0\" off (%d); the 870's row and PumpByHand read it (%d)",
+                  src.c_str(), start, word, read);
+    Check(start && word && read, "S7", what);
+}
+
 }  // namespace
 
 // --rest <folder>: the 870's dumps' palettes at rest (the blueprint's skeleton, r870rows.h), so tools that pose a dump by its palette (gunbodyfit, gunshape)
@@ -2306,8 +2494,8 @@ int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "build";
     const std::string src = argc > 2 ? argv[2] : OwnSources();
     P1(), P2(), P3(), P4(), P5(), P6(), P7(), P8(), P9(), P10();
-    H1(), H2(), H3(), H4(), H5(), H6(), H7(), H8(), H9(), H10(), H11(), H12(), H13(), H14(), H15();
-    S1(), S2(), S3(), S4(src), S5(src);
+    H1(), H2(), H3(), H4(), H5(), H6(), H7(), H8(), H9(), H10(), H11(), H12(), H13(), H14(), H15(), H16();
+    S1(), S2(), S3(), S4(src), S5(src), S6(src), S7(src);
     T1(), T2();
     B1();
     R1(), R2();

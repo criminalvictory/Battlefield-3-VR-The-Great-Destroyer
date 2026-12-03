@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "log.h"
+#include "soundsdir.h"
 
 namespace {
 
@@ -79,11 +80,14 @@ std::wstring ModFolder() {
     return p;
 }
 
+// build\sounds, the mod's own folder of clips (soundsdir.h: the Windows user's own, %LOCALAPPDATA%\BF3 VR\sounds, is the other).
+std::wstring ModSounds() { return ModFolder() + L"sounds"; }
+
+// The clip's file: build\sounds's, else the user folder's, whichever holds it (soundsdir::FindQuick: Windows' file records alone, no file opened,
+// as this is asked at a play); build\sounds's when neither does.
 std::wstring ClipPath(const char* name) {
-    std::wstring p = ModFolder() + L"sounds\\";
-    for (const char* c = name; *c; ++c)
-        p += static_cast<wchar_t>(*c);
-    return p + L".wav";
+    const std::wstring found = soundsdir::FindQuick(ModSounds(), name);
+    return found.empty() ? soundsdir::ClipFile(ModSounds(), name) : found;
 }
 
 std::string Utf8(const wchar_t* text) {
@@ -440,10 +444,7 @@ void Run() {
 
 namespace sounds {
 
-bool Have(const char* name) {
-    WIN32_FILE_ATTRIBUTE_DATA info;
-    return GetFileAttributesExW(ClipPath(name).c_str(), GetFileExInfoStandard, &info) != 0;
-}
+bool Have(const char* name) { return !soundsdir::FindQuick(ModSounds(), name).empty(); }
 
 void Play(const char* name, float pan) {
     Run();
@@ -461,17 +462,13 @@ void Begin(void (*say)(const char*)) {
 }
 
 int Count() {
-    WIN32_FIND_DATAW found;
-    const HANDLE h = FindFirstFileW((ModFolder() + L"sounds\\*.wav").c_str(), &found);
-    if (h == INVALID_HANDLE_VALUE)
-        return 0;
-    int n = 0;
-    do {
-        if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-            ++n;
-    } while (FindNextFileW(h, &found));
-    FindClose(h);
-    return n;
+    std::vector<std::string> names = soundsdir::WholeIn(ModSounds());
+    const std::wstring user = soundsdir::UserFolder();
+    if (!user.empty() && soundsdir::Lower(soundsdir::Full(user)) != soundsdir::Lower(soundsdir::Full(ModSounds())))
+        for (const std::string& n : soundsdir::WholeIn(user))
+            if (std::find(names.begin(), names.end(), n) == names.end())
+                names.push_back(n);
+    return static_cast<int>(names.size());
 }
 
 }
@@ -563,11 +560,88 @@ std::vector<std::string> CutterList(DWORD& error) {
     return names;
 }
 
-// A clip's file is there (and more than a wave file's header: gamesounds --missing's own rule).
-bool There(const std::string& name) {
-    WIN32_FILE_ATTRIBUTE_DATA info;
-    return GetFileAttributesExW(ClipPath(name.c_str()).c_str(), GetFileExInfoStandard, &info) &&
-           !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (info.nFileSizeHigh || info.nFileSizeLow > 44);
+// A clip's file is there whole, in either folder (gamesounds --missing's own rule: soundsdir::Find).
+bool There(const std::string& name) { return !soundsdir::Find(ModSounds(), name).empty(); }
+
+// Where the clips are: "in build\sounds", "in %LOCALAPPDATA%\BF3 VR\sounds", or both with their counts.
+std::string WhereTheyAre() {
+    const size_t mod = soundsdir::WholeIn(ModSounds()).size();
+    const std::wstring user = soundsdir::UserFolder();
+    const size_t own = user.empty() || soundsdir::Lower(soundsdir::Full(user)) == soundsdir::Lower(soundsdir::Full(ModSounds()))
+                           ? 0
+                           : soundsdir::WholeIn(user).size();
+    if (!own)
+        return "in build\\sounds";
+    if (!mod)
+        return "in %LOCALAPPDATA%\\BF3 VR\\sounds (the Windows user's own folder)";
+    return "there: " + std::to_string(mod) + " in build\\sounds, " + std::to_string(own) + " in %LOCALAPPDATA%\\BF3 VR\\sounds";
+}
+
+// What to do when an antivirus took or blocks the sound maker.
+const char kAllowIt[] = "allow build\\gamesounds.exe in your antivirus (Windows Security: Virus & threat protection, Protection history, Allow), or "
+                        "add the mod's folder to its exclusions (Manage settings, Exclusions)";
+
+// Why Windows wouldn't start build\gamesounds.exe (CreateProcess's error), and the one thing to do.
+std::string StartWords(DWORD error) {
+    switch (error) {
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND:
+        return "it isn't there (an antivirus may have removed it). What to do: unzip the release again into the same folder, and " + std::string(kAllowIt);
+    case ERROR_ACCESS_DENIED:
+        return "Windows refused to start it (access denied: an antivirus, or the folder's permissions). What to do: " + std::string(kAllowIt);
+    case 225:  // ERROR_VIRUS_INFECTED
+    case 226:  // ERROR_VIRUS_DELETED
+        return "Windows Security says it holds a virus (a false alarm on the mod's own sound maker) and blocks it. What to do: " + std::string(kAllowIt);
+    case ERROR_BAD_EXE_FORMAT:
+    case ERROR_BAD_FORMAT:
+    case 216:  // ERROR_EXE_MACHINE_TYPE_MISMATCH
+        return "it isn't a program Windows can run (damaged: a half-finished download or unzip). What to do: unzip the release again into the same "
+               "folder";
+    case 1260:  // ERROR_ACCESS_DISABLED_BY_POLICY
+        return "a policy on this PC blocks programs in this folder (Software Restriction or AppLocker). What to do: move the mod's folder to one "
+               "programs may run from (not Downloads or a temporary folder), or ask whoever looks after this PC";
+    case 4551:  // ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION
+        return "Windows' application control (Smart App Control) blocks it: it blocks programs that aren't signed, and can't be told to allow "
+               "just one, so with it on the sounds can't be made on this PC (Windows Security, App & browser control, says whether it's on)";
+    default:
+        return "Windows wouldn't start it (" + soundsdir::ErrorWords(error) + "). What to do: " + std::string(kAllowIt);
+    }
+}
+
+// The sound maker's own line in its log that begins so ("sounds folder: ..."), or empty.
+std::string MakerLine(const std::wstring& log, const char* begins) {
+    FILE* f = nullptr;
+    if (log.empty() || _wfopen_s(&f, log.c_str(), L"rb") || !f)
+        return {};
+    std::string all(1 << 20, '\0');
+    all.resize(fread(all.data(), 1, all.size(), f));
+    fclose(f);
+    std::string found;
+    for (size_t at = all.find(begins); at != std::string::npos; at = all.find(begins, at + 1)) {
+        if (at && all[at - 1] != '\n')
+            continue;
+        const size_t end = all.find_first_of("\r\n", at);
+        found = all.substr(at, end == std::string::npos ? std::string::npos : end - at);
+    }
+    return found.size() > 600 ? found.substr(0, 600) + "..." : found;
+}
+
+// The maker's words: build\gamesounds.log, else %LOCALAPPDATA%\BF3 VR\gamesounds.log (build\ not writable). Its path, and the handle (inheritable).
+HANDLE MakerLog(std::wstring& path) {
+    SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+    path = ModFolder() + L"gamesounds.log";
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h != INVALID_HANDLE_VALUE)
+        return h;
+    const std::wstring root = soundsdir::UserRoot();
+    if (!root.empty() && !soundsdir::MakeFolder(root)) {
+        path = root + L"\\gamesounds.log";
+        h = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h != INVALID_HANDLE_VALUE)
+            return h;
+    }
+    path.clear();
+    return INVALID_HANDLE_VALUE;
 }
 
 // "a, b, c and 4 more".
@@ -582,7 +656,7 @@ std::string Named(const std::vector<std::string>& names) {
 }
 
 void Tell(void (*to)(const char*), const char* format, ...) {
-    char text[1024];
+    char text[1400];
     va_list args;
     va_start(args, format);
     std::vsnprintf(text, sizeof(text), format, args);
@@ -593,17 +667,48 @@ void Tell(void (*to)(const char*), const char* format, ...) {
         Log("Sounds: %s", text);
 }
 
+// What build\gamesounds.exe's ending means, and the one thing to do (its exit code: 0 all made, 2 a clip failed, 3 the game's files not found,
+// 4 nowhere to write; any other, or none in 10 minutes: stopped from outside, most often by an antivirus).
+std::string EndWords(bool ended, DWORD code, const std::wstring& log, const std::wstring& game) {
+    if (!ended)
+        return "build\\gamesounds.exe took more than 10 minutes and was stopped. What to do: start the game again (a slow disk or an antivirus "
+               "scanning each read can make it slow; allowing build\\gamesounds.exe in it helps)";
+    switch (code) {
+    case 0:
+        return "";
+    case 2: {
+        const std::string failed = MakerLine(log, "--sounds:");
+        return "build\\gamesounds.exe couldn't make them" + (failed.empty() ? std::string() : " (its own words: " + failed + ")") +
+               ", its log says which and why. What to do: send build\\gamesounds.log with your report (Make a report.bat)";
+    }
+    case 3:
+        return "build\\gamesounds.exe didn't find the game's own sound files in " + Utf8(game.c_str()) +
+               " (no Data\\cas.cat there). What to do: have the game's files checked (Steam: Battlefield 3, Properties, Installed Files, "
+               "Verify integrity; the EA app: the game's Manage, Repair)";
+    case 4:
+        return "there's nowhere to write them (" + MakerLine(log, "sounds folder:") +
+               "). What to do: free some space on the disk, or move the mod's folder to one you can write to (not under Program Files)";
+    default: {
+        char hex[16];
+        std::snprintf(hex, sizeof(hex), "0x%08lX", static_cast<unsigned long>(code));
+        return "build\\gamesounds.exe stopped before it finished (exit code " + std::string(hex) +
+               "): an antivirus most likely stopped it. What to do: " + kAllowIt;
+    }
+    }
+}
+
 void MakeMissingNow(void (*line)(const char*), void (*warn)(const char*), std::wstring game) {
     const std::wstring dir = ModFolder();
     const int have = sounds::Count();
     if (GetFileAttributesW((dir + L"gamesounds.exe").c_str()) == INVALID_FILE_ATTRIBUTES) {
         if (have > 0)
-            Tell(line, "the mod's sounds: %d in build\\sounds (build\\gamesounds.exe, which makes a newer version's from your "
-                       "game, isn't there: not checked for new ones)", have);
+            Tell(line, "the mod's sounds: %d %s; build\\gamesounds.exe, which makes a newer version's from your game, isn't there: not checked "
+                       "for new ones. To have it back: unzip the release again into the same folder (if it goes again, %s)",
+                 have, WhereTheyAre().c_str(), kAllowIt);
         else
-            Tell(warn, "the mod's sounds aren't there (build\\sounds is empty) and build\\gamesounds.exe, which makes them from "
-                       "your game, is missing (an antivirus may have removed it): the reloads by hand are silent. Unzip the "
-                       "release again");
+            Tell(warn, "the mod's sounds aren't there, and build\\gamesounds.exe, which makes them from your game, is missing (an antivirus may "
+                       "have removed it): the reloads by hand are silent. What to do: unzip the release again into the same folder; if it goes "
+                       "missing again, %s", kAllowIt);
         return;
     }
     DWORD error = 0;
@@ -614,34 +719,33 @@ void MakeMissingNow(void (*line)(const char*), void (*warn)(const char*), std::w
             missing.push_back(name);
     if (all.empty() && error) {
         if (have > 0)
-            Tell(line, "the mod's sounds: %d in build\\sounds (build\\gamesounds.exe couldn't be started to check for a newer "
-                       "version's, error %lu: an antivirus may block it)", have, error);
+            Tell(line, "the mod's sounds: %d %s; build\\gamesounds.exe couldn't be started to check for a newer version's: %s", have,
+                 WhereTheyAre().c_str(), StartWords(error).c_str());
         else
-            Tell(warn, "the mod's sounds aren't there (build\\sounds is empty) and build\\gamesounds.exe couldn't be started to "
-                       "make them (error %lu: an antivirus may block it): the reloads by hand are silent", error);
+            Tell(warn, "the mod's sounds aren't there, and build\\gamesounds.exe, which makes them from your game, couldn't be started: %s. "
+                       "Until then the reloads by hand are silent", StartWords(error).c_str());
         return;
     }
     // (No list from a gamesounds.exe older than the DLL: the rule it was made for, all of them when there are none.)
     const bool whole = all.empty() ? have == 0 : missing.size() == all.size();
     if (!whole && missing.empty()) {
         if (all.empty())
-            Tell(line, "the mod's sounds: %d in build\\sounds", have);
+            Tell(line, "the mod's sounds: %d %s", have, WhereTheyAre().c_str());
         else
-            Tell(line, "the mod's sounds: all %d in build\\sounds", static_cast<int>(all.size()));
+            Tell(line, "the mod's sounds: all %d %s", static_cast<int>(all.size()), WhereTheyAre().c_str());
         return;
     }
-    // Its words go to build\gamesounds.log.
-    SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
-    const HANDLE log = CreateFileW((dir + L"gamesounds.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS,
-                                   FILE_ATTRIBUTE_NORMAL, nullptr);
+    // Its words go to build\gamesounds.log (or the Windows user's own folder's, build\ not writable).
+    std::wstring logPath;
+    const HANDLE log = MakerLog(logPath);
     const HANDLE process = RunCutter(std::wstring(all.empty() ? L"--mod" : L"--missing") + L" --game \"" + game + L"\"", log, error);
     if (log != INVALID_HANDLE_VALUE)
         CloseHandle(log);
     if (!process) {
-        Tell(warn, "%s and build\\gamesounds.exe couldn't be started to make them (error %lu: an antivirus may block it): %s",
-             whole ? "the mod's sounds aren't there (build\\sounds is empty)"
-                   : (std::to_string(missing.size()) + " of the mod's sounds aren't in build\\sounds yet (" + Named(missing) + ")").c_str(),
-             error, whole ? "the reloads by hand are silent" : "those are silent, the rest play");
+        Tell(warn, "%s, and build\\gamesounds.exe, which makes them from your game, couldn't be started: %s. Until then %s",
+             whole ? "the mod's sounds aren't there"
+                   : (std::to_string(missing.size()) + " of the mod's sounds aren't there yet (" + Named(missing) + ")").c_str(),
+             StartWords(error).c_str(), whole ? "the reloads by hand are silent" : "those are silent, the rest play");
         return;
     }
     if (whole)
@@ -649,7 +753,7 @@ void MakeMissingNow(void (*line)(const char*), void (*warn)(const char*), std::w
                    "making them now from your game's own files in %s (about a minute; build\\gamesounds.log); until then the "
                    "reloads by hand are silent", Utf8(game.c_str()).c_str());
     else
-        Tell(line, "the mod's sounds: %d of %d aren't in build\\sounds yet, new with this version (%s): build\\gamesounds.exe is "
+        Tell(line, "the mod's sounds: %d of %d aren't there yet, new with this version (%s): build\\gamesounds.exe is "
                    "making only those now from your game's own files in %s (a few seconds to half a minute; "
                    "build\\gamesounds.log); the %d there are left as they are, and until then only the new ones are silent",
              static_cast<int>(missing.size()), static_cast<int>(all.size()), Named(missing).c_str(), Utf8(game.c_str()).c_str(),
@@ -662,27 +766,30 @@ void MakeMissingNow(void (*line)(const char*), void (*warn)(const char*), std::w
     GetExitCodeProcess(process, &code);
     CloseHandle(process);
     const double took = static_cast<double>(GetTickCount64() - began) / 1000.0;
+    // (Where the maker put them, said when it isn't build\sounds: the Windows user's own folder, and why.)
+    const std::string folder = MakerLine(logPath, "sounds folder:");
+    const std::string elsewhere = folder.find("LOCALAPPDATA") != std::string::npos ? " (" + folder + ")" : std::string();
+    const std::string why = EndWords(ended, code, logPath, game);
     if (all.empty()) {
         const int now = sounds::Count();
         if (ended && code == 0)
-            Tell(line, "the mod's sounds: %d made from your game's own files in %.0f s", now, took);
+            Tell(line, "the mod's sounds: %d made from your game's own files in %.0f s, now %s%s", now, took, WhereTheyAre().c_str(), elsewhere.c_str());
         else
-            Tell(warn, "the mod's sounds couldn't all be made (%d made; build\\gamesounds.log says why): the reloads by hand "
-                       "without one are silent", now);
+            Tell(warn, "the mod's sounds couldn't all be made (%d made): %s. The reloads by hand without one are silent; this is tried again at "
+                       "the next start", now, why.c_str());
         return;
     }
     std::vector<std::string> made, still;
     for (const std::string& name : missing)
         (There(name) ? made : still).push_back(name);
     if (!made.empty())
-        Tell(line, "the mod's sounds: %d made from your game's own files in %.0f s (%s); %d of %d in build\\sounds now",
+        Tell(line, "the mod's sounds: %d made from your game's own files in %.0f s (%s); %d of %d now %s%s",
              static_cast<int>(made.size()), took, Named(made).c_str(), static_cast<int>(all.size() - still.size()),
-             static_cast<int>(all.size()));
+             static_cast<int>(all.size()), WhereTheyAre().c_str(), elsewhere.c_str());
     if (!still.empty())
-        Tell(warn, "%d of the mod's sounds couldn't be made (%s; %s; build\\gamesounds.log says why): those are silent. This is "
-                   "tried again at the next start",
+        Tell(warn, "%d of the mod's sounds couldn't be made (%s): %s. Those are silent, the rest play; this is tried again at the next start",
              static_cast<int>(still.size()), Named(still).c_str(),
-             ended ? ("build\\gamesounds.exe ended with " + std::to_string(code)).c_str() : "stopped after 10 minutes");
+             why.empty() ? "build\\gamesounds.exe ended well but didn't make them (build\\gamesounds.log says why)" : why.c_str());
 }
 
 }

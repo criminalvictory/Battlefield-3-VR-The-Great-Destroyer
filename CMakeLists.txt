@@ -78,6 +78,7 @@ add_library(bf3vr SHARED
     src/scopeview.cpp
     src/framemem.cpp
     src/footsteps.cpp
+    src/vanknockrun.cpp
     src/fpbatch.cpp
     src/loose.cpp
     src/gunhost.cpp
@@ -101,6 +102,7 @@ add_library(bf3vr SHARED
     src/headtest.cpp
     src/log.cpp
     src/launchreport.cpp
+    src/xrcheck.cpp
     src/keybind.cpp)
 target_compile_definitions(bf3vr PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(bf3vr PRIVATE openxr_loader minhook d3d11 dxgi d3dcompiler xaudio2 ole32)
@@ -539,6 +541,13 @@ target_compile_definitions(qtetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(gamelefttest tools/gamelefttest.cpp)
 target_compile_definitions(gamelefttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# The hand-over after a scripted moment, frame by frame (src/aimrules.h CalmStep with weapon.txt scenesnap, src/gameleft.h's raise, src/emptyhands.h): the
+# owner's play of 2026-12-03 replayed (15 scene ends, two scripted turns: the old rule gives his log's 17 "Bare hands: allowed" times), the player's own
+# hands the picture after a scene's end with the snap, a fist fight's turns kept, the breach's end picture by picture (the arms, the left glove, the gun),
+# empty hands after a knife-only scene; xr_runtime.cpp's, skin.cpp's and hands.cpp's wiring read from src (SKIP elsewhere).
+add_executable(scenesnaptest tools/scenesnaptest.cpp)
+target_compile_definitions(scenesnaptest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The game's pause menu from the controllers (src/pausemenu.h, header only, as input.cpp's PauseStep runs it) at 72 Hz: B held 1.5 s taps Escape once a
 # hold, never off, behind, in a quick-time event, at a prompt, in a scene, on the claymore's hold or with Ctrl, Alt or a Windows key down (the real
 # crouch's Left Ctrl: Ctrl+Esc is Windows' Start menu); Escape never left down; B bound on the Steam Frame, the Quest's Touch, the Index and the Touch
@@ -834,6 +843,33 @@ add_executable(campaigntest tools/campaigntest.cpp)
 target_compile_definitions(campaigntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_link_libraries(campaigntest PRIVATE shell32)
 
+# The OpenXR runtime's and API layers' check before the loader takes them (src/xrcheck.h, src/xrcheck.cpp) without a headset or a VR runtime: made-up
+# manifests, the small DLLs below (a DLL needing others, one whose start-up refuses, a made-up runtime that loads and refuses every instance), Windows'
+# own 64-bit DLL through Sysnative, and the real OpenXR loader linked as the mod links it, each in a child process with every implicit layer of the PC
+# turned off in it (never elevated: SKIP): what -32 is, a layer that can't load turned off by its own switch, VDXR's runtime falling back to another.
+# Writes only its own folder under %TEMP% and, for an implicit layer, a private registry key one child alone reads (HKEY_CURRENT_USER\Software\
+# BF3VR_xrchecktest_<process>), both removed after.
+foreach(fixture DEP DEPVC NEEDS INITFAILS RUNTIME)
+    string(TOLOWER ${fixture} fixtureLower)
+    set(fixtureTarget xrchecktest_${fixtureLower})
+    add_library(${fixtureTarget} SHARED tools/xrchecktest_fixtures.cpp)
+    target_compile_definitions(${fixtureTarget} PRIVATE XRCHECKTEST_${fixture} WIN32_LEAN_AND_MEAN NOMINMAX)
+endforeach()
+set_target_properties(xrchecktest_depvc PROPERTIES OUTPUT_NAME msvcp140_xrchecktest)
+target_link_libraries(xrchecktest_needs PRIVATE xrchecktest_dep xrchecktest_depvc)
+target_link_libraries(xrchecktest_runtime PRIVATE OpenXR::headers)
+add_executable(xrchecktest tools/xrchecktest.cpp src/xrcheck.cpp)
+target_compile_definitions(xrchecktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+target_link_libraries(xrchecktest PRIVATE openxr_loader)
+add_dependencies(xrchecktest xrchecktest_dep xrchecktest_depvc xrchecktest_needs xrchecktest_initfails xrchecktest_runtime)
+
+# The window's one picture with no VR session (src/streamview.cpp DrawIdle, as src/xr_runtime.cpp DrawNoHeadset draws it) on Windows' software graphics
+# device (WARP: nothing of the game's graphics card): two eyes side by side drawn over with the left eye alone, whatever the stream view's switch; with
+# a session as before; the wiring read from src (from the project's folder or a worktree); the launch report's one line, each way in a process of its own.
+add_executable(streamviewtest tools/streamviewtest.cpp src/streamview.cpp src/launchreport.cpp)
+target_compile_definitions(streamviewtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(streamviewtest PRIVATE d3d11 dxgi d3dcompiler OpenXR::headers)
+
 # The DLL's own build read back (tools/buildinfo.cmake, src/bf3vr.rc): build\bf3vr.dll's version resource names a commit as the launcher and the report
 # read it, and it is this build's (build\generated\buildinfo.h, written in the same build; SKIP for a DLL older than the tests, built while it was locked).
 add_executable(buildinfotest tools/buildinfotest.cpp)
@@ -875,6 +911,11 @@ target_compile_definitions(javelintest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # own (run from the project folder or the worktree); its mesh (build\gamemesh\m224_sponly_1p_mesh: gamesounds --mesh; SKIP without it).
 add_executable(m224carrytest tools/m224carrytest.cpp)
 target_compile_definitions(m224carrytest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+# The M224 mortar's carry read from the game's own (build\survey\M224_carry.bin, its mesh's dump): the rows of src\m224hold.h and where each palm
+# sits on the tube (docs/research/m224-carry.md section 8; m224carrytest c8 holds the rows to the same recording). Not run by the self-test: a fitting
+# tool, as rocketfit.
+add_executable(m224carryfit tools/m224carryfit.cpp)
+target_compile_definitions(m224carryfit PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The game's films told from play and put on a screen in the room (src/filmwatch.h), and the launch report's black picture (src/blackwatch.h), without
 # the game: Uprising's opening as the run of 2026-12-02 logged it (the load, the 52 s film at one picture a frame, the level's two eyes), play, menus,
@@ -890,3 +931,12 @@ target_compile_definitions(filmtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(firstholdtest tools/firstholdtest.cpp src/shadercache.cpp src/gunshape.cpp src/log.cpp)
 target_compile_definitions(firstholdtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(firstholdtest PRIVATE d3d11 d3dcompiler)
+
+# Operation Swordbreaker's van knock-back over both cars' whole outline (src/vanknock.h, header only, as src/vanknockrun.cpp runs it with weapon.txt
+# "vanknock 1") without the game: the game's own two zones and both cars' 2.5 m band off their sides, ends and corners with the throw's way back
+# (against the soldier's facing) clear of both cars, the owner's own places, a zone before the band, the feet's height, once a life (the game's own
+# throw after the mod's dropped), the game's own first, the window, a soldier found again inside the throw, the level's data as the level has it, the
+# soldier not read, the level's places agreeing, the wiring read from src (run from the project folder or the worktree; SKIP where the sources have no
+# vanknockrun.cpp), the way back at the in-game check's places, and the way's distance to a car against a 1 mm walk.
+add_executable(vanknocktest tools/vanknocktest.cpp)
+target_compile_definitions(vanknocktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

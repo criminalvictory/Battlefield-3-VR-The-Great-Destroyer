@@ -12,11 +12,11 @@
 //   build\survey\R870_partial.bin  its top-up: three shells up the loading port
 //   build\survey\R870_empty.bin    five shots again and the empty reload: the port's shell, then four up the loading port
 //   the run's draw scan held zoomed: its zoomed eye and the first person's zoomed FOV
-// (each an "allrec": every draw's bones each frame, 13.886 ms a frame). None of it is a player's: every row here is the mod's only with weapon.txt
-// "pumpbyhand 1" (skin.cpp's KindOn; off without the line, the 870 then the game's own as before). What is still the mod's own, not the game's: the
-// release lever's stand-in (a 2.5 cm pull), home within 1.2 cm, the latch's last 1.5 cm, the port's reach, and the fingers on a shell (the M1014's fitted
-// pinch: the game's own hand holds a shell otherwise, r870.md section 3; so its shells by hand are refused in play till its own is fitted:
-// kShellHoldFitted, below).
+// (each an "allrec": every draw's bones each frame, 13.886 ms a frame). Every row here is the mod's with weapon.txt "pumpbyhand" on (skin.cpp's KindOn;
+// on without the line since the owner's first try, 2026-12-03; "pumpbyhand 0" the game's own 870). What is still the mod's own, not the game's: the
+// release lever's stand-in (a quick 4.5 cm pull), the detent at home (pump.cpp), home within 1.2 cm, the loading port's catch, the ejection port's
+// reach, and the fingers on a shell (the M1014's fitted pinch: the game's own hand holds a shell otherwise, r870.md section 3; so its shells by hand
+// are refused in play till its own is fitted: kShellHoldFitted, below).
 //
 // Places are on the gun's frame bone (3): x to its left, y up, z to the muzzle, metres. The skeleton's bones in its palettes (colour 12246/0 and depth
 // 12720/12720, in the same order): 0 the trigger (skeleton 3), 1 the carrier, the shell's lifter under the receiver (skeleton 2), 2 the slide: the fore-end
@@ -102,7 +102,8 @@ inline constexpr float kKickRise = 6.24f, kKickRiseMs = 153.0f, kKickBack = 1.35
 // rest on it (kLeftPalm on the slide's bone: kLeftOnSlide), its palm's bone within 0.1 degrees; its thumb's last joint turns up to 21 degrees and its
 // fingers' outer joints 2.5 to 7.5 as it pulls (the mod's glove keeps the rest's fingers, riding the slide). In the empty reload the left hand leaves the
 // fore-end and comes back to push it home from higher on its left side ((0.028 0.040) against its rest's (-0.017 0.020)).
-// Home within 1.2 cm (the mod's own finish); the locked action opens to a pull of 2.5 cm (the mod's stand-in for the release lever). Its data's
+// Home within 1.2 cm (the mod's own finish); the locked action opens to a quick pull of 4.5 cm (the mod's stand-in for the release lever: 2.5 cm
+// till the owner's first try, 2026-12-03, when it opened unmeant; pump.cpp's detent holds the free action home short of 3 cm). Its data's
 // BoltActionTime is 0.48 s (0.55 with frag rounds): the game fires again only after it; its hands are back at rest 0.71 s after a shot.
 // What the stroke throws out leaves the port from the bolt's face at the stroke's back, on the bore's line: its base at (-0.0004 0.102 0.4222). The game's
 // own hull (the shell's draw in each of the eight pumps): up from the carrier onto the bore as the slide comes back, then out of the port to the right, 21
@@ -112,7 +113,7 @@ inline constexpr float kBoltActionSeconds = 0.48f;  // FireLogic.BoltAction.Bolt
 inline constexpr float kGameStroke = 0.0739f, kGameOpen = 0.0754f;   // m: its own pump's stroke, its empty reload's open (its stop)
 inline constexpr float kGamePumpStart = 0.375f, kGamePumpHome = 0.639f, kGamePumpSettled = 0.708f;  // s after the shot's first frame
 inline constexpr float kLeftOnSlide[3] = {kLeftPalm[0] - kSlideRest[0], kLeftPalm[1] - kSlideRest[1], kLeftPalm[2] - kSlideRest[2]};
-inline constexpr pump::Gun kSlide{kGameOpen, 0.0706f, 0.012f, 0.025f, {-0.0004f, 0.102f, 0.4222f}, kBoltActionSeconds, {-1.2f, 0.94f, 0.22f}};
+inline constexpr pump::Gun kSlide{kGameOpen, 0.0706f, 0.012f, 0.045f, {-0.0004f, 0.102f, 0.4222f}, kBoltActionSeconds, {-1.2f, 0.94f, 0.22f}};
 inline constexpr float kFrontFrom = 0.5932f, kFrontTo = 0.7383f;  // the fore-end along z, home
 inline constexpr float kReceiverFront = 0.5107f, kBoltFace = 0.4928f;
 
@@ -131,6 +132,17 @@ inline constexpr float kReceiverFront = 0.5107f, kBoltFace = 0.4928f;
 // middle 8 mm inside the wall) lies there (portBase) and is chambered at home. Only with the bolt's face behind where it lies (pump::BoltFace: the fore-end
 // 7.10 cm back or more, its stop 7.54), as the game lays it with the action all its way open; drawn pushed on by the face as the action closes, never in the
 // bolt (hands.cpp). No bolt release, no handle: the slide works it (handleReach and releaseReach 0: shellload takes neither).
+// Its catch at the loading port, its own (shellload.h Gun::enterReach), after the owner's first try (Guillotine, 2026-12-03 02:19:40 to 02:20:58,
+// build\logs\bf3vr_1203owner_guillotine.log: "a little hard getting [the shells] in", "make the reloading a bit more reactive"). With the M1014's catch (the
+// nose within 3 cm of the mouth, the shell within 60 degrees of the way, pushed by where its base lies to 1.5 cm short of the way's end, home at 0.5 m/s)
+// his 16 shells took 0.28 to 1.75 s from the belly to the port (the median 0.79 s; the hand's own way there 0.28 to 0.31 s, the rest looking for the
+// catch), one let fall there after 0.75 s, and 0.03 to 0.40 s more to push home (the median 0.25); a shell every 1.6 s. The game's own: one every 0.6 s,
+// its push 0.12 to 0.13 s from the mouth (8.4 cm: 0.66 m/s). Now: the nose within 5 cm, the shell within 75 degrees of the way (a shell held straight
+// up, 62 off it, goes in) and 50 of the gun's line to its side, its nose never more than 1.5 cm over the way (so never a shell lying at the ejection port,
+// its nose 4.4 cm from the mouth); caught at the mouth (up the way only with its nose in the port, never within 1 cm of the catch: so never from beside
+// the receiver's walls or under the front of the port, and never home without a push; with the action open on an empty chamber, never from the
+// ejection port's side) and pushed on by the hand's way up the port's line whatever its angle in the hand; 2 cm in (its nose past the lifter), home by
+// itself at the game's own 0.66 m/s (0.1 s more). From the mouth along the way at 0.3 m/s: home in 0.18 s (0.26 before).
 inline constexpr shellload::Gun kShells = {
     {-0.0013f, -0.1026f, 0.0423f},
     {-0.0013f, -0.1026f, 0.1063f},
@@ -147,6 +159,10 @@ inline constexpr shellload::Gun kShells = {
     {0.0f, 0.0f, 0.0f},
     0.0f,
     0.0f,
+    0.05f,   // its catch: the nose within 5 cm
+    0.26f,   // ... the shell within 75 degrees of the way
+    0.02f,   // ... 2 cm in, home by itself
+    0.66f,   // ... at the game's own pace (m/s)
 };
 // The hand on a shell: NOT FITTED. shellload holds every gun's shell in the M1014's fitted pinch (shellposes.h: fitted on the meshes, thumb under, index and
 // middle on top of its base), moved the 6.7 mm the 870's lies further back on its bone; the game's own left hand holds the 870's otherwise (in its palm's

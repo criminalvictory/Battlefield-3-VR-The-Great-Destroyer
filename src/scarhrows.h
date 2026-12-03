@@ -12,14 +12,16 @@
 // 3 Wep_Trigger, 4 Wep_Slide, 7 Wep_Mag, 8 Wep_Mag_Ammo), its iron sights' mesh (weapons/scar-h/scar_h_sight_1p_mesh, drawn only with no optic on it:
 // the socket of Weapons/Common/NoOptics), its blueprint (gamesounds --dump weapons/scar-h/: its firing data, its sockets, its gun sway, its
 // WeaponStateData's Mesh3pTransforms, the skeleton's bones at rest on the frame) and its reload waves (gamesounds --wav scar-h). What only the game in
-// play gives is marked UNMEASURED with what will measure it. None of it is a player's: every row here is the mod's only with weapon.txt "scarh 1"
-// (skin.cpp's KindOn; off without the line, the SCAR-H then the game's own, as before this work). With it: the palms are the game's own measured rest
+// play gives is marked UNMEASURED with what will measure it. Every row here is the mod's with weapon.txt "scarh" on, the DEFAULT since 2026-12-03 (the
+// owner played it in the headset: "the scope is nice. Yeah, it works. And the handling is good too"; skin.cpp's KindOn; "scarh 0" gives the game's own
+// SCAR-H, as before this work). With it: the palms are the game's own measured rest
 // (since 2026-12-02; the M4A1's measured rest was the stand-in before), the zoomed eye the measured one (recoil's eye), the kick is design 6's physics placeholder (kick.tsv, as every gun
-// not yet recorded), and its reload by hand is REFUSED till its own reload's hands are fitted (kReloadMeasured below: skin.cpp's HeldMagGun gives no
-// magazine, handle or bolt by hand, its reload the game's own), but for a measuring session's scripted test (weapon.txt "unfitted 1"). Its handmag row
-// below holds three DERIVED stand-ins for that test alone: the handle's travel (from the mesh), the bolt release's place (on the mesh where the real gun
-// has it) and the hand on the magazine and on the handle (the M416's hold moved onto this magazine, a fist on the knob). Each is replaced from
-// docs/research/scar-h.md section 10.2's recordings, and kReloadMeasured set, before the owner's own try.
+// not yet recorded), and since 2026-12-03 its reload by hand is ON for players on the best fit there is (kStandInReload below: the owner's ask after his
+// play of it, "I expected to be able to reload it myself manually. And I want these levers to work too"), though its own reload's hands are not fitted
+// yet (kReloadMeasured false). Of its handmag row below: from the game, the handle's travel (its fire's recording) and the palms the hands hold it by;
+// from its mesh, the magazine's box, grab, well and mouth, the knob, the bolt release's place (where the real gun has it: the mesh has no part of its
+// own for it); stand-ins, the hand on the magazine (the M416's hold moved onto this one's grab) and a fist on the knob. Each stand-in is replaced from
+// docs/research/scar-h.md section 10.2's recordings, and kReloadMeasured set, once they are made.
 //
 // Places are on the gun's frame bone (3): x to its left, y up, z to the muzzle, metres. The skeleton's bones in its palettes (colour 15030/0 and depth
 // 15342/15342, the first four in the same order): 0 the trigger (Wep_Trigger), 1 the magazine (Wep_Mag), 2 the slide (Wep_Slide: the bolt carrier's
@@ -156,10 +158,16 @@ inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {
 // UNMEASURED: its reload's hands and places (its own reloads recorded: build\survey\SCARH_partial.bin and SCARH_empty.bin, docs/research/scar-h.md
 // 10.2 step 5): the hand fitted round its magazine (tools/magfit.cpp: kMag's hold and fingers), the left thumb at the bolt release (kBoltRelease), the
 // magazine's way out and in, and the handle's travel (kHandleTravel, from 10.2 step 4's recording of its fire). Till they are, skin.cpp refuses its
-// magazine, handle and bolt by hand (HeldKind::reloadUnfitted: its reload the game's own, the mod's count of it none), so none of the stand-ins above
-// meets a player or the owner; weapon.txt "unfitted 1" lifts that for a scripted test alone. Set true only with those rows in: the hand on the magazine
+// magazine, handle and bolt by hand (HeldKind::reloadUnfitted) but for kStandInReload below. Set true only with those rows in: the hand on the magazine
 // must then be its own fitted hold (below), and skin.cpp's UnfittedRowsRefused refuses any magazine without one whatever this says.
 inline constexpr bool kReloadMeasured = false;
+// ON FOR PLAYERS since 2026-12-03: its magazine, handle and bolt by hand on the stand-ins above till its own reload is recorded (the owner, after
+// playing Guillotine with "scarh 1": "come on, man ... I expected to be able to reload it myself manually. And I want these levers to work too").
+// skin.cpp's HeldKind::standInReload (the SCAR-H's row alone, a static_assert) lets HeldMagGun give its magazine in play: X drops it, the hand takes it
+// straight down the well and a fresh one goes up into it, the mod counts its rounds (no reload by itself: the hidden round), the bolt holds open on an
+// empty magazine and the release or the handle drawn all the way sends it home; its line says what is the game's, what its mesh's, what a stand-in.
+// False: its reload the game's own again (as before 2026-12-03; "unfitted 1" still works it for a test).
+inline constexpr bool kStandInReload = true;
 static_assert(!kReloadMeasured || (kMag.hold != nullptr && kMag.fingers != nullptr),
               "the SCAR-H's reload measured: its magazine's hand is its own fitted hold (tools/magfit.cpp from SCARH_partial.bin / SCARH_empty.bin)");
 

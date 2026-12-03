@@ -44,13 +44,12 @@
 // hand of the mod's holds and no scripted scene is on: today the M224 mortar at Operation Guillotine's start (kGear; the Guillotine run, "Start, run 2":
 // the game's first-person arms carrying it, locked to the view, 0 px between the eyes, for the first minute of play: the owner's rule, his own tracked
 // hands outside scripted scenes, "no matter what"). Both gloves the player's own at their controllers as with the knife, the arms solved, and the carried
-// thing NOT DRAWN (hideGear: its own draws, kGear's, left out), never flat at the view without the hands on it. Not held in the hands the game's way: the
-// game's carry is a two-handed pose on a thing with no row of the mod's (its palms on the tube and the baseplate are in its recording,
-// build\survey\M224_carry.bin, but no hold or two-hand rule for it is built, docs/research/m224-carry.md section 3), and a rigid thing in two tracked hands
-// that part is a rule of its own; drawn at either hand without one, it would float off the other. Not drawn is what's true till that's built. Its use
-// prompt is the left grip's (usepoint.h) as before, and its scene (DeployMortar, the player an actor) is the game's arms and mortar (kScripted).
-// OFF BY DEFAULT till its check in the game passes (docs/research/m224-carry.md section 7): only with weapon.txt "emptygear 1" does hands.cpp read the
-// gear (In::gear -1 without it: the gate as before, the carry the game's own).
+// thing never the game's carry flat at the view (hideGear: its own draws, kGear's, not drawn as the game draws them). Since 2026-12-03 it is drawn IN the
+// hands (m224hold.h, hands.cpp's GearCarryStep, weapon.txt "gearcarry", on by default; docs/research/m224-carry.md section 8): the right hand carrying it
+// as the game's own right hand holds it (measured from its recording, build\survey\M224_carry.bin), the left on its tube by its grip; neither hand seen,
+// left out. Its use prompt is the left grip's (usepoint.h) as before, and its scene (DeployMortar, the player an actor) is the game's arms and mortar
+// (kScripted). ON BY DEFAULT since the owner's play of 2026-12-03 (his own hands and the grip's set-down approved): weapon.txt "emptygear 0" makes
+// hands.cpp read no gear (In::gear -1: the gate as before it, the carry the game's own).
 // By its blueprint's name (GearOf: the slot's weapon, ammo::NameInSlot) and its own draws seen (GearDrawOf, the first-person stencil and the player's
 // own palette: skin::GearDrawnFramesAgo), as the knife by its kind and draws. A gun the hands don't know (an opt-in row without its word: the SCAR-H
 // without "scarh 1", the 870 without "pumpbyhand 1") is NOT gear: hidden, it would be fired unseen; its own row's word holds it.

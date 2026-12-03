@@ -68,7 +68,7 @@ double Seconds(ULONGLONG from, ULONGLONG to) { return to > from ? static_cast<do
 
 // One LAUNCH line: into bf3vr.log, and into launch.log with its time.
 void Say(const char* fmt, ...) {
-    char text[1400];
+    char text[2400];
     va_list args;
     va_start(args, fmt);
     vsnprintf(text, sizeof(text), fmt, args);
@@ -373,7 +373,7 @@ void Ok(Step step, const char* fmt, ...) {
     const ULONGLONG now = GetTickCount64();
     if (!g_okAt[step].compare_exchange_strong(expected, now))
         return;
-    char what[600];
+    char what[1400];
     va_list args;
     va_start(args, fmt);
     Format(what, sizeof(what), fmt, args);
@@ -388,7 +388,7 @@ void Problem(Step step, const char* fmt, ...) {
     bool expected = false;
     if (!g_failed[step].compare_exchange_strong(expected, true))
         return;
-    char what[600];
+    char what[1400];
     va_list args;
     va_start(args, fmt);
     Format(what, sizeof(what), fmt, args);
@@ -399,7 +399,7 @@ void Problem(Step step, const char* fmt, ...) {
 void Note(Step step, const char* fmt, ...) {
     if (static_cast<unsigned>(step) >= kStepCount || g_okAt[step].load(std::memory_order_relaxed))
         return;
-    char what[600];
+    char what[1400];
     va_list args;
     va_start(args, fmt);
     Format(what, sizeof(what), fmt, args);
@@ -423,7 +423,7 @@ void HeadsetFrame() {
 void Inside(Where where) { g_where.store(where, std::memory_order_relaxed); }
 
 void Warn(const char* fmt, ...) {
-    char what[600];
+    char what[1400];
     va_list args;
     va_start(args, fmt);
     Format(what, sizeof(what), fmt, args);
@@ -432,7 +432,7 @@ void Warn(const char* fmt, ...) {
 }
 
 void Line(const char* fmt, ...) {
-    char what[600];
+    char what[1400];
     va_list args;
     va_start(args, fmt);
     Format(what, sizeof(what), fmt, args);
@@ -440,7 +440,33 @@ void Line(const char* fmt, ...) {
     Say("LAUNCH: %s", what);
 }
 
-void Vdxr() { g_vdxr = true; }
+void Vdxr(bool on) { g_vdxr = on; }
+
+void NoHeadsetYet(bool failed) {
+    const int next = Reached();
+    if (next >= kInLevel) {
+        // (Steps 1-7 reached: VR was up, and its session has stopped since: the runtime closed, or the headset's link lost. Said so whether or
+        // not the session's end came as a failure (SteamVR closed ends it with EXITING, which marks the session failed), and at each loss: the
+        // caller asks once for each stretch in a level without a session.)
+        Say("LAUNCH PROBLEM: you're in a level, but the VR session isn't running any more (the VR runtime closed, or the headset's link was "
+            "lost): the window shows one eye's picture until it's back, never the two side by side. What to try: %s",
+            TryThis(kRuntime));
+        return;
+    }
+    static std::atomic<bool> s_told{false};
+    if (s_told.exchange(true))
+        return;
+    if (failed) {
+        Say("LAUNCH PROBLEM: you're in a level, but VR can't start in this game (the PROBLEM lines above say why): the window shows one eye's "
+            "picture, never the two side by side");
+        return;
+    }
+    // (The first step not reached, from the runtime's on: its own hint, VDXR's or SteamVR's.)
+    const int step = next < kRuntime ? kRuntime : next;
+    Say("LAUNCH PROBLEM: you're in a level, but the headset isn't connected yet (no VR session running: still waiting for %s, step %d of %d): the "
+        "window shows one eye's picture until it is, never the two side by side. What to try: %s",
+        WaitingFor(step), step + 1, static_cast<int>(kStepCount), TryThis(step));
+}
 
 void Film(bool on) { g_film.store(on, std::memory_order_relaxed); }
 bool IsVdxr() { return g_vdxr; }

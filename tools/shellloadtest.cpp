@@ -21,6 +21,13 @@
 //       belly up to the mouth, pushed home) loads its shell, never pulled out; a hand rising along the port's line from 6 cm short of the mouth with
 //       some wobble, then on up the way, loads it; short of the mouth the shell is where the hand has it down the port's line (no magnet), held still
 //       there it stays on; drawn back 3 cm short of the mouth from on the way it's still on, 5 cm it's out
+//   T12 the 870's own catch (r870rows.h kShells, after the owner's first try 2026-12-03): a shell held straight up with its nose 4 cm under the mouth goes
+//       in, one 70 degrees off the way at the mouth too (the first build's catch takes neither); nowhere near it never does (6 cm under, lying at the
+//       ejection port over the receiver, across the gun, the wrong way round); held still at the mouth it stays, pushed straight up it's caught and
+//       home by itself within 0.26 s; from the mouth along the way home in 0.19 s at most (the first build's 0.06 s longer; the game's own 0.12 to 0.13);
+//       pulled down out of it into the hand, in again only once taken away; never home without a push (the review of 2026-12-03): held still a second
+//       beside either wall of the receiver or under the front of the port it's never caught, held still with its nose in the port it goes on 1 cm short
+//       of the catch and stays, pushed 1 cm on it's home; with the action open on an empty chamber, a shell at the ejection port's side is that port's
 // Usage: shellloadtest
 
 #include <cmath>
@@ -29,6 +36,7 @@
 #include <cstring>
 
 #include "../src/ammozone.h"
+#include "../src/r870rows.h"
 #include "../src/shellload.h"
 #include "../src/shellposes.h"
 
@@ -837,6 +845,279 @@ void T11() {
     }
 }
 
+// ---- T12: the 870's own catch (r870rows.h kShells, after the owner's first try, 2026-12-03: "a little hard getting [the shells] in") ----
+// A shell's bone on the gun with its nose at `nose`, tilted `tilt` degrees up from the gun's z (about x, as the way tilts it), then turned `yaw` about y.
+void ShellWithNose(const Gun& gun, const float* nose, float tilt, float yaw, float* out) {
+    const float t = tilt * 3.14159265f / 180.0f, y = yaw * 3.14159265f / 180.0f;
+    const float rx[12] = {1, 0, 0, 0, 0, std::cos(t), std::sin(t), 0, 0, -std::sin(t), std::cos(t), 0};
+    const float ry[12] = {std::cos(y), 0, std::sin(y), 0, 0, 1, 0, 0, -std::sin(y), 0, std::cos(y), 0};
+    Compose(ry, rx, out);
+    float at[3];
+    Transform(out, gun.noseOnBone, at);
+    out[3] = nose[0] - at[0], out[7] = nose[1] - at[1], out[11] = nose[2] - at[2];
+}
+// A shell taken, carried from 10 cm under and 3 cm behind to its place `on`, held there `frames` frames: whether it went onto the way.
+bool Enters(Scene& sc, const float* on, int frames) {
+    TakeShell(sc, 0);
+    float below[12];
+    Shifted(on, 0.0f, -0.10f, -0.03f, below);
+    sc.HandWithShell(0, below, 1.0f);
+    bool entered = sc.Step().entered;
+    for (int i = 0; i < frames; ++i) {
+        sc.HandWithShell(0, on, 1.0f);
+        entered = sc.Step().entered || entered;
+    }
+    return entered;
+}
+void T12() {
+    const Gun& gun = r870rows::kShells;
+    Gun plain = gun;  // the 870 with the first build's catch (the M1014's numbers: none of its own)
+    plain.enterReach = plain.enterCos = plain.catchAt = plain.finish = 0.0f;
+    float mouth[12], mouthNose[3], port[12], portNose[3];
+    ShellOnPath(gun, 0.0f, mouth);
+    Transform(mouth, gun.noseOnBone, mouthNose);
+    ShellInPort(gun, port);
+    Transform(port, gun.noseOnBone, portNose);
+    const float wayTilt = 28.1f;  // the way at the mouth (r870rows.h keyTilt[0])
+    // (a) Forgiving: a shell held straight up (62 degrees off the way), its nose 4 cm under the mouth; one 70 degrees off with its nose at the mouth.
+    const float under[3] = {mouthNose[0], mouthNose[1] - 0.04f, mouthNose[2]};
+    float upright[12], steep[12];
+    ShellWithNose(gun, under, 90.0f, 0.0f, upright);
+    ShellWithNose(gun, mouthNose, wayTilt + 70.0f, 0.0f, steep);
+    bool own[2], first[2];
+    {
+        Start();
+        Scene sc;
+        sc.f.gun = &gun;
+        own[0] = Enters(sc, upright, 3);
+        Start();
+        Scene sc2;
+        sc2.f.gun = &gun;
+        own[1] = Enters(sc2, steep, 3);
+        Start();
+        Scene sc3;
+        sc3.f.gun = &plain;
+        first[0] = Enters(sc3, upright, 3);
+        Start();
+        Scene sc4;
+        sc4.f.gun = &plain;
+        first[1] = Enters(sc4, steep, 3);
+    }
+    Check(own[0] && own[1] && !first[0] && !first[1], "T12a",
+          "the 870's catch: a shell held straight up (62 degrees off the way) with its nose 4 cm under the mouth goes in (%d), one 70 degrees off at the mouth (%d); "
+          "the first build's catch takes neither (%d, %d)",
+          own[0], own[1], first[0], first[1]);
+    // (b) Nowhere near: its nose 6 cm under the mouth; a shell lying at the ejection port (the action closed: its nose 4.4 cm from the mouth, over the
+    // receiver); at the mouth across the gun, or turned 85 degrees about the gun's up from the way (73 from it, 62 to the side); the wrong way round.
+    const float far[3] = {mouthNose[0], mouthNose[1] - 0.06f, mouthNose[2]};
+    float farShell[12], across[12], aside[12], backward[12];
+    ShellWithNose(gun, far, 90.0f, 0.0f, farShell);
+    ShellWithNose(gun, mouthNose, 0.0f, 90.0f, across);
+    ShellWithNose(gun, mouthNose, wayTilt, 85.0f, aside);
+    ShellWithNose(gun, mouthNose, wayTilt + 180.0f, 0.0f, backward);
+    const float* none[5] = {farShell, port, across, aside, backward};
+    bool took[5];
+    for (int k = 0; k < 5; ++k) {
+        Start();
+        Scene sc;
+        sc.f.gun = &gun;
+        took[k] = Enters(sc, none[k], 5);
+    }
+    Check(!took[0] && !took[1] && !took[2] && !took[3] && !took[4], "T12b",
+          "nowhere near the port it never goes in: its nose 6 cm under the mouth (%d), lying at the ejection port with the action closed (its nose %.1f cm from the "
+          "mouth, over the receiver: %d), across the gun at the mouth (%d), turned 85 degrees aside there (%d), the wrong way round there (%d)",
+          took[0], Distance(portNose, mouthNose) * 100, took[1], took[2], took[3], took[4]);
+    // (c) Quick: the upright shell caught 4 cm under the mouth, held still half a second (no magnet: it stays at the mouth), then pushed straight up at
+    // 0.3 m/s: caught and home by itself, counted once.
+    Start();
+    {
+        Scene sc;
+        sc.f.gun = &gun;
+        Enters(sc, upright, 1);
+        Result still;
+        bool early = false;
+        for (int i = 0; i < 36; ++i) {
+            sc.HandWithShell(0, upright, 1.0f);
+            still = sc.Step();
+            early = early || still.caught || still.loaded || still.pulledOut;
+        }
+        float atMouth[3], got[3];
+        Transform(mouth, gun.baseOnBone, atMouth);
+        Transform(still.shellOnGun, gun.baseOnBone, got);
+        int caughtAt = -1, loadedAt = -1, loads = 0;
+        float risen = 0.0f;
+        for (int i = 0; i < 72 && loads == 0; ++i) {
+            float on[12];
+            if (caughtAt < 0)
+                risen += 0.3f * kDt;
+            Shifted(upright, 0.0f, risen, 0.0f, on);
+            sc.HandWithShell(0, on, 1.0f);
+            const Result r = sc.Step();
+            if (r.caught && caughtAt < 0)
+                caughtAt = i;
+            if (r.loaded)
+                ++loads, loadedAt = i;
+        }
+        Check(still.lineShell && !early && Distance(atMouth, got) < 0.001f && caughtAt >= 0 && loads == 1 && (loadedAt + 1) * kDt <= 0.26f && !Holding(), "T12c",
+              "caught 4 cm under the mouth it's drawn at the mouth and held still there half a second it stays (%.1f mm off; nothing more: %d); pushed straight "
+              "up at 0.3 m/s it's caught after the hand rose %.1f cm (%.2f s) and home by itself %.2f s after the push began, counted once (%d)",
+              Distance(atMouth, got) * 1000, !early, risen * 100, (caughtAt + 1) * kDt, (loadedAt + 1) * kDt, loads);
+    }
+    // (d) The game's pace: a shell held as the way lies, from the mouth pushed along the way at 0.3 m/s: home 0.12 to 0.13 s in the game's own reload;
+    // the 870's catch against the first build's.
+    float home[2] = {};
+    for (int k = 0; k < 2; ++k) {
+        Start();
+        Scene sc;
+        sc.f.gun = k == 0 ? &gun : &plain;
+        Enters(sc, mouth, 1);
+        const float length = PathLength(gun);
+        float u = 0.0f;
+        for (int i = 0; i < 72 && home[k] == 0.0f; ++i) {
+            u = std::fmin(u + 0.3f * kDt, length);
+            float on[12];
+            ShellOnPath(gun, u, on);
+            sc.HandWithShell(0, on, 1.0f);
+            if (sc.Step().loaded)
+                home[k] = (i + 1) * kDt;
+        }
+    }
+    Check(home[0] > 0.0f && home[1] > 0.0f && home[0] <= 0.19f && home[0] < home[1] - 0.06f, "T12d",
+          "from the mouth pushed along the way at 0.3 m/s: home in %.2f s with the 870's catch, %.2f with the first build's (the game's own: 0.12 to 0.13)", home[0],
+          home[1]);
+    // (e) Pulled straight down from the mouth (the port's line 35 degrees up from the bore: 0.58 of it back along the line, 0.82 across): still on 6 cm
+    // down, out by 8 cm (7.3: 6 cm across), into the hand; straight back to the mouth not in again; taken 9 cm away and back, in.
+    Start();
+    {
+        Scene sc;
+        sc.f.gun = &gun;
+        Enters(sc, mouth, 1);
+        bool early = false, out = false;
+        Result r;
+        for (int i = 1; i <= 16 && !out; ++i) {
+            float on[12];
+            Shifted(mouth, 0.0f, -0.005f * static_cast<float>(i), 0.0f, on);
+            sc.HandWithShell(0, on, 1.0f);
+            r = sc.Step();
+            if (i <= 12)
+                early = early || r.pulledOut || !r.lineShell;
+            out = out || r.pulledOut;
+        }
+        const bool inHand = r.handShell && !r.lineShell && Holding();
+        sc.HandWithShell(0, mouth, 1.0f);
+        const Result again = sc.Steps(4);
+        float away[12];
+        Shifted(mouth, 0.0f, -0.09f, 0.0f, away);
+        sc.HandWithShell(0, away, 1.0f);
+        sc.Step();
+        sc.HandWithShell(0, mouth, 1.0f);
+        const Result back = sc.Step();
+        Check(!early && out && inHand && !again.lineShell && back.entered, "T12e",
+              "pulled straight down from the mouth: still on 6 cm down (%d), out by 8 cm into the hand (%d, %d); straight back not in again (%d); taken 9 cm away "
+              "and back, in (%d)",
+              !early, out, inHand, !again.lineShell, back.entered);
+    }
+    // (f) Never home without a push (the review of 2026-12-03: places up the way are inside the receiver, and were caught from 4.4 cm off them, past
+    // the catch: home by themselves). Held still a second beside the receiver's left and right walls (2.7 cm out, level, nose forward), and under the
+    // front of the port (2 and 3 cm under the receiver, 2 and 3 cm ahead of the port, 20 degrees up): never caught, never home. Held still with its
+    // nose in the port 2 cm up the way: on the way 1 cm up (1 cm short of the catch), still there a second later; pushed on along the way, caught after
+    // the hand's 1 cm, home.
+    const float stillAt[4][3] = {{0.045f, 0.070f, 0.500f}, {-0.045f, 0.070f, 0.500f}, {0.001f, 0.040f, 0.507f}, {0.001f, 0.030f, 0.516f}};
+    const float stillTilt[4] = {0.0f, 0.0f, 20.0f, 20.0f};
+    bool homeless[4] = {};
+    for (int k = 0; k < 4; ++k) {
+        Start();
+        Scene sc;
+        sc.f.gun = &gun;
+        float on[12];
+        ShellWithNose(gun, stillAt[k], stillTilt[k], 0.0f, on);
+        Enters(sc, on, 1);
+        bool moved = false;
+        for (int i = 0; i < 72; ++i) {
+            sc.HandWithShell(0, on, 1.0f);
+            const Result r = sc.Step();
+            moved = moved || r.caught || r.loaded;
+        }
+        homeless[k] = !moved && Holding();
+    }
+    bool inPort = false, stays = false;
+    float drawnU = -1.0f, pushed = 0.0f;
+    int loads = 0;
+    {
+        Start();
+        Scene sc;
+        sc.f.gun = &gun;
+        float in2[12];
+        ShellOnPath(gun, 0.02f, in2);
+        inPort = Enters(sc, in2, 1);
+        Result r;
+        bool moved = false;
+        for (int i = 0; i < 72; ++i) {
+            sc.HandWithShell(0, in2, 1.0f);
+            r = sc.Step();
+            moved = moved || r.caught || r.loaded;
+        }
+        stays = r.lineShell && !moved;
+        // (Where it's drawn on the way: the way's place nearest its base.)
+        float base[3], best = 1e9f;
+        Transform(r.shellOnGun, gun.baseOnBone, base);
+        for (int n = 0; n <= 300; ++n) {
+            float at[12], b[3];
+            ShellOnPath(gun, 0.0001f * static_cast<float>(n), at);
+            Transform(at, gun.baseOnBone, b);
+            if (const float d = Distance(b, base); d < best)
+                best = d, drawnU = 0.0001f * static_cast<float>(n);
+        }
+        bool caught = false;
+        for (int i = 0; i < 72 && loads == 0; ++i) {
+            if (!caught)
+                pushed += 0.3f * kDt;
+            float on[12];
+            ShellOnPath(gun, 0.02f + pushed, on);
+            sc.HandWithShell(0, on, 1.0f);
+            const Result p = sc.Step();
+            caught = caught || p.caught;
+            loads += p.loaded;
+        }
+    }
+    Check(homeless[0] && homeless[1] && homeless[2] && homeless[3] && inPort && stays && std::fabs(drawnU - 0.01f) < 0.0015f && loads == 1 &&
+              pushed > 0.008f && pushed < 0.0135f,
+          "T12f",
+          "never home without a push: held still a second beside the receiver's left wall (%d) and right wall (%d), under the front of the port 2 cm (%d) "
+          "and 3 cm (%d) under the receiver: never caught; held still with its nose in the port 2 cm up the way: on (%d) and drawn %.1f cm up, still there "
+          "a second later (%d); pushed on, caught after %.1f cm and home (%d)",
+          homeless[0], homeless[1], homeless[2], homeless[3], inPort, drawnU * 100, stays, pushed * 100, loads);
+    // (g) The action open on an empty chamber (the ejection port takes a shell): a shell held level at the receiver's right side under the ejection port
+    // is never the loading port's (it was, at its mouth 4 cm off, the tube's instead of the chamber's); with the action closed it still is; one held
+    // from the gun's left as the game's own hand brings it is the loading port's with the action open too.
+    const float portSide[3] = {-0.035f, 0.060f, 0.492f};
+    const float leftSide[3] = {mouthNose[0] + 0.03f, mouthNose[1] - 0.01f, mouthNose[2] - 0.01f};
+    float portShell[12], leftShell[12];
+    ShellWithNose(gun, portSide, 0.0f, 0.0f, portShell);
+    ShellWithNose(gun, leftSide, wayTilt, 0.0f, leftShell);
+    bool openTook = true, closedTook = false, leftTook = false;
+    {
+        Start();
+        Scene sc;
+        sc.f.gun = &gun;
+        sc.f.portOpen = true;
+        openTook = Enters(sc, portShell, 5);
+        Start();
+        Scene sc2;
+        sc2.f.gun = &gun;
+        closedTook = Enters(sc2, portShell, 5);
+        Start();
+        Scene sc3;
+        sc3.f.gun = &gun;
+        sc3.f.portOpen = true;
+        leftTook = Enters(sc3, leftShell, 5);
+    }
+    Check(!openTook && closedTook && leftTook, "T12g",
+          "the action open on an empty chamber: a shell held level at the receiver's right side under the ejection port is not the loading port's (%d); "
+          "with the action closed it is (%d); one held from the gun's left is, the action open (%d)",
+          openTook, closedTook, leftTook);
+}
+
 }  // namespace
 
 int main() {
@@ -851,6 +1132,7 @@ int main() {
     T9();
     T10();
     T11();
+    T12();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

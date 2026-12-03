@@ -7,7 +7,7 @@
 //       M4A1's; the palms and the zoomed eye measured (the Guillotine run's held lines), the kick and the reload's hands not
 //   T2  the family's table: four guns, each knob out of the side(s) it says; the SCAR-H's alone rides its carrier and holds open, its own reloads never
 //       pulling it; the others' empty reloads pull theirs, inside their waves
-//   (The B rows run the block itself, as a scripted test's "unfitted 1" runs it; in play it's refused till its own reload's hands are fitted: S3.)
+//   (The B rows run the block itself, as hands.cpp runs it: in play for players since 2026-12-03 on its stand-ins, kStandInReload: S3.)
 //   B1  its magazine by the hand (the M416's hold moved onto it): taken at its middle below the well, drawn straight down, free once its top clears the
 //       mouth's back (6.0 cm), never sideways; X's button is the gun's (button true)
 //   B2  a fresh one at the empty well goes home by itself (the magnet), seated
@@ -22,9 +22,10 @@
 //   S2  with its word off, an opt-in held gun (the SCAR-H's, the 870's) is one free hands, holsters, pickups and the hands' slot don't know: skin's
 //       HeldBodyOn (KindOn of the opt-in row with that body) asked by hands.cpp's ProfileIdOfRow, every reader of a row's knownness through it, and
 //       by ammo.cpp's hand gun bit each frame; their recoil rows carry their held bodies
-//   S3  its reload by hand refused in play till its own reload's hands are fitted (scarhrows::kReloadMeasured): its row's reloadUnfitted, every row
-//       with an unfitted magazine refused (a static_assert), HeldMagGun refusing it (so no X drop, no take, no handle, no bolt catch, no count of its
-//       own), but for the test word "unfitted 1", read where it stands alone and off without its line
+//   S3  its reload by hand in play on its stand-ins since the owner's ask of 2026-12-03 (scarhrows::kStandInReload), its own reload's hands still not
+//       fitted (kReloadMeasured false): its row's reloadUnfitted and standInReload (the SCAR-H's alone: a static_assert), every other row with an
+//       unfitted magazine refused (a static_assert), HeldMagGun refusing an unfitted gun only without standInReload, its line once a gun saying what is
+//       the game's, what its mesh's, what a stand-in; the test word "unfitted 1" read where it stands alone and off without its line
 //   M1  the rows against the mesh (build\mesh_15030_0_*, mesh_312_15030_*, mesh_15342_15342_*: gamesounds --mesh, then scarhtest --rest): its draws and
 //       their bones, the magazine's box at rest, the trigger, the knob and the carrier's plate, the flash hider's end, the well's mouth
 //   M2  the irons (build\gamemesh\scar_h_sight_1p_mesh\): the aperture's hole, the front post's dot: the line's fall and its height at the muzzle
@@ -354,10 +355,14 @@ void S1(const std::string& src) {
     }
     const std::string tools = src + "\\..\\tools";
     const bool row = Has(skin, "scarhrows::kShape, scarhrows::kBodyStart, -1, 0, 0.0f, !scarhrows::kPalmsMeasured, !scarhrows::kEyeMeasured, kOptInScarh, "
-                               "!scarhrows::kReloadMeasured}");
+                               "!scarhrows::kReloadMeasured,\n     scarhrows::kStandInReload},") ||
+                     Has(skin, "scarhrows::kShape, scarhrows::kBodyStart, -1, 0, 0.0f, !scarhrows::kPalmsMeasured, !scarhrows::kEyeMeasured, kOptInScarh, "
+                               "!scarhrows::kReloadMeasured,\r\n     scarhrows::kStandInReload},");
     const bool kindOn = Has(skin, "case kOptInScarh:\r\n        return g_scarh.load") || Has(skin, "case kOptInScarh:\n        return g_scarh.load");
     const bool word = Has(skin, "weaponwords::WordAt(line, \"scarh\")") && Has(skin, "if (g_scarh.exchange(scarh != 0) != (scarh != 0))");
-    const bool off = Has(skin, "std::atomic<bool> g_scarh{false};") && Has(skin, "int scarh = 0;");
+    // (On by default since 2026-12-03, the owner's play of it: no line or the weapon.txt gone, the mod's; "scarh 0" the game's own.)
+    const bool off = Has(skin, "std::atomic<bool> g_scarh{true};") && Has(skin, "int scarh = 1;") &&
+                     Has(skin, "        g_scarh.store(true, std::memory_order_relaxed);");
     const bool gate = Has(skin, "if (kind.palmsLearned && !g_heldPalmsKnown.load(std::memory_order_relaxed))");
     const bool spread = Has(skin, "scarhrows::kSpeed},  // the SCAR-H (scarhrows::kSpreadRow)") &&
                         Has(skin, "scarhrows::kSpreadRow + 1 == m98brows::kSpreadRow");  // (the M98B's row after it since 2026-12-02)
@@ -382,7 +387,7 @@ void S1(const std::string& src) {
     const bool clips = Has(sounds, cut[0]) && Has(sounds, cut[1]) && Has(sounds, cut[2]) && Has(sounds, cut[3]) &&
                        Has(sounds, "kScarHShort = \"scar-h/scar-h_reload_short_wave\"") && Has(sounds, "kScarHLong = \"scar-h/scar-h_reload_long_wave\"");
     char what[600];
-    std::snprintf(what, sizeof(what), "%s: the row opt-in %d, KindOn by its own word %d, the word read alone and said %d, off without the line %d, the magazine by "
+    std::snprintf(what, sizeof(what), "%s: the row opt-in %d, KindOn by its own word %d, the word read alone and said %d, on without the line (scarh 0 off) %d, the magazine by "
                                       "hand only once the palms are learned %d, its spread row 18 (the M98B's after it) %d, its irons with it %d, its magazine's bones %d, "
                                       "its well %d; its casings, loose magazine, name, recoil row, kick row, shape recipe and body %d; its four clips at its times %d",
                   src.c_str(), row, kindOn, word, off, gate, spread, parts, mag, well, others, clips);
@@ -461,24 +466,31 @@ void S3(const std::string& src) {
         Skip("S3", ("no " + src + "\\skin.cpp").c_str());
         return;
     }
-    const bool field = Has(skin, "    bool reloadUnfitted = false;\n};") &&
+    const bool field = Has(skin, "    bool reloadUnfitted = false;\n    bool standInReload = false;\n};") &&
                        Has(skin, "const bool unfitted = k.mag && k.mag->gun && !k.mag->gun->hold;") &&
-                       Has(skin, "static_assert(UnfittedRowsRefused(), ");
+                       Has(skin, "static_assert(UnfittedRowsRefused(), ") && Has(skin, "static_assert(StandInReloadScarhOnly(), ");
     const std::string magGun = Function(skin, "const handmag::Gun* HeldMagGun() {");
-    const size_t refuse = magGun.find("if (kind.reloadUnfitted && !g_unfitted.load(std::memory_order_relaxed)) {");
+    const size_t refuse = magGun.find("if (kind.reloadUnfitted && !kind.standInReload && !g_unfitted.load(std::memory_order_relaxed)) {");
+    // (Its line once a gun: what of it is the game's, what its mesh's, what a stand-in.)
+    const bool line = magGun.find("if (kind.reloadUnfitted && kind.standInReload) {") != std::string::npos &&
+                      magGun.find("From the \"\n                \"game: its palms at rest and its handle's travel") != std::string::npos &&
+                      magGun.find("From its mesh: its magazine's box") != std::string::npos && magGun.find("Stand-ins \"") != std::string::npos;
     const size_t give = magGun.find("return mag ? mag->gun : nullptr;");
     const bool gate = refuse != std::string::npos && give != std::string::npos && refuse < give &&
                       magGun.find("return nullptr;", refuse) < give && Has(skin, "bool HeldByHand() {\n    return HeldMagGun() != nullptr;");
     const bool word = Has(skin, "std::atomic<bool> g_unfitted{false};") && Has(skin, "int unfitted = 0;") &&
                       Has(skin, "weaponwords::WordAt(line, \"unfitted\")") && Has(skin, "if (g_unfitted.exchange(unfitted != 0) != (unfitted != 0))") &&
                       After(skin, "void ReadWeaponSelection()", "WordAt(line, \"unfitted\")") != std::string::npos;
-    const bool measured = !scarhrows::kReloadMeasured && scarhrows::kMag.hold == nullptr && Has(rows, "static_assert(!kReloadMeasured || (kMag.hold != nullptr");
-    char what[400];
-    std::snprintf(what, sizeof(what), "%s: its row's reloadUnfitted and every unfitted magazine's row refused %d; HeldMagGun refuses it before giving its "
-                                      "magazine, and HeldByHand is HeldMagGun's %d; \"unfitted\" read alone, off without its line, said when it changes %d; "
-                                      "its reload not measured and its magazine's hand not fitted, held so by a static_assert %d",
-                  src.c_str(), field, gate, word, measured);
-    Check(field && gate && word && measured, "S3", what);
+    const bool measured = !scarhrows::kReloadMeasured && scarhrows::kMag.hold == nullptr && scarhrows::kStandInReload &&
+                          Has(rows, "static_assert(!kReloadMeasured || (kMag.hold != nullptr");
+    char what[800];
+    std::snprintf(what, sizeof(what), "%s: its row's reloadUnfitted, every unfitted magazine's row refused but its own on stand-ins (standInReload, the "
+                                      "SCAR-H's alone) %d; HeldMagGun refuses an unfitted gun without it before giving its magazine, and HeldByHand is "
+                                      "HeldMagGun's %d; its line says the game's, the mesh's and the stand-ins %d; \"unfitted\" read alone, off without its "
+                                      "line, said when it changes %d; its reload not measured, its magazine's hand not fitted, on for players on its "
+                                      "stand-ins (kStandInReload) %d",
+                  src.c_str(), field, gate, line, word, measured);
+    Check(field && gate && line && word && measured, "S3", what);
 }
 
 // ---------------------------------------------------------------- M: the mesh
