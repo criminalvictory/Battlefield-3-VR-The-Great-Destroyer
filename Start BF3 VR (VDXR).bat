@@ -1,5 +1,5 @@
 @echo off
-rem Battlefield 3 VR (pre-alpha) through Virtual Desktop's own OpenXR runtime (VDXR) instead of SteamVR (experimental): for a
+rem Battlefield 3 VR (pre-alpha) through Virtual Desktop's own OpenXR runtime (VDXR) instead of SteamVR (tested on a Quest Pro and a Quest 3): for a
 rem headset on Virtual Desktop. SteamVR isn't started (one running is closed). Otherwise the same as "Start BF3 VR.bat".
 title BF3 VR launcher (VDXR)
 if not exist "%~dp0tools\launch_vr.ps1" goto unzipped

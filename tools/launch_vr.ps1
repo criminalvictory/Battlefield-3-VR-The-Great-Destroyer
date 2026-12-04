@@ -11,7 +11,7 @@
 #                                what it would do, starts nothing
 #                                (no SteamVR, no injector, no game) and changes none of the game's settings
 #   tools\launch_vr.ps1 -VDXR    through Virtual Desktop's own OpenXR runtime (VDXR) instead of SteamVR: SteamVR isn't started (one
-#                                running is closed); "Start BF3 VR (VDXR).bat" starts it this way (experimental)
+#                                running is closed); "Start BF3 VR (VDXR).bat" starts it this way (tested on a Quest Pro and a Quest 3)
 param([switch]$Menu, [switch]$Check, [switch]$VDXR)
 
 $root = Split-Path $PSScriptRoot
@@ -327,7 +327,7 @@ if ($VDXR) {
         Stop-Here ('Virtual Desktop''s own OpenXR runtime (VDXR) isn''t on this PC: it comes with the Virtual Desktop Streamer. Install or ' +
                    'update the Streamer, or play through SteamVR: double-click "Start BF3 VR.bat" instead.')
     }
-    Say "VDXR: the game will run on Virtual Desktop's own OpenXR runtime ($vdManifest), not SteamVR (experimental)."
+    Say "VDXR: the game will run on Virtual Desktop's own OpenXR runtime ($vdManifest), not SteamVR (tested on a Quest Pro and a Quest 3)."
 } else {
 if (-not $steamDir -or -not (FileThere (Under $steamDir 'steam.exe'))) {
     Stop-Here 'Steam isn''t installed. The mod needs SteamVR for the headset, and SteamVR comes with Steam: install Steam, then SteamVR from its Store (free), then run this again.'

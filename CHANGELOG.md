@@ -10,7 +10,8 @@ Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place play 
 headset); Operation Guillotine has been played in VR, but not yet all the way through, and The Great Destroyer, which goes on from
 Semper Fidelis, only as far as the train. The README says so at its top, in its pre-alpha notes and in its
 mission-by-mission table, which also tells of Operation Swordbreaker's walk after the APC ride (the game itself holds your guns there
-for a while). The next download's `START HERE.txt` will say so too. No code changed.
+for a while). The launcher no longer calls VDXR experimental (it says tested on a Quest Pro and a Quest 3), and the 0.1.20 zip on
+the Releases page was rebuilt with these texts in its `START HERE.txt` and launcher. No code changed.
 
 ## 2026-12-04: BF3 VR 0.1.20-prealpha, VDXR tested and its exit crash fixed, the right A as the magazine button, the AT4 where you aim (stage: pre-alpha, experimental)
 
@@ -40,8 +41,8 @@ after a cutscene hasn't worked in the headset yet. If something's off, double-cl
 
 **Fixed**
 
-- **No crash when the game closes on VDXR.** Every exit on Virtual Desktop's VDXR ended in a crash inside Virtual Desktop's own 32-bit
-  library (`VirtualDesktop.LibOVRRT32_1.dll`) as it cleaned up. Now, when you close the game on VDXR, the mod ends it at once, before
+- **No crash when the game closes on VDXR.** Closing the game on Virtual Desktop's VDXR crashed inside Virtual Desktop's own 32-bit
+  library (`VirtualDesktop.LibOVRRT32_1.dll`) as it cleaned up (once on our PC, and most likely in a player's report too). Now, when you close the game on VDXR, the mod ends it at once, before
   that clean-up (tried in the headset: the game closed in 0.6 s, no crash). The crashes players reported in that library before were
   most likely this one. If the game still crashes during play on VDXR, double-click `Make a report.bat` right away, send the report,
   and play with `Start BF3 VR.bat` (SteamVR) meanwhile. SteamVR's exit is as before. `vdxr_quick_exit=0` under `[general]` in
