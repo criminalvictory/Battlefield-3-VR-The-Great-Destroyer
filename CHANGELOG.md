@@ -6,8 +6,9 @@ GitHub release.
 
 ## 2026-12-04: the README lists the missions that play from start to end in VR (no new download: 0.1.20 is the latest)
 
-Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR (played through in the headset); Operation
-Guillotine has been played in VR, but not yet all the way through. The README says so at its top, in its pre-alpha notes and in its
+Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR (played through in the
+headset); Operation Guillotine has been played in VR, but not yet all the way through, and The Great Destroyer, which goes on from
+Semper Fidelis, only as far as the train. The README says so at its top, in its pre-alpha notes and in its
 mission-by-mission table, which also tells of Operation Swordbreaker's walk after the APC ride (the game itself holds your guns there
 for a while). The next download's `START HERE.txt` will say so too. No code changed.
 

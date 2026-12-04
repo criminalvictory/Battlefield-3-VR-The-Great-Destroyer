@@ -217,9 +217,9 @@ A fan-made VR mod for the Battlefield 3 campaign on PC.
 PRE-ALPHA, PLEASE READ
 - God mode is ON by default, on purpose: enemy fire can't kill you, so you can try everything
   without replaying the same fight. End on the keyboard switches it off and on.
-- Not for a normal play-through yet: three missions (Operation Swordbreaker, Uprising and Rock
-  and a Hard Place) play from start to end in VR, Operation Guillotine has been played but not
-  yet all the way through, most others haven't been played in VR yet.
+- Not for a normal play-through yet: four missions (Semper Fidelis, Operation Swordbreaker,
+  Uprising and Rock and a Hard Place) play from start to end in VR, Operation Guillotine has
+  been played but not yet all the way through, most others haven't been played in VR yet.
   Expect rough edges and the odd crash.
 - The launcher sets the game's graphics settings to the ones the mod was tuned with, at every
   start (build\gamesettings.txt: change a value there to keep one of yours). Your monitor's
