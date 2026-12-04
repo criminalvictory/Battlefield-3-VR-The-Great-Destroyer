@@ -4,6 +4,13 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-04: the README lists the missions that play from start to end in VR (no new download: 0.1.20 is the latest)
+
+Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR (played through in the headset); Operation
+Guillotine has been played in VR, but not yet all the way through. The README says so at its top, in its pre-alpha notes and in its
+mission-by-mission table, which also tells of Operation Swordbreaker's walk after the APC ride (the game itself holds your guns there
+for a while). The next download's `START HERE.txt` will say so too. No code changed.
+
 ## 2026-12-04: BF3 VR 0.1.20-prealpha, VDXR tested and its exit crash fixed, the right A as the magazine button, the AT4 where you aim (stage: pre-alpha, experimental)
 
 Fixes asked for after playing Operation Swordbreaker and Uprising on Virtual Desktop's VDXR, on a Meta Quest Pro and then a Meta

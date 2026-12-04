@@ -5,6 +5,8 @@ You need your own copy of Battlefield 3; the mod adds only its own code.
 
 **This is a pre-alpha test build.** God mode is on by default, on purpose, and it isn't ready for a normal play-through yet: [read what that means](#pre-alpha-please-read) before you play.
 
+**Played from start to end in VR:** Operation Swordbreaker, Uprising and Rock and a Hard Place. Operation Guillotine has been played in VR, but not yet all the way through. Every mission: [mission by mission](#what-to-expect-mission-by-mission).
+
 **[Download it from the Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases)**, then follow [Download and play](#download-and-play): unzip, double-click, play.
 
 **Watch it:** [4-minute gameplay clip of Rock and a Hard Place, on X](https://x.com/PCVRGamer/status/2117429358998478896)
@@ -18,7 +20,7 @@ You need your own copy of Battlefield 3; the mod adds only its own code.
 This is a **test build**: an early version for people who want to try it and say what goes wrong. It isn't a finished way to play the campaign yet.
 
 - **God mode is on by default, on purpose.** Enemy fire can't kill you, so you can try the guns, the reloads and the levels without replaying the same fight again and again. It's a choice for testing, not a cheat left in by mistake. **End** on the keyboard switches it off (and on again), and the choice is remembered (`[god] enabled` in `build\bf3vr.ini`). The game's own ways of failing a mission still happen, such as leaving the mission area or a scripted death.
-- **Not for a normal play-through yet.** One mission, Rock and a Hard Place, plays from start to end in VR. The first two (Semper Fidelis, Operation Swordbreaker) have their guns in your hands and are being played now; most others not at all yet: see [mission by mission](#what-to-expect-mission-by-mission). Some guns are still held by the game's own hands.
+- **Not for a normal play-through yet.** Three missions play from start to end in VR: Operation Swordbreaker, Uprising and Rock and a Hard Place. Operation Guillotine has been played in VR, but not yet all the way through; Semper Fidelis has its guns in your hands; most others haven't been played in VR yet: see [mission by mission](#what-to-expect-mission-by-mission). Some guns are still held by the game's own hands.
 - **Expect rough edges:** things that look or feel wrong, the odd crash, and settings that may need a change on your PC.
 - **The game's graphics settings are set for VR at every start:** the ones the mod was tuned with (high quality, anti-aliasing on, motion blur off, in a window), listed in `build\gamesettings.txt`. Your monitor's resolution and refresh rate stay yours, and your old settings file is kept once as `PROF_SAVE_profile.before-bf3vr` next to it. To keep a setting of your own, change it in `gamesettings.txt`.
 - **Holsters are by hand:** a gun goes onto a shoulder only when your hand puts it there: see [Controls](#controls). If they get in your way, `holsters 0` in `build\holsters.txt` switches them off. The weapon buttons switch guns either way.
@@ -214,15 +216,15 @@ A new campaign starts at the first mission, and the game's REPLAY MISSIONS lists
 | # | Mission | With the mod so far |
 |---|---|---|
 | 1 | Semper Fidelis | Where a new campaign starts. The scripted jumps, climbs and fights take either grip (see [Controls](#controls)); then your bare hands and the pistol, with its slide and magazine by hand, the M1014 shotgun with its shells by hand, the AKS-74u and the UMP-45. The guns after the pistol are new in this build and not yet played through in the headset. |
-| 2 | Operation Swordbreaker | Played: the M4A1 with its holographic sight, reloads by hand, recoil, enemy guns taken off the ground. New in this build: the Mk11 with its scope, the M249 with its belt by hand, and the AT4 on the hotel roof, taken with both hands empty (drop the rifle or put it on a shoulder first) by reaching for it and holding the grip, or by holding the magazine button when the game says HOLD [R]. The frame rate dips below 60 on the opening street. The truck's .50 at the mission's end: its gunner's arms in 3D. In the parking lot, stand beside the van facing it when the RPG hits: its blast throws you back. |
+| 2 | Operation Swordbreaker | Played from start to end in VR: the M4A1 with its holographic sight, reloads by hand, recoil, enemy guns taken off the ground, the Mk11 with its scope, the M249 with its belt by hand, and the AT4 on the hotel roof, taken with both hands empty (drop the rifle or put it on a shoulder first) by reaching for it and holding the grip, or by holding the magazine button when the game says HOLD [R]. In the walk right after the APC ride the game itself holds your guns (no switching, firing or grenades) until you follow your squad a little way down the street. The frame rate dips below 60 on the opening street. The truck's .50 at the mission's end: its gunner's arms in 3D. In the parking lot, stand beside the van facing it when the RPG hits: its blast throws you back. |
 | 3 | Uprising | Played from start to end in VR: your own hands, the knife in your right hand at the start, then the AKS-74u, the G3A3 and the 870 (its pump by hand), and the Humvee's .50 with its gunner's arms in 3D. In the Parking Lot's van push, let go of the grip and squeeze again. |
 | 4 | Going Hunting | Not played in VR yet (the jet's back seat). |
-| 5 | Operation Guillotine | Its start played in VR: the mortar carried in your own hands (both hands on it), then the SCAR-H (its magazine and handle by hand) and the 870 (its pump by hand) in your hands; the SCAR-H's fingers and the 870's shells by hand are still being fitted. |
+| 5 | Operation Guillotine | Played in VR, but not yet all the way through: the mortar carried in your own hands (both hands on it), then the SCAR-H (its magazine and handle by hand) and the 870 (its pump by hand) in your hands; the SCAR-H's fingers and the 870's shells by hand are still being fitted. |
 | 6 | Comrades | The opening drive played: in 3D around you, your body in the car, your head free. You play Dima here: your own hands are his (not yet tried in the game); his AS Val has no row of its own yet, so it stays the game's. |
 | 7 | Thunder Run | Not played in VR yet (a tank). |
 | 8 | Fear No Evil | Not played in VR yet (a tank). |
 | 9 | Night Shift | Not played in VR yet. |
-| 10 | Rock and a Hard Place | The one mission played from start to end in VR: the car ride, every gun of it in your hands, the SMAW against the BMPs and the Stinger against the jet. |
+| 10 | Rock and a Hard Place | Played from start to end in VR: the car ride, every gun of it in your hands, the SMAW against the BMPs and the Stinger against the jet. |
 | 11 | Kaffarov | Not played in VR yet. |
 | 12 | The Great Destroyer | Played as far as the train: the interrogation and its fight with the game's own hands (either grip at each key it shows), then your bare hands and the pistol on the train. |
 
