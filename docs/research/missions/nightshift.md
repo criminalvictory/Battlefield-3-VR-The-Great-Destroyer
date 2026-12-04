@@ -158,7 +158,7 @@ interaction entities.
 | Prompt | Key | Hold | Radius | Uses | What it starts | The mod today |
 | --- | --- | --- | --- | --- | --- | --- |
 | `TO_RAPPEL` (Backstreets) | Interact (E) | 0 | 2.0 m | many (turns itself off) | the rappel scene | The use button sends E: should work. Reach-and-hold-grip is not built for it |
-| `TO_CLIMB_WALL` (Backstreets) | **Jump (Space)** | 0 | 3.0 m | many (turns itself off) | the wall climb scene | The jump button (or the right stick's click) sends Space: should work. Not a grip |
+| `TO_CLIMB_WALL` (Backstreets) | **Jump (Space)** | 0 | 3.0 m | many (turns itself off) | the wall climb scene | The right stick's click (the jump; A never jumps since 2026-12-03) sends Space: should work. Not a grip |
 | `STEALTH_KILL` (stairs guard) | **Fire (left mouse)** | 0 | 5.0 m | 1 | the knife struggle | The right trigger sends left mouse. Open: with the knife forced into the hand and drawn the game's way, does the pull reach the game? Nothing in `FireButton` holds it off for a knife [mod] |
 | `TO_BREACH` (mall door) | Interact (E) | 0 | 1.0 m | 1 | the breach scene | Use button: should work |
 | `PRESS_E_TO_EXIT_SEWER` | Interact (E) | 0 | 1.0 m | 1 | nothing | Dead: disabled from the start and nothing enables it (`FailKnife_SQUAD_LOGIC.txt:293`) |

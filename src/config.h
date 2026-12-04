@@ -111,6 +111,9 @@ struct Settings {
     // SteamVR's 32-bit OpenXR runtime for the game whenever the PC has it and the active one is another
     // ([general] prefer_steamvr; xrpick.h). false: the OpenXR loader's own choice.
     bool preferSteamVr = true;
+    // On Virtual Desktop's runtime (VDXR) the game's exit ends the process at once, before the libraries' own clean-up, where Virtual Desktop's
+    // 32-bit library crashes ([general] vdxr_quick_exit; exitrules.h). false: the exit as before.
+    bool vdxrQuickExit = true;
 
     // Windowed mode: keep BF3's window this many pixels square (0 = leave it alone).
     int windowSize = 1600;

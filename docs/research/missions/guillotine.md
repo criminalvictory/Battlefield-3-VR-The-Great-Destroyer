@@ -137,7 +137,7 @@ The MG nests are AI soldiers behind sandbags, **not stationary guns**: there is 
 
 Prompts are `GameInteractionEntityData`; all are a **press** (HoldToInteractTime 0). "Interact" is
 the game's E (`EIAInteract`), "Jump" its Space (`EIAJump`). In the mod today the use button (Y) sends
-E and the jump button (A, or a short right-stick click) sends Space, so every prompt below can be
+E and the jump (a short right-stick click; A never jumps since 2026-12-03) sends Space, so every prompt below can be
 answered by a button as is. The owner's rule (2026-11-18) is the hand reached to the place and the
 grip held; whether main's reach-and-hold answers these prompts, the Jump ones too, is a **check**.
 

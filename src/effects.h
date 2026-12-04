@@ -60,6 +60,11 @@ void FlashBurst(int frames);
 // That many frames saved from now, without a press (weapon.txt "burstnow 1"; buildeye_burst_N.bmp); one each `every` frames, the first `after` frames
 // from now ("burstnow 16 2 96": 16 pictures 2 frames apart from 96 frames on; without the third number at once, as before).
 void BurstNow(int frames, int every = 1, int after = 0);
+// weapon.txt "drawburst 16 5": that many pictures, one each `every` frames (the first `after` frames on), from the next draw of a gun from its
+// place on the body (holster.h's draw asked, or drawn at once): what the arms do as a gun comes off a shoulder, frame by frame
+// (build\eye_burst_N.bmp). Armed once a read of weapon.txt. DrawBurstGo: hands.cpp's word that a draw began (nothing unless armed).
+void DrawBurst(int frames, int every = 1, int after = 0);
+void DrawBurstGo(const char* what);
 // Every kind of draw for a moment and for that many ms from the next press, with what it places near the game's gun: one line a
 // kind (weapon.txt "flashsurvey ms"). NoteMapped: skin.cpp's Map hook says where the game writes vertices meanwhile.
 void FlashSurvey(int ms);

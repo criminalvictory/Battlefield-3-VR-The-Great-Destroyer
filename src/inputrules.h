@@ -590,10 +590,11 @@ inline const char* UseTapWord(UseTapNo n) {
 //
 // The user's design (2026-11-05): the click jumps, held it recenters the view with no jump, and a click with the stick pushed over is no jump (pushing
 // it down to crouch or go prone, or turning). Until 2026-11-26 the jump went as the click was let go, once it had stayed let go 50 ms, and only for a
-// click let go within 0.3 s with the stick under half pushed all through it: a quick click jumped 0.1 to 0.2 s after it went down, while A jumps the
-// moment it's pressed (the owner, in the headset: "the way it's fast when you press A to jump ... zero latency or delay. It should be like that with
-// the controllers too"). Now, with the soldier standing (ClickIn::standing: stance.h's Standing, on the game's own pose), the jump goes the frame the
-// click is first read down, as A's does, through the jump's own mapping (Space held kJumpPressMs):
+// click let go within 0.3 s with the stick under half pushed all through it: a quick click jumped 0.1 to 0.2 s after it went down, while A then jumped
+// the moment it was pressed (the owner, in the headset: "the way it's fast when you press A to jump ... zero latency or delay. It should be like that
+// with the controllers too"). Now, with the soldier standing (ClickIn::standing: stance.h's Standing, on the game's own pose), the jump goes the frame
+// the click is first read down, as A's did, through the jump's own mapping (Space held kJumpPressMs). Since 2026-12-03 it's the only jump: A never
+// jumps (the owner: "The jump button's only the joystick"; ejectkey::JumpMappingDown).
 //   - the stick still at its middle: pushed under kJumpStillMost and moved since the frame before by under kJumpStillPerSecond's share of the frame (a
 //     click's own small wobble); pushed over (kJumpStickMost) now or the frame before, no jump (a crouch, prone or a turn held, or coming back);
 //   - the stick moving as the click goes down (a push or a flick beginning, or a click's bigger wobble): watched kJumpWatchMs (three frames at 72 Hz):

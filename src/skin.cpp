@@ -117,6 +117,7 @@
 #include "reload.h"
 #include "magposes.h"
 #include "mountseat.h"
+#include "rigsettle.h"
 #include "rx01.h"
 #include "scanthread.h"
 #include "scopezoom.h"
@@ -483,6 +484,7 @@ std::atomic<float> g_rifleShotBy[3] = {};  // weapon.txt "rifleshotby 2 0 0": it
 std::atomic<bool> g_reticleFar{true};  // weapon.txt "reticlefar 0": the scope's reticle where its model has it, not as far off as a real one
 std::atomic<bool> g_launcherZoom{false};  // "launcherzoom 1": the game's zoom held with it
 std::atomic<bool> g_launcherSpawn{true};  // "launcherspawn 0": its rocket left to start from the game's camera
+std::atomic<bool> g_at4Line{true};  // "at4line 0": the AT4's rocket left to fly along the game's view, not the tube's sights (at4shot::DirectionAlong)
 std::atomic<uintptr_t> g_launcherShot[16] = {};  // its ShotConfigDatas' InitialPosition (ClearLauncherSpread): the SMAW's own firing data's only
 std::atomic<bool> g_launcherLog{false};  // "launcherlog": the view on its frame, each second
 std::atomic<bool> g_rifleLog{false};  // "riflelog": the view on the rifle's body, each second; with "zoom", the sights' line
@@ -1744,6 +1746,7 @@ void ReadWeaponSelection() {
     //   "flashscan"          for 800 ms from the next press of the fire button, every blended draw logged (a stall)
     //   "flashburst 16"      that many frames from the next press saved, as they were (build\eye_burst_N.bmp); "burstnow 1" at once;
     //                        "burstnow 16 2 96": 16 pictures 2 frames apart, the first 96 frames after the read (timed beside what's written with it)
+    //   "drawburst 16 5"     16 pictures 5 frames apart from the next draw of a gun from its place on the body (the arms as it comes off a shoulder)
     //   "gunpartlog"         twice a second, each part of the rifle against its body, as the game has them
     //   "partshift 7848 1 x y z" that part's bone moved so far before anything looks at it (a pose of the game's, tried on foot); "partpin 0": seated, the parts left as the game has them
     //   "streamview 0"       the desktop window (and OBS) shows both eyes side by side, not the left eye alone
@@ -1808,7 +1811,7 @@ void ReadWeaponSelection() {
     DrawKey dumpKey = kWeapon;
     PassSelection selected[kWeaponPassCount] = {};
     int partShifts = 0;
-    int aimFind = 1, heldShot = 1;  // "aimfind", "heldshot": on unless a line says otherwise (the line taken away, on again at the next read)
+    int aimFind = 1, heldShot = 1, lookResume = 1;  // "aimfind", "heldshot": on unless a line says otherwise (the line taken away, on again at the next read)
     int sightsLine = 0;             // "sightsline": off unless a line says otherwise (the line taken away, off again at the next read)
     int kobraLine = 0, rx01Lens = 0, suppressorOn = 0;  // "kobraline", "rx01lens", "suppressor": likewise, off unless a line says otherwise
     int kobraFov = 18;                                  // "kobrafov": the game's 18 unless a line says 15 (the line taken away, 18 again)
@@ -2557,6 +2560,13 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* db = std::strstr(line, "drawburst")) {  // pictures from the next draw of a gun from its place (the arms as it comes off)
+            int frames = 16, every = 5, after = 0;
+            sscanf_s(db + 9, "%d %d %d", &frames, &every, &after);
+            effects::DrawBurst(frames, every, after);
+            line = next;
+            continue;
+        }
 
 
         if (const char* fl = std::strstr(line, "flashlift")) {
@@ -2614,6 +2624,11 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(ma + 8, "%d", &on);
             aim::SetMouseAim(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* lr = std::strstr(line, "lookresume")) {  // the look angles kept through a cutscene, taken up at its end (aim.cpp): "lookresume 0" as before
+            sscanf_s(lr + 10, "%d", &lookResume);
             line = next;
             continue;
         }
@@ -3323,6 +3338,14 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* al = std::strstr(line, "at4line")) {
+            int on = 1;
+            sscanf_s(al + 7, "%d", &on);
+            if (g_at4Line.exchange(on != 0) != (on != 0))
+                Log("AT4: its rocket flies along %s (weapon.txt at4line %d)", on ? "the tube's sights as the hands hold it" : "the game's view, as its data has it", on);
+            line = next;
+            continue;
+        }
         if (std::strstr(line, "launcherlog")) {
             g_launcherLog = true;
             line = next;
@@ -3671,6 +3694,7 @@ void ReadWeaponSelection() {
     input::SetTriggerTest(std::clamp(fingerTest, 0.0f, 1.0f));
     effects::SetCasings(casings != 0, casingReach[0], casingReach[1]);
     aim::SetFind(aimFind != 0);
+    aim::SetResume(lookResume != 0);
     if (!sawQte)
         input::SetQte(2);
     if (!sawQteMash)
@@ -9742,6 +9766,8 @@ struct RigSet {
 };
 RigSet g_rigNext, g_rigNow, g_rigRest;
 bool g_rigFrozen = false;  // g_rigRest is the game's arms at rest
+// Before it is (a gun's first draw in a launch): whether the game's hands are still on it yet, through its raise (rigsettle.h). Under g_handsMutex.
+rigsettle::State g_rigSettle;
 uint32_t g_launcherFrameView = 0;
 std::vector<PendingArms> g_pendingRig;
 // How the rest is known: both palms on their usual hold on the frame (measured 2026-11-04, the same to a millimetre at each rest), the middle of
@@ -9772,6 +9798,7 @@ const float* RigLeftHand(const RigSet& rig) {
     return nullptr;
 }
 void RigFor(uint32_t kind);  // each gun keeps its own rest
+bool RigSettleRest(float (*rest)[3]);  // where the game's palms rest on the rig's gun, if known (rigsettle.h's grips)
 
 // Any other gun: where the game's palms rest on it isn't known beforehand. Taken when they've stayed within a centimetre of one place on it for a while, the first time after a second; its
 // own moves, a reload above all, take them off it, and till they're back its hands are followed (HeldGameMoving). The rule is heldpalms.h's (tools\magseattest.cpp runs it as it is).
@@ -9876,6 +9903,19 @@ void TakeFrameOfRig() {
             s_refused = 0;
         }
     }
+    // (This frame's right and left palms on the frame, as LearnRig measures them, for rigsettle.h below: are the game's hands on a gun drawn the first
+    // time yet?)
+    bool freshHands = false;
+    float handsAt[2][3] = {};
+    {
+        constexpr size_t kRightRoot = 37, kLeftHand = 1;
+        const auto next = g_rigNext.bones.find(kArmDraws[0].key);
+        if (next != g_rigNext.bones.end() && next->second.have[kRightRoot] && next->second.have[kLeftHand]) {
+            TransformPoint(next->second.rel[kRightRoot], kRightPalm, handsAt[0]);
+            TransformPoint(next->second.rel[kLeftHand], kLeftPalm, handsAt[1]);
+            freshHands = true;
+        }
+    }
     const bool freshFold = g_rigNext.haveFold;
     for (auto& [key, next] : g_rigNext.bones) {
         Learned& now = g_rigNow.bones[key];
@@ -9902,6 +9942,39 @@ void TakeFrameOfRig() {
         const bool same = std::memcmp(g_rigLastFold, g_rigNow.fold, sizeof(g_rigLastFold)) == 0;
         std::memcpy(g_rigLastFold, g_rigNow.fold, sizeof(g_rigLastFold));
         g_rigStillSince = !same ? 0 : g_rigStillSince ? g_rigStillSince : now;
+    }
+    // (A gun drawn the first time in a launch: the gloves go onto the game's hands once they're at its grips, or still on it, before its rest is kept;
+    // never through its raise. A stay not a paused game's: rigsettle.h.)
+    if (freshHands && !g_rigFrozen) {
+        const bool was = g_rigSettle.settled;
+        const bool paused = g_rigStillSince && now - g_rigStillSince > 250;
+        float rest[2][3];
+        const bool haveRest = RigSettleRest(rest);
+        const float* restRight = haveRest ? rest[0] : nullptr;
+        const float* restLeft = haveRest ? rest[1] : nullptr;
+        float mm[2];
+        rigsettle::FromRest(handsAt[0], handsAt[1], restRight, restLeft, mm);
+        if (rigsettle::Note(g_rigSettle, handsAt[0], handsAt[1], now, paused, restRight, restLeft) && !was) {
+            if (g_rigSettle.byHome)
+                Log("Held gun: the game's palms at its grips for %llu ms (%.0f and %.0f mm from where they rest on it), %llu ms after its hands were first "
+                    "seen on it: the gloves go onto them, before its rest is kept",
+                    static_cast<unsigned long long>(rigsettle::kHomeFor), mm[0], mm[1], static_cast<unsigned long long>(now - g_rigSettle.begun));
+            else
+                Log("Held gun: the game's hands still on it for %llu ms, %llu ms after they were first seen on it (%s): the gloves go onto them, before its "
+                    "rest is kept",
+                    static_cast<unsigned long long>(rigsettle::kStillFor), static_cast<unsigned long long>(now - g_rigSettle.begun),
+                    haveRest ? "away from where they rest on it" : "where they rest on it not known");
+        } else if (!g_rigSettle.settled) {
+            // (Till then, once a second: how far off its grips the game's palms are, for the log.)
+            static ULONGLONG s_said = 0;
+            if (now - s_said >= 1000 && now - g_rigSettle.begun >= 500) {
+                s_said = now;
+                Log("Held gun: its first draw, the gloves not on it yet (%llu ms): the game's palms %.0f and %.0f mm from where they rest on it (-1: not "
+                    "known), still %llu ms%s",
+                    static_cast<unsigned long long>(now - g_rigSettle.begun), mm[0], mm[1],
+                    static_cast<unsigned long long>(g_rigSettle.since ? now - g_rigSettle.since : 0), paused ? ", the game paused" : "");
+            }
+        }
     }
     if (!freshFold || (g_rigStillSince && now - g_rigStillSince > 250) || input::Sprinting() || g_hands.launcherGameHands) {
         g_rigHaveSteady = false;
@@ -10256,14 +10329,23 @@ std::mutex g_at4ShotMutex;                           // the writer (a draw's) an
 std::atomic<uint32_t> g_at4ShotFrame{0};             // the frame (g_frameSerial) its start was last written in; 0 none since put back
 constexpr size_t kAt4Gun = 1001;  // HeldKind's spreadGun: this is no rifle; its rocket's start and its scatter are FindAt4's
 constexpr float kAt4ShotStart[3] = {at4shot::kStart[0], at4shot::kStart[1], at4shot::kStart[2]};  // its data's (the SMAW's too)
+constexpr float kAt4ShotDirection[3] = {at4shot::kDirection[0], at4shot::kDirection[1], at4shot::kDirection[2]};  // its data's (the SMAW's too)
+// Its direction last written at each (under g_at4ShotMutex), the data's till then: the rocket along the tube's sights (at4shot::DirectionAlong; the
+// owner's misses of 2026-12-03, the scene's raise turning the game's view off the tube as its Fire opens).
+float g_at4DirectionLast[std::size(g_at4Shot)][3] = {
+    {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}, {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]},
+    {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}, {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]},
+    {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}, {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]},
+    {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}, {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}};
+std::atomic<float> g_at4LineOff{-1.0f};  // degrees its flight was last turned off the game's view (-1: along the view, as the data has it)
 
 // Its own FiringFunctionData's shot at place (its ShotConfigData: the firing data starts at4shot::kShotAt before it), read now: the AT4's own, its
-// start as its data has it or as last (null: the data's alone).
-bool At4ShotThere(uintptr_t place, const float* last) {
+// start and its direction as its data has them or as last written (null: the data's alone).
+bool At4ShotThere(uintptr_t place, const float* last, const float* lastDirection) {
     uint8_t firing[at4shot::kFiringBytes];
     SIZE_T got = 0;
     return place > at4shot::kShotAt && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(place - at4shot::kShotAt), firing, sizeof(firing), &got) &&
-           got == sizeof(firing) && at4shot::FiringOurs(firing, last);
+           got == sizeof(firing) && at4shot::FiringOurs(firing, last, lastDirection);
 }
 
 // The AT4 out of the hands for half a second (Update, each frame): its rocket's start back as its data has it, wherever it was written (nothing of
@@ -10276,20 +10358,29 @@ void RestoreAt4Shot() {
     int back = 0;
     for (size_t n = 0; n < std::size(g_at4Shot); ++n) {
         const uintptr_t place = g_at4Shot[n].load(std::memory_order_relaxed);
-        if (!place || std::memcmp(g_at4ShotLast[n], kAt4ShotStart, sizeof(kAt4ShotStart)) == 0)
+        const bool startOurs = std::memcmp(g_at4ShotLast[n], kAt4ShotStart, sizeof(kAt4ShotStart)) != 0,
+                   directionOurs = std::memcmp(g_at4DirectionLast[n], kAt4ShotDirection, sizeof(kAt4ShotDirection)) != 0;
+        if (!place || (!startOurs && !directionOurs))
             continue;
-        if (!At4ShotThere(place, g_at4ShotLast[n])) {
+        if (!At4ShotThere(place, g_at4ShotLast[n], g_at4DirectionLast[n])) {
             g_at4Shot[n] = 0;
             continue;
         }
-        if (WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place), kAt4ShotStart, sizeof(kAt4ShotStart), nullptr)) {
+        bool put = false;
+        if (startOurs && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place), kAt4ShotStart, sizeof(kAt4ShotStart), nullptr)) {
             std::memcpy(g_at4ShotLast[n], kAt4ShotStart, sizeof(kAt4ShotStart));
-            ++back;
+            put = true;
         }
+        if (directionOurs && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place + 4 * sizeof(float)), kAt4ShotDirection, sizeof(kAt4ShotDirection), nullptr)) {
+            std::memcpy(g_at4DirectionLast[n], kAt4ShotDirection, sizeof(kAt4ShotDirection));
+            put = true;
+        }
+        back += put;
     }
     g_at4ShotFrame = 0;
+    g_at4LineOff = -1.0f;
     if (back)
-        Log("AT4: out of the hands: its rocket's start put back as its data has it (%d place%s)", back, back == 1 ? "" : "s");
+        Log("AT4: out of the hands: its rocket's start and direction put back as its data has them (%d place%s)", back, back == 1 ? "" : "s");
 }
 
 DWORD WINAPI FindAt4(LPVOID) {
@@ -10716,7 +10807,7 @@ bool KindDataThere(size_t kind) {
     if (kind == kAt4Gun) {
         std::lock_guard lock(g_at4ShotMutex);
         for (size_t n = 0; n < std::size(g_at4Shot); ++n)
-            if (const uintptr_t place = g_at4Shot[n].load(std::memory_order_relaxed); place && At4ShotThere(place, g_at4ShotLast[n]))
+            if (const uintptr_t place = g_at4Shot[n].load(std::memory_order_relaxed); place && At4ShotThere(place, g_at4ShotLast[n], g_at4DirectionLast[n]))
                 return true;
         return false;
     }
@@ -12161,6 +12252,27 @@ const HeldKind& HeldKindNow() {
     return kHeldUnknown;
 }
 
+// Where the game's palms rest on the rig's gun, right and left on its frame (rigsettle.h: at its grips, the gloves go onto a gun drawn the first time):
+// the launcher's usual hold (kRigRightPalm, measured the same to a millimetre at each rest); a held gun's row, measured; one learned in play (heldpalms.h:
+// a gun whose row has none, the SCAR-H's, or one the mod doesn't know). False while none is known. Under g_handsMutex.
+bool RigSettleRest(float (*rest)[3]) {
+    if (!g_rigKind) {
+        std::memcpy(rest[0], kRigRightPalm, sizeof(kRigRightPalm));
+        std::memcpy(rest[1], kRigLeftPalm, sizeof(kRigLeftPalm));
+        return true;
+    }
+    if (const HeldKind& kind = HeldKindNow(); kind.bodyIndices && kind.bodyIndices == g_rigKind && !kind.palmsLearned) {
+        std::memcpy(rest[0], kind.rightPalm, sizeof(kind.rightPalm));
+        std::memcpy(rest[1], kind.leftPalm, sizeof(kind.leftPalm));
+        return true;
+    }
+    if (!g_heldPalms.known)
+        return false;
+    std::memcpy(rest[0], g_heldPalms.palm[0], sizeof(g_heldPalms.palm[0]));
+    std::memcpy(rest[1], g_heldPalms.palm[1], sizeof(g_heldPalms.palm[1]));
+    return true;
+}
+
 // The held kind's pump (a pump action's fore-end, kHeldTubes), whether it's drawn in a hand or not; null for any other gun.
 const pump::Gun* HeldPumpGunAny() {
     const HeldTube* tube = TubeOf(HeldKindNow());
@@ -12200,6 +12312,7 @@ void RigFor(uint32_t kind) {
     g_rigNow = RigSet{};
     g_rigNext = RigSet{};
     g_rigHaveSteady = false;
+    rigsettle::Forget(g_rigSettle);  // (nothing seen of this gun's hands yet: rigsettle.h)
     seatrest::Change(g_heldSeatsKept, g_heldSeats, g_rigKind, kind);  // (the magazine's seats: each gun's its own)
     // A gun whose row has no palms (palmsLearned, the SCAR-H's): the rest the game's hands showed on it is kept through switches, as its rig's is, so after
     // its first second at rest in a launch the hands take it from the first frame of each draw (as a measured gun's). Any other's forgotten as before.
@@ -12919,15 +13032,37 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                     }
                 } else if (t.gun && kind.spreadGun == kAt4Gun) {
                     // The AT4's rocket from the tube's end (its front ring), as the SMAW's and the Stinger's: over its own FiringFunctionData only, as read
-                    // again each time (At4ShotThere: its vtable, rate and reload, its shot's direction and speed, its start the data's or the last written).
+                    // again each time (At4ShotThere: its vtable, rate and reload, its shot's speed, its start and direction the data's or the last written).
                     if (float start[3]; s_bulletFrame != frameNow && g_launcherSpawn.load(std::memory_order_relaxed) && ShotStart(t, t.launcherSeen, kind.muzzle, start) && Length3(start[0], start[1], start[2]) < 3.0f) {
                         s_bulletFrame = frameNow;
+                        // And its flight along the tube's sights as the hands hold them, not the game's view (at4shot.h's DirectionAlong: the roof's raise
+                        // swings that view up to 17 degrees off the hands' aim as its Fire opens; the owner's misses of 2026-12-03). Its line on the frame
+                        // as SightsTurn turns it onto the aim (its row's up and right), into the world by the tube where the picture shows it, into the
+                        // game's eye's own axes with its roll. "at4line 0", or no eye read: the data's direction, along the view.
+                        float direction[3] = {kAt4ShotDirection[0], kAt4ShotDirection[1], kAt4ShotDirection[2]};
+                        float roll = 0.0f;
+                        bool along = false;
+                        if (g_at4Line.load(std::memory_order_relaxed)) {
+                            float yaw = 0.0f, pitch = 0.0f, up[3] = {};
+                            const bool withUp = camera::GameWeaponFrame(yaw, pitch, up);
+                            if (withUp || camera::GameWeaponAngles(yaw, pitch)) {
+                                float onFrame[3], line[3];
+                                at4shot::SightsLineOnFrame(heldUp, kind.right, onFrame);
+                                for (int i = 0; i < 3; ++i)
+                                    line[i] = t.launcherSeen[i * 4] * onFrame[0] + t.launcherSeen[i * 4 + 1] * onFrame[1] + t.launcherSeen[i * 4 + 2] * onFrame[2];
+                                along = at4shot::DirectionAlong(line, yaw, pitch, withUp ? up : nullptr, direction, &roll);
+                                if (!along)
+                                    std::memcpy(direction, kAt4ShotDirection, sizeof(direction));
+                            }
+                        }
+                        const float off = along ? at4shot::DegreesOff(direction) : -1.0f;
+                        g_at4LineOff = off;
                         std::lock_guard lock(g_at4ShotMutex);
                         for (size_t n = 0; n < std::size(g_at4Shot); ++n) {
                             const uintptr_t place = g_at4Shot[n].load(std::memory_order_relaxed);
                             if (!place)
                                 continue;
-                            if (!At4ShotThere(place, g_at4ShotLast[n])) {
+                            if (!At4ShotThere(place, g_at4ShotLast[n], g_at4DirectionLast[n])) {
                                 g_at4Shot[n] = 0;
                                 Log("AT4: its rocket's start at %p isn't there any more: not written", reinterpret_cast<void*>(place));
                                 continue;
@@ -12936,10 +13071,22 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                                 std::memcpy(g_at4ShotLast[n], start, sizeof(start));
                                 g_at4ShotFrame = frameNow ? frameNow : 1;
                             }
+                            if (std::memcmp(g_at4DirectionLast[n], direction, sizeof(direction)) != 0 &&
+                                WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place + 4 * sizeof(float)), direction, sizeof(direction), nullptr)) {
+                                std::memcpy(g_at4DirectionLast[n], direction, sizeof(direction));
+                                g_at4ShotFrame = frameNow ? frameNow : 1;
+                            }
                         }
                         if (static ULONGLONG s_said = 0; g_launcherLog.load(std::memory_order_relaxed) && now - s_said >= 1000) {
                             s_said = now;
                             Log("AT4: the rocket starts at (%.2f %.2f %.2f) from the game's eye (left, up, forward)", start[0], start[1], start[2]);
+                        }
+                        // (Said once a second while the game's view is a degree or more off the tube: the roof's raise, as its Fire opens.)
+                        if (static ULONGLONG s_offSaid = 0; along && off >= 1.0f && now - s_offSaid >= 1000) {
+                            s_offSaid = now;
+                            Log("AT4: the game's view %.1f degrees off the tube's sights (its roll %.1f): the rocket flies along the sights, (%.4f %.4f %.4f) from "
+                                "the game's eye (left, up, forward)",
+                                off, roll, direction[0], direction[1], direction[2]);
                         }
                     }
                 } else if (t.gun && kind.spreadGun == kJavelinGun) {
@@ -15692,6 +15839,10 @@ bool At4Held() {
     return HeldDrawnLast() && g_launcherHands.load(std::memory_order_relaxed) && HeldKindNow().spreadGun == kAt4Gun;
 }
 
+float At4LineOff() {
+    return g_at4LineOff.load(std::memory_order_relaxed);
+}
+
 bool JavelinHeld() {
     return HeldDrawnLast() && g_launcherHands.load(std::memory_order_relaxed) && HeldKindNow().spreadGun == kJavelinGun;
 }
@@ -15888,6 +16039,9 @@ bool TakeRocketGameTest() {
 
 bool LauncherLeftGrip(float (*bones)[12], bool atRest) {
     std::lock_guard lock(g_handsMutex);
+    // (The player's own left hand on a gun drawn the first time: not onto the game's through its raise, only once it's still there: rigsettle.h.)
+    if (atRest && !g_rigFrozen && !g_rigSettle.settled)
+        return false;
     const RigSet& rig = atRest && g_rigFrozen ? g_rigRest : RigInUse();
     if (!rig.haveLeft)
         return false;
@@ -16004,14 +16158,17 @@ void HoldSpread(bool oneHand) {
 
 // The rig's kept rest only, never its frame of now: through the game's own reload its hands move (the M240's right hand works its lever), and a hand
 // mirrored from one moving would leave the grip. Each gun keeps its own rest (RigFor), so one seen before has it at once.
+// Before that (a gun's first draw in a launch), its frame of now only while the game's hands are at its grips or still on it (rigsettle.h: never
+// through its raise).
 bool RigRestRight(float (*bones)[12], uint32_t& kind, float* palm) {
     std::lock_guard lock(g_handsMutex);
     kind = g_rigKind;
-    if (!g_rigFrozen)
+    if (!g_rigFrozen && !g_rigSettle.still)
         return false;
+    const RigSet& rig = g_rigFrozen ? g_rigRest : g_rigNow;
     const ArmDraw& gloves = kArmDraws[0];
-    const auto it = g_rigRest.bones.find(gloves.key);
-    if (it == g_rigRest.bones.end())
+    const auto it = rig.bones.find(gloves.key);
+    if (it == rig.bones.end())
         return false;
     for (int b = 0; b < handpose::kRightBones; ++b)
         if (!it->second.have[handpose::kRightFirst + b])

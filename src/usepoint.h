@@ -506,7 +506,7 @@ inline const char* NotHandAnswer(int action, float hold, float radius, bool anyw
     const bool beyond = !(radius <= (anywhere ? kMostRadius : kReachMostRadius));
     switch (action) {
     case kActionJump:
-        return "the jump answers it: A, or a short click of the right stick (Space)";
+        return "the jump answers it: a short click of the right stick (Space)";
     case kActionFire:
         return "the right trigger answers it (the game's fire, the left mouse button; with nothing in the hands too)";
     case kActionProne:

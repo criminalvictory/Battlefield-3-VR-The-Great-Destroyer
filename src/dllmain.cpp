@@ -10,6 +10,7 @@
 #include "crash.h"
 #include "config.h"
 #include "d3d11_hook.h"
+#include "exitguard.h"
 #include "framemem.h"
 #include "input.h"
 #include "keybindfile.h"
@@ -303,6 +304,9 @@ DWORD WINAPI Start(LPVOID) {
         launchreport::Problem(launchreport::kModIn, "the mod couldn't hook the game's drawing, so VR can't start");
     } else {
         launchreport::Ok(launchreport::kModIn, "the mod is in the single-player campaign and hooked into the game's drawing");
+        // The game's exit watched: on Virtual Desktop's runtime it ends the process before the libraries' own clean-up, where Virtual Desktop's
+        // 32-bit library crashes (exitrules.h). After hooks::Install: MinHook is initialized there.
+        exitguard::Install(config::Get().vdxrQuickExit);
     }
     // The mod's sounds (reloads by hand, magazines landing, holsters), made from the game's own files on the player's PC: how
     // many there are, any that aren't there made now (none at all, or a newer version's new ones beside the older set: the mod

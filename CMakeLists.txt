@@ -63,6 +63,7 @@ add_library(bf3vr SHARED
     src/gputime.cpp
     src/edgefill.cpp
     src/effects.cpp
+    src/exitguard.cpp
     src/reload.cpp
     src/sounds.cpp
     src/pad.cpp
@@ -613,6 +614,16 @@ target_compile_definitions(seatresttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(magseattest tools/magseattest.cpp)
 target_compile_definitions(magseattest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# A gun's first draw in a launch: the game's hands still on it yet (src/rigsettle.h) and the right glove's ease onto its grip (hands.cpp's blend rule,
+# copied): a raise, a pause in it, drift, a reload after, a paused game; the owner's Mk11 drawn from the left shoulder (2026-12-03) as it was and as it is.
+add_executable(rigsettletest tools/rigsettletest.cpp)
+target_compile_definitions(rigsettletest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The look kept through a cutscene and taken up again at its end (src/lookresume.h, aim.cpp's ResumeFrame) against a simulated game: the slot it
+# reads found within 150 ms, a copy it rebuilds or a slot it no longer reads never; firing, the gun's raise, a mouse move landing, the game's own turn.
+add_executable(lookresumetest tools/lookresumetest.cpp)
+target_compile_definitions(lookresumetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The Mk11 Mod 0 and its rifle scope (Operation Swordbreaker) held to what was measured: skin.cpp's rows for it (copied) against its mesh dumps and its
 # recordings (build\mesh_12456_2214_* and the rest, build\survey\MK11_*.bin; SKIP without them): its magazine, T handle, bolt catch, muzzle and port
 # on the mesh; its scope's eyepiece, the zoomed eye on its line, the power, the lens big enough for the second renderer's picture; its reticle
@@ -872,6 +883,12 @@ target_link_libraries(streamviewtest PRIVATE d3d11 dxgi d3dcompiler OpenXR::head
 
 # The DLL's own build read back (tools/buildinfo.cmake, src/bf3vr.rc): build\bf3vr.dll's version resource names a commit as the launcher and the report
 # read it, and it is this build's (build\generated\buildinfo.h, written in the same build; SKIP for a DLL older than the tests, built while it was locked).
+# The game's exit on Virtual Desktop's runtime (src/exitrules.h): the process ends at once only on VDXR, only at the first exit call, only with
+# vdxr_quick_exit on; the wiring read from src (exitguard.cpp's hook, the keys let go before TerminateProcess with the game's exit code; dllmain.cpp
+# installs it after the game's hooks; the setting read with its default on).
+add_executable(exitguardtest tools/exitguardtest.cpp)
+target_compile_definitions(exitguardtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 add_executable(buildinfotest tools/buildinfotest.cpp)
 target_compile_definitions(buildinfotest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_include_directories(buildinfotest PRIVATE ${BF3VR_GENERATED})
@@ -947,3 +964,10 @@ target_compile_definitions(vanknocktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # arms1p_bareglove03_mesh: gamesounds --mesh; SKIP without them) and the wiring in src (run from the project folder or the worktree).
 add_executable(dimaarmstest tools/dimaarmstest.cpp)
 target_compile_definitions(dimaarmstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The left stick's walk while the look angles aren't written (src/walkturn.h, as xr_runtime.cpp feeds input::SetMoveTurn by it): the gaps after Semper
+# Fidelis's climb-out replayed at 72 Hz from a player's log (VDXR, his game 90 degrees from mouse aim's yaw: he walked sideways) and the owner's (his game
+# following mouse aim, his stick turns, a recentre): the walk within a few degrees of where the head looks; the look written as before bit for bit; the
+# wiring in src (run from the project folder or the worktree).
+add_executable(walkgaptest tools/walkgaptest.cpp)
+target_compile_definitions(walkgaptest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

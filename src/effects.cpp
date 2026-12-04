@@ -2202,6 +2202,24 @@ void BurstNow(int frames, int every, int after) {
     depth3d::BurstStart();
 }
 
+namespace {
+std::atomic<bool> g_drawBurstArmed{false};  // weapon.txt "drawburst": the pictures wait for the next draw of a gun from its place
+}
+
+void DrawBurst(int frames, int every, int after) {
+    depth3d::BurstArm(frames, every, after);
+    g_drawBurstArmed = true;
+    Log("Holster: %d pictures, one each %d frames, from the next draw of a gun from its place on the body will be saved (weapon.txt drawburst)",
+        frames, every);
+}
+
+void DrawBurstGo(const char* what) {
+    if (!g_drawBurstArmed.exchange(false))
+        return;
+    depth3d::BurstStart();
+    Log("Holster: the pictures of the draw begin (%s)", what);
+}
+
 
 void SetLift(float metres) {
     if (g_lift.exchange(metres) != metres)

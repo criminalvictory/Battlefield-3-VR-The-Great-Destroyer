@@ -62,7 +62,7 @@ This is a **test build**: an early version for people who want to try it and say
 
 - **Battlefield 3 for PC**, from Steam or the EA app, installed and **started once the normal way** first (so it makes its settings and links your EA account). Only the single-player campaign is used.
 - **Steam with SteamVR** (SteamVR is free in Steam's Store).
-- **A headset that works with SteamVR**, with thumbstick controllers: Meta Quest 3 or Quest 2 (through Steam Link, Virtual Desktop, or Quest Link / Air Link), Valve Index, Steam Frame, and others that SteamVR runs (the HP Reverb G2, Windows Mixed Reality, HTC Vive, Vive Cosmos and Vive Focus 3, and Pico 4 controllers have their own mapping: see [Other controllers](#other-controllers)).
+- **A headset that works with SteamVR**, with thumbstick controllers: Meta Quest 3, Quest 2 or Quest Pro (through Steam Link, Virtual Desktop, or Quest Link / Air Link), Valve Index, Steam Frame, and others that SteamVR runs (the HP Reverb G2, Windows Mixed Reality, HTC Vive, Vive Cosmos and Vive Focus 3, and Pico 4 controllers have their own mapping: see [Other controllers](#other-controllers)).
 - **A strong graphics card:** it's made on an RTX 3080 at 72 frames a second. A slower card can make the picture smaller: see [low frame rate](#troubleshooting).
 - **Windows 10 or 11.** Nothing else to install: no Visual C++ runtime, nothing put in the game's folder.
 
@@ -77,25 +77,28 @@ This is a **test build**: an early version for people who want to try it and say
 
 Every time, before you start: turn the headset on and connect it to SteamVR.
 
-- **Meta Quest 3 or Quest 2**, one of these:
+- **Meta Quest 3, Quest 2 or Quest Pro**, one of these:
   - **Steam Link** (free, from the Meta Store on the headset): open it in the headset and pick your PC.
   - **Virtual Desktop**: connect to your PC; SteamVR streams through it (the launcher starts SteamVR if it isn't running).
-    Or try **VDXR**, Virtual Desktop's own OpenXR runtime, without SteamVR (experimental, see below).
+    Or use **VDXR**, Virtual Desktop's own OpenXR runtime, without SteamVR (tested, it works: see below).
   - **Quest Link** (cable) or **Air Link** (Wi-Fi), through the Meta Quest Link app on the PC.
 
   With Quest Link or Air Link, Meta's OpenXR runtime is usually the active one on the PC. The mod asks for SteamVR's by itself, but to be sure: in SteamVR's **Settings**, **OpenXR** (in older versions under **Developer**), click **Set SteamVR as OpenXR Runtime**. (To give it back to Meta later for other games: the Meta Quest Link app, Settings, General, OpenXR Runtime.)
 - **Valve Index**, **Steam Frame** and other SteamVR headsets: as you always do. With the Steam Frame's USB adapter plugged in, the launcher waits for its link and makes sure SteamVR streams over it.
 
-**Virtual Desktop's VDXR (experimental, not tested by us yet):** VDXR is Virtual Desktop's own OpenXR runtime; it comes with the
-Virtual Desktop Streamer and runs the game in the headset without SteamVR. To try it: in the Virtual Desktop Streamer on the PC,
-set the OpenXR runtime to **VDXR** (or Automatic), connect Virtual Desktop on the headset to the PC, and start with
+**Virtual Desktop's VDXR (tested, it works):** VDXR is Virtual Desktop's own OpenXR runtime; it comes with the
+Virtual Desktop Streamer and runs the game in the headset without SteamVR. Tested by us through Virtual Desktop on a Meta Quest Pro
+and a Meta Quest 3 (Operation Swordbreaker and Uprising): every launch step OK, and no crash while playing. The one crash was as the
+game closed, inside Virtual Desktop's own 32-bit library: since 0.1.20, when you close the game on VDXR, the mod ends it at once,
+before that library cleans up, and the crashes players reported in it before were most likely this one. To use it: in the Virtual
+Desktop Streamer on the PC, set the OpenXR runtime to **VDXR** (or Automatic), connect Virtual Desktop on the headset to the PC, and start with
 **`Start BF3 VR (VDXR).bat`** instead of `Start BF3 VR.bat`. That one doesn't start SteamVR (and closes it if it's running), and the
 mod points the game at VDXR. `build\launch.log` says "VDXR: the game runs on Virtual Desktop's own OpenXR runtime" when it took.
 If VDXR can't load on your PC, `build\launch.log` says why and what to do, and the game tries SteamVR's own runtime instead, once
 (Virtual Desktop plays SteamVR games too: start SteamVR from Virtual Desktop's menu if it doesn't start by itself). If VDXR loads
 but isn't ready yet (the Streamer not running, the headset not connected), the game keeps asking VDXR every 5 seconds and never
 starts SteamVR on its own.
-If anything's wrong with it, send `build\launch.log` and `build\bf3vr.log`, and play with `Start BF3 VR.bat` (SteamVR) meanwhile. (The first player to try it, on a Quest with Virtual Desktop, had the game crash inside Virtual Desktop's own runtime about a minute into a level, while `Start BF3 VR.bat` worked on the same PC. If it crashes for you, double-click `Make a report.bat` right away, before starting again, so the crash's log is in the report.)
+If anything's wrong with it, send `build\launch.log` and `build\bf3vr.log`, and play with `Start BF3 VR.bat` (SteamVR) meanwhile. If the game still crashes during play on VDXR, double-click `Make a report.bat` right away, before starting again, so the crash's log is in the report, and send us the report.
 
 Set the headset to **72 Hz**, the rate the mod is made and tested at (in Steam Link's, Virtual Desktop's or the Meta Quest Link app's settings, or SteamVR's). The Index can't do 72: use 80 Hz, its lowest.
 
@@ -107,12 +110,13 @@ Set the headset to **72 Hz**, the rate the mod is made and tested at (in Steam L
 4. When the window says **"The mod is in"**, the game is starting with the mod.
    - **The first time:** in the game's menu click **START NEW CAMPAIGN** and pick a difficulty (or **RESUME CAMPAIGN** if you've played the campaign before).
    - **From then on** the window clicks RESUME CAMPAIGN for you.
+   - **In the game's menus with the controllers:** the right stick's click works as Enter: it picks the row that's lit (a mission in REPLAY MISSIONS, say). The mouse and the keyboard work too.
 5. **Put the headset on as the level starts:** the game switches to VR by itself (the menus before it are a flat screen). Sit or stand the way you'll play, look straight ahead and hold the right stick's click for 1 s to recenter (F9 on the keyboard does the same). A cutscene starts in front of you wherever you face, and play goes on from there after it.
 
 **The next time:** connect the headset, double-click `Start BF3 VR.bat`, click PLAY CAMPAIGN, put the headset on.
 
-- **The game's menu** (RETURN TO GAME, LOAD LAST CHECKPOINT, RESTART MISSION, OPTIONS, EXIT TO MENU, QUIT): hold **B** (right hand) for a second and a half, or press Escape; hold B again to close it. B only opens and closes it: pick a row with the mouse, or with the arrow keys and Enter. The right trigger is still the mouse's left button, so a pull with the menu open clicks wherever the game's mouse pointer is. Don't press the Steam button for it: that opens SteamVR's own menu, and the game loses your controllers while it's open. B held does nothing while you're crouched for real (your head low holds the game's crouch key, Left Ctrl, and Ctrl with Escape opens Windows' Start menu): stand up, or crouch with the stick, then hold B.
-- **Another mission:** open the game's menu (hold B, or Escape), EXIT TO MENU, then REPLAY MISSIONS (it lists the missions you've finished). If the mouse misses in the menus while the VR view is on, use the arrow keys and Enter, or press F8 for the flat screen (and F8 again for VR).
+- **The game's menu** (RETURN TO GAME, LOAD LAST CHECKPOINT, RESTART MISSION, OPTIONS, EXIT TO MENU, QUIT): hold **B** (right hand) for a second and a half, or press Escape; hold B again to close it. B only opens and closes it: pick a row with the right stick's click (it works as Enter in the game's menus), the mouse, or the arrow keys and Enter. The right trigger is still the mouse's left button, so a pull with the menu open clicks wherever the game's mouse pointer is. Don't press the Steam button for it: that opens SteamVR's own menu, and the game loses your controllers while it's open. B held does nothing while you're crouched for real (your head low holds the game's crouch key, Left Ctrl, and Ctrl with Escape opens Windows' Start menu): stand up, or crouch with the stick, then hold B.
+- **Another mission:** open the game's menu (hold B, or Escape), EXIT TO MENU, then REPLAY MISSIONS (it lists the missions you've finished): the right stick's click picks the one that's lit, as Enter does. If the mouse misses in the menus while the VR view is on, use the arrow keys and Enter, or press F8 for the flat screen (and F8 again for VR).
 - **A newer release:** unzip it into a new folder and start from there.
 - **Uninstall:** delete the folder. The only change it makes outside it: a game set to full screen is set to windowed, its old settings file kept as `Documents\Battlefield 3\settings\PROF_SAVE_profile.before-bf3vr`. To undo that, put that file back in place of `PROF_SAVE_profile`, or set full screen again in the game's options.
 
@@ -139,35 +143,37 @@ If you changed the game's key bindings (OPTIONS, CONTROLS), the mod presses your
 | Open your hand at a shoulder | Put the gun in it away on that shoulder (the right makes it your main gun, the left your second one; a launcher goes to the launcher's place). If another gun you carry has that shoulder, the gun stays in your hand. With both hands on the gun, open both; held only by its front, it goes back to its own shoulder |
 | Left stick | Walk, the way your head faces; click: sprint |
 | Right stick | Turn; flick down: crouch; flick down and hold: prone; flick up: stand up |
-| Right stick's click | Jump: standing, the moment you press it; crouched or prone a quick click stands you up. Held 1 s: recenter the view (standing, the soldier hops once as you press it; crouched or prone, or in a cutscene, nothing else happens) |
+| Right stick's click | Jump: standing, the moment you press it; crouched or prone a quick click stands you up. Held 1 s: recenter the view (standing, the soldier hops once as you press it; crouched or prone, or in a cutscene, nothing else happens). In the game's menus it works as Enter: it picks the row that's lit |
 
 There's no aim button: bring the gun up to your eye and look through its sights.
 
 ### The buttons
 
-| | Quest 3 / Quest 2 | Valve Index | Steam Frame |
+| | Quest 3 / Quest 2 / Quest Pro | Valve Index | Steam Frame |
 |---|---|---|---|
-| **Magazine:** tap to drop it (guns with a magazine button); hold for the game's own reload, or when the game says **HOLD [R]** to pick something up | **X** (left) | **A** (left) | **X** (right); with the gun in your left hand also **D-pad right** |
+| **Magazine:** tap to drop it (guns with a magazine button); hold for the game's own reload, or when the game says **HOLD [R]** to pick something up | **X** (left); with the gun in your right hand by its grip also **A** (right) | **A** (left); with the gun in your right hand by its grip also **A** (right) | **X** (right); with the gun in your left hand also **D-pad right** |
 | **Use:** the game's **E** (doors, prompts) | **Y** (left) | **B** (left) | **Y** (right) |
 | **Switch weapon** (rifle, launcher) | hold **Y** 0.7 s | hold left **B** 0.7 s; or press a trackpad hard: left the launcher, right the rifle | hold **Y** 0.7 s; or **D-pad** up the launcher, down the rifle |
-| **Jump:** the game's **Space** | **A** (right) | **A** (right) | **A** (right) |
-| **Pause menu:** hold 1.5 s for the game's own menu (its Escape: RETURN TO GAME, LOAD LAST CHECKPOINT, RESTART MISSION...); hold again to close it. Pick a row with the mouse, or the arrow keys and Enter. Not during a quick-time event, a prompt or a cutscene, nor while you're crouched for real (`pausebutton 0` in `build\weapon.txt` turns it off). With `slotkeys 1`: tap for the knife, the same again brings your gun back | hold **B** (right) | hold **B** (right) | hold **B** |
+| **Jump:** the game's **Space** | the right stick's click (**A** doesn't jump) | the right stick's click (**A** doesn't jump) | the right stick's click (**A** does nothing) |
+| **Pause menu:** hold 1.5 s for the game's own menu (its Escape: RETURN TO GAME, LOAD LAST CHECKPOINT, RESTART MISSION...); hold again to close it. Pick a row with the right stick's click (as Enter), the mouse, or the arrow keys and Enter. Not during a quick-time event, a prompt or a cutscene, nor while you're crouched for real (`pausebutton 0` in `build\weapon.txt` turns it off). With `slotkeys 1`: tap for the knife, the same again brings your gun back | hold **B** (right) | hold **B** (right) | hold **B** |
 
 On the Quest, switch weapons by holding **Y**: the left menu button (≡) belongs to SteamVR's own menu.
+
+The jump is the right stick's click alone, on every controller; the right **A** never jumps. On the Quest and the Index the magazine button sits under the thumb of the hand on the trigger: with your gun in your right hand by its grip, the right **A** is the magazine button (tap, hold, **HOLD [R]**, all as the left one). Otherwise (your right hand empty, the gun in your left hand, the knife, a launcher, in a seat or a vehicle, or while the game shows a quick-time key) **A** does nothing. What a press does is decided as it goes down and kept until you let go. `aeject 0` on a line of its own in `build\freehands.txt` makes **A** do nothing at all.
 
 #### Other controllers
 
 Mapped as the Quest's controllers are, where they have the same buttons; not yet tried in a headset by us, so please [report](#reporting-a-problem) anything that doesn't answer. (`other_controllers=0` under `[controllers]` in `build\bf3vr.ini` leaves these controllers to SteamVR's own mapping, as before.)
 
-| | Magazine (X) | Use (Y; hold 0.7 s: switch weapon) | Jump (A) | Walk / turn |
+| | Magazine (X) | Use (Y; hold 0.7 s: switch weapon) | Jump | Walk / turn |
 |---|---|---|---|---|
-| **HP Reverb G2**, **HTC Vive Cosmos**, **HTC Vive Focus 3**, **Pico 4** | **X** (left) | **Y** (left) | **A** (right) | the sticks |
-| **Windows Mixed Reality** | left trackpad's click | left menu button (the right one: rifle or launcher) | right trackpad's click | the sticks |
+| **HP Reverb G2**, **HTC Vive Cosmos**, **HTC Vive Focus 3**, **Pico 4** | **X** (left) | **Y** (left) | the right stick's click (held 1 s: recenter); **A** does nothing | the sticks |
+| **Windows Mixed Reality** | left trackpad's click | left menu button (the right one: rifle or launcher) | the right stick's click (held 1 s: recenter); the right trackpad's click does nothing | the sticks |
 | **HTC Vive** (wands) | left menu button | right menu button | a click in the middle of the right trackpad (held there 1 s: recenter) | the left trackpad walks where your thumb is on it (click: sprint); click the right trackpad at its left or right edge to turn, at its bottom to crouch (hold: prone), at its top to stand up. A thumb resting on the right trackpad does nothing |
 
 Where a controller's grip is a button (Windows Mixed Reality, the Vive's wands, the Vive Cosmos) squeezing it holds and letting go drops, as a squeeze does. The game's menu is on **B** (right) held 1.5 s, as on the Quest's, where there is one (the Reverb G2, the Vive Cosmos and Focus 3, the Pico 4), and with `slotkeys 1` so is the knife. Windows Mixed Reality's and the Vive's controllers have no B: press Escape on the keyboard for the game's menu (and for the knife use the left hip, `knifehip 1`, which is on every controller). Everything else is as on every controller.
 
-**In scripted fights, jumps and climbs** (quick-time events) the game shows a key to press: squeeze either grip, and the mod presses the key the game is waiting for (E, F, Space, Z or a mouse button). In a fight a grip you're already holding answers each prompt the moment it appears (once a prompt), and a fresh squeeze works too; where the game wants a key hammered, keep the grip squeezed. In ordinary play (no cutscene), squeeze either grip afresh: let go and squeeze again, the hand holding your gun too. The gun isn't dropped while the game shows the key, and that squeeze takes nothing else (no magazine, no holster, no handguard). A hand holding a magazine, a round or the charging handle presses nothing there. If a prompt doesn't take the grip (the mod presses nothing when it can't read what the game waits for), the buttons still work: with the game's default keys **Space** is A, **E** is Y (Index: left B), **HOLD [R]** is holding X (Index: left A). If you moved use or jump to other keys, Y and A press yours, which a quick-time prompt doesn't take (and in a fight the mod holds back one that's another quick-time key, F say, which would fail it): press E or Space on the keyboard. For any other key, press it on the keyboard. `qte 0` on a line of its own in `build\weapon.txt` leaves quick-time events to the buttons and keys alone.
+**In scripted fights, jumps and climbs** (quick-time events) the game shows a key to press: squeeze either grip, and the mod presses the key the game is waiting for (E, F, Space, Z or a mouse button). In a fight a grip you're already holding answers each prompt the moment it appears (once a prompt), and a fresh squeeze works too; where the game wants a key hammered, keep the grip squeezed. In ordinary play (no cutscene), squeeze either grip afresh: let go and squeeze again, the hand holding your gun too. The gun isn't dropped while the game shows the key, and that squeeze takes nothing else (no magazine, no holster, no handguard). A hand holding a magazine, a round or the charging handle presses nothing there. If a prompt doesn't take the grip (the mod presses nothing when it can't read what the game waits for), the buttons still work: with the game's default keys **Space** is the right stick's click, **E** is Y (Index: left B), **HOLD [R]** is holding X (Index: left A). If you moved use or jump to other keys, Y and the right stick's click press yours, which a quick-time prompt doesn't take (and in a fight the mod holds back one that's another quick-time key, F say, which would fail it): press E or Space on the keyboard. For any other key, press it on the keyboard. `qte 0` on a line of its own in `build\weapon.txt` leaves quick-time events to the buttons and keys alone.
 
 **A stab with the knife up** (Uprising: the guard behind the bazaar's door, the prompt that gives you your first gun; Night Shift: the stairs guard): the game shows it once you're behind him, for a few seconds only. Pull the trigger, or squeeze either grip (a grip you're already holding counts, a moment after the prompt appears). One stab a squeeze: if it didn't take, let go and squeeze again. With `knifeswing 1` or `knifeswing 2` on a line of its own in `build\weapon.txt`, a stab of the hand holding the knife does it too. With a gun in your hands the grips never press the game's fire; the trigger does. `knifeprompt 0` on a line of its own in `build\weapon.txt` leaves it to the trigger.
 
@@ -288,7 +294,7 @@ walk=0
 
 **OBS or Discord shows both eyes side by side.** Press **Home** with the game's window in front: it switches the monitor between one eye fitted to the window (for streaming and recording) and both eyes, and remembers your choice.
 
-**A quick-time prompt doesn't take the grip, or the grips press something they shouldn't.** In ordinary play (no cutscene) a grip answers once it's let go and squeezed again (where the game wants **E** held or hammered, a hand holding nothing answers with a grip already squeezed too); a hand holding a magazine, a round or the charging handle doesn't answer (put it away first). Otherwise press the key the game shows (with the game's default keys Space is A and E is Y; the others, or after you moved use or jump, on the keyboard), and please [report it](#reporting-a-problem) with the mission and the moment. `qte 0` on a line of its own in `build\weapon.txt` switches the grips' quick-time events off.
+**A quick-time prompt doesn't take the grip, or the grips press something they shouldn't.** In ordinary play (no cutscene) a grip answers once it's let go and squeezed again (where the game wants **E** held or hammered, a hand holding nothing answers with a grip already squeezed too); a hand holding a magazine, a round or the charging handle doesn't answer (put it away first). Otherwise press the key the game shows (with the game's default keys Space is the right stick's click and E is Y; the others, or after you moved use or jump, on the keyboard), and please [report it](#reporting-a-problem) with the mission and the moment. `qte 0` on a line of its own in `build\weapon.txt` switches the grips' quick-time events off.
 
 **A door, the wire or the AT4 doesn't take the grip.** Hold the grip of a hand that holds nothing (not the one on your gun) while the game's prompt is up, away from your gun and your shoulders (with a gun in a hand, from your belly and chest too), for about half a second, the hand kept there. If you were already squeezing it, let go and squeeze again. The AT4 also needs both hands empty. The button the game shows always works (Y for **E**, holding X for **HOLD [R]**). `build\bf3vr.log` says why a squeeze didn't count (its lines start with `Use grips:`): please [send the report](#reporting-a-problem).
 

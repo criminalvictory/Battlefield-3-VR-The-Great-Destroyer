@@ -351,6 +351,7 @@ void Load(HMODULE self) {
     s.motionBlurPasses = ReadFloat(L"world", L"motion_blur_passes", static_cast<float>(s.motionBlurPasses)) != 0.0f ? 1 : 0;
     s.asyncHandover = ReadBool(L"stereo", L"async_handover", false);
     s.preferSteamVr = ReadBool(L"general", L"prefer_steamvr", true);
+    s.vdxrQuickExit = ReadBool(L"general", L"vdxr_quick_exit", true);
     s.desktopVsync = ReadBool(L"window", L"vsync", false);
     {
         const std::wstring u = ReadString(L"render", L"upload_copy");

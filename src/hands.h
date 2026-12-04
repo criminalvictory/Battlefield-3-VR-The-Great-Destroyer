@@ -118,6 +118,9 @@ bool HoldsGun();
 // The hand on the gun's pistol grip: 0 the left, 1 the right, -1 nobody (lying, gliding into a hand, held by its handguard alone).
 // Unlike FireHand, a hand that has just taken it is on it at once. 1 whenever free hands are dormant.
 int GripHand();
+// As GripHand, but -1 whenever free hands are not awake this frame (off, dormant: empty hands, the knife, a gun with no profile, a launcher, the
+// train pistol, seated) or the gun is put away: a hand truly holding the gun by its pistol grip (the right A as X's, input.cpp AAsX).
+int GripHandAwake();
 // Holsters (src/holster.h): the game's weapon is put away at its place on the body, in no hand and lying nowhere (HoldsGun() false); false while dormant or off.
 bool GunStowed();
 // One owner per squeeze (the audit of 2026-11-19): that hand (0 left, 1 right) carries something as the last Update left it: a magazine, a round, a

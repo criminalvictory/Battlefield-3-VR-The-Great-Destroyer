@@ -51,6 +51,9 @@ std::atomic<uintptr_t> g_weaponAddress{0};
 // look angles store theirs), before the mod turns it, and when (GetTickCount64).
 std::atomic<float> g_weaponYaw{0.0f}, g_weaponPitch{0.0f};  // pitch: -asin of the back row's y, as stored
 std::atomic<ULONGLONG> g_weaponYawAt{0};
+std::atomic<float> g_weaponUp[3] = {};  // its second row (its up: its roll), stored with the angles in the same build (GameWeaponFrame)
+// One more at each build of the weapon camera, before its angles are stored and after (odd between): GameWeaponBuild reads a build whole.
+std::atomic<uint32_t> g_weaponBuilds{0};
 std::atomic<bool> g_gunFlip{false};
 // weapon.txt "wcam x y z" (SetWeaponTest): the camera the gun is placed from moved along its own
 // axes, to see what follows it: the gun, its muzzle flash, the casings, the eye.
@@ -719,9 +722,13 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
             ViewTurnLocal(m, view.turn, local);
         if (watched == g_weaponAddress.load(std::memory_order_relaxed)) {
             // As the game wrote it, built from the real look angles (aim.cpp tells them by it).
+            g_weaponBuilds.fetch_add(1, std::memory_order_acq_rel);
             g_weaponYaw.store(std::atan2(m[8], -m[10]), std::memory_order_relaxed);
             g_weaponPitch.store(-std::asin(std::clamp(m[9], -1.0f, 1.0f)), std::memory_order_relaxed);
+            for (int k = 0; k < 3; ++k)
+                g_weaponUp[k].store(m[4 + k], std::memory_order_relaxed);
             g_weaponYawAt.store(GetTickCount64(), std::memory_order_relaxed);
+            g_weaponBuilds.fetch_add(1, std::memory_order_release);
             // BF3 places the gun from the weapon camera relative to the picture's camera, so
             // turning the weapon camera the opposite way keeps the gun with the hand. Which way
             // is "opposite" is confirmed in game (F1 flips it).
@@ -1743,6 +1750,40 @@ bool GameWeaponAnglesWithin(float& yaw, float& pitch, unsigned freshMs) {
     yaw = g_weaponYaw.load(std::memory_order_relaxed);
     pitch = g_weaponPitch.load(std::memory_order_relaxed);
     return std::isfinite(yaw) && std::isfinite(pitch);
+}
+
+bool GameWeaponBuild(uint32_t& number, float& yaw, float& pitch) {
+    for (int tries = 0; tries < 4; ++tries) {
+        const uint32_t before = g_weaponBuilds.load(std::memory_order_acquire);
+        if (before & 1)
+            continue;
+        yaw = g_weaponYaw.load(std::memory_order_relaxed);
+        pitch = g_weaponPitch.load(std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (g_weaponBuilds.load(std::memory_order_relaxed) != before)
+            continue;
+        number = before / 2;
+        return before != 0 && GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) <= 200 && std::isfinite(yaw) && std::isfinite(pitch);
+    }
+    return false;
+}
+
+bool GameWeaponFrame(float& yaw, float& pitch, float* up) {
+    for (int tries = 0; tries < 4; ++tries) {
+        const uint32_t before = g_weaponBuilds.load(std::memory_order_acquire);
+        if (before & 1)
+            continue;
+        yaw = g_weaponYaw.load(std::memory_order_relaxed);
+        pitch = g_weaponPitch.load(std::memory_order_relaxed);
+        for (int k = 0; k < 3; ++k)
+            up[k] = g_weaponUp[k].load(std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (g_weaponBuilds.load(std::memory_order_relaxed) != before)
+            continue;
+        return before != 0 && GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) <= 200 && std::isfinite(yaw) && std::isfinite(pitch) &&
+               std::isfinite(up[0]) && std::isfinite(up[1]) && std::isfinite(up[2]);
+    }
+    return false;
 }
 
 uint32_t TakeCameraBuilds() {

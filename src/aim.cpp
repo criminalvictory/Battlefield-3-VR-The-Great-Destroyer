@@ -24,6 +24,7 @@
 #include "hands.h"
 #include "input.h"
 #include "log.h"
+#include "lookresume.h"
 #include "mountseat.h"
 #include "pickups.h"
 #include "skin.h"
@@ -778,6 +779,78 @@ int FindSlots(uintptr_t found) {
     return SlotCount();
 }
 
+// The quick tries' answers in the log (with find): for each address tried again (those that proved themselves for this soldier, the last route's), how
+// many tries came to each answer, said every kQuickSaidEvery and at a proof, with the last try's answer and how far its pitch was from the camera's. A
+// player's 1 min 45 s after Semper Fidelis's climb-out (release 0.1.18, VDXR, 2026-12-03) left no word of why the address that proved itself last
+// failed all that while and then proved itself at once; the owner's 8 s gaps there neither. Search's own thread.
+constexpr ULONGLONG kQuickSaidEvery = 3000;
+struct QuickSaid {
+    uintptr_t at = 0;
+    ULONGLONG since = 0;
+    int counts[7] = {};  // by aimrules::Answer
+    int total = 0;
+    aimrules::Answer last = aimrules::Answer::kNone;
+    float apart = 0.0f;
+};
+QuickSaid g_quickSaid[aimrules::kProvenMost + 1];
+
+const char* QuickWords(aimrules::Answer answer) {
+    switch (answer) {
+    case aimrules::Answer::kYes:
+        return "proved";
+    case aimrules::Answer::kKept:
+        return "kept the nudge, the camera didn't follow (or didn't come back)";
+    case aimrules::Answer::kBusy:
+        return "not tried, the camera moving or firing";
+    case aimrules::Answer::kOverwritten:
+        return "written over";
+    case aimrules::Answer::kNo:
+        return "refused (a zero, or the value changed under it)";
+    case aimrules::Answer::kNearNotMatching:
+        return "its pitch near the camera's, not on it";
+    default:
+        return "not tried, its pitch not near the camera's (or unread)";
+    }
+}
+
+void SayQuickTry(uintptr_t at, bool route, aimrules::Answer answer, float apart) {
+    const ULONGLONG now = GetTickCount64(), lost = g_lostAt.load();
+    QuickSaid* said = nullptr;
+    for (QuickSaid& q : g_quickSaid)
+        if (q.at == at)
+            said = &q;
+    if (!said) {  // (a new address: the oldest said place taken)
+        said = &g_quickSaid[0];
+        for (QuickSaid& q : g_quickSaid)
+            if (!q.at || q.since < said->since)
+                said = &q;
+    }
+    if (said->at != at || said->since < lost) {  // (counted from this loss on: never tries from before it)
+        *said = QuickSaid{};
+        said->at = at;
+        said->since = now;
+    }
+    const int kind = static_cast<int>(answer);
+    if (kind >= 0 && kind < 7)
+        ++said->counts[kind];
+    ++said->total;
+    said->last = answer;
+    said->apart = apart;
+    if (answer != aimrules::Answer::kYes && now - said->since < kQuickSaidEvery)
+        return;
+    const int* c = said->counts;
+    using A = aimrules::Answer;
+    Log("Aim: %s %08X tried again %d time%s in %.1f s: proved %d, kept the nudge %d, the camera moving or firing %d, written over %d, refused %d, its pitch near "
+        "not on %d, not near %d; the last: %s (its pitch %.3f from the camera's)",
+        route ? "the last route's" : "the proven", static_cast<unsigned>(at), said->total, said->total == 1 ? "" : "s", (now - said->since) / 1000.0f,
+        c[static_cast<int>(A::kYes)], c[static_cast<int>(A::kKept)], c[static_cast<int>(A::kBusy)], c[static_cast<int>(A::kOverwritten)],
+        c[static_cast<int>(A::kNo)], c[static_cast<int>(A::kNearNotMatching)], c[static_cast<int>(A::kNone)], QuickWords(answer),
+        apart < 1e8f ? apart : -1.0f);
+    *said = QuickSaid{};
+    said->at = at;
+    said->since = now;
+}
+
 // Background thread: the pairs tested in turn; the first that proves to be the player's look
 // (Proves) is used.
 void Search(uintptr_t soldier) {
@@ -906,6 +979,7 @@ void Search(uintptr_t soldier) {
                         answer = aimrules::Answer::kNearNotMatching;
                     }
                 }
+                SayQuickTry(tries[n], route, answer, apart);
                 if (route) {
                     g_routeTrust.strikes = aimrules::StrikesAfter(g_routeTrust.strikes, answer, true);
                     likely = likely || aimrules::RouteLikely(g_routeTrust.provenOn == soldier, g_routeTrust.strikes, apart);
@@ -1483,7 +1557,17 @@ bool Targets(uintptr_t& yawAddress, uintptr_t& pitchAddress) {
             g_mismatchSince = 0;
         else if (!g_mismatchSince)
             g_mismatchSince = now;
-        if (!g_mismatchSince || now - g_mismatchSince < 1000) {
+        // With the AT4 in the hands (Operation Swordbreaker's roof) up to 4 s off the camera, not 1: the scene's own raise as its Fire opens turns the
+        // game's camera off the look written by up to 17 degrees for 1-2 s, the soldier standing up, the look still the one it reads (the owner's
+        // shots of 2026-12-03: 11 degrees under it at 23:18:44.149, 0.07 s after the Fire opened, given up 0.84 s on, mouse aim then swinging the view
+        // 70 degrees down for the shot; 17 under at 23:19:29.194, kept, the camera back on the look by 23:19:31.2). Its rocket flies along the tube's
+        // sights meanwhile (skin.cpp's writer, at4shot::DirectionAlong).
+        const ULONGLONG offFor = skin::At4Held() ? 4000 : 1000;
+        if (static ULONGLONG s_at4Said = 0; g_mismatchSince && offFor > 1000 && now - g_mismatchSince >= 1000 && s_at4Said != g_mismatchSince) {
+            s_at4Said = g_mismatchSince;
+            Log("Aim: the look angles at %08X off the weapon camera 1 s with the AT4 in hand (the scene's raise): kept up to 4 s", static_cast<unsigned>(found));
+        }
+        if (!g_mismatchSince || now - g_mismatchSince < offFor) {
             yawAddress = found;
             pitchAddress = found + 0xC;
             // The row isn't whole yet (looking level when it was searched, a slot not filled in then): a slot the game may read and nothing writes loses the aim on a weapon switch.
@@ -1546,6 +1630,7 @@ constexpr float kMousePixelsPerRadian = 230.0f;  // about 4 a degree (TiltView's
 float g_mouseCarry = 0.0f;  // during a nudge: the stick's turn not yet sent (a fraction of a count)
 bool g_mouseHeld = false;   // this frame's corrections held for a nudge (Nudging)
 bool g_mousePaused = false;  // it waited since it last steered: centred again when it steers next
+bool g_mouseQuiet = false;   // this frame's steps not sent: the look kept through a scene is being written (ResumeFrame), the game's view moved by it alone
 // With find, its last step on each axis (aimrules::MouseStep): the half-gap step alone leaves up to 2 counts (half a degree) of the aim standing.
 aimrules::MouseAxis g_mouseAxes[2];
 // With find, its hold off the search's zeros (aimrules::HoldOffZeros, only while a search asks for it: g_holdWanted): the box's pitch side, kept from
@@ -1664,6 +1749,8 @@ bool MouseAim(float headYaw, float headPitch, float turn, float sign, const floa
         in.mi.dx = aimrules::MouseStep(yawError, kMousePixelsPerRadian, g_mouseAxes[0], lastStep);
         in.mi.dy = aimrules::MouseStep(-pitchError, kMousePixelsPerRadian, g_mouseAxes[1], lastStep);
     }
+    if (g_mouseQuiet)
+        in.mi.dx = in.mi.dy = 0;
     if (in.mi.dx || in.mi.dy)
         SendInput(1, &in, sizeof(in));
     g_target = yaw - 2 * kPi * std::floor(yaw / (2 * kPi));
@@ -1682,6 +1769,260 @@ void SetFind(bool on) {
         Log("Aim: the look angles' search %s", on ? "against the camera at each window, a hold a pass, each pair as it is after its wait; mouse aim's last step; "
                                                     "the pitch limits tried again (aimfind 1)"
                                                   : "as before (aimfind 0)");
+}
+
+// ---- The look kept through a scene, taken up again at its end (src/lookresume.h) ----
+// weapon.txt "lookresume 0": the look angles looked for from nothing after every scene, as before. On by default.
+std::atomic<bool> g_resumeOn{true};
+// Stereo pictures in a row without a scene's own evidence (xr_runtime.cpp's g_sceneRaw: NoteScene), and how many it has been told of. Render thread.
+int g_calmPictures = 0;
+uint32_t g_pictures = 0;
+// The look angles as last written and matching the game's camera (Update's found path), kept through a scene for its end. Render thread.
+struct Resume {
+    uintptr_t address = 0;  // 0: none kept
+    uintptr_t soldier = 0, weapon = 0;
+    uint32_t word = 0;     // the slot's first word then (the block's own pointer)
+    uint32_t swap = 0;     // the take then
+    unsigned serial = 0;   // god::SoldierSerial then
+    ULONGLONG at = 0;      // when last written so
+    bool held = false;     // kept through a scene: taken up at its end (ResumeFrame)
+    ULONGLONG since = 0;   // the first frame after the scene (0: in it)
+    ULONGLONG endAt = 0;   // the first calm picture's frame (0: a scene's evidence since)
+    uint32_t picturesSeen = 0;
+    uint32_t endBuild = 0;  // the weapon camera's build then: the first write waits for one of the game's own after it
+    bool writing = false;
+    float slot0[2] = {};    // the slot before the first write: undone to it
+    uint32_t lastBuild = 0;
+    lookresume::Check check;
+};
+Resume g_resume;
+constexpr ULONGLONG kResumeMost = 1000;  // ms from the scene's end: not found by then (a scene's evidence coming and going), as before
+
+void DropResume() {
+    g_resume.address = 0;
+    g_resume.held = false;
+    g_resume.writing = false;
+    g_resume.since = g_resume.endAt = 0;
+}
+
+// Update's found path, each frame the look is written and matches the game's camera on foot: kept for a scene's end.
+void KeepForScene(uintptr_t address, ULONGLONG now) {
+    Resume& r = g_resume;
+    uint32_t word = 0;
+    if (!g_resumeOn.load(std::memory_order_relaxed) || !camera::SafeRead(address - 0xC, &word, sizeof(word))) {
+        DropResume();
+        return;
+    }
+    DropResume();
+    r.address = address;
+    r.soldier = g_foundFor.load();
+    r.weapon = g_weaponKey.load(std::memory_order_relaxed);
+    r.swap = g_swapSerial.load(std::memory_order_relaxed);
+    r.word = word;
+    r.serial = god::SoldierSerial();
+    r.at = now;
+}
+
+// The writes undone where the last still stands (Undo's rule: a value the game put there meanwhile is left as it made it): back as the scene left it.
+void UndoResume() {
+    Resume& r = g_resume;
+    if (r.writing && r.check.writes) {
+        for (int k = 0; k < 2; ++k) {
+            const uintptr_t at = r.address + (k ? 0xC : 0);
+            float now = 0.0f;
+            if (camera::SafeRead(at, &now, sizeof(now)) &&
+                (k ? std::fabs(now - r.check.wrote[0][1]) : YawApart(now, r.check.wrote[0][0])) <= lookresume::kKept)
+                SwapIfUnchanged(at, now, r.slot0[k]);
+        }
+    }
+    r.writing = false;
+}
+
+lookresume::Step ResumeFailed(const char* why) {
+    Resume& r = g_resume;
+    const bool wrote = r.writing;
+    const ULONGLONG now = GetTickCount64();
+    UndoResume();
+    if (wrote)
+        Log("Aim: the look angles kept through the scene not taken up %llu ms after it (%s; %d camera builds on the writes, %d off, %d writes not kept; undone): "
+            "looked for as before", r.since ? now - r.since : 0ULL, why, r.check.followed, r.check.strays, r.check.misses);
+    else
+        Log("Aim: the look angles kept through the scene not taken up %llu ms after it (%s): looked for as before", r.since ? now - r.since : 0ULL, why);
+    DropResume();
+    g_foundFor = 0;  // (Targets: the quick tries at once)
+    return lookresume::Step::kFailed;
+}
+
+// Found: the found path goes on from the very look written, MouseAim's sum (its base and the stick's turns, this frame's taken out: the found path adds it),
+// the last write the target the game's own moves are judged by; the row found again, the pitch limits as at any find.
+lookresume::Step ResumeFound(float turn) {
+    Resume& r = g_resume;
+    const ULONGLONG now = GetTickCount64();
+    g_base = g_mouseBase;
+    g_turned = g_mouseTurned - turn;
+    g_havePrevious = true;
+    g_target = r.check.wrote[0][0];
+    g_haveTarget = true;
+    g_targetIsMouse = false;
+    g_pitchWritten = r.check.wrote[0][1];
+    g_havePitch = true;
+    g_mismatchSince = 0;
+    g_quickSince = 0;
+    g_yawAddress = r.address;
+    g_foundFor = r.soldier;
+    const int slots = FindSlots(r.address);
+    g_findCount.fetch_add(1);
+    Log("Aim: the look angles taken up again %llu ms after the scene, kept through it at %08X: the game's view followed %d builds of their writes, "
+        "%.1f degrees from where the scene left it; %d slots of the row", r.since ? now - r.since : 0ULL, static_cast<unsigned>(r.address), r.check.followed,
+        r.check.moved * kRadToDeg, slots);
+    r.held = r.writing = false;
+    r.since = r.endAt = 0;
+    return lookresume::Step::kFound;
+}
+
+// A frame after a scene, the look kept through it (lookresume.h): mouse aim as ever but sending nothing, its target written to the kept address over the
+// value just read, until the game's camera has followed the writes (found) or not (undone, as before). kGoingOn: mouse aim had the frame, no search asked.
+lookresume::Step ResumeFrame(float headYaw, float headPitch, float turn, float sign, const float* body, bool lookedLast, const config::Aim& a) {
+    Resume& r = g_resume;
+    const ULONGLONG now = GetTickCount64();
+    const bool picture = g_pictures != r.picturesSeen;  // (a stereo picture told of since the last frame: none, nothing's tried)
+    r.picturesSeen = g_pictures;
+    if (!r.since)
+        r.since = now;
+    // The gun in hand and the take, as Targets reads them (it isn't asked meanwhile).
+    g_swapSerial.store(pickups::NewestSwap(), std::memory_order_relaxed);
+    {
+        uint32_t weapon = 0, blueprint = 0;
+        const int slot = ammo::GameSlot();
+        g_weaponKey.store(slot >= 0 && ammo::SlotIdentity(slot, weapon, blueprint) ? weapon : 0, std::memory_order_relaxed);
+    }
+    g_mouseQuiet = true;
+    const bool aimed = MouseAim(headYaw, headPitch, turn, sign, body, lookedLast);
+    g_mouseQuiet = false;
+    g_lookedLast = aimed;
+    // Each frame: the same soldier, gun and take, on foot, mouse aim steering (the game's window in front), the slot as it was.
+    const uintptr_t weapon = g_weaponKey.load(std::memory_order_relaxed);
+    float slotYaw = 0.0f, slotPitch = 0.0f;
+    uint32_t word = 0;
+    const char* why = nullptr;
+    if (!g_resumeOn.load(std::memory_order_relaxed) || !g_findOn.load(std::memory_order_relaxed))
+        why = "switched off";
+    else if (god::PlayerClientSoldier() != r.soldier || god::SoldierSerial() != r.serial)
+        why = "another soldier";
+    else if (mountseat::InVehicle() || mountseat::Quiet(mountgun::kLookSearch))
+        why = "a seat";
+    else if (!aimed && r.writing)
+        why = "mouse aim not steering: the game's window not in front, or no camera";
+    else if (weapon != r.weapon || weapon == 0 || weapon == aimrules::kWeaponUnsure || g_swapSerial.load(std::memory_order_relaxed) != r.swap)
+        why = "another gun in hand";
+    else if (!SlotShaped(r.address, slotYaw, slotPitch) || !camera::SafeRead(r.address - 0xC, &word, sizeof(word)) || word != r.word)
+        why = "the slot not as it was";
+    else if (slotYaw == 0.0f || slotPitch == 0.0f || (std::fabs(slotYaw) < aimrules::kNotZero && std::fabs(slotPitch) < aimrules::kNotZero))
+        why = "a zero in the slot";  // (a null word never written over, Proves' rule; a level look alone is the slot's own, written so every frame before)
+    else if (now - r.since > kResumeMost)
+        why = "a scene's evidence coming and going";
+    if (why)
+        return ResumeFailed(why);
+    // A picture with a scene's evidence (a cut inside it): what was written undone, the end waited for again.
+    if (g_calmPictures == 0) {
+        UndoResume();
+        r.endAt = 0;
+        return lookresume::Step::kGoingOn;
+    }
+    // No camera of the game's own yet after the scene (mouse aim steers nothing then either) or its window not in front: waited for, kResumeMost at most.
+    if (!aimed)
+        return lookresume::Step::kGoingOn;
+    uint32_t build = 0;
+    float cameraYaw = 0.0f, cameraPitch = 0.0f;
+    const bool haveBuild = camera::GameWeaponBuild(build, cameraYaw, cameraPitch);
+    if (!r.endAt) {
+        r.endAt = now;
+        r.endBuild = haveBuild ? build : 0;
+    }
+    const bool firing = !aimrules::ProofGoesOn(g_firingAt.load(std::memory_order_relaxed), effects::LastShot(), now);
+    const float yaw = g_target;  // (MouseAim's this frame: its base, the hand's and the stick's turns, as the found path sums them)
+    const float pitch = std::clamp(a.invertPitch ? -headPitch : headPitch, g_pitchMin, g_pitchMax);
+    if (!r.writing) {
+        // The first write: the scene's end known and the mod's last mouse moves landed (3 calm pictures), a camera of the game's own built since, no search.
+        if (g_calmPictures < lookresume::kCalmPictures || !picture || g_searching.load() || !haveBuild || build == r.endBuild) {
+            if (now - r.endAt > lookresume::kReadyMost)
+                return ResumeFailed(g_searching.load() ? "a search under way" : !haveBuild || build == r.endBuild ? "no camera of the game's own since the scene"
+                                                                                                               : "no calm pictures");
+            return lookresume::Step::kGoingOn;
+        }
+        if (firing)
+            return ResumeFailed("firing");
+        if (YawApart(slotYaw, cameraYaw) > aimrules::kNear || std::fabs(slotPitch - cameraPitch) > aimrules::kLikelyPitch)
+            return ResumeFailed("the slot off the game's view");
+        if (!lookresume::HasPower(yaw, cameraYaw))
+            return ResumeFailed("the hand's yaw on the game's view already, nothing to tell the slot by: the quick try proves it");
+        if (!std::isfinite(yaw) || !std::isfinite(pitch) || !LooksLikeAngle(yaw, false) || !LooksLikeAngle(pitch, true))
+            return ResumeFailed("no look to write");
+        if (!SwapIfUnchanged(r.address, slotYaw, yaw))
+            return ResumeFailed("the slot changed under the write");
+        if (!SwapIfUnchanged(r.address + 0xC, slotPitch, pitch)) {
+            SwapIfUnchanged(r.address, yaw, slotYaw);
+            return ResumeFailed("the slot changed under the write");
+        }
+        r.slot0[0] = slotYaw, r.slot0[1] = slotPitch;
+        r.writing = true;
+        r.lastBuild = build;
+        lookresume::Begin(r.check, cameraYaw, cameraPitch, now);
+        lookresume::Wrote(r.check, yaw, pitch);
+        return lookresume::Step::kGoingOn;
+    }
+    const bool fresh = haveBuild && build != r.lastBuild;
+    if (fresh)
+        r.lastBuild = build;
+    const char* reason = nullptr;
+    const lookresume::Step step = lookresume::Note(r.check, slotYaw, slotPitch, fresh, cameraYaw, cameraPitch, firing, now, &reason);
+    if (step == lookresume::Step::kFailed)
+        return ResumeFailed(reason);
+    if (step == lookresume::Step::kFound)
+        return ResumeFound(turn);
+    // This frame's look, each over the value just read (a value the game put there meanwhile is a write not kept, told at the next frame).
+    if (std::isfinite(yaw) && std::isfinite(pitch) && LooksLikeAngle(yaw, false) && LooksLikeAngle(pitch, true) &&
+        SwapIfUnchanged(r.address, slotYaw, yaw) && SwapIfUnchanged(r.address + 0xC, slotPitch, pitch))
+        lookresume::Wrote(r.check, yaw, pitch);
+    return lookresume::Step::kGoingOn;
+}
+
+// Forget, each frame of a scene (why: a gunner's seat, not kept): what an attempt wrote undone; the look written up to the scene's first frame kept for its
+// end, the same soldier through it.
+void SceneFrame(uintptr_t was, const char* why) {
+    Resume& r = g_resume;
+    UndoResume();
+    r.since = r.endAt = 0;
+    if (!r.address)
+        return;
+    if (why || !g_resumeOn.load(std::memory_order_relaxed)) {
+        DropResume();
+        return;
+    }
+    if (!r.held) {
+        if (was != r.address || GetTickCount64() - r.at > lookresume::kKeptFresh) {
+            DropResume();
+            return;
+        }
+        r.held = true;
+        Log("Aim: the look angles at %08X kept through the scene: written again at its end, taken up once the game's view follows them",
+            static_cast<unsigned>(r.address));
+    }
+    if (god::PlayerClientSoldier() != r.soldier || god::SoldierSerial() != r.serial) {
+        Log("Aim: the look angles kept through the scene let go: another soldier");
+        DropResume();
+    }
+}
+
+void SetResume(bool on) {
+    if (g_resumeOn.exchange(on) != on)
+        Log("Aim: the look angles %s", on ? "kept through a scene, taken up at its end once the game's view follows them (lookresume 1)"
+                                          : "looked for from nothing after every scene, as before (lookresume 0)");
+}
+
+void NoteScene(bool raw) {
+    g_calmPictures = raw ? 0 : std::min(g_calmPictures + 1, 1000);
+    ++g_pictures;
 }
 
 bool Nudging() {
@@ -1712,6 +2053,18 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
         aimrules::NoteFront(g_jumps, pid == GetCurrentProcessId(), GetTickCount64());
     }
     uintptr_t yawAddress = 0, pitchAddress = 0;
+    // The look kept through a scene, taken up at its end (ResumeFrame): mouse aim, sending nothing, has the frame meanwhile, no search asked for; found,
+    // the frame goes on as any found one; not, as before from this frame (the search begun now; mouse aim's turn already this frame's).
+    if (g_resume.held) {
+        const lookresume::Step step = ResumeFrame(headYaw, headPitch, turn, a.invertYaw ? 1.0f : -1.0f, body, lookedLast, a);
+        if (step != lookresume::Step::kFound) {
+            if (step == lookresume::Step::kFailed)
+                Targets(yawAddress, pitchAddress);
+            g_havePrevious = false;
+            g_havePitch = false;
+            return g_lookedLast;
+        }
+    }
     if (!Targets(yawAddress, pitchAddress)) {
         g_havePrevious = false;  // found again: start from there, no jump
         g_haveTarget = false;
@@ -1900,6 +2253,9 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
     g_pitchWritten = pitch;
     g_havePitch = true;
     g_lookedLast = true;
+    // Kept for a scene's end (ResumeFrame): written, matching the game's camera, on foot, not scripted, no search under way.
+    if (g_mismatchSince == 0 && g_yawOffset == 0.0f && !g_scripted && !g_searching.load())
+        KeepForScene(yawAddress, tick);
     return true;
 }
 
@@ -1986,7 +2342,9 @@ bool ScriptedArmed() {
 }
 
 void Forget(const char* why) {
-    if (g_yawAddress.exchange(0)) {
+    const uintptr_t was = g_yawAddress.exchange(0);
+    SceneFrame(was, why);
+    if (was) {
         if (why)
             Log("Aim: the look angles forgotten (%s; they're looked for again after)", why);
         else
@@ -2037,6 +2395,10 @@ bool LookYaw(float& radians, float& sign) {
     radians = g_target + (g_targetIsMouse ? 0.0f : g_yawOffset);
     sign = config::GetAim().invertYaw ? 1.0f : -1.0f;  // the hand's yaw goes in negated (Update)
     return true;
+}
+
+bool LookWritten() {
+    return g_haveTarget && !g_targetIsMouse;
 }
 
 void Probe() {

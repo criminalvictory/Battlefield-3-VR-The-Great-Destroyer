@@ -297,6 +297,12 @@ float RenderedFov();
 bool GameWeaponAngles(float& yaw, float& pitch);
 // The same, written within freshMs (the mounted gun's steering asks for 80 ms: the game writes it every frame in the seat).
 bool GameWeaponAnglesWithin(float& yaw, float& pitch, unsigned freshMs);
+// The newest build of the weapon camera, read whole: its number (one more at each build) and its angles as GameWeaponAngles gives them. False with
+// none in the last 200 ms. Any thread (aim.cpp's ResumeFrame counts the builds that follow its writes).
+bool GameWeaponBuild(uint32_t& number, float& yaw, float& pitch);
+// The newest build of the weapon camera read whole with its up (the matrix's second row, as the game wrote it: its roll), for the AT4's rocket along
+// the tube (skin.cpp, at4shot::DirectionAlong). False with none in the last 200 ms. Any thread.
+bool GameWeaponFrame(float& yaw, float& pitch, float* up);
 
 // How many times the game built its main render camera since the last call.
 uint32_t TakeCameraBuilds();

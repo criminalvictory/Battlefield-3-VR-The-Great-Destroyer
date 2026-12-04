@@ -137,6 +137,25 @@ function RepBits([string]$path) {
         } finally { $stream.Dispose() }
     } catch { return 'unreadable (' + $_.Exception.Message + ')' }
 }
+# A program file's version in three parts (four would read as an address to RepPrivate) and the build date its header carries, e.g.
+# "version 1.55.0, built 2026-11-01 18:34 UTC". The date tells two builds of one version apart: a player's game on VDXR (0.1.18, Streamer 1.34.25)
+# died inside a VirtualDesktop.LibOVRRT32_1.dll built 2026-10-23, the owner's built 2026-11-01 ran fine (2026-12-03).
+function RepVersionBuilt([string]$path) {
+    $v = '?'; $built = '?'
+    try { $vi = [Diagnostics.FileVersionInfo]::GetVersionInfo($path); $v = '{0}.{1}.{2}' -f $vi.FileMajorPart, $vi.FileMinorPart, $vi.FileBuildPart } catch {}
+    try {
+        $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite, Delete')
+        try {
+            $b = New-Object byte[] 4096
+            $n = $stream.Read($b, 0, 4096)
+            $pe = [BitConverter]::ToInt32($b, 0x3C)
+            if ($n -ge 64 -and $pe -gt 0 -and $pe + 12 -le $n) {
+                $built = [DateTimeOffset]::FromUnixTimeSeconds([BitConverter]::ToUInt32($b, $pe + 8)).UtcDateTime.ToString('yyyy-MM-dd HH:mm') + ' UTC'
+            }
+        } finally { $stream.Dispose() }
+    } catch {}
+    "version $v, built $built"
+}
 # An OpenXR manifest (a runtime's, or with -Layer an API layer's) as the OpenXR loader reads it: its library_path, beside the manifest when it's a
 # relative one, whether that file is there and its kind. -Game32: say it plainly when the library can't load into the 32-bit game.
 function RepManifestLibrary([string]$manifest, [switch]$Layer, [switch]$Game32) {
@@ -426,7 +445,14 @@ function MakeReport([string]$why, [string]$note = '') {
         $vrpaths = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'openvr\openvrpaths.vrpath'
         RepAdd $(if (Test-Path -LiteralPath $vrpaths) { '  SteamVR: started on this PC before (openvrpaths.vrpath there)' } else { '  SteamVR: never started on this PC (no openvrpaths.vrpath)' })
         if (Test-Path -LiteralPath (Join-Path $repPrograms 'Virtual Desktop Streamer')) {
-            RepAdd '  Virtual Desktop Streamer: installed'
+            $vdDir = Join-Path $repPrograms 'Virtual Desktop Streamer'
+            $vdExe = Join-Path $vdDir 'VirtualDesktop.Streamer.exe'
+            RepAdd ('  Virtual Desktop Streamer: installed' + $(if (RepFileThere $vdExe) { ', ' + (RepVersionBuilt $vdExe) } else { '' }))
+            # Its 32-bit library, the one VDXR runs the game through (and where a player's crash on VDXR happened, 2026-12-03), and any stray copy
+            # Windows would find first by its name alone.
+            foreach ($ovr in (Join-Path $vdDir 'VirtualDesktop.LibOVRRT32_1.dll'), (Join-Path $env:WINDIR 'SysWOW64\VirtualDesktop.LibOVRRT32_1.dll')) {
+                if (RepFileThere $ovr) { RepAdd ('  Virtual Desktop''s 32-bit library (VDXR runs the game through it): ' + $ovr + ', ' + (RepVersionBuilt $ovr)) }
+            }
             foreach ($vd in 'virtualdesktop-openxr-32.json', 'virtualdesktop-openxr.json') {
                 $p = Join-Path $repPrograms "Virtual Desktop Streamer\OpenXR\$vd"
                 if (RepFileThere $p) { RepAdd ('  VDXR, ' + $(if ($vd -like '*-32.json') { '32-bit (the game''s)' } else { '64-bit' }) + ': ' + (RepManifestLibrary $p -Game32:($vd -like '*-32.json'))) }

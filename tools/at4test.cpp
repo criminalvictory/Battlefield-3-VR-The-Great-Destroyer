@@ -81,6 +81,12 @@
 //       one something of the hands' takes in its first frame or has by its next, one begun at a place or by a hand holding something, any bar, a
 //       prompt's gap, asleep, "usereach 1" or an unread hand; TapBarOf's bars and their order; the belly with a gun in a hand only in its own zone (the
 //       owner's nine squeezes at the cellar's door the door's now, the pouch's two takes the belly's); hands.cpp's, input.cpp's and pickups.cpp's lines
+//   t20 the rocket along the tube's sights (at4shot.h's DirectionAlong, SightsLineOnFrame, ShotOurs with a direction written; the owner's misses of
+//       2026-12-03, the roof's raise swinging the game's view off the tube as its Fire opens): the tube on the view: the data's own direction at every
+//       yaw and pitch, with or without the camera's up; the owner's second shot replayed (the view 6.3 degrees off the look, 2.65 at the shot): the
+//       flight put into the world by the game's own eye is the look's line with the data's lift over it, to 1e-5; a rolled eye alike (its up row), a
+//       row turned over the same, one 70 degrees off taken as none; no line or eye: refused; the sights' line on the frame the mesh's to 0.02 degrees
+//       and SightsTurn's turn onto z; a direction written there its own only as last written; skin.cpp's, camera.cpp's, aim.cpp's and hands.cpp's lines
 // Usage: at4test [<folder with the mesh dumps and bf3_mem.exe> [<folder with the recordings>]] (build and build\survey by default, from the project's
 // folder). Reads only.
 
@@ -3506,6 +3512,205 @@ int main(int argc, char** argv) {
             std::snprintf(what, sizeof(what), "t19i a grip held from before taps %d (0); one held into the prompt, asked as held from before %d; hands.cpp's lines %d", taps,
                           heldOwn, lines);
             Check(taps == 0 && heldOwn && lines, what);
+        }
+    }
+
+    // ---- t20: the rocket along the tube's sights (at4shot.h; skin.cpp's writer). The game's eye at yaw, pitch (camera.cpp's: forward (-sin yaw cos
+    // pitch, sin pitch, cos yaw cos pitch)); the game puts the data's direction into the world by that eye's axes (left, up, forward), its roll too. ----
+    {
+        struct Eye {
+            float f[3], up[3], left[3];
+        };
+        auto cross = [](const float* a, const float* b, float* o) {
+            o[0] = a[1] * b[2] - a[2] * b[1], o[1] = a[2] * b[0] - a[0] * b[2], o[2] = a[0] * b[1] - a[1] * b[0];
+        };
+        auto dot3 = [](const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+        auto norm3 = [&](float* v) {
+            const float n = std::sqrt(dot3(v, v));
+            v[0] /= n, v[1] /= n, v[2] /= n;
+        };
+        // The eye as the game has it: level (ShotStart's axes), then rolled by rollDeg about its forward.
+        auto eyeAt = [&](float yaw, float pitch, float rollDeg) {
+            Eye e{};
+            const float cp = std::cos(pitch);
+            e.f[0] = -std::sin(yaw) * cp, e.f[1] = std::sin(pitch), e.f[2] = std::cos(yaw) * cp;
+            float level[3] = {e.f[2], 0.0f, -e.f[0]};
+            norm3(level);
+            float up[3];
+            cross(e.f, level, up);
+            const float r = rollDeg * 3.14159265f / 180.0f;
+            for (int i = 0; i < 3; ++i)
+                e.up[i] = std::cos(r) * up[i] + std::sin(r) * level[i];
+            cross(e.up, e.f, e.left);
+            return e;
+        };
+        auto world = [&](const Eye& e, const float* d, float* w) {
+            for (int i = 0; i < 3; ++i)
+                w[i] = d[0] * e.left[i] + d[1] * e.up[i] + d[2] * e.f[i];
+            norm3(w);
+        };
+        // What the flight should be: the line with the data's lift over it, the eye's up made square to the line.
+        auto wanted = [&](const Eye& e, const float* line, float* w) {
+            float l[3] = {line[0], line[1], line[2]};
+            norm3(l);
+            const float k = dot3(e.up, l);
+            float lift[3] = {e.up[0] - k * l[0], e.up[1] - k * l[1], e.up[2] - k * l[2]};
+            norm3(lift);
+            for (int i = 0; i < 3; ++i)
+                w[i] = l[i] + at4shot::kLift * lift[i];
+            norm3(w);
+        };
+        // (By the turn's sine and cosine both: a float's acos can't tell apart less than 0.02 degrees.)
+        auto apart = [&](const float* a, const float* b) {
+            float c[3];
+            cross(a, b, c);
+            return std::atan2(std::sqrt(dot3(c, c)), dot3(a, b)) * 180.0f / 3.14159265f;
+        };
+        // t20a: the tube along the view: the data's own, at every yaw and pitch, with no up and with the eye's own.
+        float worst = 0.0f;
+        int refused = 0;
+        for (int iy = -10; iy <= 10; ++iy)
+            for (int ip = -10; ip <= 10; ++ip) {
+                const float yaw = 0.31f * iy, pitch = 0.13f * ip;
+                const Eye e = eyeAt(yaw, pitch, 0.0f);
+                for (const float* up : {static_cast<const float*>(nullptr), static_cast<const float*>(e.up)}) {
+                    float d[3] = {9, 9, 9};
+                    if (!at4shot::DirectionAlong(e.f, yaw, pitch, up, d)) {
+                        ++refused;
+                        continue;
+                    }
+                    for (int i = 0; i < 3; ++i)
+                        worst = std::max(worst, std::fabs(d[i] - at4shot::kDirection[i]));
+                }
+            }
+        std::snprintf(what, sizeof(what), "t20a the tube on the game's view: its data's own direction (worst %.2g off), at every yaw and pitch, with and without its up (%d refused)",
+                      worst, refused);
+        Check(worst < 2e-6f && refused == 0, what);
+
+        // t20b: the owner's second shot (2026-12-03 23:19:30.195): the look written yaw 1.4337 pitch 0.0157 (the tube's line), the game's view yaw
+        // 1.5186 pitch -0.0536 (its raise); at the shot 2.65 aside and 0.90 over.
+        {
+            const Eye look = eyeAt(1.4337f, 0.0157f, 0.0f), view = eyeAt(1.5186f, -0.0536f, 0.0f);
+            float d[3], w[3], want[3], vanilla[3];
+            const bool took = at4shot::DirectionAlong(look.f, 1.5186f, -0.0536f, view.up, d);
+            world(view, d, w);
+            wanted(view, look.f, want);  // (the lift by the game's eye's up made square to the line, as DirectionAlong has it)
+            world(view, at4shot::kDirection, vanilla);
+            const float before = apart(vanilla, look.f), after = apart(w, want), lift = apart(w, look.f), off = at4shot::DegreesOff(d),
+                        viewOff = apart(view.f, look.f);
+            std::snprintf(what, sizeof(what),
+                          "t20b the owner's second shot replayed: as it was the rocket %.2f degrees off the tube's line, now %.6f off the line with its lift "
+                          "(%.3f over it, the data's 0.573); the view %.2f degrees off it said (%.2f)",
+                          before, after, lift, off, viewOff);
+            Check(took && before > 5.0f && after < 1e-3f && std::fabs(lift - 0.573f) < 0.01f && std::fabs(off - viewOff) < 0.05f, what);
+        }
+        // t20c: a rolled eye (the raise may roll it): the camera's own up row taken, the flight right in the world; without it, off by the roll.
+        {
+            float worstRolled = 0.0f, worstNone = 0.0f;
+            for (const float roll : {-20.0f, -8.0f, 3.0f, 12.0f, 25.0f})
+                for (const float aside : {-0.3f, -0.07f, 0.05f, 0.2f}) {
+                    const float yaw = 0.8f, pitch = -0.2f;
+                    const Eye e = eyeAt(yaw, pitch, roll), lineEye = eyeAt(yaw + aside, pitch + 0.5f * aside, 0.0f);
+                    float d[3], dn[3], w[3], wn[3], want[3];
+                    at4shot::DirectionAlong(lineEye.f, yaw, pitch, e.up, d);
+                    at4shot::DirectionAlong(lineEye.f, yaw, pitch, nullptr, dn);
+                    world(e, d, w);
+                    world(e, dn, wn);
+                    wanted(e, lineEye.f, want);
+                    worstRolled = std::max(worstRolled, apart(w, want));
+                    // (Its lift aside, the line's own direction: without the roll the flight is turned about the view by it.)
+                    worstNone = std::max(worstNone, apart(wn, lineEye.f));
+                }
+            float flipped[3], d1[3], d2[3], wide[3], dnone[3];
+            const Eye e = eyeAt(0.3f, 0.1f, 10.0f), line = eyeAt(0.35f, 0.12f, 0.0f), tilted = eyeAt(0.3f, 0.1f, 70.0f);
+            for (int i = 0; i < 3; ++i)
+                flipped[i] = -e.up[i];
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, e.up, d1);
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, flipped, d2);
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, tilted.up, wide);
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, nullptr, dnone);
+            const bool turnedOver = std::fabs(d1[0] - d2[0]) < 1e-6f && std::fabs(d1[1] - d2[1]) < 1e-6f && std::fabs(d1[2] - d2[2]) < 1e-6f;
+            const bool farNone = std::fabs(wide[0] - dnone[0]) < 1e-6f && std::fabs(wide[1] - dnone[1]) < 1e-6f && std::fabs(wide[2] - dnone[2]) < 1e-6f;
+            float roll = 0.0f, dr[3];
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, e.up, dr, &roll);
+            std::snprintf(what, sizeof(what),
+                          "t20c a rolled eye (-20 to 25 degrees, the line 4 to 17 off): the flight right to %.5f degrees with its up (without it off by up to %.2f); "
+                          "its up row turned over the same (%d); one 70 degrees off taken as none (%d); the roll said %.2f (10)",
+                          worstRolled, worstNone, turnedOver, farNone, std::fabs(roll));
+            Check(worstRolled < 2e-3f && worstNone > 0.5f && turnedOver && farNone && std::fabs(std::fabs(roll) - 10.0f) < 0.01f, what);
+        }
+        // t20d: refused, the direction untouched: no line, a line of zeros or not finite, an eye not finite.
+        {
+            float d[3] = {7, 8, 9};
+            const float zero[3] = {0, 0, 0}, bad[3] = {NAN, 0, 1}, line[3] = {0, 0, 1};
+            const bool none = !at4shot::DirectionAlong(nullptr, 0, 0, nullptr, d) && !at4shot::DirectionAlong(zero, 0, 0, nullptr, d) &&
+                              !at4shot::DirectionAlong(bad, 0, 0, nullptr, d) && !at4shot::DirectionAlong(line, NAN, 0, nullptr, d) &&
+                              !at4shot::DirectionAlong(line, 0, INFINITY, nullptr, d);
+            std::snprintf(what, sizeof(what), "t20d no line, zeros, not finite, an eye not finite: refused (%d), the direction untouched (%g %g %g)", none, d[0], d[1], d[2]);
+            Check(none && d[0] == 7 && d[1] == 8 && d[2] == 9, what);
+        }
+        // t20e: the sights' line on the frame: the mesh's (at4_measured.md 4.5: (-0.01172 -0.00801 0.99990)) to 0.02 degrees by the row's up and
+        // right (0.47, 0.68: skin.cpp's row), and SightsTurn's raise and turn take it onto z.
+        {
+            float onFrame[3], turn[9];
+            at4shot::SightsLineOnFrame(0.47f, 0.68f, onFrame);
+            const float mesh[3] = {-0.01172f, -0.00801f, 0.99990f};
+            gunprofile::SightsTurn(0.47f, 0.68f, turn);
+            float z[3];
+            for (int i = 0; i < 3; ++i)
+                z[i] = turn[i * 3] * onFrame[0] + turn[i * 3 + 1] * onFrame[1] + turn[i * 3 + 2] * onFrame[2];
+            const float zAxis[3] = {0, 0, 1};
+            const float toMesh = apart(onFrame, mesh), toZ = apart(z, zAxis);
+            float plain[3], zp[3];
+            at4shot::SightsLineOnFrame(1.0f, 0.0f, plain);
+            gunprofile::SightsTurn(1.0f, 0.0f, turn);
+            for (int i = 0; i < 3; ++i)
+                zp[i] = turn[i * 3] * plain[0] + turn[i * 3 + 1] * plain[1] + turn[i * 3 + 2] * plain[2];
+            std::snprintf(what, sizeof(what), "t20e the sights' line on the frame %.4f degrees from the mesh's; SightsTurn takes it onto z (%.6f off; a rifle's, right 0: %.6f)",
+                          toMesh, toZ, apart(zp, zAxis));
+            Check(toMesh < 0.02f && toZ < 1e-3f && apart(zp, zAxis) < 1e-3f, what);
+        }
+        // t20f: a direction written there is its own only as last written (ShotOurs); the data's own always; the start's rule as before.
+        {
+            float shot[11] = {-0.3f, -0.1f, 2.0f, 0.0f, 0.0f, 0.01f, 1.0f, 0.0f, 0.0f, 0.0f, 40.0f};
+            const float written[3] = {0.031f, -0.012f, 0.9993f}, other[3] = {0.031f, -0.012f, 0.9994f}, start[3] = {-0.06f, -0.08f, 0.52f};
+            const bool data = at4shot::ShotOurs(shot, nullptr) && at4shot::ShotOurs(shot, nullptr, written);
+            std::memcpy(shot + 4, written, sizeof(written));
+            const bool asWritten = at4shot::ShotOurs(shot, nullptr, written), notOther = !at4shot::ShotOurs(shot, nullptr, other),
+                       notNone = !at4shot::ShotOurs(shot, nullptr, nullptr);
+            std::memcpy(shot, start, sizeof(start));
+            const bool both = at4shot::ShotOurs(shot, start, written) && !at4shot::ShotOurs(shot, nullptr, written) && !at4shot::ShotOurs(shot, start, nullptr);
+            shot[10] = 41.0f;
+            const bool speed = !at4shot::ShotOurs(shot, start, written);
+            std::snprintf(what, sizeof(what), "t20f the data's direction its own (%d); one written its own as last written (%d), never another (%d) or none (%d); start and "
+                          "direction each by its own (%d); another speed never (%d)", data, asWritten, notOther, notNone, both, speed);
+            Check(data && asWritten && notOther && notNone && both && speed, what);
+        }
+        // t20g: the lines that run it, word for word.
+        {
+            std::string skin = ReadText("src\\skin.cpp"), cam = ReadText("src\\camera.cpp"), aim = ReadText("src\\aim.cpp"), hands = ReadText("src\\hands.cpp");
+            if (skin.empty() || cam.empty() || aim.empty() || hands.empty()) {
+                Skip("t20g the sources' lines (run from the project's folder)");
+            } else if (skin.find("g_at4DirectionLast") == std::string::npos) {
+                Skip("t20g the sources' lines (sources older than the rocket along the sights: run it from a folder that has them)");
+            } else {
+                size_t thereUses = 0;
+                for (size_t at = 0; (at = skin.find("At4ShotThere(place, g_at4ShotLast[n], g_at4DirectionLast[n])", at)) != std::string::npos; ++at)
+                    ++thereUses;
+                const bool lines =
+                    skin.find("at4shot::SightsLineOnFrame(heldUp, kind.right, onFrame);") != std::string::npos &&
+                    skin.find("along = at4shot::DirectionAlong(line, yaw, pitch, withUp ? up : nullptr, direction, &roll);") != std::string::npos &&
+                    skin.find("reinterpret_cast<void*>(place + 4 * sizeof(float)), direction, sizeof(direction), nullptr)") != std::string::npos &&
+                    skin.find("reinterpret_cast<void*>(place + 4 * sizeof(float)), kAt4ShotDirection, sizeof(kAt4ShotDirection), nullptr)") != std::string::npos &&
+                    skin.find("std::strstr(line, \"at4line\")") != std::string::npos && thereUses == 3 &&
+                    cam.find("g_weaponUp[k].store(m[4 + k], std::memory_order_relaxed);") != std::string::npos &&
+                    aim.find("const ULONGLONG offFor = skin::At4Held() ? 4000 : 1000;") != std::string::npos &&
+                    aim.find("if (!g_mismatchSince || now - g_mismatchSince < offFor) {") != std::string::npos &&
+                    hands.find("if (const float off = skin::At4LineOff(); off >= 0.0f)") != std::string::npos;
+                std::snprintf(what, sizeof(what), "t20g skin.cpp's writer, its checks (%zu of 3) and its putting back, camera.cpp's up, aim.cpp's 4 s with the AT4, hands.cpp's shot line: %d",
+                              thereUses, lines);
+                Check(lines, what);
+            }
         }
     }
 

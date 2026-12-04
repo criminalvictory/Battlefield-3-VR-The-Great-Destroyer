@@ -4,6 +4,61 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-04: BF3 VR 0.1.20-prealpha, VDXR tested and its exit crash fixed, the right A as the magazine button, the AT4 where you aim (stage: pre-alpha, experimental)
+
+Fixes asked for after playing Operation Swordbreaker and Uprising on Virtual Desktop's VDXR, on a Meta Quest Pro and then a Meta
+Quest 3, and a player's report. The VDXR exit, the right A, a gun's first draw (the M4A1 and the Mk11) and the AT4's rocket (a hit
+from the hotel roof) were tried in the headset before this upload; the walk after a scene was checked outside the game, and the aim
+after a cutscene hasn't worked in the headset yet. If something's off, double-click `Make a report.bat` and send the report.
+
+**New**
+
+- **Virtual Desktop's VDXR is tested, and it works.** The owner played Operation Swordbreaker and Uprising with
+  `Start BF3 VR (VDXR).bat` through Virtual Desktop, first on a Meta Quest Pro, then on a Meta Quest 3: every launch step OK, and no
+  crash while playing. The only crash was as the game closed: fixed below. Set the headset to 72 Hz in Virtual Desktop's settings (at
+  90 Hz the game made about 70 pictures a second). `Start BF3 VR.bat` (SteamVR) plays as before.
+- **The right A is the magazine button on the Quest and the Index, and no longer jumps on any controller.** With your gun in your right
+  hand by its pistol grip, the right A does what the left hand's magazine button does (X on the Quest, A on the Index): tap to drop the
+  magazine, hold for the game's own reload, or to pick something up at **HOLD [R]**. Otherwise (your right hand empty, the gun in your
+  left hand, the knife, a launcher, a gun the mod doesn't know yet, a seat or a vehicle, or while the game shows a quick-time key) A
+  does nothing, and on the Steam Frame and the other controllers it does nothing at all. The jump is the right stick's click alone, and
+  in the game's menus that click works as Enter (it picks the row that's lit). `aeject 0` on a line of its own in `build\freehands.txt`
+  makes A do nothing at all.
+- **Your aim back at once after a cutscene, a first try:** after each scene the mod needed about 2 seconds to find the game's aim
+  again, and steered it more loosely meanwhile. Now it keeps hold of it through the scene and tries to take it up again as the scene
+  ends. In the headset it hasn't managed that yet: each time it gave up, and your aim came back the old way. `lookresume 0` on a line
+  of its own in `build\weapon.txt` turns it off.
+- **The player report** (`Make a report.bat`) names Virtual Desktop's Streamer version and the version and date of its 32-bit library.
+
+**Fixed**
+
+- **No crash when the game closes on VDXR.** Every exit on Virtual Desktop's VDXR ended in a crash inside Virtual Desktop's own 32-bit
+  library (`VirtualDesktop.LibOVRRT32_1.dll`) as it cleaned up. Now, when you close the game on VDXR, the mod ends it at once, before
+  that clean-up (tried in the headset: the game closed in 0.6 s, no crash). The crashes players reported in that library before were
+  most likely this one. If the game still crashes during play on VDXR, double-click `Make a report.bat` right away, send the report,
+  and play with `Start BF3 VR.bat` (SteamVR) meanwhile. SteamVR's exit is as before. `vdxr_quick_exit=0` under `[general]` in
+  `build\bf3vr.ini` turns it off.
+- **The AT4's rocket flies where the tube points** (Operation Swordbreaker's hotel roof). As the game lets you fire, its scripted raise
+  swung the game's own aim up to 17 degrees off the tube in your hands for a second or two, and the rocket flew along that aim (the
+  owner missed twice). Now it flies along the tube's sights as your hands hold them, and the mod keeps your aim through the raise.
+  Tried in the headset: the raise still swung the game's aim, the rocket flew where the tube pointed, and it hit. `at4line 0` on a
+  line of its own in `build\weapon.txt` sends it along the game's aim again.
+- **A gun's first draw after the game starts:** the first time you drew each gun after starting the game (the owner's Mk11 from the
+  left shoulder in Operation Swordbreaker), your right glove waited as a fist, then jumped onto the gun, and both gloves rode the game's
+  raise for about 2 seconds. Now your hands stay your own until the game's hands are on its grips, then ease on, as on every later
+  draw. Tried in the headset: your gloves were on the M4A1 about a tenth of a second after the game's hands reached it, and on the
+  Mk11 about four tenths (it was almost 4 seconds before).
+- **Walking after a scene goes where you look:** after some scenes, while the mod was still finding the game's aim again, the left
+  stick walked sideways, about 90 degrees off where you looked (a player, after Semper Fidelis's climb-out, for almost two minutes).
+  Now it walks where you look; scenes, scripted moments and seats walk as before. `build\bf3vr.log` says why when finding the aim
+  takes long.
+
+**Known**
+
+- **Operation Swordbreaker, the walk right after the APC ride:** the game itself holds your guns there (no switching, firing or
+  grenades) until you follow your squad a little way down the street, so the Mk11 doesn't come off your left shoulder until then.
+  After that it does, as always. The mod leaves this as the game has it.
+
 ## 2026-12-03: BF3 VR 0.1.19-prealpha, the van knock-back for everyone, your own hands as Dima (stage: pre-alpha, experimental)
 
 Two more from the same night as 0.1.18. The van knock-back was tried in the headset (it threw the owner back from beside the van);

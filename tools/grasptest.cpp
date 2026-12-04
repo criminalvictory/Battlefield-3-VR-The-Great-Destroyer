@@ -82,13 +82,18 @@
 //      with the gun lying far off and a candidate's box round the hand: the lying gun
 //   55 the game's switch as on 2026-11-12: the seated tell 0.24-0.74 s after a hand's take, its gun given from 0.28 s:
 //      with pickrules::SeatedSleeps no return and the arrival; by the tell alone back in the right hand at 0.24 s
-// The Frame's left D-pad right as X (src/ejectkey.h, input.cpp; row 59 is free):
+// The Frame's left D-pad right as X (src/ejectkey.h, input.cpp), and the right A as X on the Touch and the Index:
 //   56 test 12 (src/freetest.h) through the machine, two rounds on its real places: every expected event in order, within 2 frames, and no
 //      other, the same with the magnet on; no place of freeplaces's, no module pressed; through each D-pad window the rifle held by its
 //      pistol grip, by the left for the first five and by the right for the sixth (what the gate reads)
 //   57 the rounds' D-pad level at 72 Hz: test 12's left exactly in its six windows (to a frame), its right never; rounds 1-11 never
 //   58 ejectkey::Step: counts only with the gun in the left hand by its pistol grip as it goes down ("dpadeject 1"), kept until let go,
 //      judged afresh after; 0 never, 2 always, any other number as 1; a reset state's next press is new; never a press without the D-pad
+//   59 ejectkey::StepA: the right A counts only with the gun in the right hand by its pistol grip as it goes down, on the Touch or the Index,
+//      "aeject" and free hands on, no quick-time prompt up, on foot; kept until let go; otherwise it does nothing (the Frame and every other
+//      controller); a reset state's next press is new; never anything without A; A never jumps (the owner, 2026-12-03 evening: "The jump
+//      button's only the joystick"): the jump mapping's down (ejectkey::JumpMappingDown) is the right stick's click's timed press alone, not in
+//      a seat, and has no A to read
 // The magnet (Frame::magnet), the rifle lying flat at a standing soldier's feet:
 //   60 the magnet on, not reaching down: 34.9 cm from its box takes it, 35.1 doesn't; a take at 20 cm is today's, 0.12 s
 //   61 the column: 85 cm straight down, picked up (the magnet's), its glide 0.12 s and 0.1 s a metre past 25 cm (within a frame), armed,
@@ -145,6 +150,7 @@
 #include <iterator>
 #include <limits>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "../src/ammozone.h"
@@ -3897,6 +3903,150 @@ void Row58(Run&) {
     }
 }
 
+// The right A (ejectkey::StepA). Args: a, on ("aeject" and free hands), abProfile (the Touch or the Index), gripHand, qte, elsewhere (a seat, a vehicle).
+void Row59(Run&) {
+    using ejectkey::JumpMappingDown;
+    using ejectkey::Out;
+    using ejectkey::State;
+    using ejectkey::StepA;
+    // a: the Touch/Index, the right on the pistol grip: X's press each frame held, one edge, the let-go counted (never a jump: 59i).
+    {
+        State s;
+        int presses = 0, edges = 0;
+        for (int i = 0; i < 4; ++i) {
+            const Out o = StepA(s, true, true, true, 1, false, false);
+            presses += o.press, edges += o.edge;
+        }
+        const Out up = StepA(s, false, true, true, 1, false, false);
+        Check("59a", "the Touch/Index, the right on the pistol grip: X's press each frame held, one edge, its let-go counted",
+              presses == 4 && edges == 1 && up.letGo && up.counts && !up.press, "%d presses, %d edges", presses, edges);
+    }
+    // b: every way it doesn't count (the Frame or another controller; the left on the grip, nobody; a quick-time prompt; a seat or a vehicle; "aeject 0"
+    // or free hands off): A does nothing, held or not: no press of X (and never a jump: 59i).
+    {
+        struct Case {
+            const char* name;
+            bool on, ab;
+            int grip;
+            bool qte, elsewhere;
+        };
+        const Case cases[] = {{"the Frame", true, false, 1, false, false},          {"the gun in the left hand", true, true, 0, false, false},
+                              {"nobody on the pistol grip", true, true, -1, false, false}, {"a quick-time prompt up", true, true, 1, true, false},
+                              {"a seat or a vehicle", true, true, 1, false, true},        {"aeject 0", false, true, 1, false, false}};
+        std::string wrong;
+        for (const Case& c : cases) {
+            State s;
+            bool ok = true;
+            const bool pattern[] = {false, true, true, true, false, true, false, false};
+            for (const bool a : pattern) {
+                const Out o = StepA(s, a, c.on, c.ab, c.grip, c.qte, c.elsewhere);
+                ok = ok && !o.press && !o.counts;
+            }
+            if (!ok)
+                wrong += std::string(c.name) + "; ";
+        }
+        Check("59b", "the Frame, the left's grip, nobody's, a quick-time prompt, a seat, aeject 0: A does nothing, never X", wrong.empty(), "%s",
+              wrong.empty() ? "as written" : wrong.c_str());
+    }
+    // c: judged as it goes down: the gun to the left hand (or let go) during a counted press keeps it X's until let go; and a quick-time prompt
+    // coming up meanwhile neither.
+    {
+        State s;
+        bool all = StepA(s, true, true, true, 1, false, false).press;
+        for (const int grip : {0, -1, 0})
+            all = all && StepA(s, true, true, true, grip, false, false).press;
+        all = all && StepA(s, true, true, true, 0, true, false).press;
+        const Out up = StepA(s, false, true, true, 0, false, false);
+        Check("59c", "the gun out of the right's grip, a prompt up, during a counted press: X's until let go", all && !up.press && up.counts, "%s",
+              all ? "held throughout" : "cut");
+    }
+    // d: the other way: the right takes the gun during a press that didn't count: it does nothing on until let go; the next press judged afresh counts.
+    {
+        State s;
+        bool nothingOn = !StepA(s, true, true, true, 0, false, false).press;
+        for (int i = 0; i < 4; ++i)
+            nothingOn = nothingOn && !StepA(s, true, true, true, 1, false, false).press;
+        StepA(s, false, true, true, 1, false, false);
+        const Out again = StepA(s, true, true, true, 1, false, false);
+        Check("59d", "the gun into the right's grip during a press that didn't count: nothing until let go; the next press is X's",
+              nothingOn && again.press && again.edge, "%s; the next %s", nothingOn ? "nothing throughout" : "X's midway", again.press ? "X's" : "not X's");
+    }
+    // e: a reset state (ReleaseAll) with A still down: the next frame a new press, judged afresh.
+    {
+        State s;
+        StepA(s, true, true, true, 0, false, false);
+        s = State{};
+        const Out o = StepA(s, true, true, true, 1, false, false);
+        Check("59e", "a reset state with A still down: the next frame a new press, judged afresh", o.edge && o.press, "edge %d, press %d", o.edge, o.press);
+    }
+    // f: nothing by accident: A never down, every way: never a press, an edge or a let-go.
+    {
+        int bad = 0;
+        for (const bool on : {false, true})
+            for (const bool ab : {false, true})
+                for (const int grip : {0, 1, -1})
+                    for (const bool qte : {false, true}) {
+                        State s;
+                        for (int i = 0; i < 200; ++i) {
+                            const Out o = StepA(s, false, on, ab, grip, qte, false);
+                            bad += o.press || o.edge || o.letGo || o.counts;
+                        }
+                    }
+        Check("59f", "frames without A, every way: never a press, an edge or a let-go", bad == 0, "%d frames otherwise", bad);
+    }
+    // g: the D-pad's Step untouched by A's: the same state type, its own rule (the left's grip), a press of A never one of the D-pad's.
+    {
+        State d, a;
+        const Out od = ejectkey::Step(d, true, 1, 1), oa = StepA(a, true, true, true, 1, false, false);
+        Check("59g", "the right's grip: the D-pad's right nothing (dpadeject 1), A X's", !od.press && oa.press, "D-pad %d, A %d", od.press, oa.press);
+    }
+    // h: free hands dormant (empty hands, the knife, a gun with no profile, a launcher: the grasp cleared to the right, GripHand 1) or the gun put
+    // away: AGripHand gives -1, so A does nothing and never presses X; awake with the right on the grip it counts.
+    {
+        bool ok = true;
+        for (const bool stowed : {false, true}) {
+            State s;
+            for (const bool a : {true, true, false, true, false}) {
+                const Out o = StepA(s, a, true, true, ejectkey::AGripHand(false, stowed, 1), false, false);
+                ok = ok && !o.press && !o.counts;
+            }
+            State t;
+            const Out o = StepA(t, true, true, true, ejectkey::AGripHand(true, true, 1), false, false);
+            ok = ok && !o.press;
+        }
+        State w;
+        const Out awake = StepA(w, true, true, true, ejectkey::AGripHand(true, false, 1), false, false);
+        Check("59h", "free hands dormant (grip reported 1) or the gun put away: A does nothing, never X; awake with the right on the grip: X's",
+              ok && awake.press, "dormant %s, awake %s", ok ? "nothing" : "X's", awake.press ? "X's" : "nothing");
+    }
+    // i: A never jumps (the owner, 2026-12-03 evening: "The jump button's only the joystick"). The jump mapping's down (JumpMappingDown) takes only
+    // the right stick's click's timed press and the seat: A is no input to it, by its very type. With A pressed and judged every way StepA can
+    // (each controller, grip, prompt, seat, aeject; held, tapped, let go), the jump is the stick's alone: pressed with the stick's press on foot,
+    // never in a seat, never without it.
+    {
+        static_assert(std::is_same<decltype(&JumpMappingDown), bool (*)(bool, bool)>::value,
+                      "the jump mapping's down reads the stick's press and the seat only: no A");
+        int wrong = 0, cases = 0;
+        for (const bool on : {false, true})
+            for (const bool ab : {false, true})
+                for (const int grip : {0, 1, -1})
+                    for (const bool qte : {false, true})
+                        for (const bool elsewhere : {false, true})
+                            for (const bool stick : {false, true}) {
+                                State s;
+                                for (const bool a : {true, true, true, false, true, false, false, true}) {
+                                    StepA(s, a, on, ab, grip, qte, elsewhere);
+                                    const bool seated = elsewhere;
+                                    wrong += JumpMappingDown(stick, seated) != (stick && !seated);
+                                    ++cases;
+                                }
+                            }
+        Check("59i", "A never jumps: the jump mapping's down is the right stick's press alone (on foot), whatever A does, every way",
+              wrong == 0 && JumpMappingDown(true, false) && !JumpMappingDown(true, true) && !JumpMappingDown(false, false) && !JumpMappingDown(false, true),
+              "%d of %d frames otherwise", wrong, cases);
+    }
+}
+
 // ---- 60-72: the magnet (Frame::magnet) ----
 // FlatAt(0, -0.5) (above Film):
 constexpr float kFlatTop = 0.06f, kFlatSide = 0.18f, kFlatOther = -0.15f, kFlatX = 0.015f, kFlatZ = -0.227f;  // its top, its +x and -x sides, its middle
@@ -5871,6 +6021,7 @@ int main() {
     Row("56", Row56);
     Row("57", Row57);
     Row("58", Row58);
+    Row("59", Row59);
     Row("60", Row60);
     Row("61", Row61);
     Row("62", Row62);

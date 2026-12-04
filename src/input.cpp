@@ -123,10 +123,11 @@ XrAction g_recenter = XR_NULL_HANDLE;
 std::atomic<bool> g_recenterWanted{false};
 // A click of the same is a jump (the user, 2026-11-05: "let's also make the right controller analog stick when you click it down. Let that be the jump
 // button"), with the stick near its middle (pushing it down to crouch or go prone, or turning, is no jump). It jumped as the click was let go, so a held
-// click never did, 0.1 to 0.2 s after the press; the owner wants it the moment it's pressed, as A (2026-11-26: "zero latency or delay"): with the
+// click never did, 0.1 to 0.2 s after the press; the owner wants it the moment it's pressed, as A's was then (2026-11-26: "zero latency or delay"): with the
 // soldier standing and the stick still it goes the frame the click goes down now, so a click held to recenter there hops once as it goes down; crouched
 // or prone (the game's jump would stand him up) and in a cutscene's camera it goes as a quick click is let go, as before, and held it sends nothing
-// (inputrules::StepClick says the rest). The game's jump is held a moment through g_jump's own mapping (Space), A's as before (it jumps too).
+// (inputrules::StepClick says the rest). The game's jump is held a moment through g_jump's own mapping (Space). It's the only jump: A never jumps,
+// on any controller (the owner, 2026-12-03 evening: "The jump button's only the joystick"; ejectkey::JumpMappingDown).
 inputrules::ClickState g_click;
 XrTime g_clickFrameAt = 0;  // (the last frame's display time: the frame's length for the stick's stillness)
 constexpr float kJumpStickMost = inputrules::kJumpStickMost;  // (a turning trackpad's middle too: xrprofiles::PadTurn, HeldForRecenter)
@@ -535,6 +536,13 @@ ULONGLONG g_xSince = 0;
 // The D-pad's right as X (freehands.txt "dpadeject"): whether its press counts, judged as it goes down; when it went down (its log).
 ejectkey::State g_eject;
 ULONGLONG g_ejectSince = 0;
+// The right A as X on the Touch family and the Index (freehands.txt "aeject", ejectkey::StepA): whether its press counts, judged as it goes down; this
+// frame's press while it counts (A read through the jump action, OR-ed into X after; any other press of A does nothing, never a jump); the right
+// hand's profile in use is one with only A and B there (Sync).
+ejectkey::State g_aEject;
+bool g_aPressNow = false;
+bool g_aProfile = false;
+ULONGLONG g_aSince = 0;
 // A test round's D-pad press under way with nobody in the headset (Sync's not-focused branch works X for it, as FireAlone the trigger).
 bool g_scriptX = false;
 bool g_rDown = false;
@@ -836,7 +844,7 @@ void SuggestBindings() {
 
 // The fist fights' guard (qtefight.h's Guard; build\designs\qte_fights.md 3.5): while a fight's prompt is up, a key-down of E, Space, F, Z or either
 // mouse button that isn't its answer never reaches the game, whatever sends it (a wrong quick-time key fails the fight): the right trigger's fire, the
-// left's aim, the jump and use buttons, the stick's prone, the grenade launcher's shot. Releases always go; a key already down as the prompt opens
+// left's aim, the jump (the right stick's click) and the use button, the stick's prone, the grenade launcher's shot. Releases always go; a key already down as the prompt opens
 // makes no new press; outside prompts nothing is held up (a never-stopped fight's triggers live on in free play with their gates shut). Set each
 // frame by QteStep (version 2's step, the render thread, as every send here); it lapses 0.25 s after it isn't set again (the headset off).
 qtefight::Guard g_fightGuard;
@@ -1208,7 +1216,7 @@ bool TurningSteadily() {
 const char* MappingWho(const Mapping& m) {
     return m.action == &g_fire     ? "the right trigger"
            : m.action == &g_ads    ? "the left trigger"
-           : m.action == &g_jump   ? "the jump button"
+           : m.action == &g_jump   ? "the right stick's click"
            : m.action == &g_use    ? "the use button"
            : m.action == &g_crouch ? "the crouch"
                                    : "a button";
@@ -3087,6 +3095,8 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         ammo::TubeAsk(false);  // (the shotgun's asking with it: no let-go of X is seen after this)
         g_tubeRAt = 0;
         g_eject = ejectkey::State{};  // (as X: still held when it comes back, a new press, judged afresh)
+        g_aEject = ejectkey::State{};  // (the right A's alike)
+        g_aPressNow = false;
     }
     g_stickTurn = 0.0f;
 }
@@ -3968,7 +3978,7 @@ bool Init(XrInstance instance, XrSession session) {
     if (!MakeAction(XR_ACTION_TYPE_FLOAT_INPUT, "left_squeeze", "Close the left hand", g_squeeze) ||
         !MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, "calibrate_left", "Line up the left hand", g_calibrate) ||
         !MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, "left_thumb_touch", "Left thumb on the stick", g_thumbTouch) ||
-        !MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, "recenter", "Recenter the view (hold the right stick's click)",
+        !MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, "recenter", "Jump (right stick's click; hold: recenter)",
                     g_recenter))
         return false;
     // Free hands' right grip and thumb: nothing else needs them, so one the runtime won't make leaves the rest working (unbound, the
@@ -3985,7 +3995,7 @@ bool Init(XrInstance instance, XrSession session) {
               MakeAction(XR_ACTION_TYPE_FLOAT_INPUT, "grenade", "Grenade", g_grenade) &&
               MakeAction(XR_ACTION_TYPE_VECTOR2F_INPUT, "move", "Move", g_move) &&
               MakeAction(XR_ACTION_TYPE_VECTOR2F_INPUT, "turn", "Turn", g_turn) &&
-              MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, "jump", "Jump", g_jump) &&
+              MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, "jump", "Right A: magazine (gun in the right hand)", g_jump) &&
               MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, "crouch", "Crouch", g_crouch) &&
               MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, "reload", "Magazine (tap: eject / insert, hold: reload)",
                          g_reload) &&
@@ -4223,6 +4233,32 @@ bool DpadAsX(bool dpad, bool x, ULONGLONG now) {
     if (e.letGo && e.counts)  // (as XButton takes it: its hold made or not; X itself still down, the press goes on)
         Log("Input: D-pad right let go after %llu ms: %s", now - g_ejectSince, x ? "X still held: one press" : g_xHeld ? "held (X's hold)" : "a tap");
     return x || e.press;
+}
+
+// The right A as read this frame (a): X's while its press counts (ejectkey::StepA: the Touch family or the Index, "aeject" on, free hands awake (a profiled gun in hand), the gun in
+// the right hand by its pistol grip as it went down, no quick-time prompt up, on foot), its press kept in g_aPressNow for X's read after the mappings
+// (everything in XButton then X's own, tap, hold and let-go alike). Any other press of A does nothing: nothing is given back to the jump mapping, whose
+// down is the right stick's click's alone (ejectkey::JumpMappingDown). On the Frame and every other controller A does nothing at all.
+void AAsX(bool a, bool seated) {
+    const ULONGLONG now = GetTickCount64();
+    const bool qte = g_qteAwaitedNow || g_qteAnyLiveNow.load(std::memory_order_relaxed) || qtefight::GuardOn(g_fightGuard, now);
+    const bool elsewhere = seated || mountseat::InVehicle();
+    const bool on = freetune::AEject() && hands::On();
+    const int gripHand = hands::GripHandAwake();  // (-1 while free hands are dormant: empty hands, the knife, a gun with no profile, a launcher; A does nothing)
+    const ejectkey::Out e = ejectkey::StepA(g_aEject, a, on, g_aProfile, gripHand, qte, elsewhere);
+    g_aPressNow = e.press;
+    if (e.edge) {
+        g_aSince = now;
+        if (e.counts)
+            Log("Input: A: X's job (the gun in the right hand by its pistol grip; Quest/Index)");
+        else if (on && g_aProfile && !qte && !elsewhere && hands::HoldsGun() && !hands::GunStowed())  // (only where it explains why nothing happened)
+            Log("Input: A: nothing, not X's (%s); the jump is the right stick's click",
+                gripHand == 0            ? "the gun is in the left hand"
+                : hands::GripHand() == 1 ? "free hands asleep: no profiled gun in the hands"
+                                         : "nobody holds the gun by its pistol grip");
+    }
+    if (e.letGo && e.counts)
+        Log("Input: A let go after %llu ms: %s", now - g_aSince, g_xHeld ? "held (X's hold)" : "a tap");
 }
 
 // The game's own pickup now (R held by a dropped gun) would take a holstered gun out of its slot for good (hands::TakeWouldSwapHolstered: one that
@@ -4499,6 +4535,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             xrPathToString(g_instance, profile, sizeof(name), &length, name);
         Log("Controllers: the right hand's profile is %s", name);
         NoteBuzzProfile(1, profile);
+        static const XrPath touch = Path("/interaction_profiles/oculus/touch_controller"), index = Path("/interaction_profiles/valve/index_controller");
+        g_aProfile = profile != XR_NULL_PATH && (profile == touch || profile == index);
         const bool pad = profile && xrprofiles::TurnsOnPad(name);
         if (pad && !g_turnOnPad)
             Log("Controllers: the right trackpad turns, crouches and stands only clicked at its edges (a thumb resting on it does nothing); clicked in "
@@ -4770,6 +4808,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         }
         if (m.action == &g_crouch)
             bAsRead = down;
+        if (m.action == &g_jump) {
+            AAsX(down, seated);  // (the right A, read through the jump action: X's with the gun in the right hand by its pistol grip on the Touch and the
+            down = false;        // Index, otherwise nothing; never the jump's: the jump mapping's down is set below from the right stick's click alone)
+        }
         bool knifeDown = false;
         if (m.action == &g_fire && filmFire) {
             // (A film's pulls with the session focused: FireAlone's rules, in a gun's seat the seat's own: FilmFireDown. The knife's tap waits meanwhile:
@@ -4834,8 +4876,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             if (down && !m.down && pausemenu::EscapeDown(g_pause) && pausemenu::Modifier(KeyNow(kScanCtrl).dik))
                 down = false;
         }
-        if (m.action == &g_jump && !seated && GetTickCount64() < g_stickJumpUntil)
-            down = true;  // (the right stick's short click)
+        if (m.action == &g_jump)
+            down = ejectkey::JumpMappingDown(GetTickCount64() < g_stickJumpUntil, seated);  // (the right stick's short click, never in a seat; A never)
         if (m.action == &g_jump)
             g_jumpDownNow = down;  // (the stance's belief: a jump stands the soldier up, stance.h)
         // Free hands: the rifle on the ground (or flying into a hand) is drawn only while it's the game's weapon, so no pick till a hand
@@ -4916,8 +4958,9 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     XrActionStateGetInfo getX{XR_TYPE_ACTION_STATE_GET_INFO};
     getX.action = g_reload;
     XrActionStateBoolean xState{XR_TYPE_ACTION_STATE_BOOLEAN};
-    bool x = XR_SUCCEEDED(xrGetActionStateBoolean(session, &getX, &xState)) && xState.isActive &&
-             xState.currentState;
+    bool x = (XR_SUCCEEDED(xrGetActionStateBoolean(session, &getX, &xState)) && xState.isActive &&
+              xState.currentState) ||
+             g_aPressNow;  // (the right A while it's X's: AAsX, A read through the jump action above; a real X as X itself is)
     ULONGLONG now = GetTickCount64();
     // A test's X held (weapon.txt xhold): X as read, only with neither controller tracked (this frame's own read: the stand-in's hand comes after Sync).
     // Cut short after it held X, with no real X down: let go with nothing tapped (inputrules::XHoldDrops; refused at its first step, X is XButton's).

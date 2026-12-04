@@ -602,6 +602,9 @@ bool ThrowHoldsLauncher();
 // The AT4 (Operation Swordbreaker's, kHeldKinds' at4 row) drawn in hand by the mod: drawn last as the held gun and placed by the hands (as HeldAerial
 // says the Stinger is). Any thread.
 bool At4Held();
+// Degrees the AT4's rocket's flight was last turned off the game's view to fly along the tube's sights (at4shot::DirectionAlong); -1 along the view
+// as its data has it (weapon.txt "at4line 0", no eye read, or put back). Any thread (hands.cpp's shot line).
+float At4LineOff();
 // The Javelin (Operation Guillotine's, javelin.h's row: weapon.txt "javelinbyhand 1") and the standalone M320 (m320alone.h's: "m320alone 1") drawn in
 // hand by the mod, as At4Held. Any thread.
 bool JavelinHeld();

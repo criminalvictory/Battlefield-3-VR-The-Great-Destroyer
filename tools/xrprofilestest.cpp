@@ -4,7 +4,7 @@
 //   2  each action bound to an input of its kind: the aim to a pose, the triggers and the grips to a value or a click (a click to a float action is
 //      0 or 1), the sticks to a 2D input's parent, the buttons to a click
 //   3  every control of the Touch's on each controller: aim, fire, aim down sights, walk, turn, the magazine, use, sprint, recenter, both grips, a
-//      jump where it has a button for one; nothing on a D-pad or a View button (the Quest has neither); no path twice
+//      jump (the right stick's click, the only one; A never jumps); nothing on a D-pad or a View button (the Quest has neither); no path twice
 //   4  the controllers with the Touch's buttons have its layout bit for bit as input.cpp suggests the Touch's
 //   5  the extensions: each profile that needs one names it; OpenXR 1.0's own need none; a profile left out without its extension
 //   6  the Vive wands' right trackpad (the review of 2026-11-25: a thumb resting on it turned, crouched, lay down): only that profile turns on a
@@ -217,8 +217,9 @@ void Controls() {
                 missing += std::string(" ") + p.name + " lacks action " + std::to_string(a);
             }
         complete += all;
-        // A jump: A, a trackpad's click, or (no button for one) the recenter's short click, which jumps on every controller.
-        jumps += has[xrprofiles::kJump] || has[xrprofiles::kRecenter];
+        // A jump: the recenter's short click (the right stick's, or the Vive's right trackpad's middle), the only jump on every controller (A, or a
+        // trackpad's click bound in its place, never jumps: the owner, 2026-12-03).
+        jumps += has[xrprofiles::kRecenter];
         bool grips = true;
         for (const xrprofiles::Grips& g : p.grips) {
             if (!g.leftSqueeze)
@@ -229,7 +230,7 @@ void Controls() {
     }
     Report("3a", "every controller has the Touch's controls: aim, fire, aim down sights, walk, turn, the magazine, use, sprint, recenter",
            complete == xrprofiles::kProfileCount, "%d of %d%s", complete, xrprofiles::kProfileCount, missing.c_str());
-    Report("3b", "... both grips on each (a squeeze's value or a button's click), a jump on each (A, a trackpad's click, or the right stick's click)",
+    Report("3b", "... both grips on each (a squeeze's value or a button's click), a jump on each (the right stick's click; the Vive's: its right trackpad's middle)",
            gripsBoth == xrprofiles::kProfileCount && jumps == xrprofiles::kProfileCount, "grips %d, jumps %d of %d", gripsBoth, jumps,
            xrprofiles::kProfileCount);
     Report("3c", "nothing on a D-pad or a View button (the Quest has neither), no path bound twice", dpad == 0 && twice == 0, "%d on a D-pad or View, %d twice",

@@ -27,6 +27,8 @@
 #include "bodyfit.h"
 #include "collide.h"
 #include "config.h"
+#include "effects.h"
+#include "ejectkey.h"
 #include "emptyhands.h"
 #include "freeplaces.h"
 #include "freetest.h"
@@ -1234,6 +1236,7 @@ std::atomic<bool> g_twoHandsNow{false};
 // The hand on the gun's pistol grip (0 the left, 1 the right, -1 nobody: lying, gliding into a hand, or held by a handguard alone), for the D-pad's
 // right (input.cpp); and a test round's left D-pad right held (freetest's dpadRight), with when a round last set it.
 std::atomic<int> g_gripHandNow{1};
+std::atomic<bool> g_freeAwakeNow{false};  // g_freeOn as the last Update left it, for other threads (GripHandAwake)
 std::atomic<bool> g_scriptEjectNow{false};
 std::atomic<ULONGLONG> g_scriptEjectAt{0};
 std::atomic<ULONGLONG> g_freeHandsAt{0};
@@ -4785,11 +4788,17 @@ void NoteSteer(const steer::Output& s, bool holding, float apart, float squeeze)
 
 // Once a second: how steady the gun's line is in the room: how far it turned a frame on average, and how far off a straight line (the hand's noise and whatever else shakes it), with what the
 // left hand was doing then.
+// gunRoom nullptr: no gun in the right hand this frame; the next one starts afresh, as NoteJump's (the Mk11 drawn 25 s after the M4A1 was put away was
+// compared with the M4A1's last line: "worst 74.08" then "75.00" with no turn at all, 2026-12-03).
 void NoteGunRough(const float* gunRoom, float steered, float apart) {
     static float s_before[3] = {}, s_last[3] = {};
     static int s_have = 0, s_frames = 0;
     static float s_turned = 0.0f, s_rough = 0.0f, s_worst = 0.0f, s_steered = 0.0f, s_apart = 0.0f;
     static ULONGLONG s_since = 0;
+    if (!gunRoom) {
+        s_have = 0;
+        return;
+    }
     const float line[3] = {gunRoom[2], gunRoom[6], gunRoom[10]};  // its z, the way it points
     if (s_have >= 2) {
         const float step[3] = {line[0] - s_last[0], line[1] - s_last[1], line[2] - s_last[2]};
@@ -5324,6 +5333,10 @@ void SayHolster(const holster::Event* events, int count) {
         return;
     const HolsterNames names;
     for (int k = 0; k < count; ++k) {
+        // weapon.txt "drawburst": its pictures begin as a gun is taken from its place (nothing unless armed).
+        const holster::What what = events[k].what;
+        if (what == holster::What::kAsked || what == holster::What::kGameWay || what == holster::What::kDrawn)
+            effects::DrawBurstGo(what == holster::What::kDrawn ? "drawn at once" : "the game's switch asked for it");
         if (events[k].quiet && !g_holsterSet.log)
             continue;
         char line[320];
@@ -6825,6 +6838,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         }
     }
     g_freeOn = enabled;
+    g_freeAwakeNow.store(enabled, std::memory_order_relaxed);
     // The right does the rifle's mechanics only while its own pose is drawn (freehands.txt "rightpose 0": the game's grip carried at its controller).
     g_rightWorks = enabled && g_rightSeen && freetune::RightPose();
     // The first frame after a gap in Update (kResumeGap): every real hand's grip taken as unread this once (nothing is let go of, its arming goes).
@@ -7802,7 +7816,11 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
         g_rightHold = 1;
     else if (wantGuard)
         g_rightHold = onM320 ? 3 : 2;
-    g_rightBlend = onGrip || wantGuard ? std::fmin(g_rightBlend + kGripBlendStep, 1.0f) : std::fmax(g_rightBlend - kGripBlendStep, 0.0f);
+    // A launcher-pose gun whose grip isn't known yet (its first draw in a launch, the game's raise still playing: skin's rigsettle.h): the glove stays the
+    // player's own, never the game's hand through the raise, then eases onto the grip as on any later draw (the owner's Mk11, 2026-12-03: a fist for 4
+    // frames, then onto the game's grip in one, riding the raise).
+    const bool gripUnknown = lp && onGrip && !(g_haveRightGrip && g_rightGripFor == g_profile.id);
+    g_rightBlend = (onGrip && !gripUnknown) || wantGuard ? std::fmin(g_rightBlend + kGripBlendStep, 1.0f) : std::fmax(g_rightBlend - kGripBlendStep, 0.0f);
     if (!g_rightSeen) {
         // (Not the game's right hand at its hold while the gun is drawn nowhere: put away, or its hand not seen at a place.)
         t.rightGlove = t.gun || t.gunDrawn || t.launcherDrawn || t.stowed ? skin::kRightHidden : skin::kRightGame;
@@ -7815,8 +7833,8 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
         std::memcpy(t.rightLauncherPose, now.holder == Holder::kHeld ? t.launcherPose : GlideTarget(1), sizeof(t.rightLauncherPose));
         return;
     }
-    // freehands.txt "rightpose 0": the game's grip carried at the right controller instead of a pose of its own.
-    if (!freetune::RightPose()) {
+    // freehands.txt "rightpose 0": the game's grip carried at the right controller instead of a pose of its own (its own pose while that grip isn't known).
+    if (!freetune::RightPose() && !gripUnknown) {
         t.rightGlove = skin::kRightOnGrip;
         std::memcpy(t.rightGunPose, g_handGun[1], sizeof(t.rightGunPose));
         std::memcpy(t.rightLauncherPose, g_handGun[1], sizeof(t.rightLauncherPose));
@@ -10237,8 +10255,13 @@ void Update(const XrPosef& head) {
                 s_rocketsWas = -1;
             s_whichWas = which;
             at4Shot = s_rocketsWas >= 0 && loaded < s_rocketsWas;
-            if (at4Shot)
-                Log("AT4: the rocket gone: the tube is spent; let go of it to throw it away (%d more in the game's count, none to be had by hand)", spare);
+            if (at4Shot) {
+                // (How far the game's view was off the tube's sights as it went: the rocket along the sights all the same, skin.cpp's writer.)
+                char alongSights[96] = "";
+                if (const float off = skin::At4LineOff(); off >= 0.0f)
+                    sprintf_s(alongSights, "; it flew along the tube's sights, %.2f degrees off the game's view", off);
+                Log("AT4: the rocket gone: the tube is spent; let go of it to throw it away (%d more in the game's count, none to be had by hand)%s", spare, alongSights);
+            }
             else if (s_rocketsWas < 0)
                 Log("AT4: in hand, %d rocket in it (%d more in the game's count)", loaded, spare);
             s_rocketsWas = loaded;
@@ -10762,6 +10785,7 @@ void Update(const XrPosef& head) {
             BlendAbout(gunNow, g_glideTo, grasped.glide, g_anchorBy[gunHand], g_glideDrawn);
             g_regripDrawn = Finite(g_glideTo, 12) && Finite(g_glideDrawn, 12);
             NoteJump(nullptr, aim, rightGrip, 0.0f);
+            NoteGunRough(nullptr, 0.0f, 0.0f);
             g_haveM320GunRoom = false;  // (nothing while it flies into a hand, or the launcher would read the glide as a flick)
         } else if (s.weight > 0.0f && gunHand == 0) {
             const XrQuaternionf q{s.turn.x, s.turn.y, s.turn.z, s.turn.w};
@@ -10805,6 +10829,7 @@ void Update(const XrPosef& head) {
                 NoteGunRough(gunRoom, s.weight, g_steerIn.apart);
             } else {
                 NoteJump(nullptr, aim, rightGrip, 0.0f);  // (the right controller's jumps: not the left-held gun's)
+                NoteGunRough(nullptr, 0.0f, 0.0f);
             }
             std::memcpy(g_m320GunRoom, gunRoom, sizeof(gunRoom));  // (the grenade launcher's next frame: its turn and speed tip and flick it)
             g_haveM320GunRoom = true;
@@ -10812,6 +10837,7 @@ void Update(const XrPosef& head) {
     } else {
         g_steer = steer::State{};  // no gun to ease back
         NoteJump(nullptr, aim, rightGrip, 0.0f);
+        NoteGunRough(nullptr, 0.0f, 0.0f);
         // (Free hands: held by its handguard alone, as it's drawn; nothing while it flies into a hand, or the launcher would read the glide as a flick.)
         g_haveM320GunRoom = t.gun && grasped.holder == grasp::Holder::kBarrel;
         if (g_haveM320GunRoom)
@@ -12025,6 +12051,11 @@ bool HoldsGun() {
 
 int GripHand() {
     return g_on && FreshFreeHands() ? g_gripHandNow.load(std::memory_order_relaxed) : 1;
+}
+
+int GripHandAwake() {
+    return ejectkey::AGripHand(g_on && FreshFreeHands() && g_freeAwakeNow.load(std::memory_order_relaxed), g_stowedNow.load(std::memory_order_relaxed),
+                               g_gripHandNow.load(std::memory_order_relaxed));
 }
 
 bool GunStowed() {

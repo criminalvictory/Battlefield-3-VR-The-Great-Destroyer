@@ -58,7 +58,7 @@ Ordered by missions unblocked per day of work. A1 to A5 are the *finish* foundat
 - **Needs:** O: land the fix (a held or a fresh grip answers each prompt once) with its test cases. G+H:
   one run in Swordbreaker's cellar with real controllers; that is the proof for all of them.
 - **Effort:** S (in work). **Blocks:** *finish* of Destroyer and Kaffarov by the grips; the buttons
-  (Y/left B = E, A = Space, trigger = left mouse) are a way round where the key is one of those.
+  (Y/left B = E, the right stick's click = Space, trigger = left mouse) are a way round where the key is one of those.
 - **Parallel:** offline now; its proof is first in lane G.
 
 ### A2. Two prompt kinds never run: a fight's mash and Block
@@ -217,7 +217,7 @@ missions already reachable, several per session.
 
 ### A15. Prompts by reaching and holding grip
 - **For:** every mission: about thirty prompts on Interact, five on Jump, two on Fire, one on Clutch
-  held 1 s. The use and jump buttons answer the presses today.
+  held 1 s. The use button and the right stick's click (the jump) answer the presses today.
 - **Needs:** O: one reader of the game's interaction entities (place, radius, cone, action), merged
   from the AT4 branch's reach-and-hold, with Jump and Clutch added. G: one prompt per mission.
 - **Effort:** L. **Blocks:** *full* only.

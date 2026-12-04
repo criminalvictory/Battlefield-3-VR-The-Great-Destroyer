@@ -35,11 +35,13 @@ struct Values {
     int snapSound = 1;
     bool lowSqueeze = false;  // the column only for a squeeze closed with the hand already lowered
     int dpadEject = 1;        // the Frame's left D-pad right: 0 nothing, 1 X with the gun in the left hand by its pistol grip, 2 X whoever holds it
+    bool aEject = true;       // the right A on the Touch family and the Index: X's job with the gun in the right hand by its pistol grip (ejectkey.h)
     bool roundsFire = false;  // "fire 1": a test round's trigger pulls may fire real rounds (none by default)
 };
 
 Values g_now;
 std::atomic<int> g_dpadEject{1};  // g_now's, for input.cpp (its Sync reads it)
+std::atomic<bool> g_aEject{true};  // (the same)
 bool g_read = false;  // the first read logs the whole state, later ones what changed
 
 float Clamp(float v, float lo, float hi, float otherwise) {
@@ -138,6 +140,8 @@ void Parse(FILE* f, Values& v) {
             v.lowSqueeze = n != 0;
         else if (std::strncmp(line, "dpadeject", 9) == 0 && sscanf_s(line + 9, "%d", &n) == 1)
             v.dpadEject = n == 0 || n == 2 ? n : 1;
+        else if (std::strncmp(line, "aeject", 6) == 0 && sscanf_s(line + 6, "%d", &n) == 1)
+            v.aEject = n != 0;
         else if (std::strncmp(line, "fire", 4) == 0 && sscanf_s(line + 4, "%d", &n) == 1)
             v.roundsFire = n == 1;
     }
@@ -199,6 +203,9 @@ void LogChanges(const Values& was, const Values& v, bool all) {
         Log(v.dpadEject == 0   ? "Free hands: the D-pad's right does nothing (dpadeject 0)"
             : v.dpadEject == 2 ? "Free hands: the D-pad's right is X whoever holds the gun (dpadeject 2)"
                                : "Free hands: the D-pad's right is X with the gun in the left hand by its pistol grip (dpadeject 1)");
+    if ((all && !v.aEject) || (!all && v.aEject != was.aEject))
+        Log(v.aEject ? "Free hands: the right A is X with the gun in the right hand by its pistol grip on the Touch and the Index, otherwise nothing (aeject 1)"
+                     : "Free hands: the right A does nothing (aeject 0)");
     if ((all && v.roundsFire) || (!all && v.roundsFire != was.roundsFire))
         Log(v.roundsFire ? "Free hands: a test round's trigger pulls fire real rounds (fire 1), only with two hands on the gun and the head 45 degrees down"
                          : "Free hands: a test round's trigger pulls fire nothing (fire 0)");
@@ -245,6 +252,7 @@ void Read() {
     LogChanges(g_now, v, !g_read);
     g_now = v;
     g_dpadEject = v.dpadEject;
+    g_aEject = v.aEject;
     g_read = true;
 }
 
@@ -295,6 +303,8 @@ int SnapSound() { return g_now.snapSound; }
 bool LowSqueeze() { return g_now.lowSqueeze; }
 
 int DpadEject() { return g_dpadEject.load(std::memory_order_relaxed); }
+
+bool AEject() { return g_aEject.load(std::memory_order_relaxed); }
 
 bool RoundsFire() { return g_now.roundsFire; }
 

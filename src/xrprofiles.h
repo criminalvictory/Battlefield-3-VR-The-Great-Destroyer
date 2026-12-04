@@ -2,13 +2,14 @@
 // The other controllers' OpenXR profiles, beside the Quest's Touch, the Valve Index's and the Steam Frame's (input.cpp's own): the HP Reverb G2,
 // Windows Mixed Reality's motion controllers, HTC Vive's wands, the Vive Cosmos, the Vive Focus 3 and the Pico 4. Each is mapped as the Touch is
 // (the buttons table in the README): the right trigger fires, the left aims down sights or works a handle, the left stick walks and its click
-// sprints, the right stick turns (crouch and prone by its flicks) and its click jumps (held: recenter), the magazine and use buttons where X and Y
-// are, the grips hold. Where a controller has no X and Y (Windows Mixed Reality, the Vive's wands) its trackpads' clicks and its menu buttons take
-// their place; the Vive's wands walk on their left trackpad and turn on their right one, clicked (PadTurn). A grip that's a button (squeeze/click)
-// is bound to the same float action as a squeezed one: the runtime gives 0 or 1 (OpenXR's boolean to float), past the grips' 0.6 and under their
-// 0.4 alike. Every path below is one the OpenXR 1.0 specification (or its controller extension) lists for that profile; tools/xrprofilestest.cpp
-// checks each against those lists. A profile's extension is enabled only where the runtime offers it (xr_runtime.cpp); a runtime that doesn't know
-// a profile refuses it and the others stand. bf3vr.ini [controllers] other_controllers=0: none of them. Pure, header only.
+// sprints, the right stick turns (crouch and prone by its flicks) and its click jumps (held: recenter; the only jump: A, or what's bound in its
+// place, never jumps), the magazine and use buttons where X and Y are, the grips hold. Where a controller has no X and Y (Windows Mixed Reality,
+// the Vive's wands) its trackpads' clicks and its menu buttons take their place; the Vive's wands walk on their left trackpad and turn on their
+// right one, clicked (PadTurn). A grip that's a button (squeeze/click) is bound to the same float action as a squeezed one: the runtime gives 0 or
+// 1 (OpenXR's boolean to float), past the grips' 0.6 and under their 0.4 alike. Every path below is one the OpenXR 1.0 specification (or its
+// controller extension) lists for that profile; tools/xrprofilestest.cpp checks each against those lists. A profile's extension is enabled only
+// where the runtime offers it (xr_runtime.cpp); a runtime that doesn't know a profile refuses it and the others stand. bf3vr.ini [controllers]
+// other_controllers=0: none of them. Pure, header only.
 
 #include <cstdint>
 #include <cstring>
@@ -22,13 +23,13 @@ enum Action : uint8_t {
     kAds,         // the left trigger
     kMove,        // the walking stick (a 2D input)
     kTurn,        // the turning stick (2D): its flicks crouch and stand
-    kJump,        // A
+    kJump,        // the right A: the magazine button (the Touch, the Index; the gun in the right hand by its grip), else nothing; never a jump
     kCrouch,      // B (bound as on the Touch; the right stick crouches now)
     kReload,      // the magazine button (X on the Touch): tap drops, hold reloads
     kUse,         // Y on the Touch: the game's use; held, switches weapons
     kSelectSwap,  // the Touch's left menu button: rifle or launcher
     kSprint,      // the walking stick's click
-    kRecenter,    // the turning stick's click: short a jump, held a recenter
+    kRecenter,    // the turning stick's click: short a jump (the only jump), held a recenter
     kActionCount
 };
 
@@ -86,11 +87,12 @@ constexpr Profile kProfiles[] = {
      12,
      {{"/user/hand/left/input/squeeze/value", "/user/hand/right/input/squeeze/value", nullptr, nullptr}, {}}},
     // Windows Mixed Reality's motion controllers: no A, B, X or Y. The left trackpad's click is the magazine (X), the left menu button use (Y; held,
-    // a switch of weapon), the right trackpad's click a jump (A), the right menu button rifle or launcher. Their grips are buttons.
+    // a switch of weapon), the right menu button rifle or launcher; the right stick's click jumps, as on every controller. The right trackpad's click
+    // is bound where A is (kJump) and does nothing (A's magazine press is the Touch's and the Index's alone). Their grips are buttons.
     {"/interaction_profiles/microsoft/motion_controller",
      "Windows Mixed Reality",
-     "no A, B, X or Y: the left trackpad's click the magazine, the left menu button use, the right trackpad's click a jump, the right menu button "
-     "rifle or launcher",
+     "no A, B, X or Y: the left trackpad's click the magazine, the left menu button use, the right menu button rifle or launcher, the right "
+     "stick's click a jump (the right trackpad's click nothing)",
      -1,
      {{kAim, "/user/hand/right/input/aim/pose"},
       {kFire, "/user/hand/right/input/trigger/value"},

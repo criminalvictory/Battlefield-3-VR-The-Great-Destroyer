@@ -64,6 +64,7 @@
 #include "scopeview.h"
 #include "vanknockrun.h"
 #include "views.h"
+#include "walkturn.h"
 #include "window.h"
 #include "xr_runtime.h"
 #include "xrcheck.h"
@@ -2709,6 +2710,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         const bool cutsceneWas = g_cutscene;
         g_cutscene = s_cutsceneRun >= 3;
         g_sceneRaw = s_cutsceneRun > 0;
+        aim::NoteScene(g_sceneRaw);  // (the look kept through a scene is written again only after calm pictures: aim.cpp's ResumeFrame)
         // weapon.txt "sceneburst N" (a test): N pictures of both eyes from this picture on, the frame a scene's end is known (the burst's first copy is this
         // Present's picture, below), so the hand-over is seen frame by frame (tools\scenesnapcheck.ps1). Readied as the scene begins (its textures made
         // then, in the scene, never a stall at the hand-over), taken at its end; one not readied (the word written mid-scene) made and taken at the end.
@@ -3043,11 +3045,50 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             s_viewMode = -1;  // the head aiming, no view turn: started again once the hand aims
         // Walking goes where the head faces, not where the gun points (user, 2026-10-30): the game
         // walks along its own facing, which is the hand's yaw the view turn takes out while the look is
-        // written, and the yaw held while the picture follows the game's camera.
+        // written, as ever. While mouse aim steers toward it (a scripted moment or a scene keep the held yaw, as before), the game's own facing, the
+        // weapon camera as the game wrote it, against the picture's body (walkturn.h): the yaw the mod meant it to face was 90 degrees off a
+        // player's for the 1 min 45 s after Semper Fidelis's climb-out (release 0.1.18, VDXR, 2026-12-03), and he walked sideways.
         if (useHand) {
             float headYaw = 0.0f, headPitch = 0.0f;
             LookAngles(facing, headYaw, headPitch);
-            input::SetMoveTurn(std::remainder(headYaw - (look ? s_facingYaw : s_heldYaw), 2 * kPi));
+            walkturn::Frame walk;
+            walk.head = headYaw;
+            walk.look = look;
+            walk.written = look && (seatView.on || aim::LookWritten());
+            walk.hand = s_facingYaw;
+            walk.held = s_heldYaw;
+            walk.haveBody = s_haveBody && (look || shown);
+            walk.body = s_body;
+            float gamePitch = 0.0f;
+            walk.haveGame = !walk.written && camera::GameWeaponAngles(walk.game, gamePitch);
+            const float walkTurn = walkturn::Turn(walk);
+            input::SetMoveTurn(walkTurn);
+            // Said when the walk's reference changes and the new one has held half a second, and while it goes by the game's facing, every 2 s at
+            // most where the yaw it went by before has been 15 degrees or more off it for a second (longer than a search's hold of mouse aim; the
+            // report's player: about 90).
+            static int s_walkBy = -1, s_walkByNow = -1;
+            static ULONGLONG s_walkBySince = 0, s_walkOffSince = 0, s_walkOffSaid = 0;
+            const ULONGLONG walkNow = GetTickCount64();
+            const int walkBy = walk.written ? 0 : walkturn::ByGame(walk) ? 1 : 2;
+            if (walkBy != s_walkByNow)
+                s_walkByNow = walkBy, s_walkBySince = walkNow;
+            if (walkBy != s_walkBy && walkNow - s_walkBySince >= 500) {
+                s_walkBy = walkBy;
+                Log("Walk: the stick's walk goes where the head looks by %s", walkBy == 0 ? "the look angles written (the yaw written less the hand's)"
+                                                                         : walkBy == 1 ? "the game's own facing (its weapon camera, the look angles not written)"
+                                                                         : look        ? "mouse aim's yaw (the game's facing not read)"
+                                                                                       : "the yaw the view holds (the game's facing not read)");
+            }
+            const float walkOff = std::fabs(std::remainder(walkTurn - walkturn::Before(walk), 2 * kPi)) * 57.29578f;
+            if (walkBy != 1 || walkOff < 15.0f)
+                s_walkOffSince = 0;
+            else if (!s_walkOffSince)
+                s_walkOffSince = walkNow;
+            if (s_walkOffSince && walkNow - s_walkOffSince >= 1000 && walkNow - s_walkOffSaid >= 2000) {
+                s_walkOffSaid = walkNow;
+                Log("Walk: the game faces %.0f degrees from the yaw %s; the walk goes by the game's", walkOff,
+                    look ? "mouse aim steers it to (it hasn't followed it for a second)" : "the view holds out of its camera");
+            }
         } else {
             input::SetMoveTurn(0.0f);
         }

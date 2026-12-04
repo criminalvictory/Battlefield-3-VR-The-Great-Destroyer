@@ -879,6 +879,7 @@ void BurstStep(ID3D11Device* device, ID3D11Texture2D* picture) {
     ID3D11DeviceContext* context = nullptr;
     device->GetImmediateContext(&context);
     context->CopyResource(g_burst[g_burstTaken++], picture);
+    Log("Depth 3D: burst picture %d of %d taken", g_burstTaken - 1, g_burstMade);  // (timed beside the log's other lines)
     if (g_burstTaken >= g_burstMade) {
         for (int i = 0; i < g_burstMade; ++i) {
             wchar_t name[32];

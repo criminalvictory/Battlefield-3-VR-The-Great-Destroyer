@@ -31,7 +31,7 @@
 //      state left at focused, steps nothing), a gap in the frames counting a hold afresh (two knocks seen across a load's stall are no hold), both
 //      keys stepping at one frame moving nothing (ViewKeysStep)
 //  10  the right stick's click (StepClick, input.cpp's Sync; the owner, 2026-11-26: "zero latency or delay", "preferably one" second to recenter): a
-//      quick click standing jumps the frame it goes down (0 ms; the rule before, copied below: on its let-go, 168 ms after the press), as A's does;
+//      quick click standing jumps the frame it goes down (0 ms; the rule before, copied below: on its let-go, 168 ms after the press), as A's did;
 //      held, the recenter at 1 s (was 1.5), once a hold, and standing in play one jump at its press; in a cutscene's camera held no jump, a quick
 //      click a jump as it's let go (as before: a prompt's Space); a slip of the thumb in the hold no second jump and no new wait, a let-go over 0.2 s a
 //      fresh click; the stick pushed over (a turn, a crouch held), coming back, or swinging out through the click (a flick) no jump, a click's own
@@ -93,7 +93,12 @@
 //      aloud in the shot's own millisecond before), a fresh pull said, the M1014's as before; a film's pull begins on its first frame held
 //      (FilmPullBegins); 20c input.cpp lets FireButton's latches go as a film's pull begins while its pulls are the fire button's, and gives a film
 //      dropped mid-pull one frame let go (the next film's pull pressed nothing before)
-// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g, 19b, 20c)
+// The owner, 2026-12-03 evening ("The jump button's only the joystick"):
+//  21  A never jumps: the jump mapping's down (ejectkey::JumpMappingDown) the right stick's click's timed press alone, never in a seat, no A to read;
+//      21b input.cpp: A read through the jump action goes to AAsX alone (no value back), the mapping's down then false and set from the stick's
+//      press by JumpMappingDown before the stance's belief reads it; no AJumps anywhere; the actions' names kept ("jump", "recenter") and their
+//      names on SteamVR's screen saying what they do now; no profile's words calling A or a trackpad's click a jump
+// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g, 19b, 20c, 21b)
 // The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -107,7 +112,9 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <type_traits>
 
+#include "../src/ejectkey.h"
 #include "../src/heldkeys.h"
 #include "../src/inputrules.h"
 #include "../src/keybind.h"
@@ -1854,7 +1861,7 @@ void RowPrompts() {
         bool anywhere = true;  // the hands' rule in use (usepoint.h's Frame::anywhere; false: pickups.txt "usereach 1")
     } kLive[] = {
         {"ID_H_INT_SP_BANK_TO_CLIMB (Operation Guillotine, the bridge)", usepoint::kActionJump, 0.0f, 3.0f, "right stick"},
-        {"ID_H_INT_SP_BANK_CLIMB_OVER (the plaza's wall)", usepoint::kActionJump, 0.0f, 2.0f, "A, or a short click"},
+        {"ID_H_INT_SP_BANK_CLIMB_OVER (the plaza's wall)", usepoint::kActionJump, 0.0f, 2.0f, "a short click of the right stick"},
         {"ID_H_INT_SP_BANK_JUMP_IN_WINDOW (the ladder's window)", usepoint::kActionJump, 0.0f, 2.0f, "Space"},
         {"ID_H_INT_SP_FINALE_JUMP_OUT_OF_WINDOW (The Great Destroyer)", usepoint::kActionJump, 0.0f, 2.0f, "jump"},
         {"ID_H_INT_SP_SNIPER_TO_CLIMB_WALL (Night Shift)", usepoint::kActionJump, 0.0f, 3.0f, "jump"},
@@ -2781,6 +2788,47 @@ void RowTubeDryFilmFresh() {
            input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
 }
 
+// ---- 21: A never jumps (the owner, 2026-12-03 evening: "The jump button's only the joystick") ----
+void RowANeverJumps() {
+    // 21a: the jump mapping's down: the right stick's click's timed press, on foot; nothing else, and no A to read (its type).
+    static_assert(std::is_same<decltype(&ejectkey::JumpMappingDown), bool (*)(bool, bool)>::value, "the jump mapping's down has no A to read");
+    Report("21a", "the jump mapping's down: the right stick's click's press on foot, never in a seat, never without it",
+           ejectkey::JumpMappingDown(true, false) && !ejectkey::JumpMappingDown(true, true) && !ejectkey::JumpMappingDown(false, false) &&
+               !ejectkey::JumpMappingDown(false, true),
+           "%d %d %d %d", ejectkey::JumpMappingDown(true, false), ejectkey::JumpMappingDown(true, true), ejectkey::JumpMappingDown(false, false),
+           ejectkey::JumpMappingDown(false, true));
+    // 21b: input.cpp's Sync, word for word: A read through the jump action goes to AAsX alone (which gives nothing back), the mapping's down then
+    // false; set again only by JumpMappingDown from the stick's press, after every rule of play and before the stance's belief reads it (the grips'
+    // quick-time Space after, QteButton). The actions' names kept for players' saved bindings; their names on SteamVR's screen say what they do.
+    const std::string input = ReadSource("src\\input.cpp"), eject = ReadSource("src\\ejectkey.h"), profiles = ReadSource("src\\xrprofiles.h");
+    if (!input.empty() && input.find("JumpMappingDown") == std::string::npos) {
+        // (A tree from before it, such as the project's main read from the project's folder while this lane isn't merged: nothing to check there.)
+        std::printf("21b  SKIP  src\\input.cpp has no JumpMappingDown (a tree from before it): its wiring not checked\n");
+        return;
+    }
+    const std::string sync = Squashed(BodyOf(input, "void Sync(XrSession session"));
+    const size_t aRead = sync.find("if (m.action == &g_jump) { AAsX(down, seated);"),
+                 set = sync.find("if (m.action == &g_jump) down = ejectkey::JumpMappingDown(GetTickCount64() < g_stickJumpUntil, seated);"),
+                 belief = sync.find("if (m.action == &g_jump) g_jumpDownNow = down;"), qte = sync.find("const bool qteDown = QteButton(m, qteMerged);");
+    const size_t cleared = aRead == std::string::npos ? std::string::npos : sync.find("down = false;", aRead);
+    const bool order = aRead != std::string::npos && cleared != std::string::npos && cleared < sync.find('}', aRead) && set != std::string::npos &&
+                       belief != std::string::npos && qte != std::string::npos && aRead < set && set < belief && belief < qte;
+    const bool once = Occurrences(sync, "AAsX(") == 1 && Occurrences(sync, "JumpMappingDown(") == 1 && Occurrences(sync, "< g_stickJumpUntil") == 1;
+    const bool noBack = input.find("void AAsX(bool a, bool seated) {") != std::string::npos && Occurrences(input, "AJumps") == 0 &&
+                        Occurrences(eject, "AJumps") == 0;
+    const bool names = input.find("MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, \"jump\", \"Right A: magazine (gun in the right hand)\", g_jump)") !=
+                           std::string::npos &&
+                       input.find("MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, \"recenter\", \"Jump (right stick's click; hold: recenter)\",") !=
+                           std::string::npos &&
+                       Occurrences(input, "\"Jump\", g_jump") == 0;
+    const bool words = !profiles.empty() && profiles.find("trackpad's click a jump") == std::string::npos &&
+                       profiles.find("kJump,        // A\n") == std::string::npos;
+    Report("21b", "input.cpp: A goes to AAsX alone, the jump mapping's down set by JumpMappingDown from the stick's press before the stance and the "
+                  "quick-time presses; no AJumps; the actions' names kept, their screen names what they do; no profile calls A a jump",
+           !input.empty() && order && once && noBack && names && words, "in order %d, once %d, nothing given back %d, names %d, the profiles' words %d%s",
+           order, once, noBack, names, words, input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
+}
+
 }  // namespace
 
 int main() {
@@ -2807,6 +2855,7 @@ int main() {
     RowFilmWiring();
     RowZoomAlone();
     RowTubeDryFilmFresh();
+    RowANeverJumps();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

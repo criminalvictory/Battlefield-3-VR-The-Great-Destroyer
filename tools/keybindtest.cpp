@@ -608,11 +608,11 @@ void Guard() {
     const bool useHeld = HeldUpAt(useOnF, keybind::kInteract, qte::kKeyE), useSent = !HeldUpAt(useOnF, keybind::kInteract, qte::kKeyF);
     Report("12b", "use moved onto F: Y's F held up at an E prompt (InteractDrag: a wrong key, the fight failed), sent at an F prompt", useOnF.key[keybind::kInteract].dik == 0x21 &&
            useHeld && useSent, "use %02X; E prompt %s, F prompt %s", useOnF.key[keybind::kInteract].dik, useHeld ? "held up" : "SENT", useSent ? "sent" : "held up");
-    // 12c: jump on E (use moved to R): A at a Space prompt held up (E is InteractDrag's), at an E prompt sent.
+    // 12c: jump on E (use moved to R): the jump (the right stick's click) at a Space prompt held up (E is InteractDrag's), at an E prompt sent.
     const keybind::Table jumpOnE = TableOf(Edited({{"GstKeyBinding.infantry.ConceptJump.1.button", "18"},
                                                    {"GstKeyBinding.infantry.ConceptInteract.0.button", "19"}}));
     const bool jumpHeld = HeldUpAt(jumpOnE, keybind::kJump, qte::kKeySpace), jumpSent = !HeldUpAt(jumpOnE, keybind::kJump, qte::kKeyE);
-    Report("12c", "jump moved onto E: A's E held up at a Space prompt (JumpClimb), sent at an E prompt", jumpOnE.key[keybind::kJump].dik == 0x12 && jumpHeld &&
+    Report("12c", "jump moved onto E: the stick's click's E held up at a Space prompt (JumpClimb), sent at an E prompt", jumpOnE.key[keybind::kJump].dik == 0x12 && jumpHeld &&
            jumpSent, "jump %02X; Space prompt %s, E prompt %s", jumpOnE.key[keybind::kJump].dik, jumpHeld ? "held up" : "SENT", jumpSent ? "sent" : "held up");
     // 12d: use on K and prone on P (no quick-time key): never held up, whatever the prompt (no quick-time key: it can't fail a fight); the mod's own
     // quick-time presses still their prompts' answers and the others' wrong keys.

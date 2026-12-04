@@ -142,7 +142,7 @@ No interaction prompt and no QTE in this whole part.
 |---|---|---|
 | All input off (C1B7), cuffs-only kit, the fight scenario `FinalFight` driven by its sound's timeline | `Fight_BOSSFIGHT` | cutscene handling AS IS |
 | **Final fight** (`QuickTimePrefab`, started 1.0 s after both actors spawn): **Space, E, left mouse, E, then Space mashed** (10 presses) [web + data] | `Fight_BOSSFIGHT.txt:670` | **FIGHT, unproven**: the press prompts as the interrogation's; the MASH prompt of a fight has never been run. A miss = mission failed (a late miss gives the detonation ending) |
-| Ending scene, movie `Dima_Epilogue`, credits; 6 s after the movie a Jump trigger (0x0C) exits to the menu | `Credits_SCM.txt:242` | A / right-stick click skips; a grip does too if the credits count as a scripted moment (harmless either way) |
+| Ending scene, movie `Dima_Epilogue`, credits; 6 s after the movie a Jump trigger (0x0C) exits to the menu | `Credits_SCM.txt:242` | the right stick's click skips (A never jumps since 2026-12-03); a grip does too if the credits count as a scripted moment (harmless either way) |
 
 ## 4. Everything else a VR player meets
 
