@@ -25,8 +25,8 @@
 //     squeezed as the state begins, after a new life) it is no fresh squeeze: let go and squeeze again.
 //       - The hand free: holding nothing (no gun by its grip or its front, no magazine, round or case, no module's: Hand::empty) and its squeeze nothing
 //         else's of the hands' (Hand::yield, hands.cpp's UseYields: at a holster's place, a draw or a put-away; with a gun in a hand, in the belly's own
-//         zone where its takes are (BodyKeeps, BellyTakes: a magazine, a round, a rocket); near a gun in a hand, its front, its magazine or its handle;
-//         on a gun lying nearer than the prompt's target (LyingFirst)). One owner per squeeze.
+//         zone where its takes are (BodyKeeps, BellyTakes: a magazine, a round, a rocket); on a gun lying nearer than the prompt's target (LyingFirst);
+//         last, near a gun in a hand, its front, its magazine or its handle: there a click near the gun, below). One owner per squeeze.
 //       - Its squeeze the prompt's: a fresh one (reaching kSqueezeOn) while the prompt shows (or in its gap); or one held from before, begun free (not at
 //         a body's place or near the gun: HandState::beganFree) and free now, once the prompt has shown kHeldIntoShown (walking past a door's edge with a
 //         fist held never opens it: the review of 01a5132, finding 6). Its use is asked (Out::how), with a tick on that hand (Out::entered: holster.h's
@@ -43,16 +43,50 @@
 //         01a5132 asked it the frame after the squeeze: the review of that, finding 1, a reach to the belly for a magazine at a door opened the door
 //         every time, and so a draw at a shoulder.) One use a squeeze: again only after a let-go.
 //       - Till its use is asked the squeeze is only owned, never claimed: a module that takes it (the grasp's take of a lying gun, the magnet, a regrip,
-//         a catch; the pouch, the handguard, a round, a rocket) has it, and the use gives up (Out::given: the hand isn't empty the frame after), and so
-//         it does if its squeeze becomes something else's before its ask (Hand::yield: Out::yielded).
-//       - A click of the hand on the gun's front (Hand::front: the handguard or a front grip, the other hand on the pistol grip, so its let-go keeps the
-//         gun in that hand): let go and squeezed again within kClickGap, in place (kClickMove), while the prompt shows. Its squeeze stays the hands'
-//         (Out::support: never claimed nor busy) and the hands take its hold on the front again with it (hands.cpp's Support); its use is asked once
-//         they have (Hand::front again, the frame after: Ask::kFront), never before, and given up if they don't within kFrontWait, or the hand takes
-//         something else (a magazine, the charging handle, the launcher's grip, the pistol's slide), or the gun leaves the other hand (the review of
-//         01a5132, finding 2: the use asked on the squeeze's own frame with the hand on its way to the magazine well). The owner at the cellar's start
-//         prompt, 2026-11-26 03:25:36-38, both hands on the rifle: "a free hand's grip answers" was all there was. The pistol-grip hand never answers
-//         so (its let-go is the gun's), nor any click at a prompt that gives a gun with a gun in a hand.
+//         a catch; the pouch, the handguard, a round, a rocket) has it, and the use gives up (Out::given: the hand isn't empty the frame after; the gun's
+//         own hold, a regrip, the handguard or a front grip, turns it a click near the gun instead, below), and so it does if its squeeze becomes
+//         something else's before its ask (Hand::yield: Out::yielded). By the belly or a chest with a gun in a hand (Hand::nearBody): a fresh squeeze
+//         is the body's once carried kClickCarry since its first frame, or moved there and held kClickMost; a hand that moves a little as it squeezes
+//         there is a click (the owner's left at the laundry room's door, 2026-12-09 06:13:48, and at the mortar, 06:18:29, given up as moved till
+//         then); a squeeze held from before, and the use key's, once it moved there (as ever).
+//       - A click of the hand on the gun's front (Hand::front: the handguard or a front grip, never the grenade launcher's grip (6b92603, by the review
+//         of 01a5132, finding 2: a move from the handguard to it to fire it is no click; a click there is a click near the gun, below), the other hand
+//         on the pistol grip, so its let-go keeps the gun in that hand): let go and squeezed again within kClickGap, in place (kClickMove), while the
+//         prompt shows. Its squeeze stays the hands' (Out::support: never claimed nor busy) and the hands take its hold on the front again with it
+//         (hands.cpp's Support); its use is asked once they have (Hand::front again, the frame after: Ask::kFront), never before (the review of
+//         01a5132, finding 2: the use asked on the squeeze's own frame with the hand on its way to the magazine well). Not taken again within
+//         kFrontWait, the gun's own hold taken instead (the grenade launcher's grip, a held gun's seated magazine or its lever: Hand::gunHold), or let go
+//         before it is away from the hands' places (Hand::yield for anything but the gun's nearness: a squeeze there is theirs), it's a click near the
+//         gun (below: asked as it's let go if it was a click, in place, the other hand still on the pistol grip; the owner's front grip at the bank's
+//         breach, 2026-12-09 06:11:23, past LauncherSupport's reach, was given up); given up if the hand takes something else (a magazine pulled free,
+//         the M416's charging handle, the pistol's slide) or the gun leaves the other hand. The owner at the cellar's start prompt, 2026-11-26
+//         03:25:36-38, both hands on the rifle: "a free hand's grip answers" was all there was. The pistol-grip hand never answers so (its let-go is the
+//         gun's), nor any click at a prompt that gives a gun with a gun in a hand.
+//       - A click near the gun (Ask::kNear; the owner, 2026-12-09, after the bank's breach and the laundry room's door, where his clicks by the gun did
+//         nothing for 20 s and 4 s: "I should be able to not even hold grip, but click grip, and it should activate the scripted event"; "This has to
+//         be for every door ... This has to be for everything"): a fresh squeeze while the prompt shows of a hand empty at its first frame whose only
+//         bar is the gun's nearness (Hand::nearGun: hands.cpp's UseYields, its last rule), the other hand holding the gun by its pistol grip or by its
+//         front alone (HandState::startOther). It stays the hands' all the while (never spent, owned, claimed nor busy: a regrip, the handguard or a
+//         front grip take it at once, a held one keeps it, as ever); its use is asked as it's let go if it was a click: down kClickMost at most (0.45 s:
+//         his clicks were 56-351 ms; kFreshAsk's bound, so every squeeze has one), within kClickCarry of where it squeezed, the let-go's place too
+//         (8 cm: his clicks moved 0-2.2 cm, the reviews' reaches 15 cm and more), nothing taken but the gun's own hold (Hand::gunHold: the grasp's
+//         regrip of the pistol grip, Support's handguard or grenade launcher's grip, LauncherSupport's front grip, the train pistol's left; a held
+//         gun's seated magazine taken and not yet free, or its lever drawn less than chambers a round, the gun as it was: handmag's, the review of
+//         this rule's first build, finding 1; one of the owner's squeezes at the bank's breach closed on the M4A1's lever, 06:11:29.110), and within
+//         kUndoWait of the let-go (0.15 s: the grasp lets go after 3 frames under 0.35, seen a frame on; handmag lets go on the let-go's own frame,
+//         seen the frame after) the hand empty again and the other holding the gun as at its first frame. None (Out::nearEnded, NearEndWord) once it's
+//         held past kClickMost (a hold: the gun's), carried kClickCarry, takes anything else (HandIn::busy: a magazine pulled free, or from the belly,
+//         the lever drawn far enough to chamber, the M416's charging handle, a shell, a round, the aerial, a grenade; the trigger pulled; a pump
+//         stroke), comes to a place of the hands' (a holster's, the knife's, the left chest's, the belly's; down, or let go and waiting for the gun),
+//         the gun isn't as before in time or the hand squeezes again first, the other hand's use comes first, the prompt goes, or its grip goes unread.
+//         So a reload's magazine, a shoulder's draw, a grenade or the knife never opens a door, nor a fist held walking past (one held from before
+//         never), nor a click at a prompt that gives a gun with a gun in a hand. The prompt's own fresh squeeze come within reach of the gun, or taken
+//         by the gun's own hold, before its use is asked turns one too (NearFrom::kOwned), and so does a click on the gun's front (above). One use a
+//         click, one for both hands; owed in a gap, asked again after a moment's failure (Rearm), as any click. Never with no prompt showing: the use
+//         key's tap is as before (a regrip in a fight would press E at a vehicle's or a mounted gun's entry).
+//       - The scene's gear carried with free hands asleep (Guillotine's M224, rigid in its carrier's hand, its grip never read by the carry: hands.cpp's
+//         UseGearHand): the carrier is a free hand for the use, and no hand is near the grasp's gun then (no real gun), so a click of either hand sets
+//         the mortar up (the owner's right's four clicks there, 2026-12-09 06:18:26-28, were "its hand holds something").
 //       - Two hands: the use asked by one hand's squeeze, the other's squeeze owned and not yet asked is the use's too (asked, claimed: one use); and while
 //         the squeeze that made it is held, no squeeze of the other hand becomes the same prompt's, nor for the rest of the showing one held from before
 //         (State::used: a door kicked open and shut again, a breach door used twice in its own scene, by the review of babecfd, finding 3).
@@ -121,7 +155,12 @@ constexpr float kFreshAsk = 0.45f;    // s held, whatever the hand does: past ev
 constexpr float kHeldIntoShown = 0.15f;  // s a prompt has shown before a squeeze held from before (begun free) is its (the review of 01a5132, finding 6)
 constexpr float kClickGap = 0.4f;     // s: the hand on the gun's front let go of it and squeezed again within this: a click (Out::support)
 constexpr float kClickMove = 0.15f;   // m: ... the hand within this of where it let go (a click in place, never a reach on to something else)
-constexpr float kFrontWait = 0.1f;    // s: ... its use asked once its hold on the front is taken again (Hand::front), within this; else given up
+constexpr float kFrontWait = 0.1f;    // s: ... its use asked once its hold on the front is taken again (Hand::front), within this; else a click near the gun
+// A click near the gun (Ask::kNear; the owner, 2026-12-09: "I should be able to not even hold grip, but click grip, and it should activate the scripted
+// event"): the squeeze of a hand that doesn't hold the gun, the gun's as ever while it's held, the prompt's as it's let go if it was a click.
+constexpr float kClickMost = 0.45f;   // s down, from its first frame: a click; longer, a hold (the gun's, as today). His clicks 56-351 ms, kFreshAsk's
+constexpr float kClickCarry = 0.08f;  // m from where it squeezed, the let-go's place too: in place (his clicks 0-2.2 cm; the reviews' reaches 15 cm and more)
+constexpr float kUndoWait = 0.15f;    // s after the let-go for the gun's own hold it took to be let go again (the grasp's 3 frames under 0.35, a frame's lag)
 constexpr float kGapMost = 0.3f;      // s a prompt may go unseen and still be the one showing (the game rescans its target every 0.17-0.20 s)
 constexpr float kRetryAfter = 0.5f;   // s before a use not made for a moment is asked again (Rearm) ...
 constexpr int kMostRetries = 2;       // ... at most this many times a squeeze
@@ -151,6 +190,39 @@ struct Point {
     float radius = 0.0f;
     bool gives = false;        // it gives a gun (the reload key's, the game's pickup key: the AT4's): used only with no gun in either hand
 };
+// The gun's own hold in a hand (Hand::gunHold): the hand isn't empty only because of it, nothing else in it (no other module's item, its trigger under
+// kSqueezeOff, a pump's fore-end at home). A click near the gun may take it and let it go again (Ask::kNear).
+enum class GunHold : unsigned char {
+    kNone,
+    kGrip,   // the gun by its pistol grip (the grasp's regrip from its front alone, or its glide into the hand; its front alone in this hand too)
+    kFront,  // the gun's front with the other hand on its pistol grip: the handguard, the grenade launcher's grip, a front grip (a launcher-pose gun's,
+             // a held gun's, the 870's fore-end at home), the train pistol's left
+    kPart,   // a held gun's own part in the hand that works it, the gun as it was (PartStep: handmag's): its seated magazine taken and not yet free,
+             // or its lever drawn less than chambers a round (the review of this rule's first build, finding 1: a click on them was "took something",
+             // though let go in place the magazine stays in and the lever springs home with nothing chambered)
+};
+// A held gun's own part in a hand (GunHold::kPart) from what handmag (handmag.cpp: a held gun's magazine, lever, lid and belt by hand) did with it
+// this frame, for the use's next frame (hands.cpp's hands::Update: g_usePartBy). mine: handmag's Result is this hand's (Result::side); seated: its
+// seated magazine taken and not yet free, rocked or slid in its well (Result::hideSeated with Result::holding, not Result::pulledOut); leverTaken,
+// fist, leverBack: the Result's (the fist closed on the lever this frame; the fingers closed on it; how far back it's drawn now, m); leverTravel: the
+// gun's (Gun::leverTravel, m). The lever counts from its take while the fist stays on it, as long as the farthest it has been drawn since is under
+// kLeverToCharge of its travel (handmag.cpp's own: drawn so far and let go, a round is chambered; a handle drawn into its notch passes it first);
+// once past, never again for that take. Anything else of the module's (a magazine in the hand or flying home, the lid, the belt): none.
+constexpr float kLeverToCharge = 0.5f;  // handmag.cpp's kLeverToCharge: as much of its travel as chambers a round (at4test t21s: the same there)
+struct PartWatch {
+    bool lever = false;      // the fist on the lever since its take ...
+    float leverMost = 0.0f;  // ... the farthest it has been drawn since (m)
+};
+inline bool PartStep(PartWatch& w, bool mine, bool seated, bool leverTaken, bool fist, float leverBack, float leverTravel) {
+    if (mine && leverTaken)
+        w.lever = true, w.leverMost = 0.0f;
+    if (!mine || !fist)
+        w.lever = false;
+    if (w.lever)
+        w.leverMost = std::fmax(w.leverMost, std::isfinite(leverBack) ? leverBack : INFINITY);  // (not a number: as far as can be)
+    const bool lever = w.lever && std::isfinite(leverTravel) && leverTravel > 0.0f && w.leverMost < leverTravel * kLeverToCharge;
+    return mine && (seated || lever);
+}
 struct Hand {
     bool tracked = false;      // seen (its pose read this frame)
     float at[3] = {};          // its grip point (the room)
@@ -164,9 +236,14 @@ struct Hand {
                                // its put-back: 0.1.14's and f1552ad's yield there): a squeeze that has moved since its first frame and comes here is the
                                // body's (a magazine, a round, a rocket: given up, Out::yielded); one of a hand resting here is a click (the owner's nine
                                // squeezes at the cellar's door, 2026-11-26 03:25:39-46, his right hand resting by the belly: BellyTakes for the rest)
-    bool front = false;        // anywhere: it holds the gun's front (the handguard, a front grip; the train pistol's left) with the other hand on its pistol
-                               // grip, so a let-go of it keeps the gun in that hand: a let-go and a squeeze again soon after is a click (Out::support) ...
+    bool front = false;        // anywhere: it holds the gun's front (the handguard, a front grip; the train pistol's left; never the grenade launcher's
+                               // grip: a click there is a click near the gun) with the other hand on its pistol grip, so a let-go of it keeps the gun in
+                               // that hand: a let-go and a squeeze again soon after is a click (Out::support) ...
     bool otherGrip = false;    // ... while the other hand still holds the gun by its pistol grip (never once the gun has gone from it: dropped, put away)
+    bool otherFront = false;   // anywhere: the other hand holds the gun by its front alone (the grasp's kBarrel): a click near the gun waits for it so again
+    bool nearGun = false;      // anywhere: yield only for the gun in a hand's nearness (hands.cpp's UseYields, its last rule: within kUseNearGun of its box,
+                               // nothing else's place): a click there is the prompt's (Ask::kNear), a hold the gun's
+    GunHold gunHold = GunHold::kNone;  // anywhere: not empty only for the gun's own hold, nothing else in the hand (a click near the gun may take it)
 };
 // Whether a click of a free hand with no prompt showing may tap the use key now (Frame::tap, hands.cpp's TapBarOf): kNone it does; else why not.
 enum class TapBar : unsigned char {
@@ -211,6 +288,28 @@ enum class Ask : unsigned char {
     kHeld,       // held kFreshAsk (the hand moving, or by the belly, a shoulder, the gun or a gun lying there)
     kFront,      // a click on the gun's front, its hold taken again
     kAgain,      // asked again after a moment's failure (Rearm)
+    kNear,       // a click near the gun, let go (kClickMost, kClickCarry), the gun's own hold it took let go again (kUndoWait)
+};
+// How a click near the gun began (Out::nearBegan): the squeeze's own first frame by the gun, or the prompt's squeeze turned one.
+enum class NearFrom : unsigned char {
+    kNone,
+    kBy,          // a fresh squeeze of an empty hand by the gun (Hand::nearGun), the other hand holding it (HandState::startOther)
+    kOwned,       // the prompt's own fresh squeeze, come within reach of the gun or taken by the gun's own hold before its use was asked
+    kFront,       // a click on the gun's front whose hold wasn't taken again within kFrontWait (the door's front grip past LauncherSupport's reach)
+    kFrontLetGo,  // a click on the gun's front let go before its hold was taken again
+};
+// Why a click near the gun came to no use (Out::nearEnded, HandState::nearEnd; NearEndWord).
+enum class NearEnd : unsigned char {
+    kNone,
+    kHeld,     // held past kClickMost: a hold, the gun's
+    kCarried,  // moved past kClickCarry from where it squeezed (the let-go's place too): a reach
+    kTook,     // the hand took something that isn't the gun's own hold (a magazine pulled free, a round, the lever drawn to chamber, the M416's handle,
+               // a grenade), or its trigger was pulled
+    kElse,     // a place of the hands' (Hand::yield for anything but the gun's nearness: a holster's, the knife's, a grenade's, the belly's)
+    kGun,      // let go, but the gun wasn't as it was within kUndoWait (the hold it took kept, the other hand's gone), or squeezed again first
+    kOther,    // the other hand's use (one use for both)
+    kGone,     // the prompt shows no more, or another shows
+    kUnseen,   // its grip went unread
 };
 struct HandState {
     bool inReach = false;      // in reach last frame (its tick said; "usereach 1")
@@ -255,6 +354,21 @@ struct HandState {
     bool kept = false;         // anywhere: owned in the prompt's own reach (Reach): the grasp told busy from its first frame (Out::busy), as 0.1.14
     GaveUp gaveUp = GaveUp::kNone;  // anywhere: owned and given up before its use was asked: why
     bool cutHeld = false;      // anywhere: held through a cutscene (Frame::cutscene): never the prompt's held from before
+    Ask dueHow = Ask::kLetGo;  // anywhere: how a click owed is asked (HandState::due: a click near the gun's own Ask::kNear)
+    // A click near the gun (Ask::kNear): the squeeze stays the hands' all the while (never spent, owned, claimed nor busy: a regrip, the handguard or a
+    // front grip take it at once, a held one keeps it), the prompt's use as it's let go if it was a click.
+    bool carried = true;       // anywhere: the squeeze moved past kClickCarry from where it squeezed, or went unread or unplaced (none down: true)
+    float nearMoved = 0.0f;    // ... the farthest it went from there (m: the lines)
+    int startOther = 0;        // anywhere: the other hand at the squeeze's first frame: 1 on the gun's pistol grip (Hand::otherGrip), 2 on its front alone
+                               // (Hand::otherFront), 0 neither
+    bool nearClick = false;    // anywhere: the squeeze down is a click near the gun waiting for its let-go (not "near": a macro of windows.h) ...
+    bool nearLet = false;      // ... let go: waiting kUndoWait for the hand to be empty again and the other to hold the gun as at its first frame ...
+    bool nearLost = false;     // ... ended with the squeeze still down (held, moved, something else's): no click of it, nor the prompt's held from before
+    float nearWait = 0.0f;     // ... s it has waited since its let-go
+    float nearAge = 0.0f;      // ... s it was down (as it was let go)
+    uint32_t nearId = 0;       // ... the prompt it is for (State::id)
+    GunHold nearHold = GunHold::kNone;  // ... the gun's own hold it took (the lines)
+    NearEnd nearEnd = NearEnd::kNone;   // ... why it came to no use (the lines)
 };
 struct State {
     HandState hand[2];
@@ -301,6 +415,10 @@ struct Out {
                                // gun near, a gun lying there; a click on the gun's front its hold not taken again): nothing tapped
     bool tapBarred[2] = {};    // ... that hand's click, free, taps nothing now: Frame::tap says why (hands.cpp's line)
     bool tapTwice[2] = {};     // ... that hand's click came with the other hand's, whose tap is the one
+    NearFrom nearBegan[2] = {};  // anywhere: that hand's squeeze became a click near the gun this frame (Ask::kNear as it's let go), how
+    NearEnd nearEnded[2] = {};   // ... came to no use this frame, why (NearEndWord) ...
+    float nearMoved[2] = {};     // ... the farthest it had gone from where it squeezed (m)
+    GunHold nearHold[2] = {};    // ... its use asked (Out::how kNear): the gun's own hold it took and let go again (kNone: nothing of the gun's)
     Pulse pulse[2];            // to send now
 };
 
@@ -720,6 +838,56 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
         else
             out.tap = side;
     };
+    // A click near the gun come to no use, why (thisSqueeze: ended while its squeeze is down, so that squeeze is no click again, nor the prompt's held
+    // from before).
+    const auto endNear = [&](int side, HandState& h, NearEnd why, bool thisSqueeze) {
+        h.nearClick = h.nearLet = false;
+        h.nearEnd = why;
+        h.nearLost = thisSqueeze && h.down;
+        out.nearEnded[side] = why;
+        out.nearMoved[side] = h.nearMoved;
+    };
+    // That hand's squeeze a click near the gun from now: the use owns none of it (never the prompt's held from before after this), the hands' as ever.
+    const auto beginNear = [&](int side, HandState& h, NearFrom from) {
+        h.owned = h.click = h.kept = false;
+        h.beganFree = false;
+        h.nearClick = true;
+        h.nearLet = h.nearLost = false;
+        h.nearId = s.id;
+        h.nearHold = GunHold::kNone;
+        h.nearEnd = NearEnd::kNone;
+        out.spent[side] = out.claimed[side] = out.busy[side] = false;
+        out.nearBegan[side] = from;
+    };
+    // A click near the gun let go, the hand empty again and the other holding the gun as at its first frame: its use asked now (Ask::kNear, a tick),
+    // owed in the prompt's gap (asked as it's back), none if the other hand's use is asked this frame (one use for both).
+    const auto askNear = [&](int side, HandState& h) {
+        h.nearLet = false;
+        if (out.use >= 0) {
+            h.nearEnd = NearEnd::kOther;
+            out.nearEnded[side] = NearEnd::kOther;
+            return;
+        }
+        if (!shows) {
+            h.due = true;
+            h.dueId = h.nearId;
+            h.dueAt = s.clock;
+            h.dueRetries = 0;
+            h.dueAge = h.nearAge;
+            h.dueHow = Ask::kNear;
+            return;
+        }
+        h.askedId = s.id;
+        h.again = 0;  // (Rearm owes it again after a moment's failure, as any click let go)
+        out.use = side;
+        out.how[side] = Ask::kNear;
+        out.age[side] = h.nearAge;
+        out.nearHold[side] = h.nearHold;
+        if (out.pulse[side].seconds <= 0.0f) {
+            out.entered[side] = true;
+            out.pulse[side] = Pulse{kTickAmp, kTickSeconds};
+        }
+    };
     for (int side = 0; side < 2; ++side) {
         HandState& h = s.hand[side];
         const Hand& in = f.hand[side];
@@ -735,9 +903,12 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
             h.seen = false;
             h.tap = false;
             h.moved = h.restless = true;
+            h.carried = true;
             h.track = 0;
             if (h.owned)
                 out.spent[side] = true, out.claimed[side] = h.claimed, out.busy[side] = busy(h);
+            if (h.nearClick || h.nearLet)  // (a click near the gun: never one through a moment unread)
+                endNear(side, h, NearEnd::kUnseen, true);
             continue;
         }
         // Its place, and its speed over its last two frames (kStillSpeed): not known till its place has been read two frames in a row.
@@ -770,23 +941,62 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
         // A hand free for it: seen, holding nothing, its squeeze nothing else's.
         const bool free = in.empty && !in.yield;
         const bool reachNow = Reach(f.point, in.at);  // (the prompt's own reach: its place known)
+        // How far the hand is from where its squeeze began (m; not placed: not known, as far as can be): a click stays within kClickCarry, the let-go's
+        // own place too.
+        const auto fromStart = [&]() {
+            if (!placed)
+                return INFINITY;
+            float d = 0.0f;
+            for (int i = 0; i < 3; ++i)
+                d += (in.at[i] - h.startAt[i]) * (in.at[i] - h.startAt[i]);
+            return std::isfinite(d) ? std::sqrt(d) : INFINITY;
+        };
         // Let go. The prompt's squeeze not asked yet: a click, its use asked as it's let go (past its first frame, the modules'; the hand free then:
         // nothing of the hands' had it), or owed as the same prompt is back (let go in its gap, or before a moment's failure's time: HandState::due);
-        // the other hand's use this frame is this one's too. The use key's squeeze: a click, tapped so. A click on the gun's front let go before its
-        // hold was taken again: nothing.
+        // the other hand's use this frame is this one's too. By the belly or a chest with a gun in a hand: a fresh squeeze carried there (kClickCarry)
+        // is the body's, one held from before that moved there too (Hand::nearBody). The use key's squeeze: a click, tapped so, the body's by the moved
+        // rule as ever. A click near the gun: waiting for the gun's own hold it took to be let go again (below), unless it was carried or went to a
+        // place of the hands'. A click on the gun's front let go before its hold was taken again: a click near the gun too (the other hand on the
+        // pistol grip, the hand in place: the review of 01a5132's finding 2 never asked on a squeeze's own frame, nor here), never let go at a place of
+        // the hands' (Hand::yield for anything but the gun's nearness: the review of this rule's first build, finding 3, as a click by the gun's is).
         if (letGo) {
-            const bool freeHere = free && !(h.moved && in.nearBody);  // (carried by the belly or a chest with a gun in a hand: the body's)
+            const float away = fromStart();  // (the squeeze's own place: let go only now)
+            if (std::isfinite(away))
+                h.nearMoved = std::fmax(h.nearMoved, away);
+            const bool carriedNow = h.carried || !(away <= kClickCarry);
+            const bool bodyHere = in.nearBody && (h.heldInto ? h.moved : carriedNow);
+            const bool freeHere = free && !bodyHere;
             if (h.owned && !h.asked && !h.click && h.frames >= 1 && freeHere && !(barred && !reachNow) && out.use < 0) {
                 if (shows && s.clock >= h.retryAt - 1e-4f)
                     ask(side, h, h.retries ? Ask::kAgain : Ask::kLetGo);
                 else if (s.showing && !barred)
-                    h.due = true, h.dueId = s.id, h.dueAt = h.retryAt, h.dueRetries = h.retries, h.dueAge = h.age;
+                    h.due = true, h.dueId = s.id, h.dueAt = h.retryAt, h.dueRetries = h.retries, h.dueAge = h.age, h.dueHow = Ask::kLetGo;
             }
+            const bool freeTap = free && !(h.moved && in.nearBody);  // (the use key's: as before)
             if (h.tap && !h.click) {
-                if (!freeHere)
+                if (!freeTap)
                     h.tap = false, out.tapGone[side] = true;
                 else if (h.frames >= 1 && !s.showing)
                     tapNow(side, h, Ask::kLetGo);
+            }
+            if (h.nearClick) {
+                if (carriedNow) {
+                    endNear(side, h, NearEnd::kCarried, true);
+                } else if (in.yield && !in.nearGun) {
+                    endNear(side, h, NearEnd::kElse, true);
+                } else {
+                    h.nearClick = false;
+                    h.nearLet = true;
+                    h.nearWait = 0.0f;
+                    h.nearAge = h.age;
+                }
+            } else if (h.owned && !h.asked && h.click && !carriedNow && h.startOther == 1 && !barred && !(in.yield && !in.nearGun)) {
+                h.nearLet = true;
+                h.nearWait = 0.0f;
+                h.nearAge = h.age;
+                h.nearId = s.id;
+                h.nearHold = GunHold::kNone;
+                out.nearBegan[side] = NearFrom::kFrontLetGo;
             }
             h.again = h.useAsked && !h.refused ? h.retries : -1;  // (its use asked: owed again if it fails for a moment, Rearm)
         }
@@ -796,6 +1006,8 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
             h.retries = 0, h.frames = 0;
             h.retryAt = 0.0f;
             h.moved = h.restless = true;
+            h.carried = true;
+            h.nearLost = false;  // (a click near the gun let go waits on: nearLet, its times, its prompt and holds kept)
             h.gaveUp = GaveUp::kNone;
             if (s.usedBy == side)
                 s.usedBy = -1;  // (the squeeze that used it let go: the other hand's may use it again)
@@ -803,13 +1015,38 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
             h.age += dt;  // (from its first frame)
         }
         // The squeeze's first frame: where it began, and whether it began free (its squeeze may become the prompt's held from before; never one held in
-        // or through a cutscene: a fresh squeeze in one may, hands.cpp makes its use by the prompt's key). A click owed: a new squeeze is its own.
+        // or through a cutscene: a fresh squeeze in one may, hands.cpp makes its use by the prompt's key); how the other hand holds the gun then (a click
+        // near the gun waits for that again). A click owed: a new squeeze is its own.
         if (fresh) {
             h.beganFree = free;
             h.moved = h.restless = false;
+            h.carried = false;
+            h.nearMoved = 0.0f;
+            h.nearLost = false;
+            h.nearEnd = NearEnd::kNone;
+            h.startOther = in.otherGrip ? 1 : in.otherFront ? 2 : 0;
             std::memcpy(h.startAt, in.at, sizeof(h.startAt));
             h.due = false;
             h.again = -1;
+        }
+        // A click near the gun let go (the undo): its use asked once the hand is empty again (the gun's own hold it took let go: the grasp's regrip back
+        // to the other hand's front, the handguard's or a front grip's let-go, handmag's seated magazine or lever let go) and the other hand holds the
+        // gun as at its first frame, within kUndoWait; none if the hand took something else (seen now: a take on its last frame), it's at a place of
+        // the hands' (as at its let-go), the prompt went, or it's squeezed again first.
+        if (h.nearLet) {
+            const bool asWas = h.startOther == 1 ? in.otherGrip : h.startOther == 2 && in.otherFront;
+            if (!s.showing || s.id != h.nearId)
+                endNear(side, h, NearEnd::kGone, false);
+            else if (!in.empty && in.gunHold == GunHold::kNone)
+                endNear(side, h, NearEnd::kTook, false);
+            else if (in.yield && !in.nearGun)
+                endNear(side, h, NearEnd::kElse, false);
+            else if (in.empty && asWas)
+                askNear(side, h);
+            else if (fresh)
+                endNear(side, h, NearEnd::kGun, false);
+            else if ((h.nearWait += dt) > kUndoWait + 1e-4f)
+                endNear(side, h, NearEnd::kGun, false);
         }
         if (f.cutscene && h.down && !h.owned)
             h.beganFree = false, h.cutHeld = true;
@@ -822,21 +1059,33 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
                 h.moved = true;
             if (!still || !in.clear)
                 h.restless = true;
+            // (Carried: past kClickCarry from where it squeezed, or its place not known: no click near the gun, and by the body a fresh squeeze's.)
+            const float away = fromStart();
+            if (std::isfinite(away))
+                h.nearMoved = std::fmax(h.nearMoved, away);
+            if (!(away <= kClickCarry))
+                h.carried = true;
         }
-        const bool atBody = h.moved && in.nearBody;  // (a squeeze carried by the belly or a chest with a gun in a hand: the body's)
+        // By the belly or a chest with a gun in a hand (Hand::nearBody): a squeeze that moved since its first frame (the use key's tap, one held from
+        // before: as ever), a fresh squeeze the prompt owns once carried kClickCarry (a hand that moves a little as it squeezes is a click: the owner's
+        // left at the mortar, 2026-12-09 06:18:29, and at the laundry room's door, 06:13:48).
+        const bool movedBody = h.moved && in.nearBody;
+        const bool carriedBody = h.carried && in.nearBody;
         // The prompt's: a fresh squeeze of a free hand while it shows or in its gap; one held from before, begun free and free now, once it has shown
-        // kHeldIntoShown (no cutscene, not a prompt used this showing); a click of the hand on the gun's front (let go of it within kClickGap and squeezed
-        // again in place, holding nothing else; never at a prompt that gives a gun with a gun in a hand). Never the other hand's while the squeeze that
-        // used this prompt is held; with a prompt that gives a gun and a gun in a hand, only in its own reach (its refusal there, the double click;
-        // elsewhere every squeeze is the hands'). With no prompt showing (nor within its gap), nothing asleep: a fresh squeeze of a free hand, or a click
-        // on the gun's front, is the use key's (HandState::tap); a prompt shown meanwhile has it, held into it (begun free).
+        // kHeldIntoShown (no cutscene, not a prompt used this showing, not moved by the body); a click of the hand on the gun's front (let go of it within
+        // kClickGap and squeezed again in place, holding nothing else; never at a prompt that gives a gun with a gun in a hand). Never the other hand's
+        // while the squeeze that used this prompt is held; with a prompt that gives a gun and a gun in a hand, only in its own reach (its refusal there,
+        // the double click; elsewhere every squeeze is the hands'). A fresh squeeze of an empty hand by the gun (its only bar the gun's nearness), the other
+        // hand holding the gun: a click near the gun (the hands' as ever, the prompt's use as it's let go if it was a click). With no prompt showing (nor
+        // within its gap), nothing asleep: a fresh squeeze of a free hand, or a click on the gun's front, is the use key's (HandState::tap; never one by
+        // the gun); a prompt shown meanwhile has it, held into it (begun free).
         if (h.tap && s.showing)
             h.tap = h.click = false;
         const bool otherUsing = usedThis && s.usedBy >= 0 && s.usedBy != side;
         const bool frontClick = fresh && !in.front && in.empty && in.otherGrip && h.frontAt >= 0.0f && s.clock - h.frontAt <= kClickGap + 1e-4f &&
                                 Within(in.at, h.frontWhere, kClickMove);
         const bool heldInto = !fresh && h.beganFree && !f.cutscene && !usedThis && shows && s.shownFor >= kHeldIntoShown - 1e-4f;
-        if (!h.owned && !h.tap && h.down) {
+        if (!h.owned && !h.tap && !h.nearClick && !h.nearLost && h.down) {
             if (frontClick && s.showing && !otherUsing && !barred) {
                 h.owned = h.click = true;
                 h.kept = false;
@@ -846,14 +1095,16 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
                 h.tap = h.click = true;
                 h.frontWait = 0.0f;
                 out.support[side] = true;
-            } else if (free && !atBody && !otherUsing && !(barred && !reachNow) && ((fresh && s.showing) || heldInto)) {
+            } else if (free && !otherUsing && !(barred && !reachNow) && ((fresh && s.showing) || (heldInto && !movedBody))) {
                 h.owned = true;
                 h.kept = reachNow;
                 h.heldInto = !fresh;
                 out.took[side] = true;
                 out.heldInto[side] = !fresh;
-            } else if (fresh && free && !atBody && !s.showing && !f.asleep) {
+            } else if (fresh && free && !movedBody && !s.showing && !f.asleep) {
                 h.tap = true;
+            } else if (fresh && s.showing && in.empty && in.yield && in.nearGun && h.startOther && !otherUsing && !barred) {
+                beginNear(side, h, NearFrom::kBy);
             }
         }
         if (h.owned) {
@@ -861,13 +1112,35 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
             out.claimed[side] = h.claimed;  // (asked again after a moment's failure: still claimed meanwhile)
             out.busy[side] = busy(h);
         }
-        // Not asked yet: given up if its squeeze is something else's now (it took something else first: a magazine, a grenade, the gun's front, a gun given
-        // to it; a holster's place, a draw or a put-away there, the belly with a gun in a hand, near the gun, a lying gun nearer; a gun come into a hand
-        // with it away from the reach of a prompt that gives one), or its use was to be asked again and the prompt it was for shows no more. Else asked by
-        // its time, the prompt showing (in a gap: kept, asked as it's back): held kFreshAsk, or kStillFor still and clear (or let go: above). A click on the
-        // gun's front once its hold on the front is taken again (the hands' Support with this squeeze, last frame), the gun still in the other hand by its
-        // pistol grip; given up if the hand takes something else, or that hold isn't taken within kFrontWait.
+        // A click near the gun, down: the gun's own hold it takes noted; no click once its prompt goes, the hand takes anything else (an item, the
+        // trigger pulled, a pump stroke: GunHold kNone), it goes to a place of the hands' (a holster's, the knife's, a grenade's, the belly's), it's
+        // carried kClickCarry, or it's held past kClickMost (a hold: the gun's, as it always was).
+        if (h.nearClick && h.down) {
+            if (in.gunHold != GunHold::kNone)
+                h.nearHold = in.gunHold;
+            if (!s.showing || s.id != h.nearId)
+                endNear(side, h, NearEnd::kGone, true);
+            else if (!in.empty && in.gunHold == GunHold::kNone)
+                endNear(side, h, NearEnd::kTook, true);
+            else if (in.yield && !in.nearGun)
+                endNear(side, h, NearEnd::kElse, true);
+            else if (h.carried)
+                endNear(side, h, NearEnd::kCarried, true);
+            else if (h.age > kClickMost + 1e-4f)
+                endNear(side, h, NearEnd::kHeld, true);
+        }
+        // Not asked yet: given up if its squeeze is something else's now (it took something else first: a magazine, a grenade, a gun given to it; a
+        // holster's place, a draw or a put-away there, the belly with a gun in a hand; a lying gun nearer; carried by the belly or a chest with a gun in a
+        // hand, or moved there and held a click's time; a gun come into a hand with it away from the reach of a prompt that gives one), or its use was to
+        // be asked again and the prompt it was for shows no more. A fresh one, not carried, the other hand holding the gun, still a click's age: come
+        // within reach of the gun, or taken by the gun's own hold (a regrip, the handguard, a front grip), a click near the gun instead (the use owns
+        // it no more). Else asked by its time, the prompt showing (in a gap: kept, asked as it's back): held kFreshAsk, or kStillFor still and clear (or
+        // let go: above). A click on the gun's front once its hold on the front is taken again (the hands' Support with this squeeze, last frame), the
+        // gun still in the other hand by its pistol grip; given up if the hand takes something else or the gun leaves the other hand; not taken again
+        // within kFrontWait, or the gun's own hold taken instead, a click near the gun (in place, the other hand on the pistol grip: door 1's front grip,
+        // the owner, 2026-12-09 06:11:23, its palm past LauncherSupport's reach).
         if (h.owned && !h.asked) {
+            const bool nearOk = !h.heldInto && !h.carried && h.startOther && !barred && h.age <= kClickMost + 1e-4f;
             if (h.retries && (!s.showing || s.id != h.askedId)) {
                 giveUp(side, h, GaveUp::kGone);
             } else if (h.click) {
@@ -877,14 +1150,27 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
                     if (shows && out.use < 0 && s.clock >= h.retryAt - 1e-4f)
                         ask(side, h, h.retries ? Ask::kAgain : Ask::kFront);
                 } else if (!in.empty) {
-                    giveUp(side, h, GaveUp::kTook);
+                    if (in.gunHold != GunHold::kNone && nearOk)
+                        beginNear(side, h, NearFrom::kFront);
+                    else
+                        giveUp(side, h, GaveUp::kTook);
                 } else if ((h.frontWait += dt) > kFrontWait + 1e-4f) {
-                    giveUp(side, h, GaveUp::kFront);
+                    if (nearOk)
+                        beginNear(side, h, NearFrom::kFront);
+                    else
+                        giveUp(side, h, GaveUp::kFront);
                 }
             } else if (!in.empty) {
-                giveUp(side, h, GaveUp::kTook);
-            } else if (!h.claimed && (in.yield || atBody || (barred && !reachNow))) {
-                giveUp(side, h, in.yield || atBody ? GaveUp::kElse : GaveUp::kBarred);
+                if (in.gunHold != GunHold::kNone && nearOk)
+                    beginNear(side, h, NearFrom::kOwned);
+                else
+                    giveUp(side, h, GaveUp::kTook);
+            } else if (!h.claimed && in.yield && in.nearGun && nearOk) {
+                beginNear(side, h, NearFrom::kOwned);
+            } else if (!h.claimed && (in.yield || (h.heldInto ? movedBody : carriedBody) || (barred && !reachNow))) {
+                giveUp(side, h, in.yield || (h.heldInto ? movedBody : carriedBody) ? GaveUp::kElse : GaveUp::kBarred);
+            } else if (!h.claimed && !h.heldInto && movedBody && h.age >= kClickMost - 1e-4f) {
+                giveUp(side, h, GaveUp::kElse);  // (held by the body a click's time, moved: the body's, as ever)
             } else if (shows && out.use < 0 && s.clock >= h.retryAt - 1e-4f) {
                 if (h.retries)
                     ask(side, h, Ask::kAgain);
@@ -904,7 +1190,7 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
                     tapNow(side, h, Ask::kFront);
                 else if ((h.frontWait += dt) > kFrontWait + 1e-4f)
                     h.tap = false, out.tapGone[side] = true;
-            } else if (!free || atBody) {
+            } else if (!free || movedBody) {
                 h.tap = false, out.tapGone[side] = true;
             } else if (h.age >= kFreshAsk - 1e-4f) {
                 tapNow(side, h, Ask::kHeld);
@@ -921,8 +1207,10 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
                 h.due = false;
                 h.askedId = s.id;
                 h.again = h.dueRetries;
-                out.how[side] = h.dueRetries ? Ask::kAgain : Ask::kLetGo;
+                out.how[side] = h.dueRetries ? Ask::kAgain : h.dueHow;
                 out.age[side] = h.dueAge;
+                if (h.dueHow == Ask::kNear)
+                    out.nearHold[side] = h.nearHold;
                 out.use = side;
                 if (!h.dueRetries && out.pulse[side].seconds <= 0.0f) {
                     out.entered[side] = true;
@@ -934,8 +1222,8 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
             ++h.frames;
     }
     // A use asked: the other hand's squeeze owned and not asked yet is that use's too (asked and claimed, a click on the front not: one use, both
-    // squeezes its own till let go; a click of it owed, dropped), and this showing's prompt used (State::used) by the squeeze that asked it, while it's
-    // held.
+    // squeezes its own till let go; a click of it owed, dropped; a click near the gun of it, down or let go, no use: kOther), and this showing's prompt
+    // used (State::used) by the squeeze that asked it, while it's held.
     if (out.use >= 0) {
         const int other = 1 - out.use;
         HandState& o = s.hand[other];
@@ -949,6 +1237,13 @@ inline void AnywhereStep(const Frame& f, State& s, Out& out, float dt) {
         }
         if (o.due && o.dueId == s.id)
             o.due = false;
+        if (o.nearClick || o.nearLet) {
+            o.nearClick = o.nearLet = false;
+            o.nearEnd = NearEnd::kOther;
+            o.nearLost = o.down;
+            out.nearEnded[other] = NearEnd::kOther;
+            out.nearMoved[other] = o.nearMoved;
+        }
         s.used = true, s.usedId = s.id, s.usedBy = s.hand[out.use].down ? out.use : -1;
     }
 }
@@ -971,8 +1266,8 @@ inline void Update(const Frame& f, State& s, Out& out) {
 enum class Grip : unsigned char {
     kUnseen,        // not tracked or not read (its controller asleep, the stand-in's, the headset off)
     kOpen,          // not squeezed (under kSqueezeOn)
-    kHolds,         // it holds something (the gun by its grip or front, a magazine, a round, the handle): a free hand's click answers, or the hand on the
-                    // gun's front let go and squeezed again (Out::support)
+    kHolds,         // it holds something (the gun by its grip or front, a magazine, a round, the handle): a click of a hand that isn't on the gun's pistol
+                    // grip answers, by the gun too, or the hand on the gun's front let go and squeezed again (Out::support)
     kElse,          // its squeeze is something else's (a holster's place, the belly with a gun in a hand, near the gun, a lying gun nearer)
     kBeganElse,     // held from before, begun where something else had it (a body's place, near the gun) or with the hand not free: let go, squeeze again
     kSettling,      // held from before, begun free: the prompt's once it has shown kHeldIntoShown
@@ -989,6 +1284,9 @@ enum class Grip : unsigned char {
     kCutscene,      // held from before in a cutscene, or held through one: let go and squeeze again
     kFrontWait,     // a click on the gun's front, the prompt's: its use once the hand holds the front again (kFrontWait)
     kFrontLost,     // a click on the gun's front whose hold on the front wasn't taken again, or the gun left the other hand: given up
+    kNearClick,     // a click near the gun, down: the gun's as ever; let go within kClickMost in place, the prompt's use as it's let go (Ask::kNear)
+    kNearLost,      // a squeeze by the gun that is no click (held past kClickMost, carried, something else's): let go and click again
+    kBodyHeld,      // held from before, moved by the belly or a chest with a gun in a hand (Hand::nearBody): the body's, let go and click
 };
 inline Grip GripOf(const Frame& f, const State& s, int side) {
     if (side < 0 || side > 1)
@@ -999,6 +1297,8 @@ inline Grip GripOf(const Frame& f, const State& s, int side) {
         return Grip::kUnseen;
     if (!h.down)
         return Grip::kOpen;
+    if (h.nearClick)
+        return Grip::kNearClick;
     if (h.owned) {
         if (h.refused)
             return Grip::kRefused;
@@ -1013,9 +1313,14 @@ inline Grip GripOf(const Frame& f, const State& s, int side) {
             return Grip::kWaitRetry;
         return h.click ? Grip::kFrontWait : Grip::kHolding;
     }
+    if (h.nearLost)
+        return Grip::kNearLost;
     if (!in.empty)
         return Grip::kHolds;
-    if (in.yield)
+    // (By the gun alone, held anywhere (Hand::nearGun): a click there is the prompt's, so a squeeze there that isn't one says the prompt's own reason
+    // first: not showing, the other hand's use, a prompt that gives a gun, a cutscene, held from before; else the gun's.)
+    const bool byGun = f.anywhere && in.nearGun;
+    if (in.yield && !byGun)
         return Grip::kElse;
     if (!f.point.on || f.asleep)
         return Grip::kNotShowing;
@@ -1030,14 +1335,18 @@ inline Grip GripOf(const Frame& f, const State& s, int side) {
         return Grip::kCutscene;
     if (!h.beganFree)
         return Grip::kBeganElse;
+    if (in.yield)
+        return Grip::kElse;
+    if (h.moved && in.nearBody)
+        return Grip::kBodyHeld;
     return usedThis ? Grip::kUsedHeld : Grip::kSettling;
 }
 inline const char* GripWord(Grip g) {
     switch (g) {
     case Grip::kUnseen: return "not seen (its controller asleep, the stand-in's, or the headset off)";
     case Grip::kOpen: return "let go";
-    case Grip::kHolds: return "its hand holds something (the gun by its grip or its front, a magazine, a round, the handle): a free hand's click answers, "
-                              "or the hand on the gun's front let go and squeezed again";
+    case Grip::kHolds: return "its hand holds something (the gun by its grip or its front, a magazine, a round, the handle): a click of a hand that isn't "
+                              "on the gun's pistol grip answers, by the gun too, or the hand on the gun's front let go and squeezed again";
     case Grip::kElse: return "its squeeze is something else's";
     case Grip::kBeganElse: return "held from a squeeze begun where something else had it, or with the hand holding something: let go and squeeze again";
     case Grip::kSettling: return "held from before: the prompt's once it has shown 0.15 s";
@@ -1058,8 +1367,30 @@ inline const char* GripWord(Grip g) {
     case Grip::kFrontWait: return "let go of the gun's front and squeezed again: its use once the hand holds the front again";
     case Grip::kFrontLost: return "let go of the gun's front and squeezed again, but the hand didn't take the front again (or the gun left the other hand): "
                                   "let go and squeeze again";
+    case Grip::kNearClick: return "squeezed by the gun: the gun's as ever (a regrip, the handguard or a front grip take it at once); let go within 0.45 s in "
+                                  "place, it's a click: the prompt's use as it's let go";
+    case Grip::kNearLost: return "squeezed by the gun, no click (held past 0.45 s, moved, or it took something else): let go and click again";
+    case Grip::kBodyHeld: return "held from before and moved by the belly or a chest with a gun in a hand: the body's: let go and click";
     default: return "";
     }
+}
+// Why a click near the gun came to no use (Out::nearEnded, HandState::nearEnd), for the lines (hands.cpp fills in the numbers: NearEnd::kHeld the
+// seconds, kCarried the centimetres, kElse the place's words).
+inline const char* NearEndWord(NearEnd e) {
+    switch (e) {
+    case NearEnd::kNone: return "";
+    case NearEnd::kHeld: return "held %.2f s: a hold, the gun's, not a click (0.45 s at most)";
+    case NearEnd::kCarried: return "moved %.0f cm: a reach, not a click (8 cm at most)";
+    case NearEnd::kTook: return "it took something that isn't the gun's own hold (a magazine pulled free or from the belly, a round, a shell, the lever "
+                                "drawn far enough to chamber, the M416's charging handle, a grenade, a pump stroke) or its trigger was pulled";
+    case NearEnd::kElse: return "it went to a place of the hands' (%s)";
+    case NearEnd::kGun: return "let go, but the gun wasn't as before within 0.15 s (the hold it took was kept, or the other hand no longer holds it as it "
+                               "did: dropped, put away)";
+    case NearEnd::kOther: return "the other hand's use (one use for both)";
+    case NearEnd::kGone: return "the prompt shows no more";
+    case NearEnd::kUnseen: return "its grip went unread a moment";
+    }
+    return "";
 }
 
 }  // namespace usepoint

@@ -39,7 +39,7 @@ Javelin and the standalone M320 are in [javelin.md](javelin.md).
 | Holsters | Off while free hands sleep; and the mortar is gear (its row's kind none): no holster, no place, in any slot | holster.h `KitRole`, `PlacesOf` (c2) |
 | Its row | kind none: no recoil, no kick, no body, no shape; bulletspeed never writes it (no bullet's kind) | recoilguns.h, bulletspeed.h (c1) |
 | Its count | no hidden round (no magazine of the hands'): the game's count, untouched | ammo.cpp `HeldByHand` |
-| The prompt | a hand's: the interact key, a press, 2 m. With free hands asleep, the left hand is free, so its grip's click answers it while it shows (`usereach 0`, the default; by reach and a quarter second's hold with `usereach 1`); Y (the game's E) too. It gives no gun, so nothing has to be put down first | usepoint.h `ByHand` (c4) |
+| The prompt | a hand's: the interact key, a press, 2 m. With free hands asleep, a click of either hand answers it while it shows (`usereach 0`, the default; by reach and a quarter second's hold with `usereach 1`): the left's, and since 2026-12-09 the carrier's too (the mortar rigid in that hand, its grip never read by the carry, so a click never drops it: hands.cpp's `UseGearHand`; the owner's four right clicks there that day were "its hand holds something"); Y (the game's E) too. Letting go of the tube alone is no click (a squeeze held from before and moved by the body is the body's: [door-click.md](door-click.md) section 6). It gives no gun, so nothing has to be put down first | usepoint.h `ByHand` (c4, c4b) |
 | The keys the restriction blocks | the trigger's fire, X held's R, the D-pad's and Y's weapon picks reach the game and do nothing; the stick's stance: a key the game doesn't take is pressed once more, then given up, the stance staying the game's (no "crouch inverted" after) | stance.h (c5) |
 | The SCAR-H kit 11 s into the scene | a script's kit, no take: on no shoulder (`kitguns none`, the default: the game's slots, a hand puts them on one), or by slot with `kitguns holster`; the mortar before it is gear, so nothing of it carries over | holster.h `KitSwap` (c3) |
 | A new life at the start | a kit of gear alone is still the level's kit: the level before's holster memo goes, as before gear was told apart | holster.h `KitCheck` (the A13 lane's) |
@@ -80,7 +80,7 @@ at its hand-over state (no lane words are needed for the mortar), and back to it
   ID_H_INT_SP_BANK_MOUNT_MORTAR (its key's action 35: E ...)": within its 2 m). With nobody in the headset, `usetest 60` in weapon.txt (the
   stand-in on, the left controller not tracked): a test left hand, free, its grip squeezed 0.3 s after a prompt a hand uses shows, as the
   left grip's click would (usepoint.h's rule). It answers it: "Use: ... the game's own use asked (#1)" and "the game used the prompt ...", then
-  the scene. Take `usetest` out after. In the headset: a click of the left grip, and Y in another run. Copy the lines.
+  the scene. Take `usetest` out after. In the headset: a click of either grip (the right's too, carrying it), and Y in another run. Copy the lines.
 - **R5, the scene.** DeployMortar: the body locked to the game's camera, the head free; at 11 s the kit's SCAR-H and 870 (the log: holsters'
   "Holster: the SCAR-H ... a script's kit ... on no shoulder" lines, said once the take's window is over; no "into the right hand as at a spawn"
   flash in the middle of the scene); the illumination round at 12 s. After the scene: the SCAR-H drawn (the game's own; held by the mod only
@@ -197,8 +197,11 @@ walking, the mortar's body 13155/0 and the Marines' gloves 13755/15051 paired by
 - **Its draws.** Every bone of the body's draw and of its depth pass moved by ONE rigid move, the game's frame bone onto the place the hands give it
   (per eye, from the same targets the gloves are drawn with: both eyes and both passes agree); the depth pass's round bone folded to nothing; the
   round's own colour draw not drawn (never a round floating a metre off the hands). A frame the game hides (scaled to 1e-4) stays hidden.
-- **Unchanged.** The set-up prompt is the left grip's click while it shows (usepoint.h; the owner likes it): letting go of the tube at the wall is
-  that click. Its scene (DeployMortar, the player an actor) is the game's own arms and mortar. The SCAR-H kit after it is a gun (section 7).
+- **The set-up prompt** is a click of either grip while it shows (usepoint.h; the owner likes it), since 2026-12-09 the carrier's (the right's)
+  too, and the left's quick squeeze by the belly even if it moves a little as it squeezes ([door-click.md](door-click.md) section 6). Letting go of
+  the tube alone is no click: that squeeze was held from before and moved by the body (the owner's run of 2026-12-09: "held from before" for 2 s,
+  never the prompt's): let go, then click. Its scene (DeployMortar, the player an actor) is the game's own arms and mortar. The SCAR-H kit after it
+  is a gun (section 7).
 
 **Switches** (`build\weapon.txt`): no line, both on. `gearcarry 0`: the mortar not drawn while the hands are your own (the 2026-12-03 build's way).
 `emptygear 0`: the game's own carry back (its arms at the view, as before section 7).
@@ -225,7 +228,8 @@ kept, the depth's round folded, a hidden frame refused); the sources wired, both
    log: `Gear carry: the left hand took hold of the mortar's tube ...`). Let go: back to your controller (`... let go ...`).
 3. Run across the field to the wall, turning and looking down: the mortar stays in the hand the whole way (the 10 s line's `drawn in your hands`
    above 0 every time, `Gear carry: ... no longer drawn` never before the wall).
-4. At the wall, when the prompt shows, a click of the left grip (or letting go of the tube) sets it up: the game's own DeployMortar scene plays.
+4. At the wall, when the prompt shows, a click of either grip (the right's carrying it too; the left: let go of the tube, then click) sets it up:
+   the game's own DeployMortar scene plays.
 5. Say: is the mortar where your hand would hold it (the right hand on the tube, the angle of the tube in the hand), and does the left belong
    where it goes.
 

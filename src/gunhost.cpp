@@ -16,6 +16,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -147,6 +148,8 @@ struct Draw {
     unsigned long long stateAt = 0;  // kept (or a try that failed)
     std::vector<Sub> sub;            // the mod's draws of it as last noted (1 to kMostSubs)
     unsigned long long notedAt = 0;  // its last note (hostrules::NotedLately: hosted, and kept on, only while noted with its kind's others)
+    bool asDrawn = false;            // kept as the game drew it (KeepAsDrawn: the grenade's), its one sub the game's own draw: hosted by HostBones
+    bool made = false;               // ... a state the mod made (Adopt), till the game's own is kept; its pass taken at its first host
     void Release() {
         state.Release();
         haveState = false;
@@ -186,6 +189,9 @@ std::mutex g_mutex;  // everything below
 std::vector<std::unique_ptr<Kind>> g_kinds;
 std::atomic<bool> g_exact{false};
 gunhost::Stats g_stats;
+hostrules::Pins g_pins;  // kinds kept for the run (Pin)
+// A kept draw's rasterizer state without its near cut (HostBones' noNearCut), made once for each (both referenced; let go by Clear).
+std::unordered_map<ID3D11RasterizerState*, ID3D11RasterizerState*> g_noClip;
 int g_convention = 0;  // any kind's depth draws' test, for one with none of its own
 
 Kind* FindKind(uint32_t kind) {
@@ -193,6 +199,13 @@ Kind* FindKind(uint32_t kind) {
         if (k->kind == kind)
             return k.get();
     return nullptr;
+}
+// The kinds the cap counts: the pinned ones are kept besides them (the grenade never takes a lying gun's room). Under g_mutex.
+int UnpinnedKinds() {
+    int n = 0;
+    for (const auto& k : g_kinds)
+        n += !g_pins.Has(k->kind);
+    return n;
 }
 
 // ms from then to now, 0 for a then after now (one thread's GetTickCount64 read just before another's tick was kept: never a wrap to an age of years).
@@ -779,17 +792,18 @@ void End(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, UINT count, UI
     Kind* k = FindKind(kind);
     if (!k) {
         // (Room for it: the kind used longest ago goes, never one hosted lately: Sweep keeps those; with all hosted, none kept.)
-        if (static_cast<int>(g_kinds.size()) >= kMostKinds) {
+        if (UnpinnedKinds() >= kMostKinds) {
             auto oldest = g_kinds.end();
             for (auto it = g_kinds.begin(); it != g_kinds.end(); ++it)
-                if (Age(now, (*it)->usedAt) > 5000 && (oldest == g_kinds.end() || std::max((*it)->keptAt, (*it)->usedAt) < std::max((*oldest)->keptAt, (*oldest)->usedAt)))
+                if (hostrules::CapMayEvict(g_pins.Has((*it)->kind), Age(now, (*it)->usedAt)) &&
+                    (oldest == g_kinds.end() || std::max((*it)->keptAt, (*it)->usedAt) < std::max((*oldest)->keptAt, (*oldest)->usedAt)))
                     oldest = it;
             if (oldest != g_kinds.end()) {
                 (*oldest)->Release();
                 g_kinds.erase(oldest);
             }
         }
-        if (static_cast<int>(g_kinds.size()) < kMostKinds) {
+        if (UnpinnedKinds() < kMostKinds) {
             g_kinds.push_back(std::make_unique<Kind>());
             k = g_kinds.back().get();
             k->kind = kind;
@@ -1025,6 +1039,373 @@ HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const floa
     return out;
 }
 
+// ---------------------------------------------------------------- the grenade in the hand: kept as the game drew it, drawn at the mod's bones
+
+namespace {
+// A kept draw's rasterizer state without its near cut (made once for each; both referenced in g_noClip, let go by Clear). Null: the kept one stays.
+// Under g_mutex.
+ID3D11RasterizerState* NoClipOf(ID3D11Device* device, ID3D11RasterizerState* rs) {
+    if (!device)
+        return nullptr;
+    if (const auto it = g_noClip.find(rs); it != g_noClip.end())
+        return it->second;
+    D3D11_RASTERIZER_DESC desc{};
+    if (rs) {
+        rs->GetDesc(&desc);
+    } else {
+        desc.FillMode = D3D11_FILL_SOLID;
+        desc.CullMode = D3D11_CULL_BACK;
+        desc.DepthClipEnable = TRUE;
+    }
+    ID3D11RasterizerState* made = nullptr;
+    if (desc.DepthClipEnable) {
+        desc.DepthClipEnable = FALSE;
+        if (FAILED(device->CreateRasterizerState(&desc, &made)))
+            made = nullptr;
+    } else {
+        made = Ref(rs);  // (drawn without the cut already)
+    }
+    g_noClip[Ref(rs)] = made;
+    return made;
+}
+// Room for a new kind under the cap (End's rule: the one used longest ago, never pinned, never used within 5 s), or a pinned one's own. Under g_mutex.
+Kind* MakeKind(uint32_t kind, unsigned long long now) {
+    if (!g_pins.Has(kind) && UnpinnedKinds() >= kMostKinds) {
+        auto oldest = g_kinds.end();
+        for (auto it = g_kinds.begin(); it != g_kinds.end(); ++it)
+            if (hostrules::CapMayEvict(g_pins.Has((*it)->kind), Age(now, (*it)->usedAt)) &&
+                (oldest == g_kinds.end() || std::max((*it)->keptAt, (*it)->usedAt) < std::max((*oldest)->keptAt, (*oldest)->usedAt)))
+                oldest = it;
+        if (oldest != g_kinds.end()) {
+            (*oldest)->Release();
+            g_kinds.erase(oldest);
+        }
+    }
+    if (!g_pins.Has(kind) && UnpinnedKinds() >= kMostKinds)
+        return nullptr;
+    g_kinds.push_back(std::make_unique<Kind>());
+    Kind* k = g_kinds.back().get();
+    k->kind = kind;
+    return k;
+}
+}  // namespace
+
+void KeepAsDrawn(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, UINT count, UINT start, INT base, ID3D11Resource* paletteBuffer, const void* block,
+                 UINT size, unsigned long long now) {
+    if (!ctx || !kind || !block || size < kPalette)
+        return;
+    {
+        std::lock_guard lock(g_mutex);
+        Kind* k = FindKind(kind);
+        Draw* d = nullptr;
+        if (k)
+            for (auto& each : k->draws)
+                if (each->count == count && each->start == start && each->base == base)
+                    d = each.get();
+        if (d && d->haveState && d->asDrawn && !d->made && Age(now, d->stateAt) < kRefreshMs) {
+            d->notedAt = now;
+            k->keptAt = std::max(k->keptAt, now);
+            return;  // (kept lately: again at its refresh)
+        }
+    }
+    ID3D11Device* device = nullptr;
+    ctx->GetDevice(&device);
+    if (!device)
+        return;
+    CbsNow cbs;
+    cbs.Take(ctx, fns);
+    hostrules::Pass pass;
+    const uint32_t passHash = PassNow(ctx, &pass);
+    ID3D11RasterizerState* rs = nullptr;
+    ctx->RSGetState(&rs);
+    std::lock_guard lock(g_mutex);
+    Kind* k = FindKind(kind);
+    if (!k)
+        k = MakeKind(kind, now);
+    if (!k) {
+        SafeRelease(rs);
+        device->Release();
+        ++g_stats.refused;
+        g_stats.refusal = "no room for the grenade's kind among the kinds kept";
+        return;
+    }
+    // (A state of the mod's own making goes: the game's own from now on.)
+    for (auto it = k->draws.begin(); it != k->draws.end();) {
+        if ((*it)->made) {
+            (*it)->Release();
+            it = k->draws.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    Draw* d = nullptr;
+    for (auto& each : k->draws)
+        if (each->count == count && each->start == start && each->base == base)
+            d = each.get();
+    if (!d && static_cast<int>(k->draws.size()) < kMostDraws) {
+        k->draws.push_back(std::make_unique<Draw>());
+        d = k->draws.back().get();
+        d->count = count, d->start = start, d->base = base;
+    }
+    if (!d) {
+        SafeRelease(rs);
+        device->Release();
+        return;
+    }
+    for (Sub& s : d->sub)
+        SafeRelease(s.rs);
+    d->sub.assign(1, Sub{});
+    Sub& s = d->sub[0];
+    s.count = count, s.start = start, s.base = base;
+    s.rs = rs;  // (the Get's reference, handed on)
+    std::memcpy(s.tail, static_cast<const uint8_t*>(block) + kBoneBytes, sizeof(s.tail));
+    d->asDrawn = true;
+    d->made = false;
+    d->notedAt = now;
+    k->keptAt = std::max(k->keptAt, now);
+    State fresh;
+    const char* why = Capture(ctx, device, cbs, pass, passHash, paletteBuffer, *k, d->state, fresh);
+    d->stateAt = now;
+    if (!why) {
+        d->state.Release();
+        d->state = fresh;
+        d->haveState = true;
+        ++g_stats.keptStates;
+        if (!fresh.pass.colour && fresh.depthDesc.enable && fresh.depthDesc.writes)
+            k->convention = g_convention = fresh.depthDesc.func;
+    } else {
+        fresh.Release();
+        ++g_stats.refused;
+        g_stats.refusal = why;
+    }
+    DropUnusedMeshes(*k);
+    device->Release();
+}
+
+HostOut HostBones(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const float* bonesInDraw, int n, bool noNearCut, unsigned long long now, int eye,
+                  uint32_t frame) {
+    HostOut out;
+    if (!ctx || !fns.draw || !fns.map || !fns.unmap || !bonesInDraw || n <= 0 || n > kBones || !hostrules::Finite(bonesInDraw, n * 12)) {
+        out.why = "nothing to draw with";
+        return out;
+    }
+    LARGE_INTEGER began;
+    QueryPerformanceCounter(&began);
+    hostrules::Pass pass;
+    const uint32_t hash = PassNow(ctx, &pass);
+    if (!hash) {
+        out.why = "no depth target bound";
+        return out;
+    }
+    CbsNow host;
+    host.Take(ctx, fns);
+    ID3D11Buffer* palette = PaletteBuffer(ctx);
+    ID3D11Device* device = nullptr;
+    if (noNearCut)
+        ctx->GetDevice(&device);
+    struct Device {
+        ID3D11Device*& d;
+        ~Device() { SafeRelease(d); }
+    } deviceRelease{device};
+    std::lock_guard lock(g_mutex);
+    if (!palette) {
+        ++g_stats.noPalette;
+        out.why = "no palette buffer of the mod's";
+        return out;
+    }
+    Kind* k = FindKind(kind);
+    if (!k) {
+        out.why = "nothing kept of it";
+        return out;
+    }
+    Draw* todo[kMostDraws];
+    int count = 0;
+    for (auto& d : k->draws) {
+        if (!d->haveState || d->sub.empty() || !d->asDrawn || count >= kMostDraws)
+            continue;
+        if (d->made && !d->state.passHash && d->state.pass.colour == pass.colour) {
+            d->state.pass = pass;  // (a made state takes the first pass of its kind it's hosted in)
+            d->state.passHash = hash;
+        }
+        if (d->state.passHash == hash && hostrules::SamePass(d->state.pass, pass))
+            todo[count++] = d.get();
+    }
+    out.kept = count;
+    if (!count) {
+        ++g_stats.noPass;
+        out.why = "none of its draws is of this pass";
+        return out;
+    }
+    hostrules::ColourSeen& seen = k->colour[hostrules::EyeIndex(eye)];
+    if (!pass.colour && !hostrules::DepthAfterColour(seen, frame)) {
+        ++g_stats.depthHeld;
+        k->usedAt = now;
+        out.why = "its colour draws weren't all drawn in this eye's colour pass just before: its depth left out (never its depth alone)";
+        return out;
+    }
+    Saved saved;
+    saved.Save(ctx);
+    ctx->SetPredication(nullptr, FALSE);
+    const int convention = k->convention ? k->convention : g_convention;
+    thread_local std::vector<uint8_t> t_bytes;
+    t_bytes.resize(kPalette);
+    int left = 0, standIns = 0;
+    for (int i = 0; i < count; ++i) {
+        Draw& d = *todo[i];
+        ID3D11Buffer* vsCbs[kCbSlots] = {};
+        ID3D11Buffer* psCbs[kCbSlots] = {};
+        int vsStandIns = 0, psStandIns = 0;
+        if (!PickCbs(d.state.vsCb, host, 0, palette, vsCbs, vsStandIns) || !PickCbs(d.state.psCb, host, 1, palette, psCbs, psStandIns)) {
+            ++g_stats.noView;
+            ++left;
+            continue;
+        }
+        if (d.state.ps)
+            standIns += psStandIns;
+        Bind(ctx, d.state, vsCbs, psCbs, DepthFor(ctx, d.state, convention));
+        for (const Sub& sub : d.sub) {
+            hostrules::BonesPalette(bonesInDraw, n, sub.tail, t_bytes.data());
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            if (FAILED(fns.map(ctx, palette, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)) || !mapped.pData) {
+                ++g_stats.noPalette;
+                ++left;
+                continue;
+            }
+            std::memcpy(mapped.pData, t_bytes.data(), kPalette);  // (written whole: never read back)
+            fns.unmap(ctx, palette, 0);
+            ID3D11RasterizerState* rs = sub.rs;
+            if (noNearCut)
+                if (ID3D11RasterizerState* noClip = NoClipOf(device, sub.rs))
+                    rs = noClip;
+            ctx->RSSetState(rs);
+            fns.draw(ctx, sub.count, sub.start, sub.base);
+            ++out.draws;
+        }
+    }
+    saved.Restore(ctx);
+    k->usedAt = now;
+    g_stats.viewStandIns += static_cast<uint32_t>(standIns);
+    if (pass.colour) {
+        seen.have = true;
+        seen.all = left == 0 && out.draws > 0;
+        seen.frame = frame;
+    }
+    if (out.draws) {
+        ++g_stats.passes;
+        g_stats.draws += static_cast<uint32_t>(out.draws);
+    } else {
+        out.why = "no view constants of its size in its vertex shader's slots in this pass (or its palette not written)";
+    }
+    g_stats.worstMs = std::max(g_stats.worstMs, Ms(began));
+    return out;
+}
+
+void Pin(uint32_t kind) {
+    std::lock_guard lock(g_mutex);
+    g_pins.Add(kind);
+}
+
+bool Pinned(uint32_t kind) {
+    std::lock_guard lock(g_mutex);
+    return g_pins.Has(kind);
+}
+
+bool KeptAsDrawn(uint32_t kind, bool* madeOnly) {
+    std::lock_guard lock(g_mutex);
+    const Kind* k = FindKind(kind);
+    bool any = false, game = false;
+    if (k)
+        for (const auto& d : k->draws)
+            if (d->haveState && d->asDrawn) {
+                any = true;
+                game = game || !d->made;
+            }
+    if (madeOnly)
+        *madeOnly = any && !game;
+    return any;
+}
+
+bool Adopt(uint32_t kind, const MadeDraw* draws, int n, unsigned long long now) {
+    if (!kind || !draws || n <= 0 || n > kMostDraws)
+        return false;
+    std::lock_guard lock(g_mutex);
+    Kind* k = FindKind(kind);
+    bool haveGame = false;
+    if (k)
+        for (const auto& d : k->draws)
+            haveGame = haveGame || (d->haveState && !d->made);
+    if (!hostrules::AdoptTakes(haveGame))
+        return false;
+    g_pins.Add(kind);
+    if (!k)
+        k = MakeKind(kind, now);
+    if (!k)
+        return false;
+    for (auto& d : k->draws)
+        d->Release();
+    k->draws.clear();
+    for (int i = 0; i < n; ++i) {
+        const MadeDraw& m = draws[i];
+        if (!m.layout || !m.ib || !m.vb || !m.vs || (m.colour && !m.ps))
+            continue;
+        auto d = std::make_unique<Draw>();
+        d->count = m.count, d->start = m.start, d->base = m.base;
+        State& s = d->state;
+        s.pass.colour = m.colour;  // (its targets and depth taken at its first host: HostBones)
+        s.passHash = 0;
+        s.layout = Ref(m.layout);
+        s.topology = m.topology;
+        s.ib = Ref(m.ib);
+        s.ibFormat = m.ibFormat;
+        s.vb[0] = Ref(m.vb);
+        s.stride[0] = m.stride;
+        s.vs = Ref(m.vs);
+        s.ps = Ref(m.ps);
+        const auto cbs = [](ID3D11Buffer* const* b, const UINT* size, unsigned view, unsigned paletteMask, KeptCb* out) {
+            for (int j = 0; j < MadeDraw::kSlots && j < kCbSlots; ++j) {
+                if (paletteMask & (1u << j))
+                    out[j].rule = Cb::kPalette, out[j].size = kPalette;
+                else if (view & (1u << j))
+                    out[j].rule = Cb::kView, out[j].size = size[j] ? size[j] : hostrules::kViewBytes;
+                else if (b[j])
+                    out[j].rule = Cb::kOriginal, out[j].original = Ref(b[j]), out[j].size = size[j];
+            }
+        };
+        cbs(m.vsCb, m.vsCbSize, m.vsView, m.vsPalette, s.vsCb);
+        cbs(m.psCb, m.psCbSize, m.psView, m.psPalette, s.psCb);
+        s.vsPalette = m.vsPalette, s.psPalette = m.psPalette;
+        for (int j = 0; j < 8; ++j) {
+            s.psSrv[j] = Ref(m.psSrv[j]);
+            s.psSampler[j] = Ref(m.psSampler[j]);
+        }
+        s.blend = Ref(m.blend);
+        s.blendFactor[0] = s.blendFactor[1] = s.blendFactor[2] = s.blendFactor[3] = 1.0f;
+        s.depth = Ref(m.depth);
+        s.stencilRef = m.stencilRef;
+        D3D11_DEPTH_STENCIL_DESC depth{};
+        if (m.depth) {
+            m.depth->GetDesc(&depth);
+        } else {
+            depth.DepthEnable = TRUE, depth.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL, depth.DepthFunc = D3D11_COMPARISON_LESS;
+        }
+        s.depthDesc.enable = depth.DepthEnable != FALSE;
+        s.depthDesc.writes = depth.DepthWriteMask == D3D11_DEPTH_WRITE_MASK_ALL;
+        s.depthDesc.func = static_cast<int>(depth.DepthFunc);
+        Sub sub;
+        sub.count = m.count, sub.start = m.start, sub.base = m.base;
+        sub.rs = Ref(m.rs);
+        std::memcpy(sub.tail, m.tail, sizeof(sub.tail));
+        d->sub.assign(1, sub);
+        d->haveState = true;
+        d->asDrawn = true;
+        d->made = true;
+        d->stateAt = d->notedAt = now;
+        k->draws.push_back(std::move(d));
+    }
+    k->keptAt = std::max(k->keptAt, now);
+    return !k->draws.empty();
+}
+
 bool Ready(uint32_t kind, unsigned long long now) {
     std::lock_guard lock(g_mutex);
     const Kind* k = FindKind(kind);
@@ -1072,7 +1453,7 @@ void Sweep(unsigned long long now, const uint32_t* hosted, int n) {
         bool host = false;
         for (int i = 0; i < n; ++i)
             host = host || hosted[i] == (*it)->kind;
-        if (!host && Age(now, std::max((*it)->keptAt, (*it)->usedAt)) > hostrules::kIdleMs) {
+        if (hostrules::SweepLetsGo(g_pins.Has((*it)->kind), host, Age(now, std::max((*it)->keptAt, (*it)->usedAt)))) {
             (*it)->Release();
             it = g_kinds.erase(it);
         } else {
@@ -1086,6 +1467,13 @@ void Clear() {
     for (auto& k : g_kinds)
         k->Release();
     g_kinds.clear();
+    g_pins.Clear();
+    for (auto& e : g_noClip) {
+        SafeRelease(e.second);
+        ID3D11RasterizerState* key = e.first;
+        SafeRelease(key);
+    }
+    g_noClip.clear();
 }
 
 void SetExact(bool exact) {

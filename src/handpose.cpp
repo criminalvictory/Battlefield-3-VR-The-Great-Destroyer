@@ -61,10 +61,14 @@ constexpr float kRightAxis[5][3] = {{0.7683f, 0.6321f, 0.1012f},
                                     {0.4783f, 0.4689f, 0.7425f},
                                     {0.4969f, 0.4923f, 0.7146f},
                                     {0.5063f, 0.5039f, 0.6998f}};
-// The fingers are moved apart on the widened palm and slimmed to this across, rather than widened
-// with it (the whole hand widened alike looked thick, "sausage-y": user 2026-10-30). The cracks this
-// opened in the glove are closed by skin.cpp's patch. handpose::Tune "slim".
-float g_slim = 0.88f;
+// How much of their width the fingers keep where a slim is left unspecified (a Fingers' slim or PoseJoints' of 0): all of
+// it, the new hand. From 2026-10-30 to 2026-12-09 it was 0.88: the fingers moved apart on the widened palm and slimmed rather
+// than widened with it (the whole hand widened alike looked thick, "sausage-y": user 2026-10-30; the cracks this opened in
+// the glove closed by skin.cpp's patch). The owner, 2026-12-09, liked the right glove's look, the glove's own width with the
+// fingers whole, better ("the thickness and everything"), had it on the left (weapon.txt leftlikeright) and then: "Well
+// this new hand has to be the default now". The old 0.88 is leftlike::kOldSlim, passed where it's asked for (hands.cpp with
+// leftlikeright 0; the fitters remaking a table fitted on that glove, through Tune). handpose::Tune "slim".
+float g_slim = 1.0f;
 
 // Degrees towards the palm at the knuckle, the middle and the last joint (index ... little), relaxed
 // and in a fist; and how far each finger turns towards the thumb when spread.
@@ -275,17 +279,18 @@ void Pose(const Fingers& fingers, float width, float out[kBones][12]) {
     }
 }
 
-void PoseJoints(const JointPose& pose, float width, float out[kBones][12]) {
+void PoseJoints(const JointPose& pose, float width, float out[kBones][12], float slim) {
     float widen[12], widenCuff[12];
     ScaleAlong(kAcross, width, kMiddle, widen);
     ScaleAlong(kAcross, 1 + (width - 1) * 0.5f, kMiddle, widenCuff);
     float fit[5][12], joint[5][4][3], chain[5][3][12], bendAxis[5][3];
+    const float keep = slim > 0.0f ? slim : g_slim;  // (Pose's rule for Fingers::slim: unspecified, all of it)
     for (int f = 0; f < 5; ++f) {
         Cross(kDirection[f], kPalm, bendAxis[f]);
         Normalize(bendAxis[f]);
         float base[3];
         Transform(widen, kJoint[f][0], base);
-        ScaleAlong(bendAxis[f], f == 0 ? 1.0f : g_slim, kJoint[f][0], fit[f]);
+        ScaleAlong(bendAxis[f], f == 0 ? 1.0f : keep, kJoint[f][0], fit[f]);
         for (int i = 0; i < 3; ++i)
             fit[f][i * 4 + 3] += base[i] - kJoint[f][0][i];
         for (int j = 0; j < 4; ++j)
@@ -398,6 +403,50 @@ void SkinTable(const float in[kBones][12], float out[kBones][12]) {
         Compose(whole, c, result[b]);
     }
     std::memcpy(out, result, sizeof(result));
+}
+
+void RigidBone(int bone, const float in[12], float out[12]) {
+    if (bone >= kRightFirst && bone < kRightFirst + kRightBones) {
+        // (The right glove's bind space is the left's mirrored, and a right bone's move its twin's mirrored: LeftToRight. Mirror is its own inverse.)
+        float twin[12];
+        Mirror(in, twin);
+        RigidBone(kLeftOfRight[bone - kRightFirst], twin, twin);
+        Mirror(twin, out);
+        return;
+    }
+    constexpr float kRigid = 1e-3f;  // (SkinTable's)
+    const float det = Determinant(in);
+    float undo[12];
+    bool undone = false;
+    if (bone >= 0 && bone < kBones && std::isfinite(det) && std::fabs(det - 1.0f) > kRigid) {
+        const int f = kFinger[bone], depth = kDepth[bone];
+        if (f < 0 || depth == 0) {
+            // A palm bone R widen (a cuff's half as wide): its determinant 1 + (width - 1) |kAcross|^2, narrowed by the widening's inverse with kAcross's
+            // length squared, as SkinTable narrows the palm.
+            const float across = kAcross[0] * kAcross[0] + kAcross[1] * kAcross[1] + kAcross[2] * kAcross[2];
+            const float width = 1.0f + (det - 1.0f) / across;
+            if (width > 0.2f) {
+                ScaleAlong(kAcross, 1.0f - (width - 1) / (1 + (width - 1) * across), kMiddle, undo);
+                undone = true;
+            }
+        } else if (det > 0.2f) {
+            // A finger's R chain Tr(d) slim: slim is about the knuckle's own place (Pose slims before the widening moves the finger by d), so taken off
+            // there it leaves R chain Tr(d), the finger where it's drawn.
+            float bendAxis[3];
+            Cross(kDirection[f], kPalm, bendAxis);
+            Normalize(bendAxis);
+            ScaleAlong(bendAxis, 1.0f / det, kJoint[f][0], undo);
+            undone = true;
+        }
+    }
+    if (!undone) {
+        if (out != in)
+            std::memmove(out, in, sizeof(float) * 12);
+        return;
+    }
+    float r[12];
+    Compose(in, undo, r);
+    std::memcpy(out, r, sizeof(r));
 }
 
 void BendFurther(float bones[kBones][12], const float bend[5]) {
@@ -533,6 +582,12 @@ void BendRightJoints(float palette[][12], int finger, const float degrees[3], co
 }
 
 void Joints(float out[5][4][3]) { std::memcpy(out, kJoint, sizeof(kJoint)); }
+
+void PalmNormal(float out[3]) { std::memcpy(out, kPalm, sizeof(kPalm)); }
+
+int FingerOf(int bone) { return bone >= 0 && bone < kBones ? kFinger[bone] : -1; }
+
+int DepthOf(int bone) { return bone >= 0 && bone < kBones ? kDepth[bone] : 0; }
 
 void Pivot(int bone, float out[3]) {
     const int f = bone >= 0 && bone < kBones ? kFinger[bone] : -1, d = bone >= 0 && bone < kBones ? kDepth[bone] : 0;

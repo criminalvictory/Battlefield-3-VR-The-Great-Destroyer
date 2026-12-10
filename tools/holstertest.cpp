@@ -72,13 +72,18 @@
 //           finding 1); a toss is no swing, nor a swing onto the other shoulder; a gun let go of beside the head is put
 //           away (the head's cut for an empty hand only); a hand not seen presumed at a shoulder only within the old egg; the fired AT4 spent while
 //           drawn, through the kit's give-back
-//   H1-H9   the holsters' own heading (FollowHeading): a seated look moves nothing (a long one too, the hands resting in front), a hand at a holster
+//   H1-H11  the holsters' own heading (FollowHeading): a seated look moves nothing (a long one too, the hands resting in front), a hand at a holster
 //           holds the places, the whole body's turn is followed (while aiming too: the aiming hand and the one on its front hold nothing), turning
-//           round, a recentre, a small drift; hands that say nothing
+//           round, a recentre, a small drift; hands that say nothing; a hand at the knife's left rib cage holds them too while the knife is in a hand
+//           (Frame::moreUp, 2026-12-09); H11 the knife put away, a hand resting at the side (inside the rib) holds nothing: a body turn followed; the
+//           knife in a hand, the other arm hanging by the seat: followed too (the rib grown by the let-go's 3 cm, not the holsters' 13)
 //   K..     every forced change of gun and every kit a script gives in the six missions left (docs\research\missions\, PLAN.md A13), as their surveys
 //           read the levels, with the guns the hands know today and (k) every gun held: Uprising's knife alone and the stab's AKS-74u, the Parking
 //           Lot's load (KU1-KU2); Guillotine's mortar and the SP_Bank kit, the bridge's M4A1 under the fade (held, put away, hanging, after a floor
-//           gun), a death after, the bathroom's knife, the Javelin and the NoJavelin kit (KG1-KG7); Comrades' wire cut (KC1); Night Shift's knife,
+//           gun), a death after, the bathroom's knife (KG6b-KG6c: put back at the rib cage in the scene's end window, the knife's own switch no new
+//           life), the Javelin and the NoJavelin kit, the picks on the plaza (the launcher pick the Javelin's, key 4; the rifle pick's 870 pressed
+//           twice in 0.5 s with the M4A1 in hand, never with it put away; Y held the three in turn: KG1-KG8); Comrades' wire cut (KC1);
+//           Night Shift's knife,
 //           the game's own SelectWeapon2 and slot 1, the claymore kit (KN1-KN3); Kaffarov's drogue kit, the SUV's MP-443, the pool house's M82A3
 //           and the AEK-971's pickup, weapon change locked, the pool and Blackburn (KK1-KK5); The Great Destroyer's spawn kit, the jammed door, the
 //           kick's two AKS-74u, a death after, the last door, the sewer, the climb and the cuffs (KD1-KD5); a take told a frame late, a kit's gun for
@@ -109,8 +114,11 @@
 #include <vector>
 
 #include "../src/holster.h"
+#include "../src/knifehip.h"
 #include "../src/pickrules.h"
 #include "../src/pouch.h"
+#include "../src/recoilguns.h"
+#include "../src/slotkeys.h"
 #include "../src/usepoint.h"
 
 using namespace holster;
@@ -2961,6 +2969,71 @@ void OwnHeading() {
         Report("H9", "a look 70 degrees held 5 s with a hand not seen, or with the arms hanging at the sides: followed as before (the hands say nothing)",
                std::fabs(yaw / kDeg - 70.0f) < 2.0f && std::fabs(yaw2 / kDeg - 70.0f) < 2.0f, "the heading %.1f and %.1f degrees", yaw / kDeg,
                yaw2 / kDeg);
+    }
+    {
+        // H10 (2026-12-09): a hand at the knife's left rib cage (Frame::moreUp with knifehip's egg, as hands.cpp gives it while the knife is in a hand)
+        // holds the places as a hand at a holster does: a look 70 degrees held 6 s, the left hand at the rib's middle (putting the knife back), the right
+        // not seen (the hands say nothing): held where they were; the same hand without the knife's place: followed after the dwell (no holster there).
+        float yaw[2] = {};
+        for (int more = 0; more < 2; ++more) {
+            holster::Heading h;
+            for (float t = kDt; t <= 6.0f + 1e-4f; t += kDt) {
+                holster::Frame f = frame(low);
+                f.hand[1].seen = holster::Seen::kNone;
+                f.hand[0].at[0] = f.neck[0] + knifehip::kRib.mid[0];
+                f.hand[0].at[1] = f.neck[1] + knifehip::kRib.mid[1];
+                f.hand[0].at[2] = f.neck[2] - knifehip::kRib.mid[2];  // (the body facing -z)
+                f.moreUp = more != 0;
+                f.moreUpEgg = knifehip::EggOf(set);
+                f.moreUpGrow = knifehip::kLetGoMore;  // (as hands.cpp gives it)
+                yaw[more] = holster::FollowHeading(h, 0.0f, std::fmin(t / 0.4f, 1.0f) * 70.0f * kDeg, f, kDt, set) / kDeg;
+            }
+        }
+        Report("H10", "a look 70 degrees held 6 s with the left hand at the knife's rib cage (Frame::moreUp): held where they were; without it: followed",
+               std::fabs(yaw[1]) < 1.0f && std::fabs(yaw[0] - 70.0f) < 2.0f, "the heading %.1f degrees with the knife's place, %.1f without", yaw[1],
+               yaw[0]);
+    }
+    {
+        // H11 (the review of 2026-12-09): the rib cage holds the heading only while the knife is in a hand (hands.cpp keys Frame::moreUp on the knife's
+        // hand, the rib grown by the let-go's 3 cm). The knife put away (no moreUp, as hands.cpp then gives it): the left hand resting at its side with
+        // the elbow bent (25 cm left, 45 down, 10 in front: inside the rib, and with moreUp on whenever the rib answered it held the places for good),
+        // the right on the lap; the whole body turned 60 degrees and held 6 s: followed. The knife in the right hand (moreUp on), the left arm hanging
+        // by the seat (27 cm left, 62 down: Size 0.97 at the holsters' 13 cm grow, 1.57 at the let-go's 3 cm): followed too.
+        const auto turned = [&](const float left[3], const float right[3], bool more) {
+            holster::Heading h;
+            float yaw = 0.0f;
+            for (float t = kDt; t <= 6.0f + 1e-4f; t += kDt) {
+                const float head = std::fmin(t / 0.5f, 1.0f) * 60.0f * kDeg;
+                const float c = std::cos(head), sn = std::sin(head);
+                holster::Frame f;
+                f.body = true;
+                f.neck[0] = 0.0f, f.neck[1] = 1.2f, f.neck[2] = 0.0f;
+                for (int s = 0; s < 2; ++s) {
+                    const float* b = s ? right : left;
+                    f.hand[s].seen = holster::Seen::kSeen;
+                    f.hand[s].at[0] = f.neck[0] + c * b[0] - sn * b[2];
+                    f.hand[s].at[1] = f.neck[1] + b[1];
+                    f.hand[s].at[2] = f.neck[2] - sn * b[0] - c * b[2];
+                }
+                if (more) {
+                    f.moreUp = true;
+                    f.moreUpEgg = knifehip::EggOf(set);
+                    f.moreUpGrow = knifehip::kLetGoMore;
+                }
+                yaw = holster::FollowHeading(h, 0.0f, head, f, kDt, set);
+            }
+            return yaw / kDeg;
+        };
+        const float resting[3] = {-0.25f, -0.45f, 0.10f}, hanging[3] = {-0.27f, -0.62f, 0.0f}, lap[3] = {0.25f, -0.45f, 0.40f};
+        const float away = turned(resting, lap, false), inHand = turned(hanging, lap, true);
+        const float restSize = holster::Size(knifehip::kRib, resting), hangOld = holster::Size(knifehip::kRib, hanging, set.stowMore + set.graceMore),
+                    hangNow = holster::Size(knifehip::kRib, hanging, knifehip::kLetGoMore);
+        Report("H11", "the knife put away: a hand resting at the side inside the rib cage holds nothing, the whole body turned 60 degrees and held 6 s is "
+                      "followed; the knife in a hand, the other arm hanging by the seat: followed too (the rib grown by the let-go's 3 cm)",
+               std::fabs(away - 60.0f) < 2.0f && std::fabs(inHand - 60.0f) < 2.0f && restSize <= 1.0f && hangOld <= 1.0f && hangNow > 1.0f,
+               "the heading %.1f degrees put away, %.1f with the knife in a hand; the resting hand's Size at the rib %.2f, the hanging arm's %.2f at 13 cm "
+               "grown, %.2f at 3 cm",
+               away, inHand, restSize, hangOld, hangNow);
     }
 }
 
@@ -7981,6 +8054,49 @@ void Guillotine() {
                       "switch back: at its place, drawn there; the M4A1 the right shoulder's, the 870 the left's, nothing said of shoulders",
                ok[0] && ok[1], "held %d, put away %d%s%s", ok[0], ok[1], ok[0] ? "" : why[0].c_str(), ok[1] ? "" : why[1].c_str());
     }
+    {
+        // KG6b (the owner, 2026-12-09: the knife put back at the left rib cage once the fight is over): the bathroom's end, the knife's put-back 1 s after
+        // the scene (inside its 2 s end window), its key 1 the M4A1's slot 0. The switch is the knife's own, so no new life (knifehip::ArrivalNewLife) and
+        // the M4A1 comes as the holsters bring it (OnGunChanged's Arrive): put away before the knife came (hands.cpp's slept gun: in.stowed), at its place,
+        // said, the hands empty, drawn there by a squeeze (case A); held then, today's (into the hand, gunprofile's). KG6c: the same switch with the end
+        // window's new life (any other switch there, and the knife's own before 2026-12-09): today's, into the right hand even put away.
+        bool ok[3] = {};
+        std::string why[3];
+        for (int v = 0; v < 3; ++v) {
+            Sim s = Mortar(nullptr, false);
+            Bridge(s);
+            Grip(s, 1);
+            if (v != 1)
+                PutOn(s, 1, kRS);
+            const size_t from = s.events.size();
+            Draws(s, 7);
+            s.frozen = true;
+            s.Run(13.0f);
+            s.frozen = false;
+            s.Run(1.0f);
+            const bool newLife = knifehip::ArrivalNewLife(false, false, true, v != 2);
+            if (v != 1)
+                s.holder = Holder::kStowed, s.trigger = -1;  // (the M4A1 put away as free hands slept with the knife up: g_sleptStowedId, in.stowed)
+            s.gameSlot = 0;
+            Hands(s);
+            const ArriveOut o = s.Switch(0, false, newLife);
+            if (v == 0) {
+                const bool atPlace = o.arrival == Arrival::kAtPlace && o.event.what == What::kCameAway && s.holder == Holder::kStowed;
+                s.Run(0.3f);
+                ok[v] = !newLife && atPlace && merge::DrawnCaseA(s, 1, kRS);
+            } else {
+                ok[v] = newLife == (v == 2) && o.arrival == Arrival::kToday && s.holder == Holder::kHeld && s.trigger == 1;
+            }
+            ok[v] = ok[v] && s.st.home[0].role == Role::kPrimary && s.st.home[1].role == Role::kSecondary && s.st.home[7].role == Role::kNone &&
+                    Shoulders(s, from) == 0 && Audit(s).empty();
+            why[v] = Audit(s) + Said(s, from);
+        }
+        Report("KG6b", "Guillotine's bathroom, the knife put back at the rib cage 1 s after the scene (the knife's own switch: no new life): the M4A1 put "
+                       "away before at its place, said, drawn there; held then, into the hand; the M4A1 the right shoulder's, the 870 the left's",
+               ok[0] && ok[1], "put away %d, held %d%s%s", ok[0], ok[1], ok[0] ? "" : why[0].c_str(), ok[1] ? "" : why[1].c_str());
+        Report("KG6c", "... the same switch with the end window's new life (any switch there but the knife's own): into the right hand even put away",
+               ok[2], "%d%s", ok[2], ok[2] ? "" : why[2].c_str());
+    }
     for (int all = 0; all < 2; ++all) {
         // The Javelin (the plaza's dead Javelin team: the level's own pickup naming slot 5, empty: nothing goes into it), the M4A1 put away at the right
         // shoulder: the Javelin into the right hand, on no shoulder (all: put away by hand behind the neck, the 870 at the left shoulder); the three tanks;
@@ -7997,11 +8113,20 @@ void Guillotine() {
         Hands(s);
         s.Run(0.3f);
         const bool taken = s.slots[5].kind == kJavelin && s.st.home[5].role == Role::kNone;
-        bool placed = true;
+        bool placed = true, byEither = true;
         if (all) {
             Grip(s, 1);
             PutOn(s, 1, kNeckAt);
             placed = s.holder == Holder::kStowed && s.st.home[5].role == Role::kLauncher && PlaceNow(s, 5) == Place::kNeck;
+            // (The Javelin lane's build 2: free hands know it by its own body. Drawn behind the neck by the left, its trigger the left's (no key: the
+            // game's weapon put away); put away there by the left; drawn there by the right; put away again: at the neck throughout, the 870 at the left
+            // shoulder.)
+            const bool left = merge::DrawnCaseA(s, 0, kNeckAt);
+            PutOn(s, 0, kNeckAt);
+            const bool backByLeft = s.holder == Holder::kStowed && PlaceNow(s, 5) == Place::kNeck;
+            const bool right = merge::DrawnCaseA(s, 1, kNeckAt);
+            PutOn(s, 1, kNeckAt);
+            byEither = left && backByLeft && right && s.holder == Holder::kStowed && PlaceNow(s, 5) == Place::kNeck && s.st.home[1].role == Role::kSecondary;
         }
         s.Run(60.0f);
         const int draws = s.draws;
@@ -8013,15 +8138,130 @@ void Guillotine() {
         s.Run(0.5f);
         const bool after = all ? o.arrival == Arrival::kAtPlace && s.holder == Holder::kStowed : s.holder == Holder::kHeld && s.trigger == 1;
         const std::string audit = Audit(s);
-        const bool pass = taken && placed && nothing && after && s.st.home[0].role == Role::kPrimary && s.st.home[1].role == Role::kSecondary &&
+        const bool pass = taken && placed && byEither && nothing && after && s.st.home[0].role == Role::kPrimary && s.st.home[1].role == Role::kSecondary &&
                           PlaceNow(s, 5) == Place::kNone && AwayCount(s) == 0 && audit.empty();
-        Report(all ? "KG7k" : "KG7", all ? "Guillotine with every gun held, the Javelin: put away by hand behind the neck (the 870 at the left shoulder); the "
-                                           "NoJavelin kit empties its slot: nothing drawn from the empty slot, the game's switch keeps the M4A1 at its place"
+        Report(all ? "KG7k" : "KG7", all ? "Guillotine with every gun held, the Javelin: put away by hand behind the neck (the 870 at the left shoulder), drawn "
+                                           "there by the left (its trigger the left's), put away, drawn by the right; the NoJavelin kit empties its slot: "
+                                           "nothing drawn from the empty slot, the game's switch keeps the M4A1 at its place"
                                          : "Guillotine, the Javelin (the level's pickup into the empty slot 5, the M4A1 put away): on no shoulder, drawn the "
                                            "game's way; the NoJavelin kit empties its slot: the M4A1 back in the right hand, nothing lost or away",
-               pass, "taken %d, placed %d, nothing from the empty slot %d, after %d (arrival %d, holder %d); the M4A1 %s, the 870 %s; %s", taken, placed,
-               nothing, after, static_cast<int>(o.arrival), static_cast<int>(s.holder), RoleName(s.st.home[0].role), RoleName(s.st.home[1].role),
+               pass, "taken %d, placed %d, drawn by either hand %d, nothing from the empty slot %d, after %d (arrival %d, holder %d); the M4A1 %s, the "
+               "870 %s; %s", taken, placed, byEither, nothing, after, static_cast<int>(o.arrival), static_cast<int>(s.holder), RoleName(s.st.home[0].role), RoleName(s.st.home[1].role),
                audit.c_str());
+        if (!pass)
+            std::printf("%s\n", Said(s, from).c_str());
+    }
+    for (int all = 0; all < 2; ++all) {
+        // The picks on the plaza (the Javelin lane, 2026-12-09): the Javelin taken up (slot 5), the M4A1 in slot 0, the 870 in slot 1. The launcher
+        // pick's slot as input.cpp's LauncherSlot has it (slotkeys::LauncherPickSlot on the guns' table's rows of slots 1 and 5, as ammo reads them) is
+        // slot 5, key 4 (it was slot 1's 870, key 2, before); the rifle pick from the Javelin raises slot 0; with the M4A1 up in the hand, presses a second
+        // apart keep it (the owner's, making sure) and a second press within 0.5 s raises the 870 (RiflePickSlot, RifleUpPress); Y held (the Quest's
+        // picks: SwapSlot) the three in turn, the Javelin, the 870, the M4A1; the M4A1 put away at the right shoulder, the rifle pick draws it there into
+        // the right hand (holsters' PickIsOwnSlot, no key), once or twice quickly, never the 870 (the review of 2026-12-09). Each gun into the right hand
+        // (from a gun in the hands, today's arrival: the game's own; by a pick's arrival, the right; never kept at its place); the M4A1 the right
+        // shoulder's, the 870 the left's, nothing lost or away.
+        World w;
+        Sim s = Mortar(&w, all != 0);
+        Bridge(s);
+        Grip(s, 1);
+        PutOn(s, 1, kRS);
+        const int jav = w.AddPick(0xF2, 1.0f, 5, kJavelin, 1, 2, true, "Javelin");
+        TakeUp(s, w, jav);
+        s.slots[5].known = all != 0;
+        Hands(s);
+        s.Run(0.3f);
+        const auto row = [&s](int k) { return s.slots[k].carried && s.slots[k].name[0] ? recoilguns::ByName(s.slots[k].name) : nullptr; };
+        const auto launcherRow = [&row](int k) {
+            const recoilguns::Row* r = row(k);
+            return r && (r->kind == recoil::Kind::kRocket || r->kind == recoil::Kind::kMissile || r->kind == recoil::Kind::kAt4);
+        };
+        const int launcherSlot = slotkeys::LauncherPickSlot(s.slots[1].carried, row(1) != nullptr, launcherRow(1), launcherRow(5));
+        const bool carried1 = s.slots[1].carried;
+        float rifleUpAt = -1.0f;  // (input.cpp's g_rifleUpPressAt: the rifle pick's last press with the M4A1 up in a hand; -1 none)
+        bool toLauncher = false;  // (input.cpp's g_toLauncher: the Javelin's pick last, the swap's next the rifle's)
+        int wrong = 0, ownDraws = 0;
+        char said[2048] = "";
+        size_t at = 0;
+        // A press as input.cpp's PickAsked has it: the slot it raises, then the game's switch to it and where it lands; the game's weapon's own slot with
+        // it in a hand: no change; with it put away at its place: no key, holsters draw it there into the right hand (PickIsOwnSlot). after: s run after.
+        const auto press = [&](const char* what, int ask, int wantSlot, float after = 0.3f) {  // ask: 1 the launcher pick, 2 the rifle pick, 4 Y held
+            const int gameSlot = s.gameSlot;
+            const bool inHand = s.holder == Holder::kHeld || s.holder == Holder::kBarrel;  // (hands::HoldsGun && !GunStowed)
+            const unsigned long long since =
+                rifleUpAt >= 0.0f ? static_cast<unsigned long long>(std::lround((s.time - rifleUpAt) * 1000.0f)) : ~0ull;
+            const int slot = ask == 4   ? slotkeys::SwapSlot(gameSlot, launcherSlot, carried1, toLauncher)
+                             : ask == 1 ? launcherSlot
+                                        : slotkeys::RiflePickSlot(launcherSlot, carried1, gameSlot, inHand, since);
+            rifleUpAt = ask == 2 && slotkeys::RifleUpPress(gameSlot, inHand, slot) ? s.time : -1.0f;
+            toLauncher = slot == 0;
+            bool ok = slot == wantSlot;
+            ArriveOut o;
+            if (slot != gameSlot) {
+                s.picked = true, s.pickSlot = slot;
+                s.Step();
+                s.Run(0.2f);  // (the key's hold; the game's switch after it)
+                o = Draws(s, slot);
+                // (today's arrival with a gun in the hands before: the game's own, the right hand's; into a hand by a pick: the right)
+                ok = ok && s.gameSlot == slot && s.holder == Holder::kHeld && s.trigger == 1 && o.arrival != Arrival::kAtPlace &&
+                     (o.arrival != Arrival::kHand || o.side == 1);
+            } else if (s.holder == Holder::kStowed) {
+                // (input.cpp's Pick: the put-away gun's own slot, no key: holsters draw it from its place into the right hand at the next Update)
+                const int drawsBefore = s.draws;
+                const bool own = PickIsOwnSlot(slot, s.st, s.holder, s.set);
+                s.picked = true, s.pickSlot = slot;
+                s.Step();
+                s.Run(0.2f);
+                ok = ok && own && s.draws == drawsBefore + 1 && s.drawnBy == 1 && s.holder == Holder::kHeld && s.trigger == 1 && s.gameSlot == gameSlot;
+                ownDraws += ok;
+            } else {
+                s.picked = true, s.pickSlot = slot;  // (its key sent and ignored by the game: its own weapon's)
+                s.Step();
+                ok = ok && s.gameSlot == gameSlot && s.holder == Holder::kHeld;
+            }
+            wrong += !ok;
+            char detail[96] = "";
+            if (!ok)
+                std::snprintf(detail, sizeof(detail), " (wrong: arrival %d into %d, holder %d by %d, hands %s)", static_cast<int>(o.arrival), o.side,
+                              static_cast<int>(s.holder), s.trigger, s.on ? "awake" : "asleep");
+            at += static_cast<size_t>(std::snprintf(said + at, sizeof(said) - at, "%s%s: slot %d key %d%s", at ? "; " : "", what, slot,
+                                                    slot == gameSlot ? 0 : slotkeys::KeyOfSlot(slot), detail));
+            if (at >= sizeof(said))
+                at = sizeof(said) - 1;
+            s.Run(after);
+        };
+        const size_t from = s.events.size();
+        press("the rifle pick from the Javelin", 2, 0);
+        press("again at once", 2, 0, 1.0f);
+        press("again a second on, the M4A1 up (making sure)", 2, 0, 1.0f);
+        press("again a second on", 2, 0, 0.2f);
+        press("again 0.2 s on: twice", 2, 1);
+        press("the launcher pick", 1, 5);
+        press("Y held from the Javelin", 4, 1);
+        press("Y held from the 870", 4, 0);
+        press("Y held from the M4A1", 4, 5);
+        press("the rifle pick", 2, 0, 1.0f);
+        Grip(s, 1);
+        PutOn(s, 1, kRS);  // (the M4A1 put away at the right shoulder: still the game's weapon, slot 0)
+        const bool stowed = s.holder == Holder::kStowed && s.gameSlot == 0 && PlaceNow(s, 0) == Place::kRightShoulder;
+        s.Run(2.0f);
+        press("the rifle pick with the M4A1 at the right shoulder", 2, 0, 0.1f);
+        press("again 0.1 s on (it was put away at the first)", 2, 0, 1.0f);
+        Grip(s, 1);
+        PutOn(s, 1, kRS);
+        s.Run(2.0f);
+        press("put away again: the rifle pick", 2, 0, 1.0f);
+        const std::string audit = Audit(s);
+        const bool pass = launcherSlot == 5 && slotkeys::KeyOfSlot(launcherSlot) == 4 && wrong == 0 && stowed && ownDraws == 2 &&
+                          s.st.home[0].role == Role::kPrimary && s.st.home[1].role == Role::kSecondary && AwayCount(s) == 0 && audit.empty();
+        Report(all ? "KG8k" : "KG8", all ? "Guillotine with every gun held, the picks on the plaza: the launcher pick raises the Javelin (slot 5, key 4), the "
+                                           "rifle pick the M4A1, presses a second apart keep it, twice in 0.5 s the 870; Y held the three in turn; the M4A1 "
+                                           "put away at the right shoulder drawn there by the rifle pick, never the 870; each into the right hand"
+                                         : "Guillotine, the picks on the plaza: the launcher pick raises the Javelin (slot 5, key 4, not the 870), the rifle "
+                                           "pick the M4A1, presses a second apart keep it, twice in 0.5 s the 870; Y held the three in turn (the Quest's "
+                                           "only picks); the M4A1 put away at the right shoulder drawn there by the rifle pick, never the 870; each into "
+                                           "the right hand",
+               pass, "the launcher pick's slot %d; %s; put away %d, drawn at its place %d; the M4A1 %s, the 870 %s, away %d; %s", launcherSlot, said, stowed,
+               ownDraws, RoleName(s.st.home[0].role), RoleName(s.st.home[1].role), AwayCount(s), audit.c_str());
         if (!pass)
             std::printf("%s\n", Said(s, from).c_str());
     }

@@ -16,9 +16,9 @@
 //   m3  a new soldier stands: the stance kept prone through the first death and crouched through the second and third (flicked in their cameras) is standing at
 //       each new soldier and said once, the game's palms taken at rest 1.5 s after each change of gun in that life (at once for the same gun drawn again); one
 //       soldier's stance is never undone by itself
-//   m4  every gun the hands reload a magazine of (skin.cpp's kHeldKinds with a HeldMagBones: 13 guns): drawn the first time prone, or with the sprint held, a magazine
+//   m4  every gun the hands reload a magazine of (skin.cpp's kHeldKinds with a HeldMagBones: 18 guns, the AS Val's since 2026-12-09, the F2000's, the SG 553's, the G36C's and the P90's since the street guns' lane; the MP7's a socket of its own, as the Saiga 12K's): drawn the first time prone, or with the sprint held, a magazine
 //       pulled a second on is drawn from its first frame (its seat from the magazine at rest on the frame); a pull 0.8 s after a first draw standing too; a gun
-//       drawn again after another (prone) or after a death has its own seat from its first frame; thirteen guns in turn, each pull drawn with its own gun's seat
+//       drawn again after another (prone) or after a death has its own seat from its first frame; eighteen guns in turn, each pull drawn with its own gun's seat
 //   m5  what was right stays so: bare arms' seat as it was; the game's own reload (its palms known and moving) takes none; with gloves the magazine at rest never
 //       replaces a seat known, and one moving on the frame never gives one; the game's palms' rule, the stance's blend, a new soldier's rule, the seats kept;
 //       while the stance or a sprint moves the game's hands the palms give no seat (a seat known kept, one not known taken at rest)
@@ -130,6 +130,11 @@ struct Gun {
 constexpr Gun kGuns[] = {
     {24492, "RPK-74M"}, {16188, "AN-94"}, {21585, "AEK-971"}, {21723, "AK-74M"}, {23064, "G3A3"}, {15237, "KH2002"}, {17013, "M16A4"},
     {22194, "M4A1"},   {27588, "M240"},  {17991, "AKS-74u"}, {19314, "UMP-45"}, {12456, "Mk11 Mod 0"}, {24291, "M249"},
+    {15012, "AS Val"},  // (Comrades', 2026-12-09: src/asvalrows.h)
+    {18720, "F2000"},   // (Comrades' street, 2026-12-09: src/f2000rows.h, the street guns' lane)
+    {17937, "SG 553"},  // (the same: src/sg553rows.h. The MP7's magazine is a socket of its own, mp7rows.h, as the Saiga 12K's: not one of these)
+    {21105, "G36C"},    // (the same: src/g36crows.h)
+    {16398, "P90"},     // (the same: src/p90rows.h, its magazine on top)
 };
 constexpr uint32_t kM4a1 = 22194, kMk11 = 12456;
 const char* NameOf(uint32_t kind) {
@@ -913,7 +918,7 @@ int main() {
                       "its palms known by the pull's end: %d of %d%s%s",
                       death, n, bad.empty() ? "" : "; wrong:", bad.c_str());
         Check(death == n, what);
-        // Thirteen guns in turn, prone: each pull drawn with its own gun's seat.
+        // Every gun in turn (eighteen, the P90's the last), prone: each pull drawn with its own gun's seat.
         Small s;
         SetStance(s.w, Stance::kProne, s.now), GameStance(s.w, Stance::kProne, s.now), s.w.stanceChangedAt = 0, s.w.gameStanceAt = 0;
         s.w.soldier = 1, s.w.stanceSoldier = 1;
@@ -925,7 +930,7 @@ int main() {
                 const Small::Pulled p = s.Pull(300);
                 all = all && p.first && p.drawn == p.frames;
             }
-        Check(all && !s.w.seatWrong, "m4 thirteen guns in turn, prone, twice round: every pull drawn from its first frame with its own gun's seat (the second round 20 ms after each draw)");
+        Check(all && !s.w.seatWrong, "m4 eighteen guns in turn, prone, twice round: every pull drawn from its first frame with its own gun's seat (the second round 20 ms after each draw)");
     }
 
     // ---- m5: what was right stays so ----

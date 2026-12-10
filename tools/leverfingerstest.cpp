@@ -36,6 +36,11 @@
 #include <cstring>
 #include <string>
 
+#include "../src/asvalrows.h"
+#include "../src/f2000rows.h"
+#include "../src/sg553rows.h"
+#include "../src/g36crows.h"
+#include "../src/p90rows.h"
 #include "../src/handmag.h"
 #include "../src/handpose.h"
 #include "../src/heldtest.h"
@@ -91,6 +96,17 @@ const Rig kRigs[] = {
     {"Mk11 Mod 0", &kMk11, {0.012f, -0.041f, 0.612f}},
     {"M240", &kM240, {0.018f, -0.065f, 0.678f}},
     {"M249", &m249rows::kMag, {m249rows::kLeftPalm[0], m249rows::kLeftPalm[1], m249rows::kLeftPalm[2]}},
+    // (Comrades' AS Val, its own header's, measured 2026-12-09: its knob on the right, fitted over the top and from below.)
+    {"AS Val", &asvalrows::kMag, {asvalrows::kLeftPalm[0], asvalrows::kLeftPalm[1], asvalrows::kLeftPalm[2]}},
+    // (Comrades' F2000, its own header's, measured 2026-12-09, the street guns' lane: its handle on the left, fitted over the top and from below.)
+    {"F2000", &f2000rows::kMag, {f2000rows::kLeftPalm[0], f2000rows::kLeftPalm[1], f2000rows::kLeftPalm[2]}},
+    // (Comrades' SG 553, its own header's, measured 2026-12-09, the street guns' lane: its knob on the right, fitted over the top and from below. The
+    // MP7's T handle has no fitted hand till its own recorded reload: mp7rows.h kReloadMeasured, refused.)
+    {"SG 553", &sg553rows::kMag, {sg553rows::kLeftPalm[0], sg553rows::kLeftPalm[1], sg553rows::kLeftPalm[2]}},
+    // (Comrades' G36C and P90, their own headers', measured 2026-12-09, the street guns' lane: the G36C's folding handle under its carry handle, swung
+    // out, its hand fitted over the top; the P90's knobs either side of its front, the left's hand fitted on the left one, mirrored onto the right.)
+    {"G36C", &g36crows::kMag, {g36crows::kLeftPalm[0], g36crows::kLeftPalm[1], g36crows::kLeftPalm[2]}},
+    {"P90", &p90rows::kMag, {p90rows::kLeftPalm[0], p90rows::kLeftPalm[1], p90rows::kLeftPalm[2]}},
 };
 
 // ---- 3x4 poses (rows: rotation | translation) ----
@@ -378,7 +394,7 @@ RunResult Pull(const Rig& rig, const M& gunPose, int side, bool overTheTop, bool
             fingers.curl[i] += (0.88f - fingers.curl[i]) * fist;
         fingers.thumb += (0.8f - fingers.thumb) * fist;
         const handmag::FittedFingers before = held;
-        Ease(held, r, mine, gun.fingers, nullptr, oldLetGo);
+        Ease(held, r, mine, r.byBase && gun.baseFingers ? gun.baseFingers : gun.fingers, nullptr, oldLetGo);  // (hands.cpp's pick: the base grip's own by its base)
         // The fingers posed and eased onto a table by a share, in the left's layout: the left's own, or the right's flipped back (each bone's twin).
         auto pose = [&](const float (*table)[12], float share, float (*bones)[12]) {
             if (side == 0) {

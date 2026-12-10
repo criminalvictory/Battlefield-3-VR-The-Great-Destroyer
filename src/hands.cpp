@@ -35,6 +35,7 @@
 #include "freetune.h"
 #include "gameleft.h"
 #include "grasp.h"
+#include "grenaderows.h"
 #include "grenades.h"
 #include "gunbody.h"
 #include "gunbodies.h"
@@ -54,6 +55,7 @@
 #include "knifeprompt.h"
 #include "kniferows.h"
 #include "knifestrike.h"
+#include "leftlike.h"
 #include "loose.h"
 #include "magsound.h"
 #include "m320.h"
@@ -118,9 +120,16 @@ float& g_grip = g_gripBy[0];
 float& g_thumb = g_thumbBy[0];
 // How far apart the relaxed fingers are (0-1: the user wanted space between them) and how much
 // wider the palm is drawn (it looked skinny; the whole glove 10% bigger looked huge, the whole hand
-// widened alike thick): grip.txt "spread 0.7", "leftwidth 1.15".
+// widened alike thick): grip.txt "spread 0.7", "leftwidth 1.15". The width, and the fingers slimmed to
+// handpose's 0.88, only with weapon.txt "leftlikeright 0": by default the left glove is posed as the right
+// one is, at the glove's own width with its fingers whole (leftlike.h; the owner, 2026-12-09: the right
+// hand looks better, the left "a little awkward").
 float g_spread = 0.7f;
 float g_leftWidth = 1.15f;
+// weapon.txt "leftlikeright" as this frame has it (Update reads it once a frame: every place of the frame poses the left glove alike).
+bool g_leftLike = leftlike::kDefault;
+// The width the left glove's palm, cuff and forearm are posed at: the glove's own (1), as the right is, or grip.txt's leftwidth with "leftlikeright 0".
+float LeftWidth() { return leftlike::Width(g_leftLike, g_leftWidth); }
 // grip.txt "fingers i g t": the index finger, the other three and the thumb held so (0-1 each)
 // whatever the controller says, to check the poses in the game.
 bool g_fingersFixed = false;
@@ -146,14 +155,16 @@ float& g_magFingers = g_magFingersBy[0];
 int g_dropOpenState[2] = {};
 float g_dropOpenBy[2] = {};
 // Round the magazine, option A (pouch.cpp g_hold: fitted at the palm width 1.15, Update): the back edge in the palm, the thumb flat along the far face. The
-// Fingers are either glove's (the right's posed as the left's, then flipped), so the right's hold is the left's mirrored.
+// Fingers are either glove's (the right's posed as the left's, then flipped), so the right's hold is the left's mirrored. (The left posed as the right one
+// is, weapon.txt leftlikeright: its curls fitted again at the glove's own width with the fingers whole, leftlike::kOnMag.)
 constexpr float kOnMag[4] = {0.306f, 0.281f, 0.219f, 0.156f}, kOnMagThumb = 0.905f, kOnMagSpread = 0.314f;
 constexpr float kOnMagThumbOut = 45.63f, kOnMagThumbRoll = 52.72f;  // degrees
 
-// A glove's fingers blended to that hold by share (0-1).
-void FingersOnMagazine(handpose::Fingers& fingers, float share) {
+// A glove's fingers blended to that hold by share (0-1); whole: the curls fitted at the glove's own width with the fingers whole (the left with leftlikeright on).
+void FingersOnMagazine(handpose::Fingers& fingers, float share, bool whole = false) {
+    const float* const onMag = whole ? leftlike::kOnMag : kOnMag;
     for (int i = 0; i < 4; ++i)
-        fingers.curl[i] += (kOnMag[i] - fingers.curl[i]) * share;
+        fingers.curl[i] += (onMag[i] - fingers.curl[i]) * share;
     fingers.thumb += (kOnMagThumb - fingers.thumb) * share;
     fingers.spread += (kOnMagSpread - fingers.spread) * share;
     fingers.thumbOut += (kOnMagThumbOut - fingers.thumbOut) * share;
@@ -498,17 +509,37 @@ char g_stowedWhere[96] = "";
 // only by a hand (the user, 2026-11-18). Told to Arrive and Update (Frame::taken), then cleared.
 unsigned g_holsterTaken = 0;
 
-// The knife at the hip (knifehip.h; weapon.txt "knifehip 1", 0 by default): its state (outside the grasp's Clear: the game's weapon says where the
-// knife is), the knife's hand for input.cpp's swing (knifeswing.h), and this frame's claims: a squeeze that is the knife's, and a hand at the hip where
-// it answers (the grasp, a prompt's use and the use key's tap take nothing there). A refusal's second pulse, due then (holster.h's double click).
-std::atomic<bool> g_knifeHipOn{false};
-std::atomic<bool> g_knifeHipMirror{false};  // (holsters.txt "mirror 1" as the hip's last step read it: the right hip; KnifeHipMiddle)
+// The knife at the left rib cage (knifehip.h; weapon.txt "knifehip", on by default since the owner's word of 2026-12-09, "knifehip 0" off): its state
+// (outside the grasp's Clear: the game's weapon says where the knife is), the knife's hand for input.cpp's swing (knifeswing.h), and this frame's
+// claims: a squeeze that is the knife's, and a hand at the rib (or at a gun's place with the knife up) where it answers (the grasp, a prompt's use and
+// the use key's tap take nothing there). A refusal's second pulse, due then (holster.h's double click). weapon.txt "knifeshoulders" (1, the default:
+// either hand; free; 0): with the knife up, a squeeze at a gun's place draws it. The trigger that attacks with the knife (knifehip::TriggerHand: the
+// left's with the knife in the left hand; -1 today's), for FireHand.
+std::atomic<bool> g_knifeHipOn{true};
+std::atomic<bool> g_knifeHipMirror{false};  // (holsters.txt "mirror 1" as the rib's last step read it: the right rib cage; KnifeHipMiddle)
+std::atomic<int> g_knifeShoulders{static_cast<int>(knifehip::Shoulders::kEither)};
+std::atomic<int> g_knifeTriggerHand{-1};
 knifehip::State g_knifeHip;
 std::atomic<int> g_knifeHandNow{-1};
+// holsters.txt's "launcher" as written (holster::Parse's): the launchers' place in effect is it, but a launcher asked at the rib goes behind the neck while
+// the knife's place is on (knifehip::LauncherWith; ApplyKnifeRib, said each way).
+holster::Launcher g_holsterLauncherAsked = holster::Launcher::kShoulder;
+// The hand that held the gun as the knife came up (the last frame free hands were awake: g_lastHeldSide within 1.5 s, or whatever its age in a scripted
+// moment or a fist fight, whose camera put free hands to sleep: knifehip::GunHandAtUp; -1 none or put away) and that gun's profile id: the knife put back
+// brings it into that hand again (OnGunChanged: the left, if it's seen; else the right).
+int g_knifeGunHand = -1;
+uint32_t g_knifeGunId = 0;
+// weapon.txt "kniferibtest N" (a test, with the stand-in on, nobody in the headset): round N of the rib's scripted hands (KnifeRibTestHands), from when
+// the word was read; 0 none.
+std::atomic<int> g_knifeRibTest{0};
+std::atomic<bool> g_knifeRibTestNew{false};
 // The knife drawn in a hand (knifehand.h, weapon.txt "knifehand"): this frame's gate (KnifeInHandStep) and the game's own right hand on the knife relative
 // to its palm (skin::KnifeGameHand: each of bones 23-44 as inverse(bone 32) * bone, knifehand::kAnchor; the palm's own entry the identity), the knife's
 // hand's glove drawn with it (the right's rightFingers; the left's, mirrored): the palm drawn at the glove's place, never turned by the game's wrist.
 int g_knifeInHand = -1;
+// The blade the knife in the hand is (KnifeInHandStep): Dima's machete (Comrades: its own rows in kniferows.h, its own switch skin::MacheteInHand), else
+// the knife; by the game's weapon while it's up, the last one's while it goes away.
+bool g_knifeMachete = false;
 float g_knifeTable[knifehand::kBones][12] = {};
 // ... and that hand made firmer (kniferows.h kGrip: the owner's "have the fingers really grip the grip of the knife", 2026-12-02), made afresh from
 // g_knifeTable each frame the knife is in a hand (knifehand::FirmHand), never bent in place: the glove holding the knife is drawn with it.
@@ -572,6 +603,8 @@ void ReadHolsterTuning() {
     }
     holster::ParseReport report;
     g_holsterSet = holster::Parse(have ? text : nullptr, length, &report);
+    g_holsterLauncherAsked = g_holsterSet.launcher;
+    g_holsterSet.launcher = knifehip::LauncherWith(g_holsterLauncherAsked, g_knifeHipOn.load(std::memory_order_relaxed));
     const holster::Settings& s = g_holsterSet;
     const char* launcher = s.launcher == holster::Launcher::kShoulder ? "the secondary's shoulder (behind the neck when a gun is at that shoulder)"
                            : s.launcher == holster::Launcher::kNeck  ? "behind the neck"
@@ -603,6 +636,24 @@ void ReadHolsterTuning() {
         cm(2 * s.shoulder.half[2]), cm(2 * s.head.half[0]), cm(2 * s.head.half[1]), cm(2 * s.head.half[2]), cm(s.head.mid[0]), cm(s.head.mid[1]),
         cm(s.head.mid[2]), cm(s.neck.mid[0]), cm(s.neck.mid[1]), cm(s.neck.mid[2]), cm(2 * s.neck.half[0]), cm(2 * s.neck.half[1]), cm(2 * s.neck.half[2]),
         cm(s.stowMore), cm(s.graceMore), s.stowGrace, cm(s.swingReach), s.swingSpeed, s.stowSpeed);
+    if (g_holsterLauncherAsked != s.launcher)
+        Log("Holster: holsters.txt's \"launcher rib\" goes behind the neck: the %s rib cage is the knife's (weapon.txt knifehip; \"knifehip 0\" gives "
+            "the rib back to the launchers)", s.mirror ? "right" : "left");
+}
+
+// The launchers' place in effect by the knife's (knifehip::LauncherWith): a launcher asked at the rib (holsters.txt "launcher rib") goes behind the neck
+// while the knife's place is on, and back to the rib once it's off. Said each way. (ReadHolsterTuning applies it as it reads; this, as "knifehip" changes.)
+void ApplyKnifeRib() {
+    const holster::Launcher now = knifehip::LauncherWith(g_holsterLauncherAsked, g_knifeHipOn.load(std::memory_order_relaxed));
+    if (now == g_holsterSet.launcher)
+        return;
+    g_holsterSet.launcher = now;
+    if (now == holster::Launcher::kRib)
+        Log("Holster: the launchers' place the %s rib cage again, as holsters.txt asks (the knife's place is off: weapon.txt knifehip 0)",
+            g_holsterSet.mirror ? "right" : "left");
+    else
+        Log("Holster: holsters.txt's \"launcher rib\" goes behind the neck now: the %s rib cage is the knife's (weapon.txt knifehip)",
+            g_holsterSet.mirror ? "right" : "left");
 }
 
 // Wrist movement, on every level and every weapon (the user, 2026-11-04: "that's the foundation"; judged on The Great Destroyer's bare arms: "this is like proper arm
@@ -760,7 +811,11 @@ collide::State& g_collide = g_collideBy[0];
 // (the gun's model space) gets where it touches the gun's surface, if it does. True when it touches.
 bool KeepOutOfGun(skin::HandTargets& t, const float* gunPose, const handpose::Fingers& fingers, float* touch) {
     float bones[handpose::kBones][12], inverse[12], toGun[12], shift[3];
-    handpose::Pose(fingers, g_leftWidth, bones);
+    // (The spheres on the fingers as the glove draws them: posed as the right one is with leftlikeright on, leftlike.h; with it off the old left's,
+    // grip.txt's width and the fingers at leftlike::kOldSlim, passed as handpose's own unspecified slim was before 2026-12-09.)
+    handpose::Fingers posed = fingers;
+    posed.slim = leftlike::Slim(g_leftLike, posed.slim);
+    handpose::Pose(posed, LeftWidth(), bones);
     InvertRigid(gunPose, inverse);
     Compose(inverse, t.leftPose, toGun);
     const bool touched = collide::KeepOut(bones, toGun, g_collide, shift, touch);
@@ -915,7 +970,8 @@ float FromGuard(const float* p, float* r = nullptr) {
 // it; it blends in from the tracked hand and back out. The pull itself is measured from the hand
 // (reload.cpp). The glove's place on the handle is reload.h's kOnLever (the same numbers, beside the
 // handle's grip points); the right glove's is its mirror image, the T sitting on the rifle's middle.
-// Index, middle (to the touch on their wings: 0.01 more or less is 0.9 mm in or off), ring, little.
+// Index, middle (to the touch on their wings: 0.01 more or less is 0.9 mm in or off), ring, little. (The left posed as the right one is, weapon.txt
+// leftlikeright: the V fitted again at the glove's own width with the fingers whole, the place on the handle kept: leftlike::kLeverCurl and kLeverApart.)
 constexpr float kLeverCurl[4] = {0.292f, 0.288f, 0.90f, 0.90f};
 constexpr float kLeverApart[4] = {16.4f, -15.6f, -14.4f, -16.8f};  // degrees towards the thumb (the V)
 constexpr float kLeverThumb = 0.30f, kLeverSpread = 0.4f;
@@ -923,11 +979,14 @@ constexpr float kLeverThumb = 0.30f, kLeverSpread = 0.4f;
 float g_leverBy[2] = {};
 float& g_lever = g_leverBy[0];
 
-// A glove's fingers blended into the V by share (0-1): the Fingers are either glove's, so the right's V is the left's mirrored.
-void FingersOnLever(handpose::Fingers& fingers, float share) {
+// A glove's fingers blended into the V by share (0-1): the Fingers are either glove's, so the right's V is the left's mirrored. whole: the V fitted at the
+// glove's own width with the fingers whole (the left with leftlikeright on).
+void FingersOnLever(handpose::Fingers& fingers, float share, bool whole = false) {
+    const float* const curl = whole ? leftlike::kLeverCurl : kLeverCurl;
+    const float* const apart = whole ? leftlike::kLeverApart : kLeverApart;
     for (int i = 0; i < 4; ++i) {
-        fingers.curl[i] += (kLeverCurl[i] - fingers.curl[i]) * share;
-        fingers.apart[i] += (kLeverApart[i] - fingers.apart[i]) * share;
+        fingers.curl[i] += (curl[i] - fingers.curl[i]) * share;
+        fingers.apart[i] += (apart[i] - fingers.apart[i]) * share;
     }
     fingers.thumb += (kLeverThumb - fingers.thumb) * share;
     fingers.spread += (kLeverSpread - fingers.spread) * share;
@@ -984,7 +1043,7 @@ void OnTheLever(skin::HandTargets& t, handpose::Fingers& fingers) {
     BlendAbout(t.leftPose, onHandle, g_lever, g_leftAnchor, blended);
     std::memcpy(t.leftPose, blended, sizeof(blended));
     Transform(t.leftPose, g_leftAnchor, t.leftWrist);
-    FingersOnLever(fingers, g_lever);
+    FingersOnLever(fingers, g_lever, g_leftLike);  // (the V fitted for the width the left is posed at: leftlike.h with leftlikeright on)
 }
 
 // The game's grip a little alive: each held finger bent or opened a few degrees with the
@@ -1243,6 +1302,10 @@ std::atomic<ULONGLONG> g_freeHandsAt{0};
 // The left on the rifle's pistol grip this frame, its other jobs closed (no magazine, charging handle or grenade launcher), or the frame its squeeze
 // took the rifle; and last frame, a magazine, a round or the launcher's barrel in the left hand. By hand ([0] the left under the old names, [1] the right).
 bool g_onGripBy[2] = {}, g_spentBy[2] = {}, g_busyWasBy[2] = {};
+// By hand, as the last Update left it: a held gun's own part in it and nothing else (usepoint::PartStep: handmag's seated magazine taken and not yet
+// free, or its lever drawn less than chambers a round), the use's GunHold::kPart (UseFrame); the lever's take watched for it.
+bool g_usePartBy[2] = {};
+usepoint::PartWatch g_usePartWatch[2];
 bool& g_leftOnGrip = g_onGripBy[0];
 bool& g_leftSpent = g_spentBy[0];
 bool& g_leftBusyWas = g_busyWasBy[0];
@@ -1905,6 +1968,10 @@ void FetchTriggerGrip(const gunprofile::Profile& p) {
 // The left glove's table on the gun's pistol grip (the game's own right hand there, mirrored), copied into game (bent there, never in the cache); false until it's
 // been seen for this gun (the glove stays free till then; easing off the gun before's grip, that one's still), or without the left's own place for it this frame.
 bool LeftOnPistol(float (*game)[12]) {
+    // Two handgrips side by side (the Javelin's, Profile::handgrips), the left the trigger hand: the game's own left glove at rest on its own grip, never
+    // the right's mirrored across x = 0, which lands 27 cm off it (its grips mirror across x = 0.1375); till its rest is learned, the glove free.
+    if (g_profile.handgrips && g_profile.pose == gunprofile::Pose::kLauncher && skin::HeldHandgrips())
+        return g_haveHandGun[0] && skin::LauncherLeftGrip(game, true);
     if (!g_haveRightGrip || (g_rightGripFor != g_profile.id && !(g_glovesOnPistol && !g_leftOnGrip))) {
         static uint32_t s_said[16] = {};  // (said once a gun; not for none: dormant, the glove only eases off a grip its gun's line was said for)
         static int s_saidCount = 0;
@@ -2025,8 +2092,8 @@ bool g_haveLooseFrame = false;
 // The id free hands' profile will have for a gun, by its blueprint's name (a pickup's content), before it's in hand: the M416's, the launcher's, a held
 // gun's colour draw. 0 for one they don't know: no draw of the mod's, no body for it, "guns m416", launcherhands 0, or a held row that's opt-in with its
 // weapon.txt word off (skin::HeldBodyOn: the 870's "pumpbyhand", the SCAR-H's "scarh", the Javelin's "javelinbyhand", the standalone M320's "m320alone",
-// the M98B's "m98b"; skin never draws it as the mod's then, so no arrival of it would ever come; the Javelin has no body yet besides, so it is 0 with
-// its word on too).
+// the M98B's "m98b"; skin never draws it as the mod's then, so no arrival of it would ever come). The Javelin's body is gunbodies.h's "javelin" (its own
+// 64-point hull, 2026-12-09): with "javelinbyhand 1" free hands know it (gunprofile.h's handgrips profile), without it 0 as before.
 // noRow: the guns' table has no row at all for that name, so what it is can't be told until it's drawn. From recoilguns.h's rows (written from the
 // game's own files) and gunbodies.h: nothing typed here.
 // (By the gun's row in the guns' table itself: holsters ask it of each slot's row every frame, ammo::RowInSlot, with no walk of the table.)
@@ -3180,12 +3247,14 @@ m320::Result M320ByHand(const skin::HandTargets& t, const float* headPose, const
     // was 6 cm and 40 degrees off the one drawn: caught where it wasn't seen, and the hand riding it home turned 40 degrees at once, both arms gone: the user's video,
     // 2026-11-05).
     {
+        // (At the width the left is posed at this frame, made again when it changes: weapon.txt leftlikeright flipped, or grip.txt's leftwidth.)
         static float s_width = -1.0f, s_palm[12];
-        if (g_leftWidth != s_width) {
+        const float leftWidth = LeftWidth();
+        if (leftWidth != s_width) {
             float palm[handpose::kBones][12];
-            handpose::Pose(handpose::Fingers{}, g_leftWidth, palm);
+            handpose::Pose(handpose::Fingers{}, leftWidth, palm);
             std::memcpy(s_palm, palm[1], sizeof(s_palm));
-            s_width = g_leftWidth;
+            s_width = leftWidth;
         }
         std::memcpy(mf.palm[0], s_palm, sizeof(mf.palm[0]));
         mf.havePalm[0] = true;
@@ -5123,9 +5192,9 @@ void PlaceForearms(skin::HandTargets& t, const float* fromHead, const float* toV
         if (side == 0) {
             // The cuff on the forearm as wide as the glove's on the hand: none on the handguard (the game's grip), nor on the game's own hand (the game's
             // left on a rig; the knife in the left hand, its glove the game's own right hand mirrored at width 1: KnifeInHandStep, the review of
-            // 2026-12-02).
+            // 2026-12-02), nor with the left posed as the right one is (leftlikeright on: CuffWiden(1) is the identity, the forearm as the right's).
             float cuff[12];
-            handpose::CuffWiden(rig || t.knifeHand == 0 ? 1.0f : 1.0f + (g_leftWidth - 1.0f) * (1.0f - g_gripBlend), cuff);
+            handpose::CuffWiden(rig || t.knifeHand == 0 ? 1.0f : 1.0f + (LeftWidth() - 1.0f) * (1.0f - g_gripBlend), cuff);
             for (int k = 0; k < 3; ++k)
                 Compose(r.frame[k], cuff, forearm[k]);
         } else {
@@ -5664,6 +5733,7 @@ bool OnGunChanged(const gunprofile::Profile& p, bool enabled) {
         return false;
     }
     // Holsters: the gun before put away (read before any Clear here). Before OnChange, whose leftSeen would send a draw by a hand not seen to the right.
+    bool knifeBackLeft = false;  // (the knife put back, its gun held in the left hand as the knife came up: OnChange's left)
     {
         unsigned picks = 0;
         input::LastPickAt(nullptr, &picks);
@@ -5672,20 +5742,60 @@ bool OnGunChanged(const gunprofile::Profile& p, bool enabled) {
         holster::ArriveIn in;
         in.stowed = g_grasp.holder == grasp::Holder::kStowed || slept;
         in.lying = g_grasp.holder == grasp::Holder::kLoose && !slept;
-        in.newLife = g_newLife.load(std::memory_order_relaxed) || g_scripted.load(std::memory_order_relaxed) ||
-                     (g_scriptedEndAt && GetTickCount64() - g_scriptedEndAt < kScriptedEndKeeps);  // (a cutscene's end too)
         in.slot = ammo::GameSlot();
+        // (A switch of the knife's own, its put-back or a gun drawn at its place with the knife up, is the player's word: a scene's 2 s end window is no
+        // new life for it, so the gun comes as the holsters bring it, never into the right hand as at a spawn: knifehip::ArrivalNewLife.)
+        const ULONGLONG nowMs = GetTickCount64();
+        const knifehip::Switch* knifeSwitch = knifehip::SwitchFor(g_knifeHip, in.slot, nowMs);
+        in.newLife = knifehip::ArrivalNewLife(g_newLife.load(std::memory_order_relaxed), g_scripted.load(std::memory_order_relaxed),
+                                              g_scriptedEndAt && nowMs - g_scriptedEndAt < kScriptedEndKeeps,  // (a cutscene's end too)
+                                              knifeSwitch != nullptr);
         for (int s = 0; s < 2; ++s)
             in.placed[s] = HolsterPlaced(s);
         HolsterArriveSlots(in);
-        const holster::ArriveOut out = holster::Arrive(g_holsterSet, in, g_holster);
+        holster::ArriveOut out = holster::Arrive(g_holsterSet, in, g_holster);
         char gun[48];
         HolsterGun(in.slot >= 0 ? in.slot : g_holster.gameSlot, gun, sizeof(gun));
+        // A gun drawn at its place with the knife up (knifehip's kShoulderDraw): into the drawing hand while it still squeezes as the gun comes
+        // (DrawArrives), else at its place (said); a new life or holsters off: today's.
+        bool knifeDraw = false;
+        if (knifeSwitch && knifeSwitch->kind == knifehip::SwitchKind::kShoulder && !in.newLife && g_holsterSet.on) {
+            bool placed[2] = {in.placed[0], in.placed[1]};
+            if (knifeSwitch->test && (knifeSwitch->side == 0 || knifeSwitch->side == 1))
+                placed[knifeSwitch->side] = true;  // (kniferibtest's scripted hand: the stand-in's, never tracked)
+            const int side = knifehip::DrawArrives(g_knifeHip, in.slot, placed, nowMs);
+            const holster::Place where = knifeSwitch->place;
+            const int drewSide = knifeSwitch->side;
+            knifehip::SwitchTaken(g_knifeHip);  // (the drawing hand's squeeze no longer the knife's: the grasp holds the gun with it)
+            knifeSwitch = nullptr;
+            knifeDraw = true;
+            out.event = holster::Event{};
+            if (side == 0 || side == 1) {
+                out.arrival = holster::Arrival::kHand;
+                out.side = side;
+                if (in.slot >= 0 && in.slot < holster::kSlots)
+                    g_holster.heldAt[in.slot] = g_holster.clock;
+                Log("Holster: %s in the %s hand (drawn from %s with the knife up; the knife back at the %s rib cage)", gun, kHandName[side],
+                    holster::Name(where), g_holsterSet.mirror ? "right" : "left");
+            } else {
+                out.arrival = holster::Arrival::kAtPlace;
+                Log("Holster: %s stays put away at %s: the %s hand that drew it with the knife up %s as it came (squeeze there again to draw it)", gun,
+                    holster::Name(where), kHandName[drewSide == 0 ? 0 : 1],
+                    HolsterPlaced(drewSide == 0 ? 0 : 1) ? "opened, or held something," : "wasn't seen");
+            }
+        }
+        if (knifeSwitch) {
+            // (A put-back's: its gun is here; the holsters bring it as ever. Held in the left hand as the knife came up: back into the left if it's seen,
+            // gunprofile::OnChange below; else the right.)
+            knifeBackLeft = knifehip::BackIntoLeft(knifeSwitch, g_knifeGunHand, g_knifeGunId, p.id);
+            knifehip::SwitchTaken(g_knifeHip);
+        }
         if (out.arrival == holster::Arrival::kHand && (out.side == 0 || out.side == 1)) {
             // Into that hand by its pistol grip, unarmed till its grip is past 0.6 (a hand still squeezing is armed at once), its trigger firing once let go
-            // as a take's. Drawn by that hand (case B), it eases onto the grip as after a take; a pick's, into the right, on it at once as at today's switch.
+            // as a take's. Drawn by that hand (case B, or with the knife up), it eases onto the grip as after a take; a pick's, into the right, on it at once
+            // as at today's switch.
             const int side = out.side;
-            const bool drew = wait.on && !wait.gameWay && wait.side == side;
+            const bool drew = (wait.on && !wait.gameWay && wait.side == side) || knifeDraw;
             forget();
             grasp::Clear(g_grasp);
             g_grasp.trigger = side;
@@ -5708,7 +5818,7 @@ bool OnGunChanged(const gunprofile::Profile& p, bool enabled) {
                 SayHolster(&out.event, 1);
             } else if (out.event.what == holster::What::kToHand) {
                 SayHolster(&out.event, 1);  // (the game's own switch to a gun on no shoulder: into the right hand, never to a place)
-            } else {
+            } else if (!knifeDraw) {  // (a gun drawn with the knife up: said above)
                 Log("Holster: %s in the %s hand (%s)", gun, kHandName[side],
                     drew ? "the game's switch to the gun drawn from its place" : "the game's switch after a pick: into the right hand");
             }
@@ -5718,7 +5828,7 @@ bool OnGunChanged(const gunprofile::Profile& p, bool enabled) {
             // Kept at its place: the grasp put away with no hand (no click, no sound: no hand's put-away), the game's aim at the head. The gun before lay on
             // the ground (a holstered gun the game gave back meanwhile): its copy goes with the game's switch. Held (the spent AT4 not thrown yet as the
             // level's kit gives the M4A1 back): it went with the game's switch, the hands empty.
-            if (!in.lying && !in.stowed)
+            if (!in.lying && !in.stowed && !knifeDraw)
                 Log("Free hands: the %s in the hands went with the game's own switch (%s back at its place): the hands are empty", g_profileWasName, gun);
             if (in.lying) {
                 const char* lay = g_gunLoose.id ? g_gunLoose.name : "gun";
@@ -5741,16 +5851,22 @@ bool OnGunChanged(const gunprofile::Profile& p, bool enabled) {
             g_grasp.holder = grasp::Holder::kStowed;
             g_grasp.trigger = -1;
             g_grasp.headShare = 1.0f;
-            if (slept && out.event.what == holster::What::kCameAway && out.event.why == holster::Why::kNone)
+            if (knifeDraw) {
+                // (said above: the gun drawn with the knife up stays at its place)
+            } else if (slept && out.event.what == holster::What::kCameAway && out.event.why == holster::Why::kNone) {
                 Log("Holster: %s still put away at its place (it was before free hands slept)", gun);
-            else
+            } else {
                 SayHolster(&out.event, out.event.what != holster::What::kNone ? 1 : 0);
+            }
             return false;
         }
     }
     const bool byPistolGrip = !(g_grasp.holder == grasp::Holder::kLoose || g_grasp.holder == grasp::Holder::kGlide || g_grasp.holder == grasp::Holder::kBarrel);
     XrPosef seen{};
-    const gunprofile::Change change = gunprofile::OnChange(byPistolGrip, g_lastHeldSide, GetTickCount64() - g_lastHeldAt, HandPoseOf(0, seen),
+    // (The knife put back with its gun held in the left hand as the knife came up: that hand again, if it's seen; the knife's time up isn't the 2 s a
+    // switch keeps the left by.)
+    const gunprofile::Change change = gunprofile::OnChange(byPistolGrip, knifeBackLeft ? 0 : g_lastHeldSide,
+                                                           knifeBackLeft ? 0 : GetTickCount64() - g_lastHeldAt, HandPoseOf(0, seen),
                                                            g_newLife.load(std::memory_order_relaxed));  // (read, not taken: the grasp's frame takes it)
     if (change != gunprofile::Change::kRight)
         forget();
@@ -5798,9 +5914,20 @@ constexpr UseDisc kUseDiscs[] = {
     {"ID_H_INT_SP_EARTHQUAKE_EQUIP_RPG", 1.0f},
     {nullptr, 0.0f},
 };
-// A squeeze this near (m) to a gun in a hand's hull box is the gun's, never a prompt's: its handguard or front grip, its magazine, its handle, a regrip
-// (the support's own reach, kGuardReach and kLauncherReach).
+// A squeeze this near (m) to a gun in a hand's hull box is the gun's while held: its handguard or front grip, its magazine, its handle, a regrip (the
+// support's own reach, kGuardReach and kLauncherReach); a click there is a prompt's (usepoint's Ask::kNear: the owner, 2026-12-09, "I should be able to
+// not even hold grip, but click grip, and it should activate the scripted event").
 constexpr float kUseNearGun = 0.25f;
+// UseYields' words for it (its last rule, nothing else's place: usepoint::Hand::nearGun is the hand's yield for these words alone).
+constexpr const char* kNearGunWhy = "within 25 cm of the gun in hand (its handguard, magazine or handle, a regrip): the gun's while held, a click there the "
+                                    "prompt's";
+// The scene's gear in a hand last frame (GearCarryStep's: 0 the left, 1 the right, -1 none; its lines as it changes): the M224 carried as the game's own
+// hands hold it, with free hands asleep.
+int g_gearCarrierWas = -1;
+// That hand, carrying the scene's gear with free hands asleep (the M224 rigid in it, its grip never read by the carry, so a click there never drops it);
+// -1 none. The grasp's gun then is no real gun (cleared to the right hand while asleep): no hand is near it for the use (UseYields, UseClear), and the
+// carrier is a free hand for it (UseFrame: the owner's four right clicks at the mortar, 2026-12-09 06:18:26-28, were "its hand holds something").
+int UseGearHand() { return !g_freeOn && (g_gearCarrierWas == 0 || g_gearCarrierWas == 1) ? g_gearCarrierWas : -1; }
 
 // A point of the room (the grasp's: a hand's grip) in the world (absolute: the arms' space plus its origin), as loose's frame has them now. False
 // while that frame isn't known or a number isn't finite.
@@ -5892,14 +6019,15 @@ bool GiftOnItsWay(ULONGLONG now) {
 
 // That hand's squeeze is something else's of the hands' (usepoint::Hand::yield), as this frame's holsters and last frame's poses have it: the hand at
 // one of the body's places (the shoulders, the neck, the ribs: holsters'; the belly and the chests whatever holsters say: a magazine, a grenade), a draw
-// or a put-away of the holsters'; within kUseNearGun of a gun in a hand (its front, its magazine, its handle, a regrip); a gun lying within the grasp's
-// own reach of the hand (the player's, a dropped one of the game's: within pickReach, the magnet's sphere, its column, as grasp.h takes) and nearer to
-// it than the prompt's target (usepoint::LyingFirst: a tie is the prompt's; a prompt that gives a gun whose target isn't measured, the AT4's own disc,
-// only for a hand on the gun, its box within 3 cm, never by the magnet's column: the integration review of d32a39b, finding 2). The belly and the
-// chests not for a prompt that gives a gun with no gun in either hand (gunHeld, UseFrame's: usepoint::BodyFirst, finding 7); held anywhere
-// (usepoint.h's Frame::anywhere: BodyKeeps) only with a gun in a hand, any prompt. (A gun in the other hand bars only a prompt that gives one:
-// UseFrame.) The audit of 2026-11-19: one measure for both. hand: that hand as the grasp has it (weapon.txt "usetest": the test's); why: the words
-// for the "Use grips:" lines (nullptr when it isn't something else's).
+// or a put-away of the holsters'; a gun lying within the grasp's own reach of the hand (the player's, a dropped one of the game's: within pickReach, the
+// magnet's sphere, its column, as grasp.h takes) and nearer to it than the prompt's target (usepoint::LyingFirst: a tie is the prompt's; a prompt that
+// gives a gun whose target isn't measured, the AT4's own disc, only for a hand on the gun, its box within 3 cm, never by the magnet's column: the
+// integration review of d32a39b, finding 2); last, within kUseNearGun of a gun in a hand (its front, its magazine, its handle, a regrip: kNearGunWhy, the
+// only yield of a click near the gun, usepoint's Hand::nearGun; none while a hand carries the scene's gear, UseGearHand). The belly and the chests not
+// for a prompt that gives a gun with no gun in either hand (gunHeld, UseFrame's: usepoint::BodyFirst, finding 7); held anywhere (usepoint.h's
+// Frame::anywhere: BodyKeeps) only with a gun in a hand, any prompt. (A gun in the other hand bars only a prompt that gives one: UseFrame.) The audit of
+// 2026-11-19: one measure for both. hand: that hand as the grasp has it (weapon.txt "usetest": the test's); why: the words for the "Use grips:" lines
+// (nullptr when it isn't something else's).
 bool UseYields(int side, const grasp::Frame& f, const grasp::HandIn& hand, const holster::Result& hr, const usepoint::Point& point, bool gunHeld,
                bool anywhere, const char** why = nullptr) {
     using grasp::Holder;
@@ -5933,11 +6061,6 @@ bool UseYields(int side, const grasp::Frame& f, const grasp::HandIn& hand, const
     }
     float m[3];
     const Holder holder = g_grasp.holder;
-    if ((holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && Finite(f.gunRoom, 12)) {
-        grasp::ToModel(f.gunRoom, at, m);
-        if (grasp::BoxDistance(m, f.boxMin, f.boxMax) < kUseNearGun)
-            return yields("within 25 cm of the gun in hand (its handguard, magazine or handle, a regrip): away from the gun");
-    }
     // The grasp's own reaches for this hand (grasp.h, freehands.txt): pickReach; with the magnet, its sphere for a settled hand and a gun at rest (the
     // game's always), and the column under a hand reaching down. Each gun's distance by the grasp's measure (to its box; the column's rank).
     const float reach = std::isfinite(f.pickReach) && f.pickReach >= 0.0f ? f.pickReach : 0.25f;
@@ -5964,6 +6087,13 @@ bool UseYields(int side, const grasp::Frame& f, const grasp::HandIn& hand, const
         if (first(c.room, c.boxMin, c.boxMax, true))
             return yields("on a dropped gun nearer than the prompt (a take off the ground)");
     }
+    // Last, so its words mean nothing else's place is here (usepoint::Hand::nearGun): the gun in a hand within kUseNearGun, the gun's while held, a click
+    // there the prompt's (usepoint's Ask::kNear). Not while a hand carries the scene's gear (UseGearHand: the grasp's gun then is no real gun).
+    if (UseGearHand() < 0 && (holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && Finite(f.gunRoom, 12)) {
+        grasp::ToModel(f.gunRoom, at, m);
+        if (grasp::BoxDistance(m, f.boxMin, f.boxMax) < kUseNearGun)
+            return yields(kNearGunWhy);
+    }
     return false;
 }
 
@@ -5972,8 +6102,8 @@ bool UseYields(int side, const grasp::Frame& f, const grasp::HandIn& hand, const
 // its let-go or kFreshAsk (the review of 01a5132, finding 1: asked the frame after its squeeze, a reach to the belly for a magazine at a door opened the
 // door, and so a shoulder's draw). Each place kUseClearMore wider than UseYields gives the squeeze to it (a reach from rest is past usepoint's kStillSpeed
 // within 0.05 s, 1-2 cm on): a holster's place (on), a draw or a put-away there; with a gun in a hand, the belly's zone grown by its put-back; the gun in
-// a hand (kUseNearGun); a gun lying within the grasp's own reaches of the hand (pickReach, the magnet's sphere, its column). The body's frame not known,
-// the hand's place not a number: not clear.
+// a hand (kUseNearGun; none while a hand carries the scene's gear, UseGearHand, as UseYields); a gun lying within the grasp's own reaches of the hand
+// (pickReach, the magnet's sphere, its column). The body's frame not known, the hand's place not a number: not clear.
 constexpr float kUseClearMore = 0.10f;
 bool UseClear(int side, const grasp::Frame& f, const grasp::HandIn& hand, const holster::Result& hr, bool gunHeld) {
     using grasp::Holder;
@@ -5996,7 +6126,7 @@ bool UseClear(int side, const grasp::Frame& f, const grasp::HandIn& hand, const 
         return false;
     float m[3];
     const Holder holder = g_grasp.holder;
-    if ((holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && Finite(f.gunRoom, 12)) {
+    if (UseGearHand() < 0 && (holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && Finite(f.gunRoom, 12)) {
         grasp::ToModel(f.gunRoom, at, m);
         if (grasp::BoxDistance(m, f.boxMin, f.boxMax) < kUseNearGun + kUseClearMore)
             return false;
@@ -6132,10 +6262,25 @@ bool UseTestHand(const grasp::Frame& f, const holster::Result& hr, usepoint::Fra
     hand.tracked = hand.own = hand.read = true;
     hand.settled = hand.reachDown = false;
     u.yield = UseYields(0, f, hand, hr, uf.point, uf.gunHeld, anywhere, why);
+    // (By the gun alone: its click a click near the gun. It holds nothing of the gun's, and the gun is in the stand-in's right by its pistol grip.)
+    u.nearGun = u.yield && why && *why == kNearGunWhy;
+    u.gunHold = usepoint::GunHold::kNone;
+    u.otherFront = false;
     u.clear = anywhere && UseClear(0, f, hand, hr, uf.gunHeld);
     u.nearBody = anywhere && UseNearBody(hand, uf.gunHeld);
     u.front = u.otherGrip = false;
     return true;
+}
+
+// Why a click near the gun came to no use, in words (usepoint::NearEndWord's, its number or its place filled in: held s, moved m, the place's words).
+void NearEndText(usepoint::NearEnd e, float held, float moved, const char* place, char* text, size_t size) {
+    const char* word = usepoint::NearEndWord(e);
+    switch (e) {
+    case usepoint::NearEnd::kHeld: snprintf(text, size, word, static_cast<double>(held)); break;
+    case usepoint::NearEnd::kCarried: snprintf(text, size, word, static_cast<double>(moved) * 100.0); break;
+    case usepoint::NearEnd::kElse: snprintf(text, size, word, place ? place : "a holster's, the knife's, a grenade's or the belly's"); break;
+    default: snprintf(text, size, "%s", word); break;
+    }
 }
 
 // A scripted prompt by hand (usepoint.h): the point the game targets now (pickups::UseTarget), if it's one a hand uses (usepoint::ByHand), put into the
@@ -6144,8 +6289,11 @@ bool UseTestHand(const grasp::Frame& f, const holster::Result& hr, usepoint::Fra
 // said, a use asked of the game (the prompt's key only where the game's use isn't as read); out.spent: the hands whose squeezes are the use's (FreeHands
 // tells the grasp they're busy, a click on the gun's front never). A click of the grip of a free hand anywhere while the prompt shows (usepoint.h's
 // Frame::anywhere: the owner, 2026-11-25, "I want to be able to just hold the grip button instead"; 2026-11-26, "even a click will open whatever"),
-// whatever free hands and the scripted moment say: nothing only in a new life's first frame, a switch's bridging frames and a fist fight's run (the
-// fight's grips); free hands asleep (another gun, the train pistol, seated), the right hand is the game's gun's, the left free. With no prompt showing,
+// and of a hand by the gun that isn't on its pistol grip, the other holding it (usepoint's Ask::kNear: the owner, 2026-12-09, "This has to be for every
+// door ... This has to be for everything"; the gun's own hold such a click takes, its gunHold, is let go again before its use is asked), whatever free
+// hands and the scripted moment say: nothing only in a new life's first frame, a switch's bridging frames and a fist fight's run (the fight's grips);
+// free hands asleep (another gun, the train pistol, seated), the right hand is the game's gun's, the left free (the scene's gear carried: both free,
+// UseGearHand). With no prompt showing,
 // a free hand's click that nothing of the hands' takes taps the player's use key (Interact: the grip as the interact button, for the game's press-E
 // prompts the mod can't see: a vehicle's entry). pickups.txt "usereach 1": 0.1.14's reach.
 void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, usepoint::Out& out) {
@@ -6214,20 +6362,49 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
                               (s == (knifeHand == 0 ? 0 : 1) && !enabled);
         const bool onPistol = s == 0 && (g_pistolSupport || g_pistolBlend > 0.0f || SlideHeld() || pistolmag::Holding());
         u.empty = !holdsGun && !in.busy && !in.onSupport && !onPistol;
+        // (The scene's gear carried with free hands asleep (UseGearHand: the M224 rigid in that hand, its grip never read by the carry): that hand holds
+        // no gun for the use, a free hand's click its own; the owner's four right clicks at the mortar, 2026-12-09 06:18:26-28, were "its hand holds
+        // something".)
+        const bool gearHand = s == UseGearHand();
+        if (gearHand && !in.busy && !in.onSupport && !onPistol)
+            u.empty = true;
         // (A take of a gun off the ground waiting for that hand (the game asked, the gun not in it yet): its squeeze the take's, the hand no free one
         // (held anywhere; "usereach 1" as 0.1.14 had it).)
         u.empty = u.empty && (!anywhere || g_grasp.pendingSide != s);
-        // (The gun's front in it, the other hand on its pistol grip: the handguard or a front grip as last frame left them (HandIn::onSupport; never the
-        // grenade launcher's grip, its own), free hands awake with the gun held by its grip in the other hand, or asleep with the game's gun in the right;
-        // the train pistol's left on it. A let-go of it keeps the gun in the other hand: its click, let go and squeezed again, answers the prompt once its
-        // hold is taken again, only while the other hand still holds the gun so.)
+        // (The other hand on the gun's pistol grip, free hands awake (asleep: the game's gun in the right), or holding it by its front alone (the grasp's
+        // kBarrel): a click near the gun waits for that again after its let-go. The gun's front in this hand, the other on its pistol grip: the handguard
+        // or a front grip as last frame left them (HandIn::onSupport; never the grenade launcher's grip, its own: a move from the handguard to it to fire
+        // it is no click, 6b92603), the train pistol's left on it. A let-go of it keeps the gun in the other hand: its click, let go and squeezed again,
+        // answers the prompt once its hold is taken again, only while the other hand still holds the gun so; not taken again within 0.1 s, a click near
+        // the gun.)
         u.otherGrip = enabled ? (holder == Holder::kHeld && g_grasp.trigger == 1 - s) : s == 0;
+        u.otherFront = enabled && holder == Holder::kBarrel && g_grasp.barrel == 1 - s;
         u.front = u.otherGrip && ((in.onSupport && !g_onM320By[s]) || (!enabled && s == 0 && g_pistolSupport));
+        // (Not empty only for the gun's own hold, which a click near the gun may take and let go again (usepoint::GunHold): its pistol grip (the grasp's
+        // regrip, a glide into the hand, its front alone here), its front with the other on the pistol grip (the handguard, the grenade launcher's grip,
+        // a front grip, the train pistol's left while its hold blends off), or a held gun's own part in it, the gun as it was (g_usePartBy, last
+        // frame's: handmag's seated magazine taken and not yet free, or its lever drawn less than chambers a round; the review of the door click's
+        // first build, finding 1: a click on them was "took something", though let go in place the magazine stays in and the lever springs home);
+        // nothing else in the hand (no other module's item, no slide, no pistol magazine, no charging handle, no take waiting), its trigger under 0.4 (a
+        // shot is no click), the pump's fore-end at home (a stroke is the pump's).)
+        const bool gunGrip = enabled && (((holder == Holder::kHeld || holder == Holder::kGlide) && g_grasp.trigger == s) ||
+                                         (holder == Holder::kBarrel && g_grasp.barrel == s));
+        const bool part = g_usePartBy[s] && reload::HandleSide() != s && !(s == 0 && g_lining) && !QteHand(s);
+        const bool clean = (!in.busy || part) && !(s == 0 && (SlideHeld() || pistolmag::Holding())) && g_grasp.pendingSide != s &&
+                           in.trigger < usepoint::kSqueezeOff && !(skin::HeldTubePump() && g_pumpDrawn > 0.0f);
+        u.gunHold = u.empty || !clean ? usepoint::GunHold::kNone
+                    : gunGrip         ? usepoint::GunHold::kGrip
+                    : (in.onSupport || (s == 0 && (g_pistolSupport || g_pistolBlend > 0.0f))) ? usepoint::GunHold::kFront
+                    : part                                                                    ? usepoint::GunHold::kPart
+                                                                                                : usepoint::GunHold::kNone;
         // (While the prompt shows, on a squeeze's first frame whether one shows or not (whether it began free), every frame a squeeze is the use's
-        // and not asked yet, a gap too (given up the frame it's something else's: the review of babecfd, findings 1 and 4), and while it's the use key's.)
+        // and not asked yet, a gap too (given up the frame it's something else's: the review of babecfd, findings 1 and 4), while it's the use key's,
+        // and while it's a click near the gun, down or let go.)
         const usepoint::HandState& was = g_usePoint.hand[s];
-        const bool yieldWanted = uf.point.on || (!was.down && in.squeeze >= usepoint::kSqueezeOn) || (was.owned && !was.asked) || was.tap;
+        const bool yieldWanted = uf.point.on || (!was.down && in.squeeze >= usepoint::kSqueezeOn) || (was.owned && !was.asked) || was.tap ||
+                                 was.nearClick || was.nearLet;
         u.yield = yieldWanted && UseYields(s, f, in, hr, uf.point, uf.gunHeld, anywhere, &yieldWhy[s]);
+        u.nearGun = u.yield && yieldWhy[s] == kNearGunWhy;
         // (Clear of the hands' places, held anywhere, while a squeeze is or may be under way: a still hand's click at once, usepoint's kStillFor; by the
         // belly or a chest with a gun in a hand: a moving squeeze there the body's.)
         const bool placesWanted = anywhere && (uf.point.on || was.down || in.squeeze >= usepoint::kSqueezeOff);
@@ -6309,21 +6486,26 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
                           : !byHand                     ? notHand
                           : !pickups::UseByHandOn()     ? "not a hand's: pickups.txt \"use 0\" or \"level 1\""
                           : !way                        ? "not a hand's: the game's use faulted earlier"
-                          : scripted                    ? "a click of the grip of a free hand while it shows: its key now (a scripted moment: the game's input decides)"
+                          : scripted ? "a click of the grip of a hand that isn't on the gun's pistol grip while it shows: its key now (a scripted moment: the "
+                                       "game's input decides)"
                           : anywhere && pickups::UseCodeReady()
-                              ? "a click of the grip of a free hand while it shows, or of the hand on the gun's front let go and squeezed again (not a hand on "
-                                "the gun's grip, nor at a shoulder, nor at the belly with a gun in a hand): the game's own use, called on the game's thread"
-                          : anywhere                    ? "a click of the grip of a free hand while it shows: its key (the game's use isn't as read)"
+                              ? "a click of the grip of either hand that isn't on the gun's pistol grip, wherever it is (near the gun: a regrip, the handguard "
+                                "or a front grip it takes and lets go counts; held, it stays the gun's), or of the hand on the gun's front let go and squeezed "
+                                "again (never a shoulder's draw, a magazine, a grenade or the knife): the game's own use, called on the game's thread"
+                          : anywhere ? "a click of the grip of a hand that isn't on the gun's pistol grip while it shows: its key (the game's use isn't as read)"
                           : pickups::UseCodeReady()     ? "reach for it and hold the grip: the game's own use, called on the game's thread"
                                                         : "reach for it and hold the grip: its key (the game's use isn't as read)";
         const bool gives = byHand && pickups::UseByHandOn() && way && up.action == pickups::kUseReload;
-        Log("Use: the game targets a scripted prompt %s (its key's action %d%s, hold %.2f s, %.1f m, %s, %u of %u uses; at (%.2f %.2f %.2f)): %s%s%s",
+        // (The scene's gear carried, free hands asleep: its carrier's click too, UseGearHand.)
+        const char* gear =
+            anywhere && byHand && pickups::UseByHandOn() && way && UseGearHand() >= 0 ? " (the M224 carried: either hand's click, the carrier's too)" : "";
+        Log("Use: the game targets a scripted prompt %s (its key's action %d%s, hold %.2f s, %.1f m, %s, %u of %u uses; at (%.2f %.2f %.2f)): %s%s%s%s",
             up.sid[0] ? up.sid : "(no name)", up.action,
             up.action == pickups::kUseReload           ? ": R, X held"
             : up.action == pickups::kUseInteract       ? ": E, Y"
             : up.action == knifeprompt::kActionFire    ? ": Fire, the trigger"
                                                        : "",
-            up.hold, up.radius, up.enabled ? "on" : "off", up.uses, up.maxUses, up.world[12], up.world[13], up.world[14], how,
+            up.hold, up.radius, up.enabled ? "on" : "off", up.uses, up.maxUses, up.world[12], up.world[13], up.world[14], how, gear,
             gives ? " (it gives a gun: with no gun in either hand, the rifle dropped or put on a shoulder first)" : "",
             byHand && uf.asleep ? (anywhere ? " (not now: a fist fight runs, or a new life's first frame)" : " (not now: free hands asleep or a scripted moment)") : "");
     }
@@ -6333,6 +6515,16 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
     static int s_interactLines = 0;
     static ULONGLONG s_quietUntil[2] = {};
     static int s_quieted[2] = {};
+    // (A click near the gun's lines: its start said once a showing a hand, its ends at most once a second a hand.)
+    static bool s_nearSaid[2] = {};
+    static bool s_nearShowing = false;
+    static uint32_t s_nearShowId = 0;
+    static ULONGLONG s_nearQuietUntil[2] = {};
+    static int s_nearQuieted[2] = {};
+    if (g_usePoint.showing && (!s_nearShowing || g_usePoint.id != s_nearShowId))
+        s_nearSaid[0] = s_nearSaid[1] = false;
+    s_nearShowing = g_usePoint.showing;
+    s_nearShowId = g_usePoint.id;
     constexpr int kMostInteract = 2000;
     const auto interact = [&]() {
         if (s_interactLines >= kMostInteract)
@@ -6379,9 +6571,11 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
             const char* else_ = gave == usepoint::GaveUp::kFront ? "its hold on the gun's front wasn't taken again with it, or the gun left the other hand"
                                 : gave == usepoint::GaveUp::kGone ? "the prompt it was to be asked again for shows no more"
                                 : yieldWhy[s]                     ? yieldWhy[s]
-                                : uf.hand[s].nearBody             ? "carried by the belly or a chest with a gun in a hand (a magazine, a round, a rocket)"
-                                : uf.point.gives && uf.gunHeld    ? "a gun came into a hand: a prompt that gives one takes no squeeze away from it then"
-                                                                  : "something else's place";
+                                : uf.hand[s].nearBody && !g_usePoint.hand[s].carried && !g_usePoint.hand[s].heldInto
+                                    ? "moved by the belly or a chest with a gun in a hand and held 0.45 s (a magazine, a round, a rocket)"
+                                : uf.hand[s].nearBody          ? "carried by the belly or a chest with a gun in a hand (a magazine, a round, a rocket)"
+                                : uf.point.gives && uf.gunHeld ? "a gun came into a hand: a prompt that gives one takes no squeeze away from it then"
+                                                               : "something else's place";
             Log("Use: the %s hand's squeeze at the prompt %s went to something else before its use (%s): not used, the squeeze theirs", kHand[s], up.sid,
                 else_);
             if (interact())
@@ -6398,6 +6592,42 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
                 enabled ? "" : " (free hands asleep now, the game's gun in the right hand: X held takes it the game's way)");
             if (interact())
                 Log("Interact: the %s hand's click at the prompt %s: refused (%s: it gives a gun)", kHand[s], up.sid, held[0] ? held : "a gun is in a hand");
+        }
+        // A click near the gun (usepoint's Ask::kNear): begun (a squeeze by the gun said once a showing a hand; a click on the gun's front turned one each
+        // time), and come to no use, why (once a second a hand, the rest counted into the next; never the other hand's use, one for both, nor a hold
+        // that keeps the gun's own hold, the gun's as ever).
+        {
+            const char* sid = up.sid[0] ? up.sid : "(no name)";
+            if (out.nearBegan[s] == usepoint::NearFrom::kFront) {
+                Log("Use: the %s hand's hold on the gun's front wasn't taken again with its squeeze (0.10 s): a click near the gun now: the prompt %s's use "
+                    "as it's let go (within 0.45 s of the squeeze, moved under 8 cm, the gun as it was)%s", kHand[s], sid,
+                    testing && s == 0 ? " (the use test's hand)" : "");
+            } else if (out.nearBegan[s] == usepoint::NearFrom::kFrontLetGo) {
+                Log("Use: the %s hand let go of its click on the gun's front before its hold was taken again: a click near the gun: the prompt %s's use "
+                    "once the hand is empty and the other holds the gun as before", kHand[s], sid);
+            } else if (out.nearBegan[s] != usepoint::NearFrom::kNone && !s_nearSaid[s]) {
+                s_nearSaid[s] = true;
+                Log("Use: the %s grip squeezed by the gun while the prompt %s shows: the gun's as ever (a regrip, the handguard or a front grip take it at "
+                    "once, a held squeeze keeps it); let go within 0.45 s in place, it's a click: the prompt's use%s", kHand[s], sid,
+                    out.nearBegan[s] == usepoint::NearFrom::kOwned ? " (the prompt's own squeeze come to the gun)" : "");
+            }
+            const usepoint::NearEnd ended = out.nearEnded[s];
+            if (ended != usepoint::NearEnd::kNone && ended != usepoint::NearEnd::kOther &&
+                !(ended == usepoint::NearEnd::kHeld && uf.hand[s].gunHold != usepoint::GunHold::kNone)) {
+                if (now < s_nearQuietUntil[s]) {
+                    ++s_nearQuieted[s];
+                } else {
+                    s_nearQuietUntil[s] = now + 1000;
+                    char more[48] = "", words[320];
+                    if (s_nearQuieted[s])
+                        snprintf(more, sizeof(more), " (and %d more in the second before)", s_nearQuieted[s]);
+                    s_nearQuieted[s] = 0;
+                    NearEndText(ended, g_usePoint.hand[s].age, out.nearMoved[s], yieldWhy[s], words, sizeof(words));
+                    Log("Use: the %s hand's squeeze by the gun at the prompt %s: no use (%s)%s", kHand[s], sid, words, more);
+                    if (interact())
+                        Log("Interact: the %s hand's click by the gun at the prompt %s: no use (%s)%s", kHand[s], sid, words, more);
+                }
+            }
         }
         // No prompt showing: a click that something of the hands' took, or one the moment bars from the use key (once a second a hand at most).
         if ((out.tapGone[s] || out.tapBarred[s]) && now < s_quietUntil[s]) {
@@ -6434,6 +6664,13 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
                      static_cast<double>(g_usePoint.clock - g_usePoint.hand[s].frontAt));
             break;
         case usepoint::Ask::kAgain: snprintf(words, size, "asked again after a moment's failure"); break;
+        case usepoint::Ask::kNear:
+            snprintf(words, size, "a click near the gun, let go %.0f ms from its squeeze (%s)", ms,
+                     out.nearHold[s] == usepoint::GunHold::kGrip    ? "the gun's pistol grip it took let go again"
+                     : out.nearHold[s] == usepoint::GunHold::kFront ? "the gun's front it took let go again"
+                     : out.nearHold[s] == usepoint::GunHold::kPart  ? "the gun's seated magazine or lever it took let go again, the gun as it was"
+                                                                     : "nothing of the gun's taken");
+            break;
         default: snprintf(words, size, "%.0f ms from its squeeze", ms); break;
         }
     };
@@ -6507,41 +6744,58 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
                 pickups::UseByKey() ? "; its key not tapped now: a gun in a hand (R), the key already down, or bf3 not in front" : "");
         }
     }
-    // "Use grips:" (held anywhere): while a prompt shows and a free hand's grip is squeezed without answering it (its squeeze something else's, held from
-    // one that wasn't free, refused, given up, barred away from a prompt that gives a gun, the other hand's use, a cutscene), or both grips squeezed on
-    // things they hold (the rifle in both hands: the hand on its front answers by a let-go and a squeeze again), each grip and why, every 0.5 s, 4 lines
-    // a prompt at most (the owner's squeezes at the AT4, the breach door and the wire on 2026-11-19 left no line to say why nothing came of them).
+    // "Use grips:" (held anywhere): while a prompt shows and a hand's grip is squeezed without answering it yet (its squeeze something else's, held from
+    // one that wasn't free, refused, given up, barred away from a prompt that gives a gun, the other hand's use, a cutscene, moved by the body; a click
+    // near the gun waiting for its let-go, or one that came to nothing), or both grips squeezed on things they hold (the rifle in both hands: the hand on
+    // its front answers by a let-go and a squeeze again), each grip and why: as either grip comes to such a state (0.25 s apart at most) and every
+    // second while one stays so, 16 lines a prompt at most, 1000 a run (the owner's squeezes at the AT4, the breach door and the wire on 2026-11-19 left
+    // no line to say why nothing came of them; 4 lines a prompt every 0.5 s left most of his door clicks of 2026-12-09 unsaid).
     if (anywhere) {
-        static ULONGLONG s_nextAt = 0;
+        static ULONGLONG s_nextAt = 0, s_lastAt = 0;
         static bool s_wasShowing = false;
         static uint32_t s_id = 0;
         static int s_lines = 0, s_all = 0;
-        constexpr int kLinesAPrompt = 4, kMostLines = 1000;
+        static usepoint::Grip s_gripWas[2] = {usepoint::Grip::kOpen, usepoint::Grip::kOpen};
+        constexpr int kLinesAPrompt = 16, kMostLines = 1000;
         if (g_usePoint.showing && (!s_wasShowing || g_usePoint.id != s_id))  // (a prompt shown anew: its own lines)
             s_lines = 0, s_nextAt = 0;
         s_wasShowing = g_usePoint.showing;
         s_id = g_usePoint.id;
         usepoint::Grip grip[2];
-        bool unanswered = false;
+        bool unanswered = false, changed = false;
         using G = usepoint::Grip;
         for (int s = 0; s < 2; ++s) {
             grip[s] = usepoint::GripOf(uf, g_usePoint, s);
             unanswered = unanswered || grip[s] == G::kElse || grip[s] == G::kBeganElse || grip[s] == G::kSettling || grip[s] == G::kRefused ||
                          grip[s] == G::kGiven || grip[s] == G::kNotShowing || grip[s] == G::kYielded || grip[s] == G::kBarred ||
-                         grip[s] == G::kOtherUsed || grip[s] == G::kUsedHeld || grip[s] == G::kCutscene || grip[s] == G::kFrontLost;
+                         grip[s] == G::kOtherUsed || grip[s] == G::kUsedHeld || grip[s] == G::kCutscene || grip[s] == G::kFrontLost ||
+                         grip[s] == G::kNearClick || grip[s] == G::kNearLost || grip[s] == G::kBodyHeld;
+            changed = changed || (grip[s] != s_gripWas[s] && grip[s] != G::kOpen && grip[s] != G::kUnseen);
+            s_gripWas[s] = grip[s];
         }
         unanswered = unanswered || (grip[0] == G::kHolds && grip[1] == G::kHolds);  // (both on the gun, squeezed: the review of babecfd, finding 8)
-        if (g_usePoint.showing && unanswered && s_lines < kLinesAPrompt && s_all < kMostLines && now >= s_nextAt) {
+        const bool due = now >= s_nextAt || (changed && now >= s_lastAt + 250);
+        if (g_usePoint.showing && unanswered && s_lines < kLinesAPrompt && s_all < kMostLines && due) {
             ++s_lines, ++s_all;
-            s_nextAt = now + 500;
-            char line[2][260];
+            s_lastAt = now;
+            s_nextAt = now + 1000;
+            char line[2][640];
             for (int s = 0; s < 2; ++s) {
                 const bool read = uf.hand[s].tracked && std::isfinite(uf.hand[s].squeeze);
                 const char* label = testing && s == 0 ? " (the test's)" : "";
-                const bool because = grip[s] == usepoint::Grip::kElse && yieldWhy[s];
+                const bool because = (grip[s] == usepoint::Grip::kElse || grip[s] == usepoint::Grip::kBeganElse) && yieldWhy[s];
+                // (A squeeze by the gun that came to no click: why, usepoint::NearEndWord's.)
+                char lost[320] = "";
+                if (grip[s] == usepoint::Grip::kNearLost) {
+                    const usepoint::HandState& h = g_usePoint.hand[s];
+                    char words[300];
+                    NearEndText(h.nearEnd, h.age, h.nearMoved, yieldWhy[s], words, sizeof(words));
+                    if (words[0])
+                        snprintf(lost, sizeof(lost), ": %s", words);
+                }
                 if (read)
-                    snprintf(line[s], sizeof(line[s]), "the %s%s %.2f %s%s%s", kHand[s], label, static_cast<double>(uf.hand[s].squeeze),
-                             usepoint::GripWord(grip[s]), because ? ": " : "", because ? yieldWhy[s] : "");
+                    snprintf(line[s], sizeof(line[s]), "the %s%s %.2f %s%s%s%s", kHand[s], label, static_cast<double>(uf.hand[s].squeeze),
+                             usepoint::GripWord(grip[s]), because ? ": " : "", because ? yieldWhy[s] : "", lost);
                 else
                     snprintf(line[s], sizeof(line[s]), "the %s%s %s", kHand[s], label, usepoint::GripWord(grip[s]));
             }
@@ -6630,18 +6884,168 @@ bool FloorTakeNear(const grasp::Frame& f, const grasp::HandIn& hand) {
     return false;
 }
 
-// The knife at the hip (knifehip.h), each frame after holsters' Update and before a prompt's use and the grasp: its frame from the holsters' own (the
-// hands from the neck point on the holsters' heading, their grips, the grasp's busy and a prompt's claim as last frame left them), what each hand holds
-// (the gun by its grip or its front, a magazine, a round, a rocket; with free hands asleep the right holds the game's gun when it's one), a gun on the
-// ground within each hand's reach (FloorTakeNear: that squeeze the take's), the game's slots and weapon, the moment; then its key (input::KnifeKey:
-// slotkeys.h's, held as a pick's), the holsters' own sounds and clicks, its "Knife:" lines, this frame's claims (g_knifeBusy, g_knifeAt) and the
-// knife's hand for input.cpp's swing.
+// weapon.txt "kniferibtest N" (a test with the stand-in on, nobody in the headset, bf3 in front): round N's scripted hands, from when the word was read,
+// given to knifehip's frame as the hands' own (seen, read, the player's; a step marked guessed: the runtime's guess), each a place from the neck point
+// in the body's axes (cm: right, up, forward) and a grip. Nothing in either hand as far as the rib's rules go (the stand-in's right holds the rifle: as if
+// put away first). The grasp never sees them: only the rib's draw, take, put-back, misses and a gun drawn at its place with the knife up. Rounds: 1 the
+// left hand draws at its side and puts the knife back at the rib's middle; 2 the right hand across the body, the same; 3 the right draws, the left takes
+// it (its trigger the knife's then) and puts it back; 4 a squeeze 3 cm under the rib (a near miss), then one by a hand the runtime only guesses there; 5
+// the left draws, the right draws the gun at the right shoulder with the knife up; 6 the right draws, lets go of its grip out in front (the knife
+// stays), and its own squeeze at the right shoulder, where the owner reached after Guillotine's bathroom fight (20 cm right, 1 cm up, 2 cm behind),
+// draws the gun there ("knifeshoulders 1", the default: the knife's own hand too). Said as each step comes ("Knife rib test: ...").
+struct RibStep {
+    int ms;
+    int hand;
+    float at[3];  // cm from the neck point
+    float squeeze;
+    bool guessed;
+    const char* what;
+};
+constexpr RibStep kRibRound1[] = {
+    {400, 0, {-24, -45, 3}, 0, false, "the left hand at its side (the reach test's place)"},
+    {700, 0, {-24, -45, 3}, 1, false, "the left hand squeezes: the knife drawn into it"},
+    {2700, 0, {-5, -20, 40}, 1, false, "the left hand out in front with the knife"},
+    {3700, 0, {-24, -36, 0}, 1, false, "the left hand back at the rib cage's middle"},
+    {4000, 0, {-24, -36, 0}, 0, false, "the left hand lets go there: put back, the gun's key"},
+    {6500, -1, {}, 0, false, "over"},
+};
+constexpr RibStep kRibRound2[] = {
+    {400, 1, {-21, -38, 6}, 0, false, "the right hand across the body to the left rib cage"},
+    {700, 1, {-21, -38, 6}, 1, false, "the right hand squeezes: the knife drawn into it"},
+    {2700, 1, {10, -20, 40}, 1, false, "the right hand out in front with the knife"},
+    {3700, 1, {-21, -38, 6}, 1, false, "the right hand back across"},
+    {4000, 1, {-21, -38, 6}, 0, false, "the right hand lets go there: put back, the gun's key"},
+    {6500, -1, {}, 0, false, "over"},
+};
+constexpr RibStep kRibRound3[] = {
+    {400, 1, {-21, -38, 6}, 0, false, "the right hand across the body"},
+    {700, 1, {-21, -38, 6}, 1, false, "the right hand squeezes: the knife drawn into it"},
+    {2000, 1, {10, -20, 40}, 1, false, "the right hand out in front with the knife"},
+    {2700, 0, {-24, -45, 3}, 0, false, "the left hand at its side"},
+    {3000, 0, {-24, -45, 3}, 1, false, "the left hand squeezes: the knife taken into it (its trigger the knife's now)"},
+    {4000, 0, {-5, -20, 40}, 1, false, "the left hand out in front with the knife"},
+    {4300, 1, {15, -62, 28}, 0, false, "the right hand back on the lap, open"},
+    {5000, 0, {-24, -36, 0}, 1, false, "the left hand back at the rib cage's middle"},
+    {5300, 0, {-24, -36, 0}, 0, false, "the left hand lets go there: put back, the gun's key"},
+    {7500, -1, {}, 0, false, "over"},
+};
+constexpr RibStep kRibRound4[] = {
+    {400, 0, {-24.5f, -53.0f, 2.5f}, 0, false, "the left hand 3 cm under the rib cage"},
+    {700, 0, {-24.5f, -53.0f, 2.5f}, 1, false, "the left hand squeezes there: a near miss, nothing drawn"},
+    {1500, 0, {-24.5f, -53.0f, 2.5f}, 0, false, "the left hand lets go"},
+    {2000, 0, {-24, -36, 0}, 0, true, "the left hand at the rib cage's middle, only guessed by the runtime"},
+    {2300, 0, {-24, -36, 0}, 1, true, "the left hand squeezes there: not seen, nothing drawn"},
+    {3000, 0, {-15, -62, 28}, 0, false, "the left hand back on the lap"},
+    {3500, -1, {}, 0, false, "over"},
+};
+constexpr RibStep kRibRound5[] = {
+    {400, 0, {-24, -45, 3}, 0, false, "the left hand at its side"},
+    {700, 0, {-24, -45, 3}, 1, false, "the left hand squeezes: the knife drawn into it"},
+    {2700, 0, {-5, -20, 40}, 1, false, "the left hand out in front with the knife"},
+    {3000, 1, {21, -1, -2}, 0, false, "the right hand at the right shoulder"},
+    {3300, 1, {21, -1, -2}, 1, false, "the right hand squeezes there and holds: the gun drawn into it, the knife to the rib cage"},
+    {6000, -1, {}, 0, false, "over"},
+};
+constexpr RibStep kRibRound6[] = {
+    {400, 1, {-21, -38, 6}, 0, false, "the right hand across the body to the left rib cage"},
+    {700, 1, {-21, -38, 6}, 1, false, "the right hand squeezes: the knife drawn into it"},
+    {2400, 1, {10, -20, 40}, 0, false, "the right hand lets go out in front (the knife stays: let go of anywhere else)"},
+    {2700, 1, {20, 1, -2}, 0, false, "the right hand, the knife's, at the right shoulder (the owner's reach after Guillotine's bathroom fight)"},
+    {3000, 1, {20, 1, -2}, 1, false, "the right hand squeezes there and holds: the gun drawn into it, the knife to the rib cage (knifeshoulders 1)"},
+    {6000, -1, {}, 0, false, "over"},
+};
+struct RibRound {
+    const RibStep* steps;
+    int count;
+};
+constexpr RibRound kRibRounds[] = {
+    {kRibRound1, static_cast<int>(sizeof(kRibRound1) / sizeof(kRibRound1[0]))}, {kRibRound2, static_cast<int>(sizeof(kRibRound2) / sizeof(kRibRound2[0]))},
+    {kRibRound3, static_cast<int>(sizeof(kRibRound3) / sizeof(kRibRound3[0]))}, {kRibRound4, static_cast<int>(sizeof(kRibRound4) / sizeof(kRibRound4[0]))},
+    {kRibRound5, static_cast<int>(sizeof(kRibRound5) / sizeof(kRibRound5[0]))}, {kRibRound6, static_cast<int>(sizeof(kRibRound6) / sizeof(kRibRound6[0]))},
+};
+constexpr int kRibRoundCount = static_cast<int>(sizeof(kRibRounds) / sizeof(kRibRounds[0]));
+
+// Each frame from KnifeHipStep: the round's hands into in (true while a round runs). Its start is the first frame after the word with the stand-in on.
+bool KnifeRibTestHands(knifehip::In& in, ULONGLONG now) {
+    static int s_round = 0, s_said = -1;
+    static ULONGLONG s_start = 0;
+    static bool s_waitSaid = false;
+    if (g_knifeRibTestNew.exchange(false, std::memory_order_relaxed)) {
+        s_round = g_knifeRibTest.load(std::memory_order_relaxed);
+        s_start = 0, s_said = -1, s_waitSaid = false;
+    }
+    if (s_round < 1 || s_round > kRibRoundCount)
+        return false;
+    if (!input::StandInOn()) {
+        if (!s_waitSaid)
+            Log("Knife rib test: round %d waits for the stand-in (weapon.txt standin 1, nobody in the headset)", s_round);
+        s_waitSaid = true;
+        return false;
+    }
+    if (!s_start) {
+        s_start = now;
+        Log("Knife rib test: round %d begins (both hands scripted at the rib's frame; nothing in either hand as far as the rib goes)", s_round);
+    }
+    const RibRound& r = kRibRounds[s_round - 1];
+    const ULONGLONG t = now - s_start;
+    // Both hands on the lap, open, until a step moves them.
+    float at[2][3] = {{-15, -62, 28}, {15, -62, 28}};
+    float squeeze[2] = {0.0f, 0.0f};
+    bool guessed[2] = {};
+    int last = -1;
+    for (int i = 0; i < r.count; ++i) {
+        const RibStep& st = r.steps[i];
+        if (static_cast<ULONGLONG>(st.ms) > t)
+            break;
+        last = i;
+        if (st.hand < 0) {
+            Log("Knife rib test: round %d over", s_round);
+            s_round = 0;
+            g_knifeRibTest.store(0, std::memory_order_relaxed);
+            return false;
+        }
+        for (int k = 0; k < 3; ++k)
+            at[st.hand][k] = st.at[k];
+        squeeze[st.hand] = st.squeeze;
+        guessed[st.hand] = st.guessed;
+    }
+    if (last > s_said) {
+        for (int i = s_said + 1; i <= last; ++i)
+            Log("Knife rib test: round %d at %.1f s: %s (%+.1f %+.1f %+.1f cm from the neck point, grip %.0f%s)", s_round,
+                static_cast<double>(r.steps[i].ms) / 1000.0, r.steps[i].what, static_cast<double>(r.steps[i].at[0]),
+                static_cast<double>(r.steps[i].at[1]), static_cast<double>(r.steps[i].at[2]), static_cast<double>(r.steps[i].squeeze),
+                r.steps[i].guessed ? ", guessed" : "");
+        s_said = last;
+    }
+    in.body = true;
+    for (int h = 0; h < 2; ++h) {
+        knifehip::Hand& k = in.hand[h];
+        k.seen = guessed[h] ? holster::Seen::kGuessed : holster::Seen::kSeen;
+        for (int i = 0; i < 3; ++i)
+            k.at[i] = at[h][i] * 0.01f;
+        k.read = true;
+        k.squeeze = squeeze[h];
+        k.own = true;
+        k.busy = k.holds = k.carries = k.grenade = k.floor = false;
+    }
+    in.gunLies = in.take = false;
+    return true;
+}
+
+// The knife at the left rib cage (knifehip.h), each frame after holsters' Update and before a prompt's use and the grasp: its frame from the holsters'
+// own (the hands from the neck point on the holsters' heading, their grips, the grasp's busy and a prompt's claim as last frame left them), what each
+// hand holds (the gun by its grip or its front, a magazine, a round, a rocket, a grenade; with free hands asleep the right holds the game's gun when it's
+// one), a gun on the ground within each hand's reach (FloorTakeNear: that squeeze the take's), the game's slots and weapon, the moment, and with the
+// knife up the gun at each holster place (a squeeze there draws it: knifeshoulders); then its key (input::KnifeKey: slotkeys.h's, held as a pick's), the
+// holsters' own sounds and clicks, its "Knife:" lines, this frame's claims (g_knifeBusy, g_knifeAt), the knife's hand for input.cpp's swing and the
+// trigger that attacks with it (g_knifeTriggerHand: FireHand).
 void KnifeHipStep(const holster::Frame& hf, const grasp::Frame& f, bool enabled, bool seatedNow) {
     using grasp::Holder;
     static const char* const kSide[2] = {"left", "right"};
     const ULONGLONG now = GetTickCount64();
     if (f.newLife)
         knifehip::Clear(g_knifeHip);  // (a death, a checkpoint, another level: the game's weapon read afresh says where the knife is)
+    ApplyKnifeRib();  // (a launcher asked at the rib behind the neck while the knife's place is on; said as "knifehip" changes)
     knifehip::In in;
     in.nowMs = now;
     in.on = g_knifeHipOn.load(std::memory_order_relaxed);
@@ -6665,6 +7069,8 @@ void KnifeHipStep(const holster::Frame& hf, const grasp::Frame& f, bool enabled,
         k.busy = h.busy;
         const bool gunBy = enabled && (((holder == Holder::kHeld || holder == Holder::kGlide) && g_grasp.trigger == s) ||
                                        (holder == Holder::kBarrel && g_grasp.barrel == s) || h.onGun);
+        k.grenade = grenades::Holding(s);
+        k.carries = h.magazine || h.round40 || h.rocket || k.grenade;
         k.holds = gunBy || h.magazine || h.round40 || h.rocket || (!enabled && s == 1 && gameGun);
         k.floor = FloorTakeNear(f, f.hand[s]);  // (a gun on the ground within its reach: the take's squeeze, not the knife's)
     }
@@ -6672,17 +7078,44 @@ void KnifeHipStep(const holster::Frame& hf, const grasp::Frame& f, bool enabled,
     in.take = hf.pendingTake;
     in.scripted = g_scripted.load(std::memory_order_relaxed) || input::InCutscene();
     in.fight = input::QteFightLive();
-    in.quickTime = input::QteKeyAwaited();
+    in.quickTime = input::QteKeyInPlay();  // (a key in play, a fight's or a scene's; one left live in free play keeps it 10 s at most)
     in.seat = seatedNow || mountseat::Seated() || input::OnFoot() == 0;
     in.pick = input::PickBusy();
     in.prompt = input::KnifePromptLive();
+    in.holsters = g_holsterSet.on;
+    in.shoulders = static_cast<knifehip::Shoulders>(g_knifeShoulders.load(std::memory_order_relaxed));
+    in.knifeKeyAt = input::KnifeKeyAt();
+    in.machete = skin::MacheteInHand();  // (Dima's machete drawn, taken and put back at the rib as the knife only with its switch on)
+    // With the knife up, the gun at each holster place (a squeeze there draws it: knifehip's kShoulderDraw).
+    if (in.holsters && in.gameSlot >= 0 && in.gameSlot < slotkeys::kSlots && slotkeys::Melee(in.kind[in.gameSlot])) {
+        holster::Place places[holster::kSlots];
+        holster::PlacesNow(hf.slots, g_holster, g_holsterSet, places);
+        holster::Place list[4];
+        holster::HoldingPlaces(g_holsterSet, list);
+        for (const holster::Place q : list)
+            if (q != holster::Place::kNone)
+                in.gunAt[static_cast<int>(q)] = holster::GunAt(q, hf.slots, places, hf.gameSlot, HolsterHolder(holder), g_holster.heldAt);
+    }
+    const bool ribTest = KnifeRibTestHands(in, now);
     const knifehip::Out o = knifehip::Step(g_knifeHip, in);
+    if (ribTest && g_knifeHip.sw.kind != knifehip::SwitchKind::kNone && g_knifeHip.sw.atMs == now)
+        g_knifeHip.sw.test = true;  // (its hand the stand-in's: taken as placed at the arrival)
     for (int s = 0; s < 2; ++s)
         g_knifeBusy[s] = o.busy[s], g_knifeAt[s] = o.at[s];
     g_knifeLive = o.live;
     g_knifeHandNow.store(o.knifeHand, std::memory_order_relaxed);
-    if (o.key)
-        input::KnifeKey(o.key, o.slot, o.toKnife);  // (its own line; not sent: the phase's wait gives up by itself)
+    g_knifeTriggerHand.store(knifehip::TriggerHand(o.knifeHand, in), std::memory_order_relaxed);
+    if (o.event == knifehip::Event::kUpByGame || o.event == knifehip::Event::kInHand) {
+        // (The hand that held the gun as the knife came up: the put-back brings it there again; OnGunChanged. In a scripted moment or a fist fight the
+        // last awake frame's whatever its age: the scene's camera put free hands to sleep long before the game forced the knife.)
+        g_knifeGunHand = knifehip::GunHandAtUp(g_lastHeldSide, now - g_lastHeldAt, in.scripted || in.fight);
+        g_knifeGunId = g_profileLast.id;
+    }
+    if (o.key) {
+        const bool gunDrawn = o.event == knifehip::Event::kShoulderDraw || (o.event == knifehip::Event::kBackAgain && o.byShoulder);
+        input::KnifeKey(o.key, o.slot, o.toKnife,
+                        gunDrawn ? "a gun drawn at its shoulder with the knife up" : o.toKnife ? "the knife at its holster" : "the knife's put-back");
+    }
     // The holsters' own sounds (the game's files): the draw's take, the put-away's rustle as holsters.txt "stowsound" has it; the clicks by its "buzz".
     if (o.sound == knifehip::Sound::kDraw)
         sounds::Play("take");
@@ -6704,7 +7137,7 @@ void KnifeHipStep(const holster::Frame& hf, const grasp::Frame& f, bool enabled,
         }
     // Its lines.
     const char* side = hand >= 0 ? kSide[hand] : "?";
-    const char* hip = g_holsterSet.mirror ? "the right hip" : "the left hip";
+    const char* rib = g_holsterSet.mirror ? "the right rib cage" : "the left rib cage";
     const char* knife = ammo::NameInSlot(knifehip::kKnifeSlot);
     const auto gunIn = [](int slot) {
         const char* name = slot >= 0 && slot < slotkeys::kSlots ? ammo::NameInSlot(slot) : "";
@@ -6714,56 +7147,95 @@ void KnifeHipStep(const holster::Frame& hf, const grasp::Frame& f, bool enabled,
     char where[64];
     snprintf(where, sizeof(where), "%+.0f %+.0f %+.0f cm from the neck point", static_cast<double>(o.where[0]) * 100.0,
              static_cast<double>(o.where[1]) * 100.0, static_cast<double>(o.where[2]) * 100.0);
+    const char* trigger = hand == 0 ? " and the left trigger attacks with it" : "";
     if (o.miss)
         Log("Knife: the %s hand's squeeze at %+.0f %+.0f %+.0f cm from the neck point (right, up, forward) is inside %s's egg but %s: nothing drawn",
             kSide[o.missHand == 0 ? 0 : 1], static_cast<double>(o.missAt[0]) * 100.0, static_cast<double>(o.missAt[1]) * 100.0,
-            static_cast<double>(o.missAt[2]) * 100.0, hip,
-            o.missSeen ? "where the hip is cut away (the belly's zone, a chest, a gun's place)" : "its controller isn't seen there (the runtime's guess)");
+            static_cast<double>(o.missAt[2]) * 100.0, rib,
+            o.missSeen ? "where the rib is cut away (the belly's zone, a chest, a gun's place)" : "its controller isn't seen there (the runtime's guess)");
+    if (o.nearMiss) {
+        const int nh = o.nearHand == 0 ? 0 : 1;
+        if (o.nearLetGo)
+            Log("Knife: the %s hand let go of the knife %.1f cm outside %s (its Size %.2f, %+.0f %+.0f %+.0f cm from the neck point): the knife stays "
+                "(let go of it inside %s to put it back)",
+                kSide[nh], static_cast<double>(o.nearBy) * 100.0, rib, static_cast<double>(o.nearSize), static_cast<double>(o.nearAt[0]) * 100.0,
+                static_cast<double>(o.nearAt[1]) * 100.0, static_cast<double>(o.nearAt[2]) * 100.0, rib);
+        else
+            Log("Knife: the %s hand's squeeze at %+.0f %+.0f %+.0f cm from the neck point (right, up, forward) is %.1f cm outside %s (its Size %.2f): "
+                "nothing drawn",
+                kSide[nh], static_cast<double>(o.nearAt[0]) * 100.0, static_cast<double>(o.nearAt[1]) * 100.0, static_cast<double>(o.nearAt[2]) * 100.0,
+                static_cast<double>(o.nearBy) * 100.0, rib, static_cast<double>(o.nearSize));
+    }
     switch (o.event) {
     case knifehip::Event::kDrawn:
-        Log("Knife: the %s hand's squeeze at %s (its Size %.2f, %s) drew the knife: key 6 held (slot 7: %s), the game's own deploy", side, hip,
+        Log("Knife: the %s hand's squeeze at %s (its Size %.2f, %s) drew the knife: key 6 held (slot 7: %s), the game's own deploy", side, rib,
             static_cast<double>(o.size), where, knife && knife[0] ? knife : "the knife");
         break;
     case knifehip::Event::kDrawAgain:
         Log("Knife: the game's weapon still slot %d 0.6 s after the knife's key: key 6 again", in.gameSlot);
         break;
     case knifehip::Event::kDrawFailed:
-        Log("Knife: the game didn't raise the knife within 1.5 s of its key (its weapon slot %d): nothing drawn (squeeze at %s again)", in.gameSlot, hip);
+        Log("Knife: the game didn't raise the knife within 1.5 s of its key (its weapon slot %d): nothing drawn (squeeze at %s again)", in.gameSlot, rib);
         break;
     case knifehip::Event::kInHand:
-        Log("Knife: the knife up, in the %s hand (drawn at %s): its swing is that hand's; let go of it at %s, having moved it out, to put it back", side,
-            hip, hip);
+        Log("Knife: the knife up, in the %s hand (drawn at %s): its swing is that hand's%s; let go of it at %s, having moved it out, to put it back", side,
+            rib, trigger, rib);
         break;
-    case knifehip::Event::kUpByGame:  // (with "knifehip 0" unsaid: B's and the scripts' own lines say it)
-        if (in.on)
-            Log("Knife: the %s up the game's way (B, a script or a kit: slot %d), in the right hand; let go of it at the hip to put it back, or squeeze "
-                "the other grip there to take it into that hand",
-                gunIn(in.gameSlot), in.gameSlot);
+    case knifehip::Event::kUpByGame:
+        // (Said whatever "knifehip" is: every way back to a gun, so the knife is never a dead end. With "knifehip 0" the rib does nothing.)
+        Log("Knife: the %s up the game's way (B, a script or a kit: slot %d), in the right hand; back to a gun: %s%s, a squeeze at a gun's shoulder (%s), "
+            "or a pick (Y held, the D-pad)%s",
+            gunIn(in.gameSlot), in.gameSlot, in.on ? "let go of it at " : "not the rib cage (weapon.txt knifehip 0)", in.on ? rib : "",
+            !in.holsters                                         ? "holsters off: none"
+            : in.shoulders == knifehip::Shoulders::kOff          ? "none: weapon.txt knifeshoulders 0"
+            : in.shoulders == knifehip::Shoulders::kEither       ? "either hand"
+                                                                 : "by the hand without the knife",
+            o.holdOff ? "; raised by the game itself (no key of the mod's, no scripted moment): no put-back or gun drawn for 1.5 s, a prompt on Fire may "
+                        "follow (Night Shift's stairs guard)"
+                      : "");
         break;
     case knifehip::Event::kTaken:
-        Log("Knife: the %s hand took the knife at %s (its Size %.2f, %s): its swing is that hand's now", side, hip, static_cast<double>(o.size), where);
+        Log("Knife: the %s hand took the knife at %s (its Size %.2f, %s): its swing is that hand's now%s", side, rib, static_cast<double>(o.size), where,
+            trigger);
         break;
     case knifehip::Event::kBack:
-        Log("Knife: the %s hand let go of the knife at %s (its Size %.2f, %s): key %d held for the %s (slot %d), the game's own switch back", side,
-            hip, static_cast<double>(o.size), where, o.key, gunIn(o.slot), o.slot);
+        Log("Knife: the %s hand let go of the knife at %s (its Size %.2f, %s): key %d held for the %s (slot %d), the game's own switch back", side, rib,
+            static_cast<double>(o.size), where, o.key, gunIn(o.slot), o.slot);
+        break;
+    case knifehip::Event::kShoulderDraw:
+        Log("Knife: the %s hand's squeeze at %s (its Size %.2f, %s) with the knife up: key %d held for the %s (slot %d), the game's own switch; the "
+            "knife back at %s, the gun into that hand if it still squeezes as it comes",
+            side, holster::Name(o.place), static_cast<double>(o.size), where, o.key, gunIn(o.slot), o.slot, rib);
         break;
     case knifehip::Event::kBackAgain:
         Log("Knife: still the knife 0.6 s after the gun's key: key %d again (slot %d)", o.key, o.slot);
         break;
     case knifehip::Event::kBackFailed:
-        Log("Knife: the game didn't switch back from the knife in 1.5 s: it stays in the %s hand (let go of it at %s again, or B)", side, hip);
+        if (o.byShoulder)
+            Log("Knife: the game didn't switch to the %s (slot %d) in 1.5 s: the knife stays in the %s hand (squeeze at %s again, or let go of the "
+                "knife at %s)",
+                gunIn(o.slot), o.slot, side, holster::Name(o.place), rib);
+        else
+            Log("Knife: the game didn't switch back from the knife in 1.5 s: it stays in the %s hand (let go of it at %s again, or a gun's shoulder)", side,
+                rib);
         break;
     case knifehip::Event::kGunBack:
-        Log("Knife: the %s is the game's weapon again (slot %d): the knife at %s", gunIn(in.gameSlot), in.gameSlot, hip);
+        if (o.byShoulder)
+            Log("Knife: the %s is the game's weapon again (slot %d), drawn at %s by the %s hand: the knife at %s", gunIn(in.gameSlot), in.gameSlot,
+                holster::Name(o.place), side, rib);
+        else
+            Log("Knife: the %s is the game's weapon again (slot %d): the knife at %s", gunIn(in.gameSlot), in.gameSlot, rib);
         break;
     case knifehip::Event::kGone:
         if (in.on)
-            Log("Knife: the knife is no longer the game's weapon (B, a script, a death or a load): at %s", hip);
+            Log("Knife: the knife is no longer the game's weapon (B, a pick, a script, a death or a load): at %s", rib);
         break;
     case knifehip::Event::kRefused:
-        if (o.say)
-            Log("Knife: the %s hand's %s at %s (its Size %.2f, %s) did nothing: %s", side, o.letGo ? "let-go of the knife" : "squeeze", hip,
-                static_cast<double>(o.size < 1e8f ? o.size : 0.0f), where, knifehip::WhyWord(o.why));
+        // (A gun in a hand is the holsters' quiet: said only with holsters.txt "log 1".)
+        if (o.say && (o.why != knifehip::Why::kGunInHand || g_holsterSet.log))
+            Log("Knife: the %s hand's %s at %s (its Size %.2f, %s) did nothing: %s", side, o.letGo ? "let-go of the knife" : "squeeze",
+                o.place != holster::Place::kNone ? holster::Name(o.place) : rib, static_cast<double>(o.size < 1e8f ? o.size : 0.0f), where,
+                knifehip::WhyWord(o.why));
         break;
     default:
         break;
@@ -6782,10 +7254,15 @@ bool KnifeTakesHands() {
                                                                  : knifehand::Mode::kOff;
     if (in.mode == knifehand::Mode::kOff)
         return false;
-    in.ready = kniferows::HoldReady();
     in.knifeUp = g_knifeHandNow.load(std::memory_order_relaxed) >= 0;
     const int slot = ammo::GameSlot();
-    in.drawsMeasured = slot >= 0 && slot < slotkeys::kSlots && slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) == slotkeys::Kind::kKnife;
+    const slotkeys::Kind kind =
+        slot >= 0 && slot < slotkeys::kSlots ? slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) : slotkeys::Kind::kNone;
+    // (Dima's machete, Comrades: its draws measured too, by its own switch: skin::MacheteInHand, kniferows.h kMacheteApproval.)
+    in.machete = kind == slotkeys::Kind::kMachete;
+    in.macheteOn = skin::MacheteInHand();
+    in.ready = in.machete ? in.macheteOn : kniferows::HoldReady();
+    in.drawsMeasured = slotkeys::Melee(kind);
     in.paired = skin::KnifePaired();
     in.gunAgo = skin::GunDrawnFramesAgo();
     in.handsOn = g_on;
@@ -7060,6 +7537,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         f.gripPoint[1][i] = p.anchor[1][i];
         f.gripPoint[0][i] = p.anchor[0][i];
     }
+    f.handgrips = p.handgrips;  // (the Javelin's two handgrips: either alone a full hold, handed over as a hand lets go; every other gun false)
     if (leftShifted && g_haveHandGun[0]) {
         // freehands.txt "lefthold": where the left grip's origin sits on the rifle as the left holds it (its place for it shifted), so a regrip by the left
         // is measured from where that hand would really hold it.
@@ -7137,7 +7615,14 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         for (int s = 0; s < 2; ++s)
             HolsterHand(hf.hand[s], f.hand[s], s, headRoom);
     }
-    // The holsters' own heading: a look towards a shoulder doesn't move the places (holster.h FollowHeading).
+    // The holsters' own heading: a look towards a shoulder doesn't move the places (holster.h FollowHeading). A hand at the knife's rib cage holds it
+    // still too while the knife is in a hand (last frame's KnifeHipStep: g_knifeHandNow; its egg grown by the let-go's margin, as the put-back's), never
+    // with the knife put away (g_knifeLive is true then too: a hand resting at the side, where the rib is, would hold the places from following a turn).
+    if (g_knifeHandNow.load(std::memory_order_relaxed) >= 0) {
+        hf.moreUp = true;
+        hf.moreUpEgg = knifehip::EggOf(g_holsterSet);
+        hf.moreUpGrow = knifehip::kLetGoMore;
+    }
     static holster::Heading s_heading;
     if (hf.body)
         hf.yaw = holster::FollowHeading(s_heading, magnetYaw, pouch::HeadYaw(), hf, f.dt, g_holsterSet);
@@ -7423,6 +7908,13 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         InvertRigid(g_haveLastGrip[o] ? g_lastGripRoom[o] : f.hand[o].pose, inverse);
         Compose(inverse, g_lastGunRoom, g_onBarrel);
         Log("Free hands: the %s hand let go of the %s's pistol grip: held by the %s hand on its %s alone", kSide[1 - o], p.name, kSide[o], p.front);
+    }
+    if (r.handedOver >= 0) {
+        // Two handgrips (the Javelin's): the hand on its own grip holds it alone now, its trigger the one that fires (once under kArm); its hold on the
+        // other grip is over (LauncherSupport lets it go as the trigger hand's). The gun goes on from where it was, by that hand's own grip.
+        const int o = r.handedOver;
+        Log("Free hands: the %s hand let go of the %s's grip: the %s hand holds it alone by its own grip, its trigger fires it (once let off)", kSide[1 - o],
+            p.name, kSide[o]);
     }
     if (r.pickedUp >= 0) {
         g_laidBack.taken = g_laidBack.on;  // (the gun laid down by the give-back taken off the floor, or another: the lay-down's kept copy is over)
@@ -7769,8 +8261,15 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     float gameLeft[handpose::kBones][12], onGuard[handpose::kRightBones][12];
     const bool onM320 = g_supportingBy[1] && g_onM320By[1];
     uint32_t restKind = 0;
-    const bool haveGuard = lp ? g_onLauncherBy[1] && t.gun && skin::RigRestLeft(gameLeft, restKind) && restKind == (g_profile.id == gunprofile::kSmawId ? 0u : g_profile.id)
-                              : g_supportingBy[1] && t.gun && (onM320 ? skin::GameLeftGripM320(gameLeft) : skin::GameLeftGrip(gameLeft));
+    // (The Javelin's right handgrip, the right the support (two handgrips, Profile::handgrips): the game's own right glove at rest on its own grip, never
+    // the rig's left flipped across x = 0, which lands at x -0.22, off the gun. Flipped to the left's layout here and back below, so the controller's
+    // fingers bend it as they bend every hold: the same hand on the same grip.)
+    const bool ownRightGrip = lp && g_profile.handgrips && skin::HeldHandgrips();
+    float ownRight[handpose::kRightBones][12], ownPalm[3];
+    const bool haveGuard = ownRightGrip ? g_onLauncherBy[1] && t.gun && skin::RigRestRight(ownRight, restKind, ownPalm) && restKind == g_profile.id &&
+                                              (handpose::RightToLeft(ownRight, gameLeft), true)
+                           : lp ? g_onLauncherBy[1] && t.gun && skin::RigRestLeft(gameLeft, restKind) && restKind == (g_profile.id == gunprofile::kSmawId ? 0u : g_profile.id)
+                                : g_supportingBy[1] && t.gun && (onM320 ? skin::GameLeftGripM320(gameLeft) : skin::GameLeftGrip(gameLeft));
     if (haveGuard) {
         if (onM320) {
             if (!g_m320IndexFitted) {  // (fitted again only on a hold learned anew since, as the left's)
@@ -7849,12 +8348,19 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     float width = 1.0f, slim = 1.0f;
     freetune::RightWidth(width, slim);
     fingers.slim = slim;
+    // The new hand (leftlike.h, the owner, 2026-12-09: "this new hand has to be the default now"): with weapon.txt leftlikeright on and the right glove
+    // posed at the glove's own proportions (freehands.txt rightwidth 1 1, the default), its fitted tables below go on without the widening they were made
+    // with (SkinTable) and the belly magazine's curls are the ones fitted at that width with the fingers whole, as the left's; with the word off, or a
+    // width or slim the player sets, as before.
+    const bool wholeRight = leftlike::WholeRight(g_leftLike, width, slim);
+    const bool skinRight = leftlike::SkinRightTables(g_leftLike, skin::BareHold() && skin::BareArmsLately(), width, slim);
     // Round a magazine, and the V on the charging handle: the left's own numbers (the Fingers are either glove's: posed as the left's, then flipped), eased as
-    // the left's.
+    // the left's. (The magazine's little finger with today's curls on the whole right glove 1.75 mm into it, with leftlike.h's 0.75, as the left's: the
+    // mirror's measure, docs/research/left-hand-like-right.md section 4a. The V keeps today's numbers on either: section 12.)
     if (g_dropOpenBy[1] > 0.001f)
         FingersOpened(fingers, g_dropOpenBy[1]);  // (a magazine dropped by force from the squeezed hand: open, above)
     if (g_magFingersBy[1] > 0.001f)
-        FingersOnMagazine(fingers, g_magFingersBy[1]);
+        FingersOnMagazine(fingers, g_magFingersBy[1], wholeRight);
     if (g_leverBy[1] >= 0.001f && t.gun)
         FingersOnLever(fingers, g_leverBy[1]);
     // A fist on a held gun's lever with no table for this hand (a lever off the gun's middle), as the left's: every finger closed round the knob, the thumb over.
@@ -7865,14 +8371,13 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     }
     handpose::PoseRight(fingers, width, t.rightFingers);
     // A held gun's own fitted hand in this hand (its magazine, a handle on the gun's middle, the lid, the belt's pinch): the left's table flipped onto the
-    // right glove, in by its share about each bone's own joint (on bare skin without the glove's widening, as the left's).
+    // right glove, in by its share about each bone's own joint (without the glove's widening it was made with, as the left's: on bare skin, and with the
+    // new hand, skinRight above).
     if (work.heldFingers && work.heldShare > 0.001f) {
         float flipped[handpose::kRightBones][12], skinTable[handpose::kBones][12];
-        const bool bareSkin = skin::BareHold() && skin::BareArmsLately();
-        if (bareSkin)
-            handpose::SkinTable(work.heldFingers, skinTable);
-        StretchTable(1, stretch::Stage::kFit, "a held gun's fitted hand (the left's table, for the right glove)", bareSkin ? skinTable : work.heldFingers);
-        handpose::LeftToRight(bareSkin ? skinTable : work.heldFingers, flipped);
+        const leftlike::Table table = leftlike::Skinned(skinRight, work.heldFingers, skinTable);
+        StretchTable(1, stretch::Stage::kFit, "a held gun's fitted hand (the left's table, for the right glove)", table);
+        handpose::LeftToRight(table, flipped);
         StretchMirrored("a held gun's fitted hand flipped onto the right glove", flipped);
         for (int r = 0; r < handpose::kRightBones; ++r) {
             float pivot[3], blended[12];
@@ -7896,13 +8401,11 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     }
     // A shotgun's shell in the right hand (side 1): the fitted pinch (the left's table) flipped onto the right glove, in by the module's own share; on its
     // bolt handle, a fist.
-    // (On bare skin, Semper Fidelis's and The Great Destroyer's hands, without the glove's widening it was made with, as the left's: handpose::SkinTable.)
+    // (On bare skin, Semper Fidelis's and The Great Destroyer's hands, and with the new hand, without the glove's widening it was made with, as the left's:
+    // handpose::SkinTable, skinRight above.)
     if (work.shell && work.shell->side == 1 && work.shell->fingers && work.shell->fingersShare > 0.001f) {
         float flipped[handpose::kRightBones][12], skinTable[handpose::kBones][12];
-        const bool bareSkin = skin::BareHold() && skin::BareArmsLately();
-        if (bareSkin)
-            handpose::SkinTable(work.shell->fingers, skinTable);
-        handpose::LeftToRight(bareSkin ? skinTable : work.shell->fingers, flipped);
+        handpose::LeftToRight(leftlike::Skinned(skinRight, work.shell->fingers, skinTable), flipped);
         StretchMirrored("the shotgun shell's pinch flipped onto the right glove", flipped);
         for (int r = 0; r < handpose::kRightBones; ++r) {
             float pivot[3], blended[12];
@@ -7910,6 +8413,28 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
             BlendAbout(t.rightFingers[r], flipped[r], work.shell->fingersShare, pivot, blended);
             std::memcpy(t.rightFingers[r], blended, sizeof(blended));
         }
+    }
+    // The M67 in the right hand: the left's fitted grip flipped onto the right glove, in by its share (grenades::GripShare: 0 till the fit's rows are
+    // measured); the pin hand's index hooked in its ring (kPinHook), bent in the left's layout and flipped back, as the magazine's thumb below. Posed at
+    // the right glove's own width and slim, as its own pose above (freehands.txt rightwidth, 1 1 by default: the fingers whole, every bone rigid, as the
+    // fit is made), never at handpose's own 0.88: the fingers thinned to 88% of their width as the grip came in (the review of int-1209).
+    if (const float share = grenades::GripShare(1); share > 0.001f) {
+        float grip[handpose::kBones][12], flipped[handpose::kRightBones][12];
+        handpose::PoseJoints(grenaderows::kHandLeft, width, grip, slim);
+        handpose::LeftToRight(grip, flipped);
+        for (int r = 0; r < handpose::kRightBones; ++r) {
+            float pivot[3], blended[12];
+            handpose::PivotRight(handpose::kRightFirst + r, pivot);
+            BlendAbout(t.rightFingers[r], flipped[r], share, pivot, blended);
+            std::memcpy(t.rightFingers[r], blended, sizeof(blended));
+        }
+    }
+    if (const float hook = grenades::HookShare(1); hook > 0.001f) {
+        float left[handpose::kBones][12];
+        handpose::RightToLeft(t.rightFingers, left);
+        const float bend[3] = {grenaderows::kPinHook[0] * hook, grenaderows::kPinHook[1] * hook, grenaderows::kPinHook[2] * hook};
+        handpose::BendFingerJoints(left, 1, bend);
+        handpose::LeftToRight(left, t.rightFingers);
     }
     // The opposed thumb laid flat on the magazine's far side, as the left's: bent in the left's layout, then flipped back (exact).
     if (g_magFingersBy[1] > 0.001f) {
@@ -8349,14 +8874,54 @@ void KnifeInHandStep(skin::HandTargets& t) {
     in.mode = mode == static_cast<int>(knifehand::Mode::kOn) ? knifehand::Mode::kOn : mode == static_cast<int>(knifehand::Mode::kTest) ? knifehand::Mode::kTest
                                                                                                                                        : knifehand::Mode::kOff;
     in.forceLeft = skin::KnifeTestLeft();
-    in.measured = kniferows::kHold.measured && kniferows::kHold.path;
-    in.approved = kniferows::kHold.approved;
     in.hand = g_knifeHandNow.load(std::memory_order_relaxed);
     in.knifeUp = in.hand >= 0;
     const int slot = ammo::GameSlot();
-    in.drawsMeasured = slot >= 0 && slot < slotkeys::kSlots && slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) == slotkeys::Kind::kKnife;
+    const slotkeys::Kind kind =
+        slot >= 0 && slot < slotkeys::kSlots ? slotkeys::KindOf(ammo::SlotCarried(slot), ammo::NameInSlot(slot)) : slotkeys::Kind::kNone;
+    // The blade: the knife, or Dima's machete (Comrades), by the game's weapon while it's up, else the one last in a hand (going away: the game's weapon
+    // another already). Its own rows (kniferows::HoldOf: its rest, its path; HandOf, GripOf: its glove), and the machete its own switch.
+    if (in.knifeUp && slotkeys::Melee(kind))
+        g_knifeMachete = kind == slotkeys::Kind::kMachete;
+    in.machete = g_knifeMachete;
+    in.macheteOn = skin::MacheteInHand();
+    const kniferows::Hold& row = kniferows::HoldOf(in.machete);
+    in.measured = row.measured && row.path;
+    in.approved = in.machete ? in.macheteOn : row.approved;  // (the machete's: its row approved, or weapon.txt machetehand 1 for its films)
+    in.drawsMeasured = slotkeys::Melee(kind);  // (the knife's draws measured in Uprising, the machete's in Comrades)
     in.handsOn = g_on;
     in.scripted = g_scripted.load(std::memory_order_relaxed) || input::InCutscene() || input::QteFightLive();
+    // The knife's scene measured (2026-12-09, Guillotine's bathroom): from the knife up in a scripted moment (a scene, a cutscene, a fist fight) till 2 s
+    // after the moment's end (kSceneWatchAfterMs; kSceneWatchMostMs at most), every draw the hands place is counted by eye and by what it draws
+    // (skin::WatchSceneDraws: "Scene draws:" once a second; the bathroom's run placed draws in the right eye alone in its last seconds, 12, 18, 18, 12
+    // and 6 a second with the left eye's none: still open, docs/research/knife.md 8.5), and the frames with the knife up in no hand yet: in the moment
+    // (the game's own arms have it), and after its end drawn nowhere (knifehand::Hide: never at the view) or not hidden (as the game or empty hands had
+    // it). The first "in the hand" within 30 s of the end says how long the knife took, those frames and the draws by eye so far; the watch's end says
+    // them all.
+    constexpr ULONGLONG kSceneWatchAfterMs = 2000, kSceneWatchMostMs = 120000;
+    static bool s_momentWas = false, s_watching = false, s_watchedMoment = false, s_watchRan = false;
+    static ULONGLONG s_momentEndAt = 0, s_watchFrom = 0, s_watchEndAt = 0;
+    static uint32_t s_endHidden = 0, s_endShown = 0, s_momentFrames = 0;
+    if (s_momentWas && !in.scripted) {
+        s_momentEndAt = GetTickCount64(), s_endHidden = s_endShown = 0, s_watchEndAt = s_momentEndAt;
+        // (Watched in this moment, or still watching from one just before it: its frames in no hand are this end's; else none of them are.)
+        s_watchRan = s_watching || s_watchedMoment;
+        if (!s_watchRan)
+            s_momentFrames = 0;
+    }
+    if (in.scripted)
+        s_watchEndAt = 0;  // (a moment again: the watch waits for its end)
+    else
+        s_watchedMoment = false;
+    s_momentWas = in.scripted;
+    if (in.scripted && in.knifeUp && !s_watching && !s_watchedMoment) {
+        s_watching = s_watchedMoment = true;
+        s_watchFrom = GetTickCount64();
+        s_momentFrames = 0;
+        skin::WatchSceneDraws(true);
+        Log("Knife: up in a scripted moment: the hands' draws counted by eye from now till 2 s after the moment ends (\"Scene draws:\" lines; the "
+            "frames with the knife in no hand counted too)");
+    }
     const int gunAgo = skin::GunDrawnFramesAgo();
     // (Free hands holding a gun, or a gun drawn still: a switch's last frames. Free hands sleep for the knife as soon as it pairs: KnifeTakesHands.)
     in.freeHands = g_freeOn || (gunAgo >= 0 && gunAgo <= knifehand::kGunFrames);
@@ -8375,6 +8940,23 @@ void KnifeInHandStep(skin::HandTargets& t) {
     g_knifeInHand = gate.on() ? gate.hand : -1;
     t.knifeHand = g_knifeInHand;
     t.knifeHide = knifehand::Hide(in, gate, s_hadHand);
+    if (s_momentEndAt && in.knifeUp && g_knifeInHand < 0 && GetTickCount64() - s_momentEndAt <= 30000)
+        ++(t.knifeHide ? s_endHidden : s_endShown);  // (the scene's end: a frame of the knife up in no hand yet)
+    if (s_watching && in.scripted && in.knifeUp && g_knifeInHand < 0)
+        ++s_momentFrames;  // (in the moment: the game's own arms have the knife)
+    // The watch over 2 s after the moment's end (or kSceneWatchMostMs on): its draws by eye said in all.
+    if (s_watching && ((s_watchEndAt && GetTickCount64() - s_watchEndAt >= kSceneWatchAfterMs) || GetTickCount64() - s_watchFrom >= kSceneWatchMostMs)) {
+        s_watching = false;
+        skin::WatchSceneDraws(false);
+        uint32_t byEye[3];
+        skin::SceneDrawTotals(byEye);
+        Log("Knife: the scene's watch over, %.1f s from the knife up in the scripted moment%s: draws placed for the left eye %u, the right eye %u, eye not "
+            "known %u (%s); frames with the knife up in no hand: %u in the moment, %u after it drawn nowhere, %u not hidden",
+            static_cast<double>(GetTickCount64() - s_watchFrom) / 1000.0, s_watchEndAt ? " to 2 s after its end" : " (the moment not over: 120 s at most)",
+            byEye[1], byEye[2], byEye[0],
+            byEye[1] == byEye[2] ? "the same in both eyes" : "NOT the same in both eyes: still open, docs/research/knife.md 8.5", s_momentFrames,
+            s_endHidden, s_endShown);
+    }
     const bool waitOver = knifehand::WaitOver(in, gate, s_hadHand);  // (said below, once as it comes)
     if (g_knifeInHand >= 0)
         s_hadHand = true;
@@ -8384,7 +8966,8 @@ void KnifeInHandStep(skin::HandTargets& t) {
     // the hand, the default: the game's idle hand, kniferows.h kHoldHand, made firmer (kGrip), whatever its attack does to its fingers; "knifehand loose"
     // that hand as the game has it; "knifehand path": the pair's own as the game has it, never bent.)
     if (g_knifeInHand >= 0)
-        knifehand::GloveHand(skin::KnifeHandPath() ? knifehand::Hold::kPath : knifehand::Hold::kSteady, !skin::KnifeHandLoose(), g_knifeTable, g_knifeFirm);
+        knifehand::GloveHand(skin::KnifeHandPath() ? knifehand::Hold::kPath : knifehand::Hold::kSteady, !skin::KnifeHandLoose(), g_knifeTable, g_knifeFirm,
+                             in.machete);
     if (g_knifeInHand == 0 && t.left)
         handpose::RightToLeft(g_knifeFirm, t.leftFingers);  // (the game's right hand on the knife, firmer, mirrored onto the left glove: its bind space the mirror)
     // Its lines: as it comes, as it goes and why (a reason said again only when it changes, a second apart at most).
@@ -8427,12 +9010,35 @@ void KnifeInHandStep(skin::HandTargets& t) {
     }
     if (g_knifeInHand != s_handWas || t.knifeHide != s_hideWas ||
         (g_knifeInHand < 0 && gate.why != g_knifeInHandWhy && now - s_saidAt >= 1000)) {
-        if (g_knifeInHand >= 0)
-            Log("Knife: in the %s hand%s: the game's own hand on it, taken on its palm, the glove at the %s controller (the knife's draws on it: "
+        if (g_knifeInHand >= 0) {
+            char ended[320] = "";
+            const ULONGLONG nowEnd = GetTickCount64();
+            if (s_momentEndAt && nowEnd - s_momentEndAt <= 30000) {
+                // (The scene's watch: its draws by eye so far while it runs; over already, its own line said them; none, the knife wasn't up in the moment.)
+                char watched[160] = "";
+                if (s_watching) {
+                    uint32_t byEye[3] = {};
+                    skin::SceneDrawTotals(byEye);
+                    std::snprintf(watched, sizeof(watched),
+                                  "; %u frames in the moment in no hand; draws placed since the knife came up in it: the left eye %u, the right eye %u",
+                                  s_momentFrames, byEye[1], byEye[2]);
+                } else if (s_watchRan) {
+                    std::snprintf(watched, sizeof(watched), "; %u frames in the moment in no hand; its draws by eye in the scene's watch line above",
+                                  s_momentFrames);
+                }
+                std::snprintf(ended, sizeof(ended), ", %llu ms after the scripted moment ended (%u frames between: %u drawn nowhere, %u not hidden%s)",
+                              static_cast<unsigned long long>(nowEnd - s_momentEndAt), s_endHidden + s_endShown, s_endHidden, s_endShown, watched);
+            }
+            s_momentEndAt = 0;
+            // (Dima's machete: "the machete in the ... hand", its own rows; with weapon.txt machetehand 1 before the owner's approval, said.)
+            const char* test = in.machete ? (kniferows::MacheteHoldReady() ? "" : " (weapon.txt machetehand 1, for the films: its hold not approved for players yet)")
+                               : in.mode == knifehand::Mode::kTest ? " (weapon.txt knifehand test: its hold not approved for players)"
+                                                                    : "";
+            Log("Knife: %sin the %s hand%s%s: the game's own hand on it, taken on its palm, the glove at the %s controller (%s draws on it: "
                 "knifehand.h)%s",
-                g_knifeInHand == 0 ? "left" : "right", in.mode == knifehand::Mode::kTest ? " (weapon.txt knifehand test: its hold not approved for players)" : "",
-                g_knifeInHand == 0 ? "left" : "right", places);
-        else if (t.knifeHide)
+                in.machete ? "the machete " : "", g_knifeInHand == 0 ? "left" : "right", ended, test, g_knifeInHand == 0 ? "left" : "right",
+                in.machete ? "the machete's, by kniferows.h kMacheteHold and kMacheteGrip," : "the knife's", places);
+        } else if (t.knifeHide)
             Log("Knife: drawn nowhere till a hand can hold it (never at the view): %s", knifehand::WhyWords(gate.why));
         else if (gate.why != knifehand::Why::kNotUp || s_handWas >= 0)
             Log("Knife: not in the hand: %s", knifehand::WhyWords(gate.why));
@@ -8505,10 +9111,13 @@ void KnifeStrikeStep(const skin::HandTargets& t, const float* headPose) {
     const bool seenOk = skin::LatestSeenFrom(seenFrom, origin) && Finite(seenFrom, 12) && Finite(origin, 3);
     const float* glove = in.hand == 1 ? (t.rightGlove == skin::kRightOwn ? t.rightGlovePose : nullptr) : (t.left ? t.leftPose : nullptr);
     if (seenOk && glove) {
+        // (The blade in the hand: the knife's, or Dima's machete's by its own rest, guard, tip and reach: kniferows.h, knifestrike::kMacheteTipArm.)
+        const bool machete = g_knifeMachete;
         float knife[12], guard[3], tip[3];
-        knifehand::Place(in.hand, glove, kniferows::kHold.rel, knife);
-        Transform(knife, knifestrike::kGuard, guard);
-        Transform(knife, knifestrike::kTip, tip);
+        knifehand::Place(in.hand, glove, kniferows::HoldOf(machete).rel, knife);
+        Transform(knife, machete ? kniferows::kMacheteGuard : knifestrike::kGuard, guard);
+        Transform(knife, machete ? kniferows::kMacheteTip : knifestrike::kTip, tip);
+        in.tipArm = machete ? knifestrike::kMacheteTipArm : knifestrike::kTipArm;
         float a[3];
         Transform(seenFrom, guard, a);
         for (int i = 0; i < 3; ++i)
@@ -8645,9 +9254,8 @@ void KnifeStrikeStep(const skin::HandTargets& t, const float* headPose) {
 emptyhands::In g_emptyIn;
 bool g_emptyOnSaid = false;  // "Empty hands: on" said last (its lines' state, EmptyHandsStep's and EmptyHandsOff's)
 int g_emptyGearNow = -1;     // the carried gear empty hands are on for this frame (kGear's index), -1 none: GearCarryStep's
-// The carried gear in the hands (GearCarryStep, m224hold.h): the left hand on its tube, and who carried it last (its lines).
+// The carried gear in the hands (GearCarryStep, m224hold.h): the left hand on its tube (who carried it last: g_gearCarrierWas, with the prompt's use).
 m224hold::LeftState g_gearLeft;
-int g_gearCarrierWas = -1;
 
 void EmptyHandsRead() {
     emptyhands::In in;
@@ -8852,7 +9460,9 @@ void GearCarryStep(skin::HandTargets& t, const float* fromHead, const float* toV
 
 // The knife drawn in a hand wanted, with free hands' bridging of a switch left out for it (knifehand on, its hold ready or the test, the knife the game's
 // weapon): the frames after a gun's last draw are the knife's, not the gun's last moment kept (the bridge's 0.5 s would draw the knife at the view as it
-// comes up). With "knifehand 0" (the old way) the bridge as before.
+// comes up). With "knifehand 0" (the old way) the bridge as before. Dima's machete alike, whatever its own switch ("machetehand", kniferows.h
+// kMacheteApproval): with it off his own empty hands take its frames straight, the game's machete left out (skin.cpp's MacheteOnDima), as before its
+// switch was made; with it on the machete is in the hand from its first frame.
 bool KnifeBridgeOff() {
     const int mode = skin::KnifeHandMode();
     return g_knifeHandNow.load(std::memory_order_relaxed) >= 0 &&
@@ -8867,6 +9477,7 @@ void Update(const XrPosef& head) {
     g_leftPosed = false;
     g_kicked = 0;  // (nothing kicked yet this frame: AsHeld gives every pose as it is)
     ++g_updateSerial;
+    g_leftLike = skin::LeftLikeRight();  // (weapon.txt leftlikeright, once a frame: the left glove posed as the right one is, leftlike.h)
     ReadTuning();
     ReadPouchTuning();
     ReadHolsterTuning();
@@ -9025,10 +9636,12 @@ void Update(const XrPosef& head) {
         // A fitted suppressor (weapon.txt "suppressor 1"): its tube in the hull, its front face first and the gun's points it wraps left out
         // (suppressors::HullWith: so a sight's points never crowd it out of loose's 22), never in the box (the near-the-gun zone and a pick-up's reach stay
         // the gun's with its sights: every point of the tube within 14 cm of that box, inside both). Remade only when they or the body change.
+        // (Only for a body of a gun's 22 points at most: the merges keep 22. The Javelin's own 64-point hull, bodyfit::kMostHullLauncher, has no
+        // attachments and is never cut to 22.)
         float points[32][3];
         uint32_t set = 0;
         const suppressors::Fitted* tube = nullptr;
-        const int n = in.held ? skin::AttachmentsOnGun(points, static_cast<int>(std::size(points)), set, &tube) : 0;
+        const int n = in.held && b->spec->hullPoints <= bodyfit::kMostHull ? skin::AttachmentsOnGun(points, static_cast<int>(std::size(points)), set, &tube) : 0;
         if ((n > 0 || tube) && n <= static_cast<int>(std::size(points)) && gunprofile::FiniteAll(&points[0][0], n * 3)) {
             if (g_attachedFrom != b->spec || g_attachedSet != set) {
                 g_attachedBody = *b->spec;
@@ -9385,17 +9998,29 @@ void Update(const XrPosef& head) {
     bool haveM320Rebase = false;
     if (m320Out.fingers) {
         float palm[handpose::kBones][12], gamePalmInverse[12];
+        float rightWidth = 1.0f, rightSlim = 1.0f;
+        freetune::RightWidth(rightWidth, rightSlim);
         if (m320Side == 0)
-            handpose::Pose(handpose::Fingers{}, g_leftWidth, palm);  // (its palm as the glove draws it: no finger moves it)
+            handpose::Pose(handpose::Fingers{}, LeftWidth(), palm);  // (its palm as the glove draws it: no finger moves it)
         else
-            handpose::PoseSafe(handpose::Fingers{}, RightGloveWidth(), palm);
+            handpose::PoseSafe(handpose::Fingers{}, rightWidth, palm);
+        // With the new hand (leftlike.h: the left posed as the right one is, and the right's fitted tables whole with it), the hand at work's: each table
+        // without the glove's widening it was made with, before the blend: the fitted carry (m320carry.h, made at 1.15 with its fingers slimmed) at the
+        // glove's own width, the game's own recorded holds (rigid) back bit for bit. (Skinned after the blend, the carry's widening would be read off a blend;
+        // left as made on a palm of width 1, the rebase below narrows the whole pinch by 1/1.15 across, the right's fingers drawn at 0.77 of their width, as
+        // the right's were from when it got the grenade launcher to 2026-12-09.) The right's with the word on while it's posed at its own proportions
+        // (freehands.txt rightwidth 1 1, the default); with the word off, on either hand, as before (the right's as made, the bare levels too).
+        const bool skinM320 = m320Side == 0 ? g_leftLike : leftlike::WholeRight(g_leftLike, rightWidth, rightSlim);
+        float skinFingers[handpose::kBones][12], skinAlt[handpose::kBones][12];
+        const leftlike::Table fingersTable = leftlike::Skinned(skinM320, m320Out.fingers, skinFingers);
+        const leftlike::Table altTable = leftlike::Skinned(skinM320, m320Out.fingersAlt, skinAlt);
         for (int b = 0; b < handpose::kBones; ++b) {
-            if (m320Out.fingersAlt) {
+            if (altTable) {
                 float pivot[3];
                 handpose::Pivot(b, pivot);
-                BlendAbout(m320Out.fingers[b], m320Out.fingersAlt[b], m320Out.fingersMix, pivot, m320Table[b]);
+                BlendAbout(fingersTable[b], altTable[b], m320Out.fingersMix, pivot, m320Table[b]);
             } else {
-                std::memcpy(m320Table[b], m320Out.fingers[b], sizeof(m320Table[b]));
+                std::memcpy(m320Table[b], fingersTable[b], sizeof(m320Table[b]));
             }
         }
         if (Invert(m320Table[1], gamePalmInverse)) {
@@ -9721,7 +10346,7 @@ void Update(const XrPosef& head) {
         hf.dropHeld = gunLeftHands || workhand::NoLongerAtWork(heldBusy, g_workHand, g_freeOn, g_graspNow.holder == grasp::Holder::kLoose);
         // weapon.txt "heldtest": a scripted left hand, with nobody in the headset. Its keys are the hand's offset on the gun from where it holds the seated magazine, the magazine's tilt,
         // what the hand does; 1 pulls it out and rocks a new one in, 2 the Afghan reload, 3 and 4 the lever over the top and from below, 9 a handle with a notch
-        // (the UMP-45's) drawn back and lifted into it, then knocked down.
+        // (the UMP-45's) drawn back and lifted into it, then knocked down, 10 heldtest 1 by the magazine's base (the base grip).
         static int s_testWas = 0;
         static float s_testTime = 0.0f;
         s_testTime = heldTest != s_testWas ? 0.0f : s_testTime + frameSeconds;
@@ -9736,7 +10361,20 @@ void Update(const XrPosef& head) {
             float toLever[3], toShoulder[3], handOnMag[3], inverse[12], shoulderOnGun[3];
             constexpr float kMiddle[3] = {0.5363f, 1.0976f, 0.2092f};
             float holdInverse[12], seatedGlove[12];
-            handmag::GloveFor(*magGun, t.launcherPose, seatedGlove);
+            // "heldtest 10": heldtest 1 by the base grip (Gun::baseHold): the hand on the seated one where the base grip has it, a fresh one from the
+            // belly held so (handmag::BaseFromBelly), the keys from there. Without the grip on (weapon.txt "magbase 0", or a gun with no base table),
+            // heldtest 1's own; on a gun whose seated one is never taken by its base (handmag::BaseOnPull: its middle grip round the magazine's bottom
+            // already, the KH2002's, the Mk11's, the Saiga's), heldtest 1's own till a fresh one is taken by its base at the belly. The other tests' hand
+            // holds what it has as it is held: once a magazine is in it by its base (a fresh one from the belly, weapon.txt magbase on), the keys are
+            // from the base grip's place till the test starts again, so the fresh one comes home where the old one sat, and the hand doesn't jump the
+            // grips' 10 cm when it lets go of it. (With magbase 0 never: as before.)
+            static bool s_testHeldByBase = false;
+            if (s_testTime < 0.05f)
+                s_testHeldByBase = false;
+            if (handmag::BaseHeld())
+                s_testHeldByBase = true;
+            const bool testByBase = (heldTest == 10 && handmag::BaseOnPull(*magGun)) || s_testHeldByBase;
+            handmag::GloveFor(*magGun, t.launcherPose, seatedGlove, 0, testByBase);
             (void)holdInverse;
             InvertRigid(t.launcherPose, inverse);
             {
@@ -9780,12 +10418,37 @@ void Update(const XrPosef& head) {
                     shoulderNow = true;
                 }
             };
-            if (heldTest == 1 || heldTest == 6) {
-                keys = {{0.0f, {rest[0], rest[1], rest[2]}, 0.0f}, {1.0f, {0, 0, 0}, 0.0f}, {1.3f, {0, 0, 0}, 0.0f}, {2.0f, {0.0f, -0.16f, 0.03f}, 0.2f}, {2.4f, {0.0f, -0.16f, 0.03f}, 0.2f},
+            if (heldTest == 1 || heldTest == 6 || heldTest == 10) {
+                // The pull: 16 cm down and 3 cm forward, the magazine tilted 0.2 (every gun's, as before). A box whose way leaves its gun upward (the P90's,
+                // lifted at its rear off the top and slid back: its grab point above its seat at the way's middle row) is drawn off along that way
+                // instead, untilted: the hand through the place each of its rows puts the grab point, in the same 0.7 s, each row's time by how far along
+                // it is (tools/p90test B7 runs this pull through handmag: a straight line to the way's end leaves the way, and the box stays in).
+                float pull[3] = {0.0f, -0.16f, 0.03f}, pullTilt = 0.2f;
+                std::vector<Key> wayKeys;  // (between 1.3 and 2.0 s; none for every other gun)
+                if (magGun->way && !magGun->belt) {
+                    const handmag::BoxWay& w = *magGun->way;
+                    const float length = w.off[w.offCount - 1][0];
+                    float middleRow[3];
+                    Transform(w.off[w.offCount / 2] + 1, magGun->grab, middleRow);
+                    if (middleRow[1] > magGun->grab[1] && length > 0.0f) {
+                        for (int k = 1; k < w.offCount; ++k) {
+                            float at[3];
+                            Transform(w.off[k] + 1, magGun->grab, at);
+                            wayKeys.push_back({1.3f + 0.7f * w.off[k][0] / length, {at[0] - magGun->grab[0], at[1] - magGun->grab[1], at[2] - magGun->grab[2]}, 0.0f});
+                        }
+                        for (int i = 0; i < 3; ++i)
+                            pull[i] = wayKeys.back().off[i];
+                        pullTilt = 0.0f;
+                        wayKeys.pop_back();  // (the last row's place is the 2.0 s key's)
+                    }
+                }
+                keys = {{0.0f, {rest[0], rest[1], rest[2]}, 0.0f}, {1.0f, {0, 0, 0}, 0.0f}, {1.3f, {0, 0, 0}, 0.0f}};
+                keys.insert(keys.end(), wayKeys.begin(), wayKeys.end());
+                keys.insert(keys.end(), {{2.0f, {pull[0], pull[1], pull[2]}, pullTilt}, {2.4f, {pull[0], pull[1], pull[2]}, pullTilt},
                         {3.2f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {3.5f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {4.4f, {under[0], under[1], under[2]}, 0.4f},
                         {4.7f, {under[0], under[1], under[2]}, 0.4f}, {5.7f, {0, 0, 0}, 0.0f}, {6.0f, {0, 0, 0}, 0.0f}, {6.7f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {7.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f},
-                        {7.6f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {7.9f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {8.6f, {rest[0], rest[1], rest[2]}, 0.0f}};
-                squeezeNow = (heldTest == 1 && window(1.1f, 2.2f)) || window(3.4f, 5.9f) ? 1.0f : 0.0f;
+                        {7.6f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {7.9f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {8.6f, {rest[0], rest[1], rest[2]}, 0.0f}});
+                squeezeNow = ((heldTest == 1 || heldTest == 10) && window(1.1f, 2.2f)) || window(3.4f, 5.9f) ? 1.0f : 0.0f;
                 triggerNow = window(6.9f, 7.8f) ? 1.0f : 0.0f;
                 shoulderAt(3.4f);
                 // "heldtest 6", a gun with a button: X, instead of the hand pulling it out.
@@ -9883,7 +10546,7 @@ void Update(const XrPosef& head) {
             const float tilted[12] = {1, 0, 0, 0, 0, c, sn, 0, 0, -sn, c, 0};
             float place[12];
             Compose(t.launcherPose, tilted, place);
-            handmag::GloveFor(*magGun, place, heldTestGlove);
+            handmag::GloveFor(*magGun, place, heldTestGlove, 0, testByBase);
             if (heldTest == 3 || heldTest == 4 || (heldTest == 9 && magGun->leverNotch > 0.0f)) {
                 // The wrist as a real hand has it on a lever (heldtest.h): "heldtest 3" reaching over the top, the palm down; "heldtest 4" from under it,
                 // the palm up; a gun with its handle on its left (the G3's) reached from its own side. A turn, square in every axis: heldtest 4's palm had
@@ -9933,9 +10596,17 @@ void Update(const XrPosef& head) {
         if (heldMag.spentSqueeze)
             g_freshBy[heldBy] = false;  // (the left's g_freshSqueeze)
         if (heldMag.took)
-            Log("Held magazine: a fresh one taken at the belly%s", byHand);
-        if (heldMag.grabbed)
+            Log("Held magazine: a fresh one taken at the belly%s%s", byHand, heldMag.byBase ? ", held by its base (from the belly)" : "");
+        if (heldMag.grabbed) {
             Log("Held magazine: the %s hand has the seated one", kHandName[heldBy]);
+            if (magGun && handmag::BaseOnPull(*magGun))
+                Log("Held magazine: held by its %s: the hand closed %.2f of the way down it, from where the middle grip has the fist's bottom to where the base grip has it (split %.2f)",
+                    heldMag.byBase ? "base" : "middle", heldMag.baseShare, handmag::BaseGripSplit());
+            else if (magGun && handmag::BaseFromBelly(*magGun))  // (the owner's rule: the grip as it was is kept, handmag.h BaseOnPull)
+                Log("Held magazine: held by its middle, as before the base grip: the %s's middle grip is round the magazine's bottom already, so the seated one is "
+                    "taken by its middle wherever the hand closes (a fresh one from the belly by its base)",
+                    g_profile.name);
+        }
         if (heldMag.toGrip) {
             Log("Held magazine: the hand went on to the gun: it stays in, the squeeze is the front grip's%s", byHand);
             g_freshBy[heldBy] = true;
@@ -10595,6 +11266,18 @@ void Update(const XrPosef& head) {
     // gun's magazine or lever in it neither.)
     g_busyWasBy[0] = g_busyWasBy[0] || caseInHand || heldFlap.holding;
     g_busyWasBy[1] = g_busyWasBy[1] || heldWorkBy[1];
+    // (The use, next frame: a held gun's own part in a hand, nothing else of anything's in it (usepoint::PartStep): its seated magazine taken and not
+    // yet free, or its lever drawn less than chambers a round. A click near the gun may take it and let it go again, the gun as it was; pulled free,
+    // drawn to chamber, the lid, the belt, a magazine from the shoulder or the belly: the hand took something.)
+    for (int s = 0; s < 2; ++s) {
+        const bool mine = heldMag.side == s;
+        const bool part = usepoint::PartStep(g_usePartWatch[s], mine, mine && heldMag.hideSeated && heldMag.holding && !heldMag.pulledOut,
+                                             mine && heldMag.leverTaken, mine && heldMag.fist, heldMag.leverBack, magGun ? magGun->leverTravel : 0.0f);
+        const bool other = (magazine.holding && magazine.side == s) || (m320Out.holding && m320Out.side == s) || (shellOut.holding && shellOut.side == s) ||
+                           grenades::Holding(s) ||
+                           (s == 0 && (pistolMagazine.holding || rocketOut.holding || rocketOut.took || rocketOut.grabbed || heldFlap.holding));
+        g_usePartBy[s] = part && !other;
+    }
     // (Holsters, next frame: what each hand holds, for a draw by an empty hand only and a put-away refused while the other holds a rocket, a case or a
     // 40 mm round, which ride the gun's own draws.)
     for (int s = 0; s < 2; ++s) {
@@ -10997,7 +11680,8 @@ void Update(const XrPosef& head) {
     // (The front grip of a launcher-pose gun: where the game's arms rest on it while the left is the player's tracked hand, never the game's own left hand off
     // somewhere in its reload: gameleft.h's GripAtRest.)
     const bool gripAtRest = gameleft::GripAtRest({launcherHands, trackedLeft, false, false, false, g_gameLeftAsBefore.load(std::memory_order_relaxed)});
-    // (The knife up and no gun in hand, gunAsleep: no hold of the game's to blend onto, the glove where the hand is.)
+    // (The knife up and no gun in hand, gunAsleep: no hold of the game's to blend onto, the glove where the hand is. With two handgrips, the Javelin's,
+    // LeftOnPistol gives the game's own left glove on its own grip.)
     const bool haveGame = !gunAsleep && (pistolGrip ? LeftOnPistol(game)
                                                     : t.gun && (launcherHands ? skin::LauncherLeftGrip(game, gripAtRest) : s_glovesOnM320 ? skin::GameLeftGripM320(game)
                                                                                                                          : skin::GameLeftGrip(game)));
@@ -11177,10 +11861,11 @@ void Update(const XrPosef& head) {
     static const char* s_shape = nullptr;
     static bool s_shapeLoaded = false, s_shapeReading = false;
     // (Its file read on a thread of its own, gunshape::UseSoon, looked at again each frame till it's there: a gun's first moments in the hands never
-    // wait for a 2.5 to 15 MB file on the drawing thread, Uprising's run of 2026-12-02. Or its shape has just been made on this PC: shapemake.h.)
+    // wait for a 2.5 to 15 MB file on the drawing thread, Uprising's run of 2026-12-02. Or its shape has just been made on this PC: shapemake.h. The
+    // held Javelin's 9.8 MB always on a thread of its own, firsthold or not: its first hold comes in the middle of the tank fight.)
     if (shape && (shape != s_shape || (!s_shapeLoaded && (s_shapeReading || shapemake::Ready(shape))))) {
         const bool fresh = shape != s_shape;
-        s_shapeLoaded = gunshape::UseSoon(shape, s_shapeReading);
+        s_shapeLoaded = gunshape::UseSoon(shape, s_shapeReading, heldGun && skin::HeldHandgrips());
         if (fresh || s_shapeLoaded)
             for (collide::State& s : g_collideBy)
                 collide::Reset(s);
@@ -11342,17 +12027,19 @@ void Update(const XrPosef& head) {
     if (t.left && g_dropOpenBy[0] > 0.001f)
         FingersOpened(fingers, g_dropOpenBy[0]);
     if (t.left && g_magFingers > 0.001f)
-        FingersOnMagazine(fingers, g_magFingers);  // option A (pouch.cpp g_hold): the back edge in the palm, the thumb flat along the far face
+        FingersOnMagazine(fingers, g_magFingers, g_leftLike);  // option A (pouch.cpp g_hold): the back edge in the palm, the thumb flat along the far face
     // Round the launcher's case (rocket.cpp): at once the frame it's taken (eased in, a hand closing went through it), easing out as it's let go.
     g_rocketFingers = rocketOut.took || rocketOut.grabbed ? 1.0f : g_rocketFingers + ((rocketOut.holding ? 1.0f : 0.0f) - g_rocketFingers) * 0.35f;
     // Round a gun's own magazine, fitted to it (magposes.h): at once as it's taken, as the launcher's case, or the hand closing would go through it; on
     // the lever, the lid or the belt's pinch, and the Stinger's aerial, as the game's own hand; eased out from the table it was on once let go of (the
     // review of 84654d7: a lever let go of had eased out from the magazine's, a tip up to 12 cm in one frame): handmag::EaseFingers.
+    // (Held by its base, the base grip's own fingers: Gun::baseFingers, from its take until it's let go of.)
+    const float (*const heldTable)[12] = heldFitted ? (heldMag.byBase && magGun->baseFingers ? magGun->baseFingers : magGun->fingers) : nullptr;
     static handmag::FittedFingers s_held;
-    handmag::EaseFingers(s_held, heldMag, heldLeft, heldFitted ? magGun->fingers : nullptr, heldFlap.fingers);
+    handmag::EaseFingers(s_held, heldMag, heldLeft, heldTable, heldFlap.fingers);
     // The right's alike (the left's tables flipped onto it: RightGlove), a held gun's alone: its magazine fitted, its lever, lid or the belt's pinch.
     static handmag::FittedFingers s_heldRight;
-    handmag::EaseFingers(s_heldRight, heldMag, heldRight, heldFitted ? magGun->fingers : nullptr, nullptr);
+    handmag::EaseFingers(s_heldRight, heldMag, heldRight, heldTable, nullptr);
     if (t.left) {
         NoteBad(t, "before the fingers (the holds above)");
         OnTheLever(t, fingers);
@@ -11361,20 +12048,22 @@ void Update(const XrPosef& head) {
         // (Bare hands, Semper Fidelis's and The Great Destroyer's, drawn by these with a gun in hand: skin as it is, no glove's widening, the fingers their whole width.
         // The fitted hands' tables too: most were made on the glove at width 1.15 with its fingers slimmed, and blended whole onto skin the palm jumped 15% wider
         // (the M1014's shell pinch, the AKS-74u's under-hand on the bolt handle: the review, 2026-11-18). On skin each goes on without its widening, every bone
-        // rigid (handpose::SkinTable; a table made rigid as it is). The grenade launcher's are its own, rebased on the glove's palm: no bare level has one.)
+        // rigid (handpose::SkinTable; a table made rigid as it is). The glove alike with the left posed as the right one is (weapon.txt leftlikeright, on by
+        // default: leftlike.h), the glove's own width with its fingers whole, as the right glove is drawn. The grenade launcher's tables are its own, through
+        // SkinTable before they're rebased on the glove's palm, above.)
+        const bool skinLook = leftlike::SkinTables(g_leftLike, bareHands);
         float skinTable[handpose::kBones][12];
-        auto onSkin = [&](const float (*table)[12]) -> const float (*)[12] {
-            if (!bareHands)
-                return table;
-            handpose::SkinTable(table, skinTable);
-            return skinTable;
-        };
-        if (bareHands) {
+        auto onSkin = [&](const float (*table)[12]) -> const float (*)[12] { return leftlike::Skinned(skinLook, table, skinTable); };
+        if (skinLook) {
             handpose::Fingers skinFingers = fingers;
             skinFingers.slim = 1.0f;
             handpose::Pose(skinFingers, 1.0f, t.leftFingers);
         } else {
-            handpose::Pose(fingers, g_leftWidth, t.leftFingers);
+            // (The old left of leftlikeright 0: grip.txt's width, the fingers at leftlike::kOldSlim, passed as handpose's own unspecified slim was before
+            // 2026-12-09: the same bones bit for bit.)
+            handpose::Fingers oldFingers = fingers;
+            oldFingers.slim = leftlike::Slim(false, oldFingers.slim);
+            handpose::Pose(oldFingers, g_leftWidth, t.leftFingers);
         }
         g_leftPosed = true;
         NoteBad(t, "the controller's own fingers (or the charging handle)", stretch::Stage::kFit);
@@ -11401,6 +12090,29 @@ void Update(const XrPosef& head) {
             }
         }
         NoteBad(t, "the shotgun shell's fingers");
+        // The M67 in the left hand (grenaderows.h kHandLeft: every finger and the thumb closed onto its body by the fit, by the owner's photos), in by its
+        // own share (grenades::GripShare: 0 till the fit's rows are measured, GripReady); the pin hand's index hooked in its ring (kPinHook, HookShare).
+        // Posed at the width the left is posed at this frame (LeftWidth(): the glove's own with weapon.txt leftlikeright on, grip.txt's leftwidth with it
+        // off) and drawn through onSkin as every fitted hand is: with the word its fingers whole on a palm of width 1, as the rest of the left (leftlike.h;
+        // the same as posing it at 1.15 and skinning it, within 0.001 mm), and with leftlikeright 0 exactly as before. Never grip.txt's width directly.
+        // Its fingers whole with the word (the fit's own hand: rigid, onSkin gives it back bit for bit), the old left's kOldSlim without it, as handpose's
+        // own unspecified slim was before 2026-12-09 (then onSkin on bare skin, as before).
+        if (const float share = grenades::GripShare(0); share > 0.001f) {
+            float grip[handpose::kBones][12];
+            handpose::PoseJoints(grenaderows::kHandLeft, bareHands ? 1.0f : LeftWidth(), grip, leftlike::Slim(g_leftLike, 0.0f));
+            const float (*const table)[12] = onSkin(grip);
+            for (int b = 0; b < handpose::kBones; ++b) {
+                float pivot[3], blended[12];
+                handpose::Pivot(b, pivot);
+                BlendAbout(t.leftFingers[b], table[b], share, pivot, blended);
+                std::memcpy(t.leftFingers[b], blended, sizeof(blended));
+            }
+        }
+        if (const float hook = grenades::HookShare(0); hook > 0.001f) {
+            const float bend[3] = {grenaderows::kPinHook[0] * hook, grenaderows::kPinHook[1] * hook, grenaderows::kPinHook[2] * hook};
+            handpose::BendFingerJoints(t.leftFingers, 1, bend);
+        }
+        NoteBad(t, "the M67's fingers");
         // The game's own hand on the launcher's case, bone by bone (rocketposes.h).
         if (g_rocketFingers > 0.001f) {
             const float (*const table)[12] = onSkin(rocketposes::kFingers);
@@ -11517,9 +12229,11 @@ void Update(const XrPosef& head) {
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
         handpose::Fingers relaxed;
         relaxed.spread = g_spread;
-        if (skin::BareHold() && skin::BareArmsLately())
-            relaxed.slim = 1.0f;
-        handpose::Pose(relaxed, relaxed.slim == 1.0f ? 1.0f : g_leftWidth, t.leftFingers);
+        // (Posed as the right one is, leftlike.h, or bare skin: the glove's own width, the fingers whole; else the old left of leftlikeright 0, grip.txt's
+        // width and leftlike::kOldSlim, as handpose's own unspecified slim was before 2026-12-09.)
+        const bool wholeStandIn = g_leftLike || (skin::BareHold() && skin::BareArmsLately());
+        relaxed.slim = wholeStandIn ? 1.0f : leftlike::kOldSlim;
+        handpose::Pose(relaxed, wholeStandIn ? 1.0f : g_leftWidth, t.leftFingers);
         t.left = true;
         standInLeft = true;
         g_leftPosed = true;
@@ -11575,17 +12289,21 @@ void Update(const XrPosef& head) {
     // The bare left hand (Semper Fidelis, The Great Destroyer: no gloves) with a shotgun's shell in it: its fingers the fitted pinch too, on the bare palm as
     // the pistol's holds are (relative to the table's own palm), blended in from the controller's own; without a shell, the game's own fingers as before.
     // (Only while the bare hands aren't drawn as gloves, weapon.txt "barehold 0": as gloves the pinch is in leftFingers already, with every other fitted hand.)
+    // With the new hand (weapon.txt leftlikeright on, leftlike.h) the pinch without the glove's widening it was made with (SkinTable), every bone rigid as
+    // the skin's own: relative to its own widened palm alone its fingers were drawn at 0.77 of their width (the slimming over the palm's 1.15). With the
+    // word off, as before.
     if (t.left && !pistolHeld && !skin::BareOnRig() && shellOut.side == 0 && shellOut.fingers && shellOut.fingersShare > 0.001f) {
         handpose::Fingers bare = fingers;
         bare.slim = 1.0f;
-        float posed[handpose::kBones][12], palmInverse[12], tableInverse[12];
+        float posed[handpose::kBones][12], palmInverse[12], tableInverse[12], skinPinch[handpose::kBones][12];
         handpose::Pose(bare, 1.0f, posed);
         InvertRigid(posed[1], palmInverse);
-        if (Invert(shellOut.fingers[1], tableInverse)) {
+        const leftlike::Table pinch = leftlike::Skinned(g_leftLike, shellOut.fingers, skinPinch);
+        if (Invert(pinch[1], tableInverse)) {
             for (int b = 0; b < handpose::kBones; ++b) {
                 float own[12], target[12], pivot[3];
                 Compose(palmInverse, posed[b], own);
-                Compose(tableInverse, shellOut.fingers[b], target);
+                Compose(tableInverse, pinch[b], target);
                 handpose::Pivot(b, pivot);
                 BlendAbout(own, target, shellOut.fingersShare, pivot, t.bareLeftFingers[b]);
             }
@@ -11622,9 +12340,10 @@ void Update(const XrPosef& head) {
             for (float* v : {&own.curl[0], &own.curl[1], &own.curl[2], &own.curl[3], &own.thumb, &own.spread, &own.thumbOut, &own.thumbRoll})
                 if (!std::isfinite(*v))
                     *v = 0.0f, fingersFinite = false;
-            // (The controller's own pose, or the last good one drawn if even that isn't finite.)
+            // (The controller's own pose, or the last good one drawn if even that isn't finite; its fingers posed as the glove is, leftlike.h.)
             std::memcpy(t.leftPose, trackedFinite || !g_haveGoodLeft ? tracked : g_goodLeft, sizeof(t.leftPose));
-            handpose::Pose(own, g_leftWidth, t.leftFingers);
+            own.slim = leftlike::Slim(g_leftLike, own.slim);
+            handpose::Pose(own, LeftWidth(), t.leftFingers);
             Transform(t.leftPose, g_leftAnchor, t.leftWrist);
             g_leftPosed = true;
             (void)fingersFinite;
@@ -12038,6 +12757,9 @@ void TubeForgotten() {
 }
 
 int FireHand() {
+    // (The knife in the left hand, outside a scene, a fight and a quick-time key: its trigger attacks with it. knifehip::TriggerHand.)
+    if (g_on && FreshFreeHands() && g_knifeTriggerHand.load(std::memory_order_relaxed) == 0)
+        return 0;
     return g_on && FreshFreeHands() ? g_fireHandNow.load(std::memory_order_relaxed) : 1;
 }
 
@@ -12142,7 +12864,7 @@ bool KnifeStrikeAim(XrQuaternionf& out) {
 bool KnifeHipMiddle(float body[3]) {
     if (!g_on || !FreshFreeHands() || !g_knifeHipOn.load(std::memory_order_relaxed))
         return false;
-    const holster::Egg e = g_knifeHipMirror.load(std::memory_order_relaxed) ? holster::Mirrored(knifehip::kHip) : knifehip::kHip;
+    const holster::Egg e = g_knifeHipMirror.load(std::memory_order_relaxed) ? holster::Mirrored(knifehip::kRib) : knifehip::kRib;
     for (int i = 0; i < 3; ++i)
         body[i] = e.mid[i];
     return true;
@@ -12157,10 +12879,34 @@ void SetGameLeft(bool asBefore) {
 }
 
 void SetKnifeHip(bool on) {
-    if (g_knifeHipOn.exchange(on) != on)
-        Log("Knife: %s", on ? "drawn by either hand's squeeze at the left hip (the right with holsters.txt mirror 1), put back by letting go of it there, with "
-                              "no gun in either hand (weapon.txt knifehip 1)"
-                            : "nothing at the hip (weapon.txt knifehip 0, the default): B and the game's own ways");
+    // (Said at the first read of weapon.txt too, whatever it is: the log of every launch says where the knife is.)
+    static std::atomic<bool> s_said{false};
+    const bool was = g_knifeHipOn.exchange(on);
+    if (was != on || !s_said.exchange(true))
+        Log("Knife: %s", on ? "at the left rib cage (the right with holsters.txt mirror 1), on by default: drawn by either empty hand's squeeze there, put "
+                              "back by letting go of it there, the other hand's squeeze there takes it (weapon.txt knifehip; \"knifehip 0\" takes it away)"
+                            : "nothing at the rib cage (weapon.txt knifehip 0): B, a gun's shoulder and the game's own ways");
+}
+
+void SetKnifeShoulders(int mode) {
+    const int m = mode == 0 ? static_cast<int>(knifehip::Shoulders::kOff)
+                  : mode == 1 ? static_cast<int>(knifehip::Shoulders::kEither)
+                              : static_cast<int>(knifehip::Shoulders::kFree);
+    if (g_knifeShoulders.exchange(m) != m)
+        Log("Knife: with the knife up, a squeeze at a gun's shoulder %s (weapon.txt knifeshoulders %s)",
+            m == static_cast<int>(knifehip::Shoulders::kOff)      ? "draws nothing: put the knife back at the rib cage first"
+            : m == static_cast<int>(knifehip::Shoulders::kEither) ? "draws that gun by either hand, the knife's own too (the default)"
+                                                                  : "draws that gun by the hand without the knife",
+            knifehip::ShouldersWord(static_cast<knifehip::Shoulders>(m)));
+}
+
+void SetKnifeRibTest(int round) {
+    round = round >= 1 && round <= 6 ? round : 0;
+    if (g_knifeRibTest.exchange(round) != round) {
+        g_knifeRibTestNew.store(true, std::memory_order_relaxed);
+        if (round)
+            Log("Knife rib test: round %d asked (weapon.txt kniferibtest %d): it runs with the stand-in on (standin 1), nobody in the headset", round, round);
+    }
 }
 
 void StartUseTest(float seconds, bool heldThroughout) {

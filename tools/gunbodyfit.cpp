@@ -86,6 +86,9 @@ struct Gun {
     float keelWide = 0.0f; // how much wider than its core's bottom a bottom vertex may be and still go onto its keel, 0 the fit's own (5 mm): the Saiga 12K's
                            // box magazine is its lowest part, 3.1 cm across its bottom, 6 mm beyond its grip's bottom (1.9 cm) on either side: with 5 mm its
                            // corners stayed where they are and stood it upright on one (bodytest's b6); onto the keel, each is a guard 5 mm up, as the AKS-74u's
+    int most = 0;          // its hull's points at most, 0 a gun's 22 (bodyfit::kMostHull): a launcher's own, up to bodyfit::kMostHullLauncher (the Javelin's 64)
+    bool trueRest = false; // loose::Spec::trueRest (the Javelin's; false every other gun's): it rests only as the physics have it, never tipped, and at
+                           // rest only with its middle over what it touches
 };
 
 const Part kTape{60, 2304, 0, 4, nullptr, 0, "its box's tape"};
@@ -183,10 +186,14 @@ const Gun kGuns[] = {
     // as gamesounds --mesh writes it, its palette the skeleton at rest (scarhtest --rest). 3.5 kg (the Mk 17 CQC's public figure); a 7.62 round 24 g; 20
     // as its magazine holds them. No research box.
     {"scarh", "SCAR-H", "Scarh", 15030, 0, 3, 3, 1u << 1 | 1u << 2, 3.5f, 0.024f, 20, 1.0f, kMetal, false, {}, {}, {}},
-    // (The FGM-148 Javelin (src/javelin.h) has no body yet: a gun's 22 hull points leave its mesh 4 to 6 cm past them (its command launch unit's two
-    // handgrips hanging under it, its rear end cap's 33 cm cone), whatever the fit's own trials (--faces 0 or 2, --band): it stood on its grips, rested
-    // tipped on its CLU and sank 3 cm into the ground in bodytest's b1-b4. A launcher's own hull is a follow-up (docs/research/javelin.md); till then free
-    // hands sleep for it: the right hand holds it, it never drops.)
+    // The FGM-148 Javelin (src/javelin.h; Operation Guillotine's plaza, dumped 2026-12-02): one draw on one bone, frame bone 0 (x its left, z along the
+    // tube); its CLU on its left (+x), its two handgrips hanging under it, its rear end cap's 33 cm cone. A launcher's own hull of 64 points (a gun's 22
+    // left its mesh up to 50 mm past them: it stood on its grips, rested tipped on its CLU and sank 3 cm into the ground in bodytest's b1-b4; 64 leave it
+    // 7.2 mm past), and it rests only as the physics have it (loose's trueRest: no rule turns it, and it's put to rest only with its middle over the
+    // ground its points touch; the owner, 2026-12-09: "It should fall however the physics allow it to fall.."). Its middle the fit's (its kept
+    // triangles' area middle, at 0.0265 -0.0688 0.348). 10.5 kg (the CLU's 6.4 and the launch tube's 4.1 without its missile, public figures) and its
+    // round 11.8 kg (the missile); 1 as the game counts it. Heavy to the ear. No research box. docs/research/javelin.md sections 2 and 10.1.
+    {"javelin", "Javelin", "Javelin", 22698, 72, 0, 0, 0u, 10.5f, 11.8f, 1, 0.8f, kHeavy, false, {}, {}, {}, 0.0f, 0.0f, bodyfit::kMostHullLauncher, true},
     // The standalone M320 (src/m320alone.h: from the game's own files, never dumped in play; Operation Guillotine's pickup): frame bone 0 (skeleton 1);
     // the piece under its barrel (1), its barrel (2) and its leaf sight (3) move; its round drawn apart lies inside its barrel. Its dump is the mesh as
     // gamesounds --mesh writes it, its palette the skeleton at rest (m320alonetest --rest). 1.5 kg (the M320's public figure, the stock folded on); a
@@ -197,6 +204,36 @@ const Gun kGuns[] = {
     // drawn apart (kSights). Its dump is the mesh as gamesounds --mesh writes it, its palette the skeleton at rest (m98btest --rest). 6.1 kg (the Barrett
     // 98B's public figure, empty); a .338 Lapua Magnum round about 46 g; 5 as its magazine holds them. No research box.
     {"m98b", "M98B", "M98b", 17274, 0, 3, 3, 1u << 0 | 1u << 2, 6.1f, 0.046f, 5, 1.0f, kMetal, false, {}, {}, {}},
+    // The AS Val (src/asvalrows.h: Comrades, dumped in play 2026-12-09, build\mesh_15012_0_*): frame bone 1; its magazine 3 and its slide 0 (the carrier's
+    // side and the bolt handle's knob) move; its rounds (312/15012) lie inside its magazine's top and the receiver (fitted with them, its hull and box come
+    // out the same: docs/research/as-val.md), and its irons' dots (126/15324) on its top, inside its box, so no part drawn apart is added; its Kobra is a
+    // sight drawn apart (kSights), its sight rail under it the AN-94's (left out, as on that gun). 2.5 kg (the AS Val's public figure, empty); a 9x39
+    // round about 23 g; 20 as its magazine holds them. No research box.
+    {"asval", "AS Val", "AsVal", 15012, 0, 1, 1, 1u << 3 | 1u << 0, 2.5f, 0.023f, 20, 1.0f, kMetal, false, {}, {}, {}},
+    // The F2000 (src/f2000rows.h: Comrades' street, from the game's own files 2026-12-09, build\gamemesh\f2000_1p_mesh, its palette its recordings' rest:
+    // f2000test --rest; the street guns' lane): frame bone 4; its charging handle 1, its magazine 2 and Wep_Physic2 3 (a part the game moves by physics)
+    // move; its rounds (312/18720) lie inside its magazine's top in the stock, so no part drawn apart is added; its own sight is a sight drawn apart
+    // (kSights). 3.6 kg (the F2000's public figure, empty, with its optic); a 5.56 round 12.3 g; 30 as its magazine holds them. No research box.
+    {"f2000", "F2000", "F2000", 18720, 0, 4, 4, 1u << 1 | 1u << 2 | 1u << 3, 3.6f, 0.0123f, 30, 1.0f, kMetal, false, {}, {}, {}},
+    // The SG 553 (src/sg553rows.h: Comrades' street, from the game's own files 2026-12-09, build\gamemesh\sg553lb_1p_mesh, its palette its recordings'
+    // rest: sg553test --rest): frame bone 3; its charging handle 0 and its magazine 1 move; its rounds (312/17937) lie inside its magazine's top and the
+    // receiver, so no part drawn apart is added; its irons are a sight drawn apart (kSights). 3.2 kg (the SG 553's public figure, empty); a 5.56 round
+    // 12.3 g; 30 as its magazine holds them. No research box.
+    {"sg553", "SG 553", "Sg553", 17937, 0, 3, 3, 1u << 0 | 1u << 1, 3.2f, 0.0123f, 30, 1.0f, kMetal, false, {}, {}, {}},
+    // The MP7 (src/mp7rows.h: likewise, build\gamemesh\mp7_1p_mesh, mp7test --rest): frame bone 3; its T handle 0 moves (its folding stock 1, turned at
+    // rest, stays); its irons' dots (108/24186) lie on its top inside its box, and its magazines are meshes of their own inside its grip, flush with its
+    // heel, so no part drawn apart is added. 1.9 kg (the MP7A1's public figure, empty); a 4.6x30 round 6.4 g; 20 as its magazine holds them. A polymer
+    // receiver: its knocks the plastic's. No research box.
+    {"mp7", "MP7", "Mp7", 24186, 0, 3, 3, 1u << 0, 1.9f, 0.0064f, 20, 1.0f, kPolymer, false, {}, {}, {}},
+    // The G36C (src/g36crows.h: Comrades' street, from the game's own files 2026-12-09, build\gamemesh\g36c_1p_mesh, its palette its recordings' rest:
+    // g36ctest --rest): frame bone 0; its folding charging handle 2, its bolt carrier 3 and its magazine 4 move; its rounds (312/21213) lie inside its
+    // magazine's top and the receiver, and its irons' dots (108/21105) on its carry handle inside its box, so no part drawn apart is added. 2.8 kg (the
+    // G36C's public figure, empty); a 5.56 round 12.3 g; 30 as its magazine holds them. A polymer receiver: its knocks the plastic's. No research box.
+    {"g36c", "G36C", "G36c", 21105, 0, 0, 0, 1u << 2 | 1u << 3 | 1u << 4, 2.8f, 0.0123f, 30, 1.0f, kPolymer, false, {}, {}, {}},
+    // The P90 (src/p90rows.h: likewise, build\gamemesh\p90_1p_mesh, p90test --rest): frame bone 3; its magazine 0 (along its top) and its cocking knobs 1
+    // move; its irons are two sights drawn apart (kSights: the shared back and front sights). 2.6 kg (the P90's public figure, empty); a 5.7x28 round
+    // 6.2 g; 50 as its magazine holds them. A polymer gun: its knocks the plastic's. No research box.
+    {"p90", "P90", "P90", 16398, 0, 3, 3, 1u << 0 | 1u << 1, 2.6f, 0.0062f, 50, 1.0f, kPolymer, false, {}, {}, {}},
     {"smaw", "SMAW (its case on)", "Smaw", 21756, 21756, 0, 2, 0u, 13.6f, 0.0f, 1, 0.8f, kHeavy, false, {}, {}, {}},
     {"smaw_bare", "SMAW (bare)", "SmawBare", 21756, 21756, 0, 2, 0u, 7.7f, 0.0f, 1, 0.8f, kHeavy, true, {},
      {-0.112f, -0.179f, -0.193f}, {0.083f, 0.181f, 0.641f}},
@@ -225,6 +262,21 @@ const Sight kSights[] = {
     // The ballistic scope (Operation Guillotine's M98B; src/m98brows.h): its body from the game's own files, as m98btest reads it (docs/research/m98b.md).
     {10077, 0, 0, "the ballistic scope", "gamemesh\\ballistic_scope_1p_mesh\\mesh_10077_0_",
      "build\\gamesounds.exe --mesh weapons/accessories/ballistic_scope/ballistic_scope_1p_mesh --out build\\gamemesh\\ballistic_scope_1p_mesh"},
+    // The F2000's own 1x sight (Comrades' street F2000; src/f2000rows.h: a mesh of its own on its socket at the frame, drawn only with no other optic on
+    // the gun): its body from the game's own files, as f2000test reads it (docs/research/street-guns.md). Its dot (90/2004) lies inside it.
+    {2004, 0, 0, "the F2000's sight", "gamemesh\\f2000_sight_1p_mesh\\mesh_2004_0_",
+     "build\\gamesounds.exe --mesh weapons/f2000/f2000_sight_1p_mesh --out build\\gamemesh\\f2000_sight_1p_mesh"},
+    // The SG 553's irons (Comrades' and The Great Destroyer's SG 553; src/sg553rows.h: a mesh of their own on their socket at the frame, drawn only with
+    // no other optic on the gun): their body from the game's own files, as sg553test reads it. Their front dot (18/5616) lies inside them.
+    {5616, 0, 0, "the SG 553's irons", "gamemesh\\sg553lb_sights_1p_mesh\\mesh_5616_0_",
+     "build\\gamesounds.exe --mesh weapons/sg553lb/sg553lb_sights_1p_mesh --out build\\gamemesh\\sg553lb_sights_1p_mesh"},
+    // The P90's irons (Comrades' street P90; src/p90rows.h: the shared back and front sights, the M98B's too with no optic, each a mesh of its own on its
+    // socket at the frame, drawn only with no other optic on the gun): their bodies from the game's own files, as p90test reads them. Their dots (48/3198,
+    // 24/576) lie inside them.
+    {3198, 0, 0, "the P90's back sight", "gamemesh\\general_back_sight_1p_mesh\\mesh_3198_0_",
+     "build\\gamesounds.exe --mesh weapons/accessories/general_sight/general_back_sight_1p_mesh --out build\\gamemesh\\general_back_sight_1p_mesh"},
+    {576, 0, 0, "the P90's front sight", "gamemesh\\general_front_sight_1p_mesh\\mesh_576_0_",
+     "build\\gamesounds.exe --mesh weapons/accessories/general_sight/general_front_sight_1p_mesh --out build\\gamemesh\\general_front_sight_1p_mesh"},
 };
 constexpr int kAttachPoints = 8;
 
@@ -693,6 +745,8 @@ Fitted FitGun(const std::string& dir, const Gun& g) {
         options.merge = g.merge;
     if (g.keelWide > 0.0f)
         options.keelWide = g.keelWide;
+    if (g.most > 0)
+        options.most = g.most;
     out.r = bodyfit::Fit(out.mesh.pos.data(), out.mesh.bone.data(), static_cast<int>(out.mesh.bone.size()), tris.data(), static_cast<int>(tris.size() / 3), options);
     if (!out.r.ok) {
         out.why = std::string("the fit refused it: ") + out.r.why;
@@ -866,8 +920,10 @@ std::string Header(const std::vector<Fitted>& guns, const std::vector<FittedSigh
         h += "};\n";
         h += Format("inline constexpr loose::Spec k%s{.name = \"%sgun\", .boxMin = %s, .boxMax = %s, .sweep = 0.0f, .sag = 0.0f,\n", g.ident,
                     std::strncmp(g.shape, "smaw", 4) == 0 ? "smaw" : g.shape, Point(r.boxMin).c_str(), Point(r.boxMax).c_str());
-        h += Format("    .massEmpty = %s, .massRound = %s, .capacity = %d, .bounce = %s, .keep = true, .hull = k%sHull, .hullPoints = %d};\n", Num(g.mass).c_str(),
-                    Num(g.round).c_str(), g.capacity, Num(g.bounce).c_str(), g.ident, r.hullPoints);
+        // (Spec::trueRest only where it's asked for: every other gun's line as it always was.)
+        const std::string launcher = g.trueRest ? std::string(",\n    .trueRest = true") : std::string();
+        h += Format("    .massEmpty = %s, .massRound = %s, .capacity = %d, .bounce = %s, .keep = true, .hull = k%sHull, .hullPoints = %d%s};\n", Num(g.mass).c_str(),
+                    Num(g.round).c_str(), g.capacity, Num(g.bounce).c_str(), g.ident, r.hullPoints, launcher.c_str());
     }
     h += "\ninline constexpr Body kBodies[] = {\n";
     for (const Fitted& f : guns)

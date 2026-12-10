@@ -153,7 +153,24 @@ struct Gun {
     // lever from under it has it.
     bool wide = false;
     float grabTo = 0.0f;
+    // The magazine held by its base in the fist (the owner, 2026-12-09, from his photos: a second grip beside hold, the magazine through the fist along
+    // the knuckles, its floor plate at the fist's bottom, the palm on its front, the thumb on its left face, the fingers round its right;
+    // tools/magfit.cpp "base", src/magposes/<gun>_base.h): from the gun's frame with it seated to the gloves' bind space, and the glove's bones. A fresh
+    // one from the belly is held so; the seated one so when the hand closes on its bottom (SetBaseGrip, weapon.txt "magbase": BaseShare at or past the
+    // split), only on a gun whose middle grip isn't round the magazine's bottom already (BaseOnPull). Null: none, hold alone as before.
+    const float* baseHold = nullptr;
+    const float (*baseFingers)[12] = nullptr;
+    // The floor plate's middle on the frame with the magazine seated (the fit's, k<Gun>BasePlate beside the tables): how far up the magazine a hand
+    // closes is measured from here, through grab, to top (BaseShare). Null: the seated one is never taken by its base (a fresh one still is).
+    const float* basePlate = nullptr;
 };
+// A row with its base grip (skin.cpp's positional rows: the row as it was, these three added).
+constexpr Gun WithBase(Gun gun, const float* hold, const float (*fingers)[12], const float* plate) {
+    gun.baseHold = hold;
+    gun.baseFingers = fingers;
+    gun.basePlate = plate;
+    return gun;
+}
 
 struct Frame {
     float dt = 0.0f;
@@ -242,6 +259,12 @@ struct Result {
     bool beltTaken = false;     // the hand on the belt
     bool beltLaid = false;      // in the feed
     bool beltLet = false;       // let go of before it's in
+    // The base grip (Gun::baseHold): the magazine in this hand is held by its base, from its take until it's home, let go of or gone (every took,
+    // grabbed and holding frame of it; the fingers are Gun::baseFingers then). baseShare: at the take of the seated one, how far down the magazine the
+    // hand closed on it (BaseShare: 0 its fist's bottom where the middle grip has it, 1 where the base grip has it; the split chooses); -1 a fresh one
+    // from the belly, a gun with no base grip to measure, or one whose seated magazine is never taken by its base (BaseOnPull false).
+    bool byBase = false;
+    float baseShare = 0.0f;
 };
 
 Result Update(const Frame& f);
@@ -288,10 +311,45 @@ void Clear();
 // A belt fed gun as it's left by the game's own reload or at a new life: the belt laid, the lid shut. A handle in its notch likewise: home.
 void BeltReset();
 // The magazine in the left glove (pouch.cpp's, moved by the gun's handOffset): from the gun's frame with it seated to the gloves' bind space. Side 1: in the
-// right glove, the left's mirrored about the magazine's own middle (MirrorHold).
-void HoldFor(const Gun& gun, float* hold, int side = 0);
+// right glove, the left's mirrored about the magazine's own middle (MirrorHold). base: by its base (Gun::baseHold) where the gun has one.
+void HoldFor(const Gun& gun, float* hold, int side = 0, bool base = false);
 // Where that side's glove is to hold a magazine at magPose (tests).
-void GloveFor(const Gun& gun, const float* magPose, float* glove, int side = 0);
+void GloveFor(const Gun& gun, const float* magPose, float* glove, int side = 0, bool base = false);
+// weapon.txt "magbase 1" (off without the line since 2026-12-09's evening: skin.cpp's read sets it; on here till weapon.txt's first read, before any
+// level): a fresh magazine from the belly held by its base, the seated one by its base when the hand closes on its
+// bottom and by its middle when on its upper part, as the owner put it (split: BaseShare at or past which it's the base, 0.5 half way down from where
+// the middle grip has the fist's bottom to where the base grip has it), the seated one on a gun whose middle grip is round the magazine's bottom
+// already by its middle wherever the hand closes (BaseOnPull). Off ("magbase 0"): held only the old way, bit for bit. Read at a take; a magazine
+// already in the hand keeps its grip.
+void SetBaseGrip(bool on, float split = 0.5f);
+bool BaseGripOn();
+float BaseGripSplit();
+// The magazine in the hand (or on its way home from it, or being drawn off the gun by it) is held by its base (tests, the scripted hand of heldtest).
+bool BaseHeld();
+// A fresh one from the belly would be held by its base now: the switch on and the gun with a base table (not a box: wide, with a way, or a belt).
+bool BaseFromBelly(const Gun& gun);
+// The seated one may be taken by its base on this gun now (the owner's rule, 2026-12-09: the grip as it was is kept; the review of int-1209):
+// BaseFromBelly, a floor plate, and the two grips told apart by where the hand closes, a hand closing just where the middle grip was fitted getting
+// the middle grip (its share, BaseShare's measure on the left's fitted tables, under one half, the split as shipped). False on a gun whose middle grip
+// is round the magazine's bottom already (the KH2002's, the Mk11's and the Saiga 12K's as shipped, found from their fitted places): its seated one is
+// taken by its middle wherever the hand closes, exactly as with magbase 0 (BaseShare -1, BaseTakes false), its fresh one from the belly still by its
+// base. The same for either hand. Pure.
+bool BaseOnPull(const Gun& gun);
+// How far down the seated magazine a glove (side's) closes on it, for the split: its fist's bottom (kFistBottom, the little finger's side of the palm,
+// where the base grip has the floor plate) measured up the magazine from the plate (UpMagazine), 0 where the middle grip has that point and 1 where
+// the base grip has it (the middle grip's taken as at least kBaseSpanLeast above the base grip's: a short magazine's middle grip is round its bottom
+// already), kept to 0 to 1. -1: nothing to measure (magbase off, no base tables or no plate) or never by its base on this gun (BaseOnPull false: the
+// Mk11's, the KH2002's, the Saiga's). Pure.
+float BaseShare(const Gun& gun, const float* gunInverse, const float* glove, int side = 0);
+// The base grip's own take of the seated magazine, besides the middle grip's (OnMagazine, as before): only on a gun where BaseOnPull, where the hand
+// closes low on it (share, BaseShare, at or past the split), the middle grip's test measured from the floor plate's middle instead of grab (byGrip:
+// the grip's, with its palm test, palmUp; else the trigger's, reach alone), or the hand's middle within kBaseZone of where the base grip has it (its
+// palm on the magazine's front, out of that test's forward reach; a palm up there only 2.5 cm or more under it). apart: the nearer of the two that
+// take it. Pure.
+bool BaseTakes(const Gun& gun, const float* onGun, float palmUp, float share, int side, bool byGrip, float* apart = nullptr);
+// Up the seated magazine from its floor plate's middle, metres, along the plate to grab and grab to top (an AK's curve in two straight pieces; 0
+// without a plate). Tests.
+float UpMagazine(const Gun& gun, const float* onGun);
 // A hold of the left glove's (a part's frame to its bind space) as the right glove's mirror image, mirrored about the part's own middle, x = middle on the
 // part's frame: S hold Mc (S = diag(-1, 1, 1), Mc the frame's mirror across x = middle); middle 0: S hold S, elements 1, 2, 3, 4 and 8 negated (pouch.cpp's).
 void MirrorHold(const float* hold, float middle, float* out);

@@ -9,6 +9,10 @@
 // each "trigger=degrees" a row, the index finger bent that much by handpose::BendRightIndex
 // (default 0, 20 and 45); "game=1" bends it from the game's own grip instead, as the gloves' depth
 // pass was drawn when dumped (build\mesh_7617_49995_bones.bin).
+// "hand=r mirror=1" draws the right glove posed by handpose::PoseRight with the left's pose rows (its
+// width "w=", its slim "slim:"), seen in a mirror across x and from the left glove's four sides: tile
+// for tile against the left glove drawn with the same rows (weapon.txt "leftlikeright": the left posed
+// as the right one is; its finger-clipping numbers are the right's own, before the mirror).
 
 #include <algorithm>
 #include <cmath>
@@ -36,6 +40,7 @@ bool g_analyse = false;  // "a=1": list the glove's separate pieces and openings
 bool g_patch = true;     // "p=0": without skin.cpp's patch over the gloves' cracks
 bool g_right = false;    // "hand=r": the right glove, its trigger finger bent
 bool g_game = false;     // "game=1": ... from the game's own grip (the gloves' depth pass's dumped bones)
+bool g_mirror = false;   // "mirror=1" (with "hand=r"): the right glove posed by PoseRight with the pose rows, seen in a mirror across x
 // The hand's axes and middle in the bind space (as in handpose.cpp).
 constexpr float kAlong[3] = {0.437f, -0.544f, 0.716f};
 constexpr float kAcross[3] = {0.633f, -0.380f, -0.675f};
@@ -122,20 +127,30 @@ void InvertRigid(const float* m, float* out) {
         out[i * 4 + 3] = -(out[i * 4] * m[3] + out[i * 4 + 1] * m[7] + out[i * 4 + 2] * m[11]);
 }
 
-// The closest distance between segments p1-q1 and p2-q2.
+// The closest distance between segments p1-q1 and p2-q2. Either may be a point (the clipping measure gives a vertex as
+// p1 = q1): then the other's nearest point alone (before 2026-12-09 a point beyond the other's ends came out NaN, 0/0, and
+// was left out of the clipping numbers).
 float SegmentDistance(const float* p1, const float* q1, const float* p2, const float* q2) {
     float d1[3], d2[3], r[3];
     for (int i = 0; i < 3; ++i)
         d1[i] = q1[i] - p1[i], d2[i] = q2[i] - p2[i], r[i] = p1[i] - p2[i];
     float a = Dot(d1, d1), e = Dot(d2, d2), f = Dot(d2, r), c = Dot(d1, r), b = Dot(d1, d2);
     float s, t;
-    float denom = a * e - b * b;
-    s = denom > 1e-12f ? std::clamp((b * f - c * e) / denom, 0.0f, 1.0f) : 0.0f;
-    t = (b * s + f) / e;
-    if (t < 0) {
-        t = 0, s = std::clamp(-c / a, 0.0f, 1.0f);
-    } else if (t > 1) {
-        t = 1, s = std::clamp((b - c) / a, 0.0f, 1.0f);
+    if (a <= 1e-12f && e <= 1e-12f) {
+        s = t = 0.0f;
+    } else if (a <= 1e-12f) {
+        s = 0.0f, t = std::clamp(f / e, 0.0f, 1.0f);
+    } else if (e <= 1e-12f) {
+        t = 0.0f, s = std::clamp(-c / a, 0.0f, 1.0f);
+    } else {
+        float denom = a * e - b * b;
+        s = denom > 1e-12f ? std::clamp((b * f - c * e) / denom, 0.0f, 1.0f) : 0.0f;
+        t = (b * s + f) / e;
+        if (t < 0) {
+            t = 0, s = std::clamp(-c / a, 0.0f, 1.0f);
+        } else if (t > 1) {
+            t = 1, s = std::clamp((b - c) / a, 0.0f, 1.0f);
+        }
     }
     float d[3];
     for (int i = 0; i < 3; ++i)
@@ -339,7 +354,8 @@ std::vector<float> DepthOut(const std::vector<Vertex>& depth, float (*bones)[12]
 int main(int argc, char** argv) {
     if (argc < 3) {
         fprintf(stderr, "usage: handview <dump folder> <out.bmp> [width] [index,middle,ring,little,thumb,spread ...]\n"
-                        "       handview <dump folder> <out.bmp> hand=r [game=1] [trigger=degrees ...]\n");
+                        "       handview <dump folder> <out.bmp> hand=r [game=1] [trigger=degrees ...]\n"
+                        "       handview <dump folder> <out.bmp> hand=r mirror=1 [w=width] [slim:s] [index,middle,ring,little,thumb,spread ...]\n");
         return 1;
     }
     std::string dir = argv[1];
@@ -372,6 +388,8 @@ int main(int argc, char** argv) {
             triggers.push_back(static_cast<float>(atof(argv[i] + 8)));
         } else if (std::strncmp(argv[i], "game=", 5) == 0) {
             g_game = atoi(argv[i] + 5) != 0;
+        } else if (std::strncmp(argv[i], "mirror=", 7) == 0) {
+            g_mirror = atoi(argv[i] + 7) != 0;
         } else if (const char* colon = std::strchr(argv[i], ':')) {  // handpose::Tune: "name:1,2,3"
             std::string name(argv[i], static_cast<size_t>(colon - argv[i]));
             float v[4];
@@ -395,11 +413,13 @@ int main(int argc, char** argv) {
     }
     if (triggers.empty())
         triggers = {0.0f, 20.0f, 45.0f};
-    // The hand's axes and middle, the view's centre moved along the fingers ("o=") and across ("s=").
-    const float* along = g_right ? kRightAlong : kAlong;
-    const float* across = g_right ? kRightAcross : kAcross;
-    const float* palmOut = g_right ? kRightPalm : kPalm;
-    const float* middle = g_right ? kRightMiddle : kMiddle;
+    // The hand's axes and middle, the view's centre moved along the fingers ("o=") and across ("s="). (The right glove
+    // seen in a mirror, "mirror=1", is drawn where the left is: the left's.)
+    const bool rightViews = g_right && !g_mirror;
+    const float* along = rightViews ? kRightAlong : kAlong;
+    const float* across = rightViews ? kRightAcross : kAcross;
+    const float* palmOut = rightViews ? kRightPalm : kPalm;
+    const float* middle = rightViews ? kRightMiddle : kMiddle;
     for (int k = 0; k < 3; ++k)
         g_centre[k] = middle[k] + along[k] * offset + across[k] * aside;
     // The hand's triangles: every corner weighted only to its bones.
@@ -571,7 +591,7 @@ int main(int argc, char** argv) {
                 side[3] = {across[0], across[1], across[2]};
     const View views[4] = {MakeView(back, along), MakeView(palm, along), MakeView(side, along),
                            MakeView(firstPerson, thumbUp)};
-    const size_t rows = g_right ? triggers.size() : poses.size();
+    const size_t rows = g_right && !g_mirror ? triggers.size() : poses.size();
     Image img(kTile * 4, kTile * static_cast<int>(rows));
     std::vector<float> skinned(verts.size() * 3);
     std::vector<bool> drawn(verts.size());  // the corners of the hand's triangles
@@ -608,10 +628,18 @@ int main(int argc, char** argv) {
     // the gap between them), against the mesh as made. The webbing between the fingers' first
     // segments (their first 35%) and the thumb's palm bone aren't counted.
     float joints[5][4][3];
-    if (g_right)
-        handpose::RightJoints(joints);
-    else
+    if (g_right && g_mirror) {
+        // (PoseRight turns the right glove's fingers about the left's joints mirrored: its capsules there, so its numbers
+        // and the left's differ by the two meshes alone.)
         handpose::Joints(joints);
+        for (auto& finger : joints)
+            for (auto& joint : finger)
+                joint[0] = -joint[0];
+    } else if (g_right) {
+        handpose::RightJoints(joints);
+    } else {
+        handpose::Joints(joints);
+    }
     const int(*segmentBone)[3] = g_right ? kRightSegmentBone : kSegmentBone;
     std::vector<int> mainBone(verts.size());
     for (size_t i = 0; i < verts.size(); ++i) {
@@ -757,7 +785,16 @@ int main(int argc, char** argv) {
         float bones[kPalette][12];
         std::memcpy(bones, rowStart, sizeof(bones));
         char name[64];
-        if (g_right) {
+        if (g_right && g_mirror) {
+            // The right glove posed as the left's row is (the left's pose flipped: handpose::PoseRight), on its own bones.
+            float right[handpose::kRightBones][12];
+            handpose::PoseRight(poses[row], width, right);
+            for (int r = 0; r < handpose::kRightBones; ++r)
+                std::memcpy(bones[handpose::kRightFirst + r], right[r], sizeof(right[r]));
+            const handpose::Fingers& p = poses[row];
+            snprintf(name, sizeof(name), "%.1f,%.1f,%.1f,%.1f,%.1f,%.1f (right)", p.curl[0], p.curl[1], p.curl[2], p.curl[3],
+                     p.thumb, p.spread);
+        } else if (g_right) {
             // Its trigger finger pulled, as skin.cpp is to pull it where the game draws it.
             handpose::BendRightIndex(bones, triggers[row]);
             snprintf(name, sizeof(name), "trigger %g degrees%s", triggers[row], g_game ? " (game)" : "");
@@ -780,7 +817,7 @@ int main(int argc, char** argv) {
             torn = std::max(torn, std::sqrt(Dot(d, d)));
         }
         printf("    seams: corners made at one place at most %.2f mm apart\n", torn * 1000);
-        if (g_right) {
+        if (g_right && !g_mirror) {
             // Only the trigger finger moves, curling towards the palm: how far each finger's vertices
             // went from where the row started, and where its tip went: towards the palm, back along
             // the finger (from its tip to its knuckle), across the hand towards the little finger,
@@ -837,6 +874,11 @@ int main(int argc, char** argv) {
             }
         }
         constexpr float kMagenta[3] = {1.0f, 0.1f, 1.0f}, kCyan[3] = {0.1f, 1.0f, 1.0f};
+        // Seen in a mirror across x ("mirror=1": every number above the right glove's own). Its triangles then wind the other
+        // way on screen: the shading takes either side alike, a cull ("c=") the other one.
+        if (g_mirror)
+            for (size_t i = 0; i < verts.size(); ++i)
+                skinned[i * 3] = -skinned[i * 3];
         for (int v = 0; v < 4; ++v)
             for (size_t t = 0; t < tris.size(); t += 3) {
                 const Vertex& a = verts[tris[t]];

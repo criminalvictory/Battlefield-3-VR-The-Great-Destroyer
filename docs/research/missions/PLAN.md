@@ -214,6 +214,13 @@ missions already reachable, several per session.
   trigger no longer holds Fire after a tap, nor into the stab's kit's gun); B off by default (`slotkeys 1`: untried, not asked for, the Quest's last
   free button); the hip reached across in front of the belly (9.1 litres), a gun on the floor within reach winning over it, a miss said with where;
   the reach back into the hip no swing; the left-hand knife aiming with the left controller; knifetest 131 checks (`knife.md` section 2.8).
+- **Status 2026-12-09 (lane-knifeholster-1209, offline only):** after the owner's run of Operation Guillotine, the knife's holster moved to the
+  LEFT RIB CAGE and on by default for every player (`knifehip`; `knifehip 0` takes it away): either hand draws, takes and puts back the knife; with
+  the knife up, either hand's squeeze at a gun's shoulder draws that gun, the knife's own too (`knifeshoulders 1`, the default after the lane's
+  review); the left trigger attacks with the knife in the left hand; after a scene that forces the knife (the bathroom) it stays in the hand till
+  put back, the hands' draws counted by eye from the knife up in the scene till 2 s after it (the bathroom's one-eye draws at the fight's end still
+  open: `knife.md` 8.5); near misses said with how far; `kniferibtest 1`-`6` rounds for a headless check; knifetest 146 checks, holstertest's H10,
+  H11, KG6b, KG6c (`knife.md` section 8).
 
 ### A15. Prompts by reaching and holding grip
 - **For:** every mission: about thirty prompts on Interact, five on Jump, two on Fire, one on Clutch

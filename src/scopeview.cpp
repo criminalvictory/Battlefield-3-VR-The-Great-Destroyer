@@ -13,7 +13,9 @@
 #include "framemem.h"
 #include "gputime.h"
 #include "log.h"
+#include "scopeglare.h"
 #include "scopegov.h"
+#include "scopezoom.h"
 
 // The game's world renderer (bf3.exe 1.6, not relocated, read in the memory image; its one object is made for each level by the factory, 0x48880 bytes). Everything of the frame that belongs to one renderer is
 // in the object: its targets (own size), its passes, its settings. The camera comes in with each dispatch. So a second object is a second picture of the same world: it dispatches first, on the game's client
@@ -286,6 +288,91 @@ bool OwnSettings(uint8_t* second) {
     return true;
 }
 
+// A read through a pointer the game's memory gave (not one of the mod's own objects): only from a committed page a program reads, never a guard page
+// nor the graphics card's uncached or write-combined memory (the AMD rule: such reads are slow, and a guard page's are the game's), and guarded (a
+// fault reads as 0).
+template <class T>
+T ReadChecked(uintptr_t at) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (at < 0x10000 || !VirtualQuery(reinterpret_cast<LPCVOID>(at), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS | PAGE_NOCACHE | PAGE_WRITECOMBINE)) ||
+        !(mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) ||
+        at + sizeof(T) > reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize)
+        return T{};
+    return Read<T>(at);
+}
+
+// A byte of the second's own settings written the same careful way: a page that isn't the program's to write, nothing written (false).
+bool WriteByteChecked(uintptr_t at, uint8_t value) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (at < 0x10000 || !VirtualQuery(reinterpret_cast<LPCVOID>(at), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS | PAGE_NOCACHE | PAGE_WRITECOMBINE)) || !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))
+        return false;
+    __try {
+        *reinterpret_cast<volatile uint8_t*>(at) = value;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// weapon.txt "scopeglare 2" (scopeglare.h): the scope's own picture draws the engine's lens flares, placed, sized and occluded for its own camera. Its
+// settings' +1BE (lens flares) and +1C1 (their occlusion queries), in its own clone at +8988 (OwnSettings made them 0), which the engine copies into
+// the live settings it reads (+8984) at this very dispatch; only with its flare object made (+8BA4: made with the renderer, when the eyes' flares were
+// on) and reading those live settings (the object's +C). Written only on a change; any other mode, or the object not as it should be: 0, as before.
+// Client thread, from the second's dispatch.
+int g_flaresWritten = 0;                 // what the clone holds by the mod's last write (0: as OwnSettings made it)
+std::atomic<uint32_t> g_flareObject{0};  // the flare object while the second's own flares are on (FrameHook: their first drawing's time), else 0
+int g_flaresSaid = -1;                   // the last state said (scopeglare::FlareWhy; -1 none yet)
+bool g_flaresWriteFailSaid = false;
+
+void ApplyOwnFlares(uint8_t* second) {
+    const uintptr_t at = reinterpret_cast<uintptr_t>(second);
+    const int mode = scopezoom::GlareMode();
+    const bool wanted = scopeglare::OwnFlares(mode);  // (not wanted: nothing of the game's read, the clone put back to 0 if the mod had written 1)
+    const uint32_t flare = wanted ? Read<uint32_t>(at + 0x8BA4) : 0;
+    const uint32_t reads = flare ? ReadChecked<uint32_t>(flare + 0xC) : 0;
+    const uint32_t live = wanted ? Read<uint32_t>(at + 0x8984) : 0;
+    const scopeglare::FlareStep step = scopeglare::StepOwnFlares(mode, flare, reads, live, g_flaresWritten);
+    if (step.write) {
+        const uint32_t own = Read<uint32_t>(at + 0x8988);
+        const uint8_t was = static_cast<uint8_t>(g_flaresWritten);
+        const bool first = own && WriteByteChecked(own + 0x1BE, step.value);
+        const bool both = first && WriteByteChecked(own + 0x1C1, step.value);
+        if (!both) {
+            if (first)
+                WriteByteChecked(own + 0x1BE, was);  // (never one without the other)
+            g_flareObject.store(0, std::memory_order_relaxed);
+            if (!g_flaresWriteFailSaid)
+                Log("Scope view: its own lens flares can't be: its settings (%08X) could not be written", own);
+            g_flaresWriteFailSaid = true;
+            return;
+        }
+        g_flaresWritten = step.value;
+    }
+    g_flareObject.store(step.why == scopeglare::FlareWhy::kOn ? flare : 0, std::memory_order_relaxed);
+    const int why = static_cast<int>(step.why);
+    if (why == g_flaresSaid)
+        return;
+    const bool first = g_flaresSaid < 0;
+    g_flaresSaid = why;
+    switch (step.why) {
+    case scopeglare::FlareWhy::kOn:
+        Log("Scope view: its own lens flares on (its settings +1BE and +1C1; flare object %08X, reading settings %08X, its own %08X)", flare, reads, live);
+        break;
+    case scopeglare::FlareWhy::kOff:
+        if (!first)  // (nothing to say before they were ever on: off as before)
+            Log("Scope view: its own lens flares off, as before");
+        break;
+    case scopeglare::FlareWhy::kNoObject:
+        Log("Scope view: its own lens flares can't be: no flare object (the game's flares were off when it was made)");
+        break;
+    case scopeglare::FlareWhy::kOtherSettings:
+        Log("Scope view: its own lens flares can't be: its flare object %08X reads settings %08X, not its own %08X", flare, reads, live);
+        break;
+    }
+}
+
 // The eyes' shadow maps kept at the size asked for, once a frame from their dispatch: written over the game's own number or the mod's last, and the game's own put back when nothing
 // is asked for any more. A number that is no shadow map's size is left alone.
 void KeepShadowSize(uint8_t* eyes) {
@@ -392,6 +479,8 @@ bool Create(uint8_t* first, int size) {
     QueryPerformanceCounter(&t1);
     g_second = second;
     g_first = first;
+    g_flaresWritten = 0;  // (its clone fresh from OwnSettings: its lens flares off; "scopeglare 2" puts them on at its next dispatch)
+    g_flaresSaid = -1;
     g_warm = true;  // dispatched once now, not drawn: its targets are rebuilt for its own settings at the level's start, not the first time a scope's raised
     Log("Scope view: a second renderer at %08X, %dx%d, made in %.1f ms; the eyes' at %08X", reinterpret_cast<uintptr_t>(second), size, size, static_cast<double>(t1.QuadPart - t0.QuadPart) * 1000.0 / static_cast<double>(g_ticksPerSecond.QuadPart), reinterpret_cast<uintptr_t>(first));
     return true;
@@ -593,6 +682,7 @@ void __fastcall DispatchHook(uint8_t* self, void*, RenderParams* params, Handle*
             init(&b, nullptr);
             const uint32_t usedBefore = framemem::Used();
             g_inSecondDispatch.store(true, std::memory_order_release);
+            ApplyOwnFlares(g_second);  // (weapon.txt "scopeglare 2": its own lens flares, copied into its live settings by this dispatch)
             g_dispatch(g_second, nullptr, &own, &a, &b);
             const auto wait = reinterpret_cast<WaitFn>(0x00473C00);
             wait(&b);
@@ -687,11 +777,17 @@ void __fastcall FrameHook(uint8_t* self, void*) {
             *reinterpret_cast<uint32_t*>(g_second + kViewFirst + 0x1F2A0) = *reinterpret_cast<const uint32_t*>(self + kViewFirst + 0x1F2A0);
             LARGE_INTEGER t0, t1;
             QueryPerformanceCounter(&t0);
+            // "scopeglare 2": the drawing in which the engine first makes its flares' occlusion queries (their object's +1000 set then) is timed.
+            const uint32_t flare = g_flareObject.load(std::memory_order_relaxed);
+            const bool queriesMade = !flare || ReadChecked<uint8_t>(flare + 0x1000) != 0;
             g_drawing.store(true, std::memory_order_relaxed);
             g_render(g_second, nullptr);
             g_drawing.store(false, std::memory_order_relaxed);
             gputime::Stamp(gputime::kScopeView);
             QueryPerformanceCounter(&t1);
+            if (!queriesMade && ReadChecked<uint8_t>(flare + 0x1000) != 0)
+                Log("Scope view: its own glares' first drawing took %.1f ms on the render thread (the engine made its occlusion queries then)",
+                    static_cast<double>(t1.QuadPart - t0.QuadPart) * 1000.0 / static_cast<double>(g_ticksPerSecond.QuadPart));
             g_renderTicks.fetch_add(t1.QuadPart - t0.QuadPart, std::memory_order_relaxed);
             g_renders.fetch_add(1, std::memory_order_relaxed);
             drawn = true;
@@ -730,6 +826,7 @@ void* __fastcall DestroyHook(uint8_t* self, void*, uint32_t flags) {
         uint8_t* second = g_second;
         g_second = nullptr;
         g_first = nullptr;
+        g_flareObject.store(0, std::memory_order_relaxed);  // (its flare object goes with it)
         g_pictureNow.store(false, std::memory_order_relaxed);
         g_readyFrame.store(0xFFFFFFFFu, std::memory_order_relaxed);
         for (Borrowed& b : g_borrowed)

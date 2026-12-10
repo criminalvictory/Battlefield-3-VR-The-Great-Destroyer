@@ -15,6 +15,9 @@ struct State {
     float handMiddle[3] = {};
     bool have = false;      // false: the glove starts at the hand
     bool touching = false;  // it touched last frame (it lets go a little further off than it touches)
+    // The glove's turn last frame (toGun's rotation, rows): a hand turning isn't sliding along the gun
+    // (collide.cpp's CatchUp).
+    float turn[9] = {};
 };
 
 // The glove not free (on the handguard, on the charging handle, lining up, untracked): it follows

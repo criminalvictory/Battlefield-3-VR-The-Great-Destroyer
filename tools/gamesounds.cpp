@@ -1045,6 +1045,11 @@ static const std::vector<Gun> g_guns = {
     {"870 MCS", {"remington870", "rem870", "870mcs"}},
     {"SCAR-H", {"scar-h", "scar_h", "scarh"}},
     {"M98B", {"m98b", "m98_b", "model98b", "model_98b"}},
+    {"AS Val", {"asval", "as_val"}},
+    {"F2000", {"f2000"}},
+    {"SG 553", {"sg553", "sg553lb", "ssg553"}},  // (its blueprint Weapons/SG553LB, its sounds sg553/ssg553_*: the street guns' lane)
+    {"G36C", {"g36c"}},  // (its blueprint Weapons/G36C, its sounds g36c/g36c_*: the street guns' lane)
+    {"P90", {"p90"}},    // (its blueprint Weapons/P90, its sounds p90/p90_*_1p_*: the street guns' lane)
 };
 // A word may be followed by digits-free text glued on ("m416reload"): the long, certain names match as plain text too.
 static bool nameIsGun(const std::string& low, const Gun& g) {
@@ -2070,6 +2075,38 @@ static const char* const kScarHLong = "scar-h/scar-h_reload_long_wave";
 // under sound/ itself, not sound/weapons/handheld/.
 static const char* const kM98bBolt = "sound/m98b_reload_bolt_wave";
 static const char* const kM98bShort = "sound/m98b_reload_short_wave";
+// The AS Val's magazine and bolt handle by hand (src/asvalrows.h; docs/research/as-val.md: recorded in Comrades 2026-12-09, its cuts set by the waves'
+// own levels, 10 ms windows, not heard, then held against its recording's bones). Its long reload (3.367 s, from empty): the magazine rocked off 0.33
+// to 0.40 (-21.0 dB at 0.37) and pulled 0.44 to 0.53 (-21.7 dB at 0.47), the fresh one hooked 1.18 to 1.29, rocked home 1.38 to 1.49 (-11.1 dB at 1.46,
+// peak -0.2), the handle drawn 2.11 to 2.23 (-10.3 dB at 2.20, the wave's loudest, peak 0.0), let go and the bolt home 2.29 to 2.43 (-12.0 dB at 2.37).
+// Its recording's bones (ASVal_empty.bin, the reload from 2.93 s) have each 2.92 to 2.99 s later. Its short reload (2.100 s) has the magazine's alone.
+static const char* const kAsValLong = "asval/asval_reload_long_wave";
+// The F2000's magazine and charging handle by hand (src/f2000rows.h; docs/research/street-guns.md: recorded in Comrades 2026-12-09, its cuts set by the
+// waves' own levels, 10 ms windows, not heard, then held against its recording's bones). Its long reload (4.100 s, from empty): the release's click at
+// 0.36 (-17.1 dB), the magazine drawn out of the stock 0.61 to 0.74 (-10.4 dB at 0.63, peak -0.6 at 0.69), the fresh one pushed home 1.95 to 2.05
+// (-10.6 dB at 2.04), the handle drawn back 2.74 to 2.86 (-11.0 dB at 2.85), let go at 2.91 and the bolt home 2.93 to 3.07 (-9.6 dB at 2.97, the
+// wave's loudest, peak 0.0). Its recording's bones (F2000_empty.bin, the reload from 3.651 s) have each 3.57 to 3.65 s later. Its short reload
+// (3.167 s) has the magazine's alone.
+static const char* const kF2000Long = "f2000/f2000_reload_long_wave";
+// The SG 553's magazine and its bolt release by hand (src/sg553rows.h; docs/research/street-guns.md: recorded in Comrades 2026-12-09, its cuts set by
+// the waves' own levels, 10 ms windows, not heard, then held against its recording's bones). Its long reload (3.133 s, from empty): a touch at 0.23, the
+// magazine rocked off and pulled 0.46 to 0.55 (-18 dB at 0.52), a rattle 0.93 to 1.07, its hook 1.33 to 1.37, rocked home 1.55 to 1.66 (-9 dB at 1.61),
+// the release slapped at 2.18 and the bolt home 2.24 to 2.30 (the wave's peak, -0.4 dB at 2.258), the hand back at 2.67. Its recording's bones
+// (SG553LB_empty.bin, the wave's 0 at 4.180 s) have each 4.16 to 4.21 s later. Its short reload (2.700 s) has the magazine's alone. Neither draws the
+// handle: no lever clip of its own (the knob by hand plays the shared one).
+static const char* const kSg553Long = "sg553/ssg553_reload_long_wave";
+// The G36C's own magazine and folding handle by hand (src/g36crows.h; docs/research/street-guns.md: recorded in Comrades 2026-12-09, its cuts set by the
+// waves' own levels, 10 ms windows, not heard, then held against its recording's bones): kG36Long, the wave every gun without a pull of its own borrows
+// its "lever" from. Its long reload (3.200 s, from empty): the magazine rocked off and pulled 0.50 to 0.57 (-16 dB at 0.52), its hook 1.42 to 1.54, rocked
+// home 1.60 to 1.62 (-10 dB at 1.61) and 1.68 (-16), the handle swung out and drawn 2.37 to 2.55 (-18 dB at 2.44), let go at 2.63 and the bolt home 2.64 to
+// 2.68 (-9 dB at 2.67, the wave's peak at 2.675). Its recording's bones (G36C_empty.bin, the wave's 0 at 3.90 s) have each 3.90 s later: rocked off from
+// 4.297, home at 5.703, swung out 6.078 to 6.203, drawn to 6.453, let go at 6.531. Its short reload (2.552 s) has the magazine's alone.
+// The P90's magazine along its top and its cocking knobs by hand (src/p90rows.h; likewise). Its long reload (3.167 s, from empty): the latch at 0.49
+// (-13 dB), the magazine slid off 0.58 to 0.72 (-15 dB at 0.67 and 0.71), its front end laid on 1.34 (-18 dB), pushed home 1.95 to 1.98 (-12 dB at 1.96),
+// the knobs drawn back 2.44 to 2.56 (-15 dB at 2.46 and 2.52), let go 2.73 to 2.77 (-12 dB at 2.75). Its recording's bones (P90_empty.bin, the wave's 0 at
+// 4.95 s) have each 4.95 s later: off from 5.625, home at 6.922, drawn 7.437 to 7.562, let go at 7.656, home by 7.781. Its short reload (2.833 s) has
+// the magazine's alone.
+static const char* const kP90Long = "p90/p90_reload_1p_long_wave";
 // A gun drawn into the hand from where it lies (free hands' magnet take): the game's shared deploy sound, which every first-mission gun's sound graph plays
 // when the gun is brought up (a WaveSwitcherNodeData in each patch: guns.txt). Eight takes, each about 1.1 s: the hand's grab in the first 0.2 s, then a
 // dip and the gun settling. The grab is cut from take 0, the one with the clearest quiet before it and the deepest dip after it (its settling after the
@@ -2259,6 +2296,39 @@ static const Cut g_cuts[] = {
     {"bolt_down", "m98b", kM98bBolt, 1.075, 1.145, "fairly sure", "the handle turned down, locked: 1.08 to 1.12 (-0.8 dB at 1.11), -48 by 1.14"},
     {"mag_out", "m98b", kM98bShort, 0.735, 0.995, "fairly sure", "the latch (0.74, -15.7 dB) and the magazine out (0.84 to 0.98, -0.3 dB at 0.95), -39 by 0.99; the long reload has its like at 1.50 to 1.75"},
     {"mag_in", "m98b", kM98bShort, 2.205, 2.355, "fairly sure", "the fresh one seated: 2.21 to 2.34 (-0.5 dB at 2.26, a second knock at 2.30), -48 by 2.35; the long reload has its like at 2.83 to 2.96"},
+
+    // The AS Val (src/asvalrows.h): by the waves' levels, then against its recording's bones (ASVal_empty.bin: the wave about 2.93 s ahead of them), not
+    // heard; each its own wave's, as the AKS-74u's (its magazine by hand, its handle by hand: hands.cpp PlayGunsOwn).
+    {"mag_out", "asval", kAsValLong, 0.315, 0.545, "fairly sure", "from the quiet before it (0.31): the magazine rocked off its hook 0.33 to 0.40 (-21.0 dB at 0.37) and pulled out 0.44 to 0.53 (-21.7 dB at 0.47), -48 by 0.54; the bones rock it off 3.31 to 3.42, away by 3.60"},
+    {"mag_in", "asval", kAsValLong, 1.375, 1.525, "fairly sure", "the fresh one rocked home: 1.38 to 1.49 (-11.1 dB at 1.46, peak -0.2, the magazine's loudest), -44 by 1.52; its hook before it (1.18 to 1.29) left out; the bones rock it home 4.23 to 4.41"},
+    {"lever", "asval", kAsValLong, 2.095, 2.235, "fairly sure", "only in the empty reload: the handle drawn back 2.11 to 2.23 (-10.3 dB at 2.20, the wave's loudest, peak 0.0), -53 by 2.24; the bones draw it 5.03 to 5.16"},
+    {"bolt", "asval", kAsValLong, 2.285, 2.455, "fairly sure", "only in the empty reload, next after the draw: let go, the bolt home 2.29 to 2.43 (-12.0 dB at 2.37, peak -0.3), -44 by 2.45; the bones let it go at 5.27, home by 5.41"},
+
+    // The F2000 (src/f2000rows.h, the street guns' lane): by the waves' levels, then against its recording's bones (F2000_empty.bin: the wave 3.651 s
+    // ahead of them), not heard; each its own wave's (its magazine by hand or dropped by its button, its handle by hand: hands.cpp PlayGunsOwn). The
+    // release's click (0.36) left out: the hand's pull and the button's drop both play the magazine going out.
+    {"mag_out", "f2000", kF2000Long, 0.605, 0.785, "fairly sure", "the magazine drawn out of the stock: from 0.61 (-30.1 dB, the quiet before it -41) through 0.62 to 0.74 (-10.4 dB at 0.63, peak -0.6 at 0.69), -41 by 0.78; the release's click at 0.36 left out; the bones draw it down out of the stock 4.22 to 4.31 (12.5 cm by 4.28)"},
+    {"mag_in", "f2000", kF2000Long, 1.935, 2.105, "fairly sure", "the fresh one pushed home: from the quiet at 1.93 (-46.3 dB) through 1.95 to 2.05 (-10.6 dB at 2.04, peak -0.5), -42 by 2.10; the bones seat it by 5.59"},
+    {"lever", "f2000", kF2000Long, 2.735, 2.895, "fairly sure", "only in the empty reload: the handle drawn back 2.74 to 2.86 (-11.0 dB at 2.85, peak -0.6), -44 by 2.89; the bones draw it 6.375 to 6.454"},
+    {"bolt", "f2000", kF2000Long, 2.905, 3.085, "fairly sure", "only in the empty reload, next after the draw: let go at 2.91 (-31.5 dB), the bolt home 2.93 to 3.07 (-9.6 dB at 2.97, the wave's loudest, peak 0.0), -44 by 3.08; the bones let it go at 6.547, home by 6.610"},
+    // The SG 553 (src/sg553rows.h, the street guns' lane): by the waves' levels, then against its recording's bones (SG553LB_empty.bin: the wave 4.180 s
+    // ahead of them), not heard; each its own wave's (its magazine rocked by hand or dropped by the button, its release slapped: hands.cpp PlayGunsOwn).
+    // No lever clip: its waves never draw the handle (the knob by hand plays the shared "lever").
+    {"mag_out", "sg553", kSg553Long, 0.455, 0.575, "fairly sure", "the magazine rocked off and pulled out: from the quiet at 0.45 (-47 dB) through 0.46 to 0.55 (-18 dB at 0.52), -40 by 0.56; the touch at 0.23 left out; the bones rock it off from 4.594, furthest at 4.953"},
+    {"mag_in", "sg553", kSg553Long, 1.545, 1.695, "fairly sure", "the fresh one rocked home: from the quiet at 1.54 (-42 dB) through 1.55 to 1.66 (-9 dB at 1.61, the magazine's loudest), -43 by 1.69; its hook (1.33 to 1.37) and the rattle before it left out; the bones seat it at 5.766"},
+    {"bolt", "sg553", kSg553Long, 2.175, 2.395, "fairly sure", "only in the empty reload: the release slapped at 2.18 (-10 dB at 2.19) and the bolt home 2.24 to 2.30 (the wave's peak, -0.4 dB at 2.258), -40 by 2.37; the bones slap it 6.391 to 6.453"},
+    // The G36C (src/g36crows.h, the street guns' lane): by the waves' levels, then against its recording's bones (G36C_empty.bin: the wave 3.90 s ahead of
+    // them), not heard; each its own wave's (its magazine rocked by hand, its folding handle swung out and drawn by hand: hands.cpp PlayGunsOwn).
+    {"mag_out", "g36c", kG36Long, 0.415, 0.595, "fairly sure", "the magazine rocked off and pulled out: from the quiet at 0.41 (-47 dB) through 0.50 to 0.57 (-16 dB at 0.52), -42 by 0.59; the touches 0.25 to 0.45 left out; the bones rock it off from 4.297"},
+    {"mag_in", "g36c", kG36Long, 1.585, 1.705, "fairly sure", "the fresh one rocked home: from 1.58 (-24 dB) through 1.61 (-10 dB, the magazine's loudest) and 1.68 (-16), -39 by 1.70; its hook 1.42 to 1.54 left out; the bones seat it at 5.703"},
+    {"lever", "g36c", kG36Long, 2.365, 2.565, "fairly sure", "only in the empty reload: the handle swung out and drawn back, from the quiet at 2.36 (-46 dB) through 2.44 (-18 dB) to 2.55 (-23), -42 by 2.57; the bones swing it out 6.078 to 6.203 and draw it to 6.453"},
+    {"bolt", "g36c", kG36Long, 2.625, 2.855, "fairly sure", "only in the empty reload, next after the draw: let go at 2.63 (-29 dB) and the bolt home 2.64 to 2.68 (-9 dB at 2.67, the wave's peak), -55 by 2.85; the bones let it go at 6.531"},
+    // The P90 (src/p90rows.h, the street guns' lane): likewise (P90_empty.bin: the wave 4.95 s ahead of them); each its own wave's (its magazine off its top
+    // and on along its own way by hand, its knobs drawn by hand: hands.cpp PlayGunsOwn).
+    {"mag_out", "p90", kP90Long, 0.475, 0.735, "fairly sure", "the latch and the magazine slid off: from the quiet at 0.47 (-43 dB) through the latch at 0.49 (-13 dB) and the slide 0.58 to 0.72 (-15 dB at 0.67 and 0.71), -43 by 0.73; the bones slide it off from 5.625"},
+    {"mag_in", "p90", kP90Long, 1.945, 2.025, "fairly sure", "the fresh one pushed home: from the quiet at 1.94 (-42 dB) through 1.96 (-12 dB) to 1.98, -41 by 2.02; its front end laid on at 1.34 left out; the bones seat it at 6.922"},
+    {"lever", "p90", kP90Long, 2.435, 2.585, "fairly sure", "only in the empty reload: the knobs drawn back, from 2.44 (-22 dB) through 2.46 (-15) and 2.52 to 2.53 (-15), -40 by 2.58; the bones draw them 7.437 to 7.562"},
+    {"bolt", "p90", kP90Long, 2.725, 2.815, "fairly sure", "only in the empty reload, next after the draw: let go and home, 2.73 (-27 dB) through 2.74 to 2.75 (-12 dB), -42 by 2.81; the bones let them go at 7.656, home by 7.781"},
 
     {"land_dirt_v0", "loose", kWeaponOnDirt, 0.0, 9.0, "sure", "the game's own gun dropped on dirt, take 0"},
     {"land_dirt_v1", "loose", kWeaponOnDirt, 0.0, 9.0, "sure", "take 1", 1},

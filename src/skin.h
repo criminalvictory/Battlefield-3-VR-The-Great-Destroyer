@@ -28,6 +28,10 @@ bool BareWrist();
 bool BareArmsLately();
 // weapon.txt "barehold 0/1": the bare hands on a gun in hand as the gloves are (skin.cpp DrawBareArms, barehold.h; on by default).
 bool BareHold();
+// weapon.txt "leftlikeright 0/1": the left glove posed as the right one is (leftlike.h, hands.cpp: the palm and forearm the glove's own width, the fingers
+// their whole width, every fitted hand without the widening it was made with; on by default), or widened as before 2026-12-09 (0: the old left's own
+// posing, every fitted hand drawn as it is, those fitted again for the new hand that day whole: leftlike.h).
+bool LeftLikeRight();
 // The bare arms' draw goes by the gun in hand's rig this frame, as the gloves' draws do (a gun in hand and drawn lately, not the train pistol; barehold on): with
 // a hand on the gun, or it drawn or put away (HandTargets gun, launcherDrawn, stowed), DrawBareArms places the hands as gloves.
 bool BareOnRig();
@@ -435,8 +439,8 @@ uint32_t TakeGearCarriedDraws();
 // rows; with "dimaarms 0" his level has none (the game's own arm and knife there).
 bool MarineGlovesLately();
 // One of Dima's arms' draws (dimaarms.h: Comrades, Kaffarov's start) drawn with the player's own palette in the last 30 frames, with "dimaarms" on
-// (false with "dimaarms 0", the game's own arms and machete as before): his level. Its melee weapon is the machete, which then counts as the knife for empty hands (hands.cpp: the machete's draws, from its files,
-// noted and left out as the knife's are: skin.cpp's DrawKnifePart).
+// (false with "dimaarms 0", the game's own arms and machete as before): his level. Its melee weapon is the machete, which then counts as the knife for empty hands (hands.cpp: the machete's draws, measured in
+// Comrades, noted and left out as the knife's are: skin.cpp's DrawKnifePart), or is drawn in the hand that holds it with its own switch on (MacheteInHand).
 bool DimaArmsLately();
 
 // The knife in the hand (knifehand.h): weapon.txt "knifehand" (0 off, the default; 1 on; 2 the measuring session's test), its test's left hand, and the
@@ -455,10 +459,20 @@ bool KnifeHandPath();
 // weapon.txt "knifehand loose": the fingers on the knife as the game has them; false, the default: made firm round the handle (kniferows.h kGrip,
 // knifehand::GloveHand).
 bool KnifeHandLoose();
+// weapon.txt "machetehand": Dima's machete in the hand (Comrades; knifehand.h's MacheteOn, kniferows.h's machete rows): MacheteHandWord the line's word
+// (-1 no line, knifehand::kMacheteFollow: kniferows.h kMacheteApproval decides; 0 never; 1 for the films); MacheteInHand: the machete is to be drawn in
+// the hand that holds it when up (its switch on and "knifehand" not 0): the knife's own way, its own rows; false, the game's own ways as before.
+int MacheteHandWord();
+bool MacheteInHand();
 bool KnifeGameHand(float (*table)[12]);
 bool KnifePaired();
 bool KnifeGlovesSeen();
 int KnifeUnpairedFrames();
+// The knife's scene watched (hands.cpp's KnifeInHandStep: from the knife up in a scripted moment till 2 s after the moment's end; docs/research/knife.md
+// 8.5): every draw the hands place counted by eye and by what it draws, said once a second ("Scene draws:"); its totals by eye (none known, left, right)
+// since the watch began. Off: nothing counted.
+void WatchSceneDraws(bool on);
+void SceneDrawTotals(uint32_t (&byEye)[3]);
 
 // Where the game's own right hand holds the gun, in the gun's model space (from the hand's and the
 // gun's bones as the game animates them). False until both have been drawn.

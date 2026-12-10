@@ -113,6 +113,59 @@ inline void FrameInDraw(const float* drawnFromWorld, const float* bone, const in
     Compose(drawnFromWorld, lying, out);
 }
 
+// ---------------------------------------------------------------- the grenade's own palette (grenadedraw.h: the M67 kept as the game drew it)
+
+// A per-draw block (kPaletteBytes) for bones given in the draw's space: the first n of them as given, every other of the kBones all zeros (a bone folded
+// onto one point: the M67's spare bones, and its body or its ring when the other is drawn apart), the rest of the block (tail, kPaletteBytes less the
+// bones) as kept from the game's own draw.
+inline void BonesPalette(const float* bones, int n, const uint8_t* tail, uint8_t* out) {
+    constexpr unsigned kBoneBytes = static_cast<unsigned>(kBones) * 48u;
+    n = n < 0 ? 0 : n > kBones ? kBones : n;
+    std::memset(out, 0, kBoneBytes);
+    if (bones && n > 0)
+        std::memcpy(out, bones, static_cast<size_t>(n) * 48u);
+    if (tail)
+        std::memcpy(out + kBoneBytes, tail, kPaletteBytes - kBoneBytes);
+    else
+        std::memset(out + kBoneBytes, 0, kPaletteBytes - kBoneBytes);
+}
+
+// Kinds kept for the run (gunhost::Pin: the M67, so every later take shows it): never let go by Sweep's idle rule nor by the cap on kinds; let go only by
+// Clear (lyinghost 0) or a change of the graphics device.
+struct Pins {
+    static constexpr int kMost = 4;
+    uint32_t kind[kMost] = {};
+    int n = 0;
+    bool Has(uint32_t k) const {
+        for (int i = 0; i < n; ++i)
+            if (kind[i] == k)
+                return true;
+        return false;
+    }
+    bool Add(uint32_t k) {
+        if (!k || Has(k))
+            return k != 0;
+        if (n >= kMost)
+            return false;
+        kind[n++] = k;
+        return true;
+    }
+    void Clear() { n = 0; }
+};
+// Sweep: a kind neither hosted nor kept again within kIdleMs is let go, never a pinned one.
+inline bool SweepLetsGo(bool pinned, bool hosted, unsigned long long idle) {
+    return !pinned && !hosted && idle > kIdleMs;
+}
+// The cap on kinds (gunhost's kMostKinds): only unpinned kinds count, and the one let go for room is never pinned nor used within 5 s.
+inline bool CapMayEvict(bool pinned, unsigned long long sinceUsed) {
+    return !pinned && sinceUsed > 5000;
+}
+// A state the mod made for a kind (gunhost::Adopt: Layer 2, the run's first take) is taken only while the game's own isn't kept for it; the game's own
+// replaces it the first time it's kept (KeepAsDrawn).
+inline bool AdoptTakes(bool haveGameState) {
+    return !haveGameState;
+}
+
 // ---------------------------------------------------------------- what becomes of a lying gun at a change of gun
 
 // hands.cpp asks at each place a change of gun took the lying gun's copy off the ground (its game gun gone with the game's switch):

@@ -32,6 +32,11 @@
 // knife not drawn: emptyhands.h, which is also the fallback whenever the knife can't be drawn in a hand: its hand unseen, the game's hand not read
 // yet, ...); "knifehand test" (and "test left") runs it for the measuring sessions whatever the row says. Pure, header only: tools/knifehandtest.cpp
 // runs it as skin.cpp and hands.cpp do.
+// Dima's machete (Comrades: his kit's slot 7, his knife there; docs/research/knife.md section 9) the same way, by its own rows: its draws measured in
+// Comrades on 2026-12-09 (kDraws: the machete's frame on bone 0, as the knife's), its rest on the game's palm, its slash, its idle hand and its grip
+// fitted on Dima's own hand (kniferows.h kMacheteHold, kMacheteSlashPath, kMacheteHoldHand, kMacheteGrip): placed by the same Place, the left hand's
+// the same mirror (its mesh symmetric in its thickness too: z -0.0197..0.0197). It has its own switch (MacheteOn): not in the hand for players till
+// the owner approves its pictures (kniferows.h kMacheteApproval, the one constant); weapon.txt "machetehand 1" draws it in the hand for the films.
 
 #include <cmath>
 #include <cstdint>
@@ -46,16 +51,17 @@ namespace knifehand {
 struct Draw {
     uint32_t count, start;
     bool frame;     // its own palette's bone 0 is the knife's frame (the colour pass and the depth pass); else it rides the knife (the tags, their chain)
-    bool measured;  // seen so in the game (2026-12-02); the machete's from its files only: never moved till a drawscan with it up says so
+    bool measured;  // seen so in the game: the knife's in Uprising (2026-12-02), the machete's in Comrades (2026-12-09, build\survey\Machete_draws.txt)
+    bool machete;   // Dima's machete's: placed only with the machete in the hand on (MacheteOn) and on his levels (skin.cpp's DrawKnifePart)
     const char* what;
 };
 inline constexpr Draw kDraws[] = {
-    {4380, 0, true, true, "the knife"},
-    {6000, 6300, true, true, "the knife's depth pass (the knife and its tags)"},
-    {1620, 4380, false, true, "its dog tags"},
-    {300, 6000, false, true, "the tags' chain"},
-    {3990, 0, true, false, "the machete (from its files)"},
-    {3990, 3990, true, false, "the machete's depth pass (from its files)"},
+    {4380, 0, true, true, false, "the knife"},
+    {6000, 6300, true, true, false, "the knife's depth pass (the knife and its tags)"},
+    {1620, 4380, false, true, false, "its dog tags"},
+    {300, 6000, false, true, false, "the tags' chain"},
+    {3990, 0, true, true, true, "the machete"},
+    {3990, 3990, true, true, true, "the machete's depth pass"},
 };
 constexpr int kDrawCount = static_cast<int>(sizeof(kDraws) / sizeof(kDraws[0]));
 // Which of them a draw is (its base vertex 0, as all of them), -1 none.
@@ -193,12 +199,13 @@ inline bool HandTable(const float* palette, float table[kBones][12]) {
 // finger of the hand's table turned at its three joints about the right glove's own joints and axes (handpose::BendRightJoints), from the game's table
 // into firm, never into the game's own (hands.cpp makes it afresh each frame from the game's: turned twice it would close twice). The palm (32), the
 // wrist (37) and the cuff (44) as they were; every bone stays rigid. The left hand's is this mirrored (handpose::RightToLeft), as the game's is.
-inline void FirmHand(const float game[kBones][12], float firm[kBones][12]) {
+// The machete's (machete true) by its own grip, kniferows.h kMacheteGrip, fitted on Dima's hand and its thicker handle.
+inline void FirmHand(const float game[kBones][12], float firm[kBones][12], bool machete = false) {
     float palette[handpose::kRightFirst + handpose::kRightBones][12] = {};
     for (int b = 0; b < kBones; ++b)
         std::memcpy(palette[handpose::kRightFirst + b], game[b], sizeof(palette[0]));
     for (int f = 0; f < 5; ++f)
-        handpose::BendRightJoints(palette, f, kniferows::kGrip.bend[f]);
+        handpose::BendRightJoints(palette, f, kniferows::GripOf(machete).bend[f]);
     for (int b = 0; b < kBones; ++b)
         std::memcpy(firm[b], palette[handpose::kRightFirst + b], sizeof(palette[0]));
 }
@@ -298,24 +305,35 @@ inline int UnpairedFrames(const Unpaired& u, const Pair& p, uint32_t frame) {
 enum class Hold : uint8_t { kSteady, kPath };
 constexpr Hold kHoldDefault = Hold::kSteady;
 // The place every draw of the knife is put by this frame (rel, on the palm), from the pair's own (DrawRel's, as the game has it this frame): steady,
-// kHold's rest; the path, the pair's own.
-inline void HeldRel(Hold hold, const float* pairRel, float* rel) {
-    std::memmove(rel, hold == Hold::kSteady ? kniferows::kHold.rel : pairRel, 12 * sizeof(float));  // (rel may be pairRel)
+// kHold's rest (the machete's draws, machete true: kMacheteHold's); the path, the pair's own.
+inline void HeldRel(Hold hold, const float* pairRel, float* rel, bool machete = false) {
+    std::memmove(rel, hold == Hold::kSteady ? kniferows::HoldOf(machete).rel : pairRel, 12 * sizeof(float));  // (rel may be pairRel)
 }
-// The hand the knife's glove is drawn with (before FirmHand): steady, the game's idle hand (kHoldHand); the path, the latest pair's own.
-inline const float (*HeldHand(Hold hold, const float (*pairHand)[12]))[12] {
-    return hold == Hold::kSteady ? kniferows::kHoldHand : pairHand;
+// The hand the knife's glove is drawn with (before FirmHand): steady, the game's idle hand (kHoldHand; the machete's kMacheteHoldHand); the path, the
+// latest pair's own.
+inline const float (*HeldHand(Hold hold, const float (*pairHand)[12], bool machete = false))[12] {
+    return hold == Hold::kSteady ? kniferows::HandOf(machete) : pairHand;
 }
 // The glove's hand this frame, made afresh into out: held still (the default), the game's idle hand made firmer (FirmHand: kGrip, fitted on that idle
 // hold alone), or with "knifehand loose" that hand as the game has it (the comparison picture, and a way back if a finger looks wrong in the headset);
 // "knifehand path" the latest pair's own hand as the game has it, never bent (its slash's frames move the knife 12-14 cm in the fingers: kGrip was never
 // measured there).
-inline void GloveHand(Hold hold, bool firm, const float (*pairHand)[12], float out[kBones][12]) {
-    const float (*hand)[12] = HeldHand(hold, pairHand);
+// The machete in the hand (machete true): its own idle hand and grip.
+inline void GloveHand(Hold hold, bool firm, const float (*pairHand)[12], float out[kBones][12], bool machete = false) {
+    const float (*hand)[12] = HeldHand(hold, pairHand, machete);
     if (hold == Hold::kSteady && firm)
-        FirmHand(hand, out);
+        FirmHand(hand, out, machete);
     else
         std::memmove(out, hand, sizeof(float) * kBones * 12);
+}
+
+// ---- The machete's own switch (weapon.txt "machetehand"; kniferows.h kMacheteApproval) ----
+// The word: no line (kMacheteFollow, the default), the one constant decides (MacheteHoldReady: its rows measured and approved); 0, never; 1, in the
+// hand for its films whatever the approval (its rows measured, as they are). The knife's own mode ("knifehand") still governs both: "knifehand 0" puts
+// neither in the hand.
+constexpr int kMacheteFollow = -1;
+constexpr bool MacheteOn(int word) {
+    return word == 1 ? kniferows::kMacheteHold.measured && kniferows::kMacheteHold.path : word == 0 ? false : kniferows::MacheteHoldReady();
 }
 
 // ---- When: weapon.txt "knifehand" and the moment ----
@@ -326,6 +344,7 @@ enum class Why : uint8_t {
     kNone,
     kOff,          // weapon.txt "knifehand 0" (the old way: the player's own empty hands, the knife not drawn)
     kNotUp,        // the knife (or the machete) isn't the game's weapon
+    kMacheteOff,   // Dima's machete is up and its own switch is off (MacheteOn: not approved yet, "machetehand 0"): the game's own ways, as before
     kUnmeasuredDraws,  // its draws aren't measured in play (the machete's)
     kUnmeasured,   // "knifehand 1": the game's hold on it not measured yet (kniferows.h's hold row: its rest and its slash's path)
     kUnapproved,   // "knifehand 1": measured, not approved (kniferows.h's hold row: approved since the owner's look of 2026-12-02)
@@ -340,6 +359,7 @@ inline const char* WhyWords(Why w) {
     switch (w) {
     case Why::kOff: return "weapon.txt \"knifehand 0\" (the old way: your own empty hands, the knife not drawn)";
     case Why::kNotUp: return "the knife isn't the game's weapon";
+    case Why::kMacheteOff: return "the machete in the hand is off (not approved yet: kniferows.h kMacheteApproval; weapon.txt machetehand 1 films it)";
     case Why::kUnmeasuredDraws: return "its draws aren't measured in play yet (a drawscan with it up)";
     case Why::kUnmeasured: return "the game's own hold on it isn't measured yet (kniferows.h's hold row, its rest and its slash's path: weapon.txt knifehold, docs/research/knife.md)";
     case Why::kUnapproved: return "its hold isn't approved (kniferows.h's hold row)";
@@ -359,7 +379,7 @@ struct In {
     bool approved = false;      // ... and approved (the owner's look of 2026-12-02)
     bool knifeUp = false;       // the knife or the machete is the game's weapon (knifehip's read of the game's slot)
     bool drawsMeasured = false; // ... and its draws are measured in play (the knife's; not the machete's yet)
-    int hand = -1;              // the knife's hand (knifehip: the hand that drew it at the hip, else the right)
+    int hand = -1;              // the knife's hand (knifehip: the hand that drew or took it at the rib cage, else the right)
     bool handsOn = false;
     bool scripted = false;
     bool freeHands = false;
@@ -369,6 +389,8 @@ struct In {
     int lastHand = -1;          // the hand the knife was drawn in last frame (the gate's), -1 none: kept while the knife goes away (Step)
     bool gloves = false;        // the Marines' gloves' colour draw (13755 from 15051) read in the last two frames: a pair can come (Hide)
     int unpaired = 0;           // frames the knife has been shown with no pair standing (skin::KnifeUnpairedFrames: UnpairedFrames): Hide's limit
+    bool machete = false;       // the blade is Dima's machete (up now, or the one going away): its own rows (kniferows::HoldOf) and switch
+    bool macheteOn = false;     // ... its switch on (MacheteOn: weapon.txt "machetehand 1", or no line and its rows approved)
 };
 struct Gate {
     Why why = Why::kOff;
@@ -392,6 +414,9 @@ inline Gate Step(const In& in) {
     const bool going = !in.knifeUp && in.lastHand >= 0 && in.gameHand;
     if (!in.knifeUp && !going)
         return no(Why::kNotUp);
+    // Dima's machete: in the hand only with its own switch on; else the game's own ways, as before (going: it was in the hand last frame, kept).
+    if (in.machete && !in.macheteOn && !going)
+        return no(Why::kMacheteOff);
     if (!in.drawsMeasured && !going)  // (going: it was drawn in the hand last frame, its draws measured; the game's slot is the next weapon's now)
         return no(Why::kUnmeasuredDraws);
     if (in.mode == Mode::kOn && !in.measured)
@@ -434,9 +459,11 @@ struct TakeIn {
     bool handsOn = false;
     bool scripted = false;
     bool bareArms = false;
+    bool machete = false;        // the machete is up (its ready: MacheteOn's)
+    bool macheteOn = false;      // ... its own switch on (MacheteOn)
 };
 inline bool TakesHands(const TakeIn& in) {
-    if (in.mode == Mode::kOff || (in.mode == Mode::kOn && !in.ready))
+    if (in.mode == Mode::kOff || (in.mode == Mode::kOn && !in.ready) || (in.machete && !in.macheteOn))
         return false;
     if (!in.knifeUp || !in.drawsMeasured || !in.paired || !in.handsOn || in.scripted || in.bareArms)
         return false;
@@ -458,7 +485,7 @@ inline bool HideComing(const In& in, const Gate& g) {
     return in.knifeUp && in.drawsMeasured && in.gloves && (g.why == Why::kFreeHands || g.why == Why::kNoGameHand);
 }
 inline bool Hide(const In& in, const Gate& g, bool hadHand) {
-    if (g.on() || in.mode == Mode::kOff || (in.mode == Mode::kOn && !(in.measured && in.approved)))
+    if (g.on() || in.mode == Mode::kOff || (in.mode == Mode::kOn && !(in.measured && in.approved)) || (in.machete && !in.macheteOn))
         return false;
     if (!in.handsOn || in.scripted || in.bareArms)
         return false;
@@ -468,7 +495,7 @@ inline bool Hide(const In& in, const Gate& g, bool hadHand) {
 }
 // The wait for a first pair given up this frame: Hide would draw the coming knife nowhere but for its limit (said once as it comes: hands.cpp).
 inline bool WaitOver(const In& in, const Gate& g, bool hadHand) {
-    if (Hide(in, g, hadHand) || g.on() || in.mode == Mode::kOff || (in.mode == Mode::kOn && !(in.measured && in.approved)))
+    if (Hide(in, g, hadHand) || g.on() || in.mode == Mode::kOff || (in.mode == Mode::kOn && !(in.measured && in.approved)) || (in.machete && !in.macheteOn))
         return false;
     if (!in.handsOn || in.scripted || in.bareArms)
         return false;

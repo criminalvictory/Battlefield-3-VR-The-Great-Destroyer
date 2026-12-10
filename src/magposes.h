@@ -66,5 +66,25 @@ namespace magposes {
 #include "magposes/pkp_way.h"
 // The Stinger's aerial folding, lifted by the hand, springing open.
 #include "magposes/fim92_flap.h"
+// The AS Val's (Comrades, Dima's own gun; docs/research/as-val.md): its magazine as its own tactical reload holds it while still seated (magfit grip), its
+// bolt handle as its own empty reload draws it, the left hand over the top (magfit vanilla), and a fist from below (magfit under). Its recordings are of
+// Dima's arms, given the Marines' gloves' records first by tools\dimagloves.cpp.
+#include "magposes/asval.h"
+#include "magposes/asval_lever.h"
+#include "magposes/asval_lever_under.h"
+// The magazine held by its base in the fist, a second grip beside each one above (the owner, 2026-12-09, from his photos: the floor plate in the palm,
+// the thumb up its left face, the fingers round its right; tools/magfit.cpp base, each on its own gun's mesh).
+#include "magposes/an94_base.h"
+#include "magposes/rpk_base.h"
+#include "magposes/aek971_base.h"
+#include "magposes/ak74_base.h"
+#include "magposes/g3a3_base.h"
+#include "magposes/kh2002_base.h"
+#include "magposes/m16a4_base.h"
+#include "magposes/m4a1_base.h"
+#include "magposes/aks74u_base.h"
+#include "magposes/ump45_base.h"
+#include "magposes/mk11_base.h"
+#include "magposes/saiga12k_base.h"
 
 }

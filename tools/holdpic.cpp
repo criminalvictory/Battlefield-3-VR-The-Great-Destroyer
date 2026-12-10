@@ -10,7 +10,7 @@
 //     trigger off and in).
 //   - The palms against the profile rows (src/gunprofile.h's Make, from skin.cpp's kHeldKinds palms): the game's right palm at anchor[1], its left at
 //     support[0], and the mirrored gloves' palms at anchor[0] and support[1], where the hands' places on the gun are.
-//   holdpic <build folder> <out folder> [shape ...]     (an94 rpk aek971 ak74 g3a3 kh2002 m16a4 m4a1 m240 fim92 aks74u ump45 mk11 m249 saiga12k pkp m416; none: every one)
+//   holdpic <build folder> <out folder> [shape ...]     (an94 rpk aek971 ak74 g3a3 kh2002 m16a4 m4a1 m240 fim92 aks74u ump45 mk11 m249 saiga12k pkp f2000 sg553 mp7 g36c p90 m416; none: every one)
 // Writes hold_<shape>.bmp for each gun and holdpic.txt (what's printed) into the out folder. Each picture, top to bottom, four tiles a row: from its
 // left, from its right, from below, and from below in front on the hand's outside (the first row's last: from behind and above, as the shooter sees it):
 //   1 the whole gun held left-handed: the left glove on its pistol grip, the right glove on its front grip (both mirrored)
@@ -100,6 +100,17 @@ constexpr Gun kGuns[] = {
     {"saiga12k", "SAIGA12K_partial.bin", 14970, 0, "mesh_14970_0_", 2, {-0.032f, -0.080f, 0.193f}, {-0.006f, -0.034f, 0.589f}, false},
     // Operation Swordbreaker's PKP (2026-11-18; a level with gloves): its palms from its empty recording's rest (its partial one fires first).
     {"pkp", "PKP_empty.bin", 23298, 2310, "mesh_23298_2310_", 7, {-0.054f, -0.112f, 0.251f}, {0.015f, -0.073f, 0.715f}, false},
+    // Comrades' F2000 (2026-12-09, src/f2000rows.h; the street guns' lane): in Dima's arms, whose recordings carry the Marines' gloves' records too
+    // (tools/dimagloves.exe writes them: F2000_partial_gloves.bin); its palms its rows' (the still frames before its first shot).
+    {"f2000", "F2000_partial_gloves.bin", 18720, 0, "mesh_18720_0_", 4, {-0.0242f, -0.0693f, 0.2944f}, {0.0053f, -0.0799f, 0.4885f}, false},
+    // Comrades' SG 553 and MP7 (2026-12-09, src/sg553rows.h, src/mp7rows.h; the street guns' lane): likewise in Dima's arms (SG553LB_partial_gloves.bin,
+    // MP7_partial_gloves.bin); their palms their rows'.
+    {"sg553", "SG553LB_partial_gloves.bin", 17937, 0, "mesh_17937_0_", 3, {-0.0553f, -0.1062f, 0.2591f}, {0.0060f, -0.0483f, 0.6109f}, false},
+    {"mp7", "MP7_partial_gloves.bin", 24186, 0, "mesh_24186_0_", 3, {-0.0463f, -0.0852f, 0.2509f}, {0.0452f, -0.0627f, 0.4783f}, false},
+    // Comrades' G36C and P90 (2026-12-09, src/g36crows.h, src/p90rows.h; the street guns' lane): likewise in Dima's arms (G36C_partial_gloves.bin,
+    // P90_partial_gloves.bin); their palms their rows'.
+    {"g36c", "G36C_partial_gloves.bin", 21105, 0, "mesh_21105_0_", 0, {-0.0331f, -0.0791f, 0.2139f}, {0.0054f, -0.0299f, 0.5380f}, false},
+    {"p90", "P90_partial_gloves.bin", 16398, 0, "mesh_16398_0_", 3, {-0.0512f, -0.0925f, 0.2905f}, {0.0097f, -0.0706f, 0.4683f}, false},
     {"m416", "M320_vanilla.bin", 12768, 0, "gun_", 2, {}, {}, true},
 };
 

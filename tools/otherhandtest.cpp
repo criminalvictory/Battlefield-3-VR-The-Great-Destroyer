@@ -5,7 +5,8 @@
 // either hand) and shellload.cpp (the M1014's handle).
 //   h1  each held gun's lever by the right, over the top by its trigger and from below by its grip: taken, drawn as far as it goes, a round chambered;
 //       the left's fitted hand mirrored on a handle on the gun's middle, a fist with the real wrist on one off it (the knob swung out with the G3's, the
-//       UMP-45's turned up into its notch); the left's as before.
+//       UMP-45's turned up into its notch); the left's as before. The P90's from below by the trigger alone: a grip squeezed under its knobs is the
+//       front grip's (the game's own palm there, 7.9 cm under them), never the knobs.
 //   h2  the right's work the left's mirror image, exactly, on every part across the gun's middle: the AN-94's magazine out, the Afghan flick (the old one
 //       off to the gun's other side) and a fresh one home; the Saiga 12K's the same about its magazine's own middle (2.3 mm right of x 0, as the
 //       right's hold is mirrored about it); the M4A1's and the Mk11's T handle; the M240's, the M249's and the PKP's lid; frame for frame, the gloves,
@@ -55,6 +56,11 @@
 #include <utility>
 #include <vector>
 
+#include "../src/asvalrows.h"
+#include "../src/f2000rows.h"
+#include "../src/sg553rows.h"
+#include "../src/g36crows.h"
+#include "../src/p90rows.h"
 #include "../src/grasp.h"
 #include "../src/handmag.h"
 #include "../src/handpose.h"
@@ -95,10 +101,13 @@ constexpr handmag::Gun kUmp45{{0.0f, 0.027f, 0.436f}, {0.0f, -0.120f, 0.461f}, {
 constexpr handmag::Gun kMk11{{0.0f, -0.026f, 0.450f}, {0.0f, -0.090f, 0.450f}, {0.0f, -0.071f, 0.400f}, {0.0f, -0.054f, 0.492f}, -0.032f, {0.0f, 0.051f, 0.274f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kMk11Hold, magposes::kMk11Fingers, true, false, {}, magposes::kMk11LeverHold, magposes::kMk11LeverFingers, true, {0.024f, 0.005f, 0.401f}};
 
 // Each gun: its rows and where the game's palms rest on it (skin.cpp's kHeldKinds: the right's on the pistol grip, the left's on the front).
+// underByTrigger: its lever from below is the trigger's alone, a grip squeezed under it being the front grip's (the P90's knobs stand 7.9 cm over the
+// game's own left palm on its front, the hand from below nearer that than the knobs: the module gives it the front, as it should).
 struct Rig {
     const char* name;
     const handmag::Gun* gun;
     float right[3], left[3];
+    bool underByTrigger = false;
 };
 const Rig kRigs[] = {
     {"AN-94", &kAn94, {-0.023f, -0.059f, 0.192f}, {0.002f, -0.018f, 0.561f}},
@@ -122,6 +131,29 @@ const Rig kRigs[] = {
     // either hand), its magazine the M416's hold moved onto it; its palms the stand-in's, the M4A1's measured rest, till its own are learned in play.
     {"SCAR-H", &scarhrows::kMag, {scarhrows::kStandInRightPalm[0], scarhrows::kStandInRightPalm[1], scarhrows::kStandInRightPalm[2]},
      {scarhrows::kStandInLeftPalm[0], scarhrows::kStandInLeftPalm[1], scarhrows::kStandInLeftPalm[2]}},
+    // The AS Val (asvalrows.h, Comrades, measured 2026-12-09: on unless weapon.txt says "asval 0"): an AK's magazine on its own hook, its handle a knob
+    // on the gun's right with fitted hands over the top and from below; its palms its own measured rest.
+    {"AS Val", &asvalrows::kMag, {asvalrows::kRightPalm[0], asvalrows::kRightPalm[1], asvalrows::kRightPalm[2]},
+     {asvalrows::kLeftPalm[0], asvalrows::kLeftPalm[1], asvalrows::kLeftPalm[2]}},
+    // The F2000 (f2000rows.h, Comrades' street, measured 2026-12-09, the street guns' lane: on unless weapon.txt says "f2000 0"): a bullpup's magazine
+    // behind the grip with a button, drawn along its own reload's way; its handle on the gun's LEFT with fitted hands over the top and from below; its
+    // palms its own measured rest.
+    {"F2000", &f2000rows::kMag, {f2000rows::kRightPalm[0], f2000rows::kRightPalm[1], f2000rows::kRightPalm[2]},
+     {f2000rows::kLeftPalm[0], f2000rows::kLeftPalm[1], f2000rows::kLeftPalm[2]}},
+    // The SG 553 (sg553rows.h, Comrades' street, measured 2026-12-09, the street guns' lane: on unless weapon.txt says "sg553 0"): an AK's magazine on
+    // its own hook with a bolt catch (its release on the left), its handle a knob on the gun's right with fitted hands over the top and from below; its
+    // palms its own measured rest. (The MP7's reload by hand is refused till its own recorded reload, mp7rows.h kReloadMeasured: not here till then.)
+    {"SG 553", &sg553rows::kMag, {sg553rows::kRightPalm[0], sg553rows::kRightPalm[1], sg553rows::kRightPalm[2]},
+     {sg553rows::kLeftPalm[0], sg553rows::kLeftPalm[1], sg553rows::kLeftPalm[2]}},
+    // The G36C (g36crows.h, Comrades' police, measured 2026-12-09, the street guns' lane: on unless weapon.txt says "g36c 0"): a curved magazine on its
+    // own hook, no bolt catch, its folding handle under the carry handle on the gun's middle swung out to the left to be drawn, its hand fitted over the
+    // top; its palms its own measured rest.
+    {"G36C", &g36crows::kMag, {g36crows::kRightPalm[0], g36crows::kRightPalm[1], g36crows::kRightPalm[2]},
+     {g36crows::kLeftPalm[0], g36crows::kLeftPalm[1], g36crows::kLeftPalm[2]}},
+    // The P90 (p90rows.h, the same: "p90 0"): its magazine on top, taken anywhere across it and drawn along its own reload's way; its knobs either side of
+    // its front (their middle on the gun's middle: the left's fitted hand mirrored onto the right knob); its palms its own measured rest.
+    {"P90", &p90rows::kMag, {p90rows::kRightPalm[0], p90rows::kRightPalm[1], p90rows::kRightPalm[2]},
+     {p90rows::kLeftPalm[0], p90rows::kLeftPalm[1], p90rows::kLeftPalm[2]}, true},
 };
 const Rig& RigOf(const handmag::Gun* gun) {
     for (const Rig& r : kRigs)
@@ -846,17 +878,24 @@ int main() {
         for (int side = 0; side < 2; ++side) {
             for (int way = 0; way < 2; ++way) {
                 const bool under = way == 1;
-                const LeverRun run = PullLever(*rig.gun, side, under, !under);
+                const LeverRun run = PullLever(*rig.gun, side, under, !under || rig.underByTrigger);
                 const bool table = (under && rig.gun->leverUnderHold ? rig.gun->leverUnderHold : rig.gun->leverHold) &&
                                    (side == 0 || !handmag::OffMiddle(rig.gun->lever[0]));
                 const bool notch = rig.gun->leverNotch > 0.0f;
                 const bool ok = run.taken && run.sideSeen == side && run.fist && run.back && run.let && (run.charged || notch) && run.tableAsWanted && run.offKnob < 0.002f;
                 std::snprintf(what, sizeof(what), "h1 the %s's lever by the %s, %s by its %s: taken %d (the %s hand's), drawn %.1f cm of %.1f, let go %d, chambered %d%s; %s %d, the glove %.1f mm off it at most",
-                              rig.name, side ? "right" : "left", under ? "from below" : "over the top", under ? "grip" : "trigger", run.taken, run.sideSeen == 1 ? "right" : run.sideSeen == 0 ? "left" : "no",
+                              rig.name, side ? "right" : "left", under ? "from below" : "over the top", under && !rig.underByTrigger ? "grip" : "trigger", run.taken, run.sideSeen == 1 ? "right" : run.sideSeen == 0 ? "left" : "no",
                               run.most * 100.0f, rig.gun->leverTravel * 100.0f, run.let, run.charged, notch ? (run.notched ? " (turned up into its notch: the bolt held open)" : "") : "",
                               table ? (side == 1 ? "the left's fitted hand mirrored on it (a handle on the gun's middle)" : "the left's fitted hand on it") : "a fist with the real wrist on the knob",
                               run.tableAsWanted, run.offKnob * 1000.0f);
                 Check(ok, what);
+                if (under && rig.underByTrigger) {
+                    // (Its grip under the lever: the front grip's, never the lever.)
+                    const LeverRun grip = PullLever(*rig.gun, side, true, false);
+                    std::snprintf(what, sizeof(what), "h1 the %s's lever by the %s, from below by its grip: the front grip's place under it (the game's own palm there), the lever never taken %d",
+                                  rig.name, side ? "right" : "left", !grip.taken);
+                    Check(!grip.taken, what);
+                }
             }
         }
     }
@@ -963,11 +1002,13 @@ int main() {
                                       : "its magazine pulled out, let go of, a fresh one taken at the belly and home by itself (mirrored about its magazine's own middle)",
                         middle);
             }
-            // The Afghan reload, a fresh one swept forward fast into the old one: knocked out, the fresh one home.
+            // The Afghan reload, a fresh one swept forward fast into the old one: knocked out, the fresh one home. (The hand placed by the grip the fresh
+            // one is held by: by its base where the gun has that grip, magbase on, so the magazine sweeps the same path; held by the Saiga 12K's base
+            // table as fitted again after the review of a9975e5, the fresh one swept by the middle grip's hold missed the old one.)
             {
                 std::vector<std::pair<M, float>> s;
                 float hold[12];
-                handmag::HoldFor(*gun, hold, 0);
+                handmag::HoldFor(*gun, hold, 0, handmag::BaseFromBelly(*gun));
                 const auto at = [&](float y, float z, float tilt) {
                     const float c = std::cos(tilt), sn = std::sin(tilt);
                     M m{1, 0, 0, 0, 0, c, sn, 0, 0, -sn, c, 0};
@@ -1326,8 +1367,8 @@ int main() {
             Fire(sim, worker);
             const bool noFire = !sim.firedOnce[worker] && !sim.firedOnce[holder];
             const M gunHeld = sim.gunRoom;
-            const bool under = worker == 1;  // (the right from below by its grip, the left over the top by its trigger)
-            LeverBy(sim, worker, under, !under);
+            const bool under = worker == 1;  // (the right from below by its grip, the left over the top by its trigger; underByTrigger: from below by the trigger)
+            LeverBy(sim, worker, under, !under || rig.underByTrigger);
             const std::string by = worker == 1 ? " (right)" : " (left)";
             const bool handle = sim.Saw(("lever taken" + by).c_str()) && sim.Saw(("lever let go" + by).c_str());
             const bool chambered = sim.Saw("a round chambered") || sim.Saw("knocked out of its notch: a round chambered");
@@ -1345,7 +1386,8 @@ int main() {
             TakeGrip(sim, worker);
             Fire(sim, worker);
             std::snprintf(what, sizeof(what), "h7 the %s held by the %s's front alone %d, nothing fires then %d: the %s's lever %s %d, a round chambered %d, the gun still and no regrip %d; the %s takes its grip back and fires %d, the %s's trigger never %d [%s]",
-                          rig.name, holder ? "right" : "left", byFront, noFire, worker ? "right" : "left", under ? "from below by the grip" : "over the top by the trigger", handle, chambered, still,
+                          rig.name, holder ? "right" : "left", byFront, noFire, worker ? "right" : "left",
+                          under ? (rig.underByTrigger ? "from below by the trigger" : "from below by the grip") : "over the top by the trigger", handle, chambered, still,
                           worker ? "right" : "left", sim.firedOnce[worker], holder ? "right" : "left", !sim.firedOnce[holder], Words(sim.events).c_str());
             Check(byFront && noFire && handle && chambered && still && sim.firedOnce[worker] && !sim.firedOnce[holder], what);
         }
@@ -1643,7 +1685,10 @@ int main() {
         sim.Glide(worker, sim.GloveOf(worker), kDt, 1.0f, 0.0f);
         sim.shoulder[worker] = false;
         const bool fresh = sim.Saw(("a fresh one at the belly" + by).c_str());
-        const M under = GloveHolding(sim.gunRoom, hold, Moved(Id(), std::array<float, 3>{0.0f, g.mouth - 0.04f, 0.0f}.data()));
+        // (Held by its base, the Saiga 12K's row having the base grip: the hand placed by the hold it has.)
+        float freshHold[12];
+        handmag::HoldFor(g, freshHold, worker, handmag::BaseHeld());
+        const M under = GloveHolding(sim.gunRoom, freshHold, Moved(Id(), std::array<float, 3>{0.0f, g.mouth - 0.04f, 0.0f}.data()));
         for (int i = 0; i < 90 && sim.magOut; ++i)
             sim.Glide(worker, under, kDt, 1.0f, 0.0f);
         const bool home = sim.Saw(("magazine home" + by).c_str()) && !sim.magOut;
@@ -1663,7 +1708,9 @@ int main() {
             M m{1, 0, 0, 0, 0, c, sn, 0, 0, -sn, c, 0};
             const std::array<float, 3> top = Apply(m, g.top);
             m[3] = 0.0f, m[7] = g.top[1] + y - top[1], m[11] = g.top[2] + z - top[2];
-            return GloveHolding(sim.gunRoom, hold, m);
+            float heldBy[12];  // (by the hold the hand has: by its base once a fresh one's taken so)
+            handmag::HoldFor(g, heldBy, worker, handmag::BaseHeld());
+            return GloveHolding(sim.gunRoom, heldBy, m);
         };
         sim.Glide(worker, at(-0.25f, 0.0f, 0.0f), 0.3f, 0.0f, 0.0f);
         sim.shoulder[worker] = true;

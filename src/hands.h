@@ -164,13 +164,20 @@ bool Aim(XrQuaternionf& out);
 // xr_runtime, each frame: a cutscene or a scripted moment (nothing changes hands meanwhile).
 void SetScripted(bool scripted);
 // The knife (knifehip.h): the hand that has the knife as the last Update left it (0 the left, 1 the right; -1 the knife isn't the game's weapon, or the
-// mod's hands are off): the hand that drew it at the hip, else the right (B, a script, a kit). input.cpp's swing (knifeswing.h) goes by it. Any thread.
+// mod's hands are off): the hand that drew it at the rib cage, else the right (B, a script, a kit). input.cpp's swing (knifeswing.h) goes by it. Any thread.
 int KnifeHand();
-// The knife's place at the hip while weapon.txt "knifehip 1" (and the mod's hands on): its egg's middle from the neck point in the body's axes (right, up,
-// forward; m): the left hip, the right with holsters.txt "mirror 1". False otherwise. input.cpp's swing leaves the reach into it alone. Any thread.
+// The knife's place at the rib cage while weapon.txt "knifehip" is on (the default; and the mod's hands on): its egg's middle from the neck point in the
+// body's axes (right, up, forward; m): the left rib cage, the right with holsters.txt "mirror 1". False otherwise. input.cpp's swing leaves the reach into
+// it alone. Any thread.
 bool KnifeHipMiddle(float body[3]);
-// weapon.txt "knifehip 0/1" (knifehip.h): the knife drawn and put back at the left hip (1), or not (0, the default: B and the game's own ways alone).
+// weapon.txt "knifehip 0/1" (knifehip.h): the knife drawn and put back at the left rib cage (1, the default since the owner's word of 2026-12-09), or not
+// (0: B, a gun's shoulder and the game's own ways). Said at the first read whatever it is.
 void SetKnifeHip(bool on);
+// weapon.txt "knifeshoulders 0/1/free" (knifehip::Shoulders): with the knife up, a squeeze at a gun's shoulder draws that gun by either hand, the knife's
+// own too (1, the default), by the hand without the knife (free), or not at all (0).
+void SetKnifeShoulders(int mode);
+// weapon.txt "kniferibtest N" (1-6; 0 none): round N of the rib's scripted hands, run with the stand-in on (standin 1), nobody in the headset.
+void SetKnifeRibTest(int round);
 // The knife's real-time swings (knifestrike.h): weapon.txt "knifestrike 0/1/soldiers" (knifestrike::Mode; 0, the default, off), "knifestrike test" (as 1,
 // the stand-in's still hand taken as swinging every 1.5 s: a session with nobody in the headset), and its mode now.
 void SetKnifeStrike(int mode, bool test = false);

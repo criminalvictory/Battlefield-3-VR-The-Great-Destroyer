@@ -97,4 +97,20 @@ void Probe();
 void FlipYaw();
 void FlipPitch();
 
+// What the look was taken from in a frame (xr_runtime.cpp's aim block, each frame with head tracking on), for the Javelin's lock by the tube (skin.cpp's
+// JavelinFrame, javelin::TubeNow): free hands' gun (kHands), the right controller steered by both hands (kTwoHands) or alone (kRightController), the left
+// controller with the knife in it (kKnifeLeft), the point a knife's swing struck (kKnifeStrike), or the head (no hand's aim). rightDeg, upDeg: the hand's
+// aim off where the aim's limit faces (the block's own facing: the smooth head beside a pose candidate, else the picture's), before the limit, degrees
+// right and up (0 for the head); limitDeg: that limit (max_aim_offset); clamped: the limit cut in; writes: the block meant to write the look (no
+// cutscene, no gun's seat). Any thread.
+enum class Source : int { kNone = 0, kHead = 1, kRightController = 2, kTwoHands = 3, kHands = 4, kKnifeLeft = 5, kKnifeStrike = 6 };
+void NoteSource(Source source, float rightDeg, float upDeg, float limitDeg, bool clamped, bool writes);
+struct Sourced {
+    Source source = Source::kNone;
+    float rightDeg = 0.0f, upDeg = 0.0f, limitDeg = 30.0f;
+    bool clamped = false, writes = false;
+    unsigned long long at = 0;  // GetTickCount64 of the note (0 never)
+};
+Sourced LastSource();
+
 }

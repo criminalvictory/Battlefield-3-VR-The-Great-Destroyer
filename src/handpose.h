@@ -21,8 +21,12 @@ struct Fingers {
     // length (positive: its pad towards the fingers), so it reaches round to the far side of what the
     // fingers hold.
     float thumbOut = 0.0f, thumbRoll = 0.0f;
-    // How much of their width the fingers keep (1: all); 0 the gloves' own (Tune's "slim", 0.88). The
-    // bare hands of The Great Destroyer keep all of it, as the game draws them.
+    // How much of their width the fingers keep (1: all). 0, unspecified: all of it, the new hand (Tune's "slim", 1 unless a
+    // tool sets it). The owner, 2026-12-09, of the right glove's look (the glove's own width with the fingers whole), which
+    // the left took that day with weapon.txt leftlikeright: "Well this new hand has to be the default now". From 2026-10-30
+    // (79422a6, "it looked skinny") to then an unspecified slim was 0.88: that old left's fingers are leftlike::kOldSlim,
+    // passed by hands.cpp only where "leftlikeright 0" asks for the old left, and by the fitters that remake the tables
+    // fitted on that glove. The bare hands of The Great Destroyer keep all of it, as the game draws them.
     float slim = 0.0f;
 };
 
@@ -39,7 +43,11 @@ struct JointPose {
     float fingerApart[4] = {};
     float thumbSpread = 0.0f, thumbOut = 0.0f, thumbRoll = 0.0f, thumbBase = 0.0f, thumbKnuckle = 0.0f, thumbLast = 0.0f;
 };
-void PoseJoints(const JointPose& pose, float width, float out[kBones][12]);
+// slim: how much of their width the fingers keep, as Fingers::slim (1: all); 0, the default, unspecified: all of it, the new hand (Tune's "slim", 1
+// unless a tool sets it; 0.88 before 2026-12-09, leftlike::kOldSlim now, passed only for the old left of weapon.txt "leftlikeright 0"). (hands.cpp's
+// RightGlove poses the M67's grip with the right glove's own slim, freehands.txt rightwidth's: at 0.88 the right's fingers thinned as it closed onto
+// the grenade, the review of int-1209.)
+void PoseJoints(const JointPose& pose, float width, float out[kBones][12], float slim = 0.0f);
 
 // The wrist's cuff (bones 0, 4 and 5) widened as Pose widens it for a palm width wide: half as much,
 // across the hand about its middle (3x4, rows: rotation | translation, in the bind space). hands.cpp
@@ -55,6 +63,16 @@ void CuffWiden(float width, float out[12]);
 void SkinTable(const float in[kBones][12], float out[kBones][12]);
 // How far a bone's move is from rigid: its determinant's distance from 1 (a widened palm 0.15, a slimmed finger 0.12).
 float OffRigid(const float bone[12]);
+// One bone's move of a posed hand (Pose's or PoseJoints' at a palm width, the fingers slimmed, bent on and blended as a whole anywhere) without the glove's
+// widening and slimming, for what's held on it (the M67 on the palm, its ring on the index: grenadedraw.h HandBone): a palm or cuff bone narrowed back
+// about the hand's middle along the hand's across axis, its width read off its own determinant as SkinTable reads the palm's; a finger's unslimmed about
+// its own knuckle along the axis it bends about (1 / its determinant), where the widened palm put it (SkinTable moves it back onto its own knuckle too:
+// the hand on skin; here the finger stays where it's drawn, its middle line exactly). Taking the columns' scale off alone (Gram-Schmidt) keeps a turn and
+// a place that only fit with the scale: for the old left's 1.15 palm, widened about a point 1.24 m from the bind space's origin, the hand's middle 83 mm
+// off; for its index slimmed to 0.88, the tip 67 mm off (the review of int-1209, 2026-12-09). Rigid within float error; a bone already rigid (within
+// SkinTable's 0.001) comes back bit for bit. bone: the left glove's (0-22), or the right's (23-44) by its twin, its move mirrored there and back
+// (Mirror). in may be out.
+void RigidBone(int bone, const float in[12], float out[12]);
 
 // Bends each finger of an already posed hand further (degrees; negative opens it): bend[0] the
 // thumb ... bend[4] the little finger, spread over its three joints (the middle one most), about
@@ -76,8 +94,16 @@ void Pivot(int bone, float out[3]);
 // For tools/handview.cpp's tuning, in degrees: "thumb" the folded thumb (across in front of the
 // palm, then bent at its base, knuckle and last joint), "fist1".."fist4" a curled finger (index ...
 // little: at its knuckle, middle and last joint), "curlspread" the curled fingers' turn towards the
-// thumb (index ... little); "slim" how much of their width the fingers keep (1: all).
+// thumb (index ... little); "slim" how much of their width the fingers keep (1: all) wherever a slim is left
+// unspecified (0): 1 unless set (a fitter remaking a table fitted on the old left sets leftlike::kOldSlim).
 void Tune(const char* name, const float* values, int count);
+
+// For the tests' hand checks (tools/handednesstest.cpp), read only: the palm's normal in the gloves' bind space (out of
+// the palm, the left glove's), and each left bone's finger (0 the thumb ... 4 the little finger; -1 the wrist and palm)
+// and how many of its joints lie between it and the palm (0: a bone of the palm itself), -1 and 0 for a bone not 0-22.
+void PalmNormal(float out[3]);
+int FingerOf(int bone);
+int DepthOf(int bone);
 
 // The right glove: bones 23-44 of the gloves' draw (its root 37), the left's mirror image in x to
 // within 3 mm but numbered apart. Found 2026-10-31 in the same mesh dump, each bone by its vertices'

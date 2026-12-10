@@ -2447,4 +2447,40 @@ void FlipPitch() {
     Log("Head pitch direction %s", a.invertPitch ? "inverted" : "normal");
 }
 
+// The aim block's source (NoteSource): written by the render thread's frame, read by any (each field its own atomic: a read across two notes mixes two
+// frames' numbers at worst, each a frame's own).
+namespace {
+std::atomic<int> g_sourceKind{0};
+std::atomic<float> g_sourceRight{0.0f}, g_sourceUp{0.0f}, g_sourceLimit{30.0f};
+std::atomic<bool> g_sourceClamped{false}, g_sourceWrites{false};
+std::atomic<uint32_t> g_sourceAt{0};  // GetTickCount64's low 32 bits (0 never: a note at 0 is kept as 1)
+}  // namespace
+
+void NoteSource(Source source, float rightDeg, float upDeg, float limitDeg, bool clamped, bool writes) {
+    g_sourceKind.store(static_cast<int>(source), std::memory_order_relaxed);
+    g_sourceRight.store(std::isfinite(rightDeg) ? rightDeg : 0.0f, std::memory_order_relaxed);
+    g_sourceUp.store(std::isfinite(upDeg) ? upDeg : 0.0f, std::memory_order_relaxed);
+    g_sourceLimit.store(std::isfinite(limitDeg) ? limitDeg : 30.0f, std::memory_order_relaxed);
+    g_sourceClamped.store(clamped, std::memory_order_relaxed);
+    g_sourceWrites.store(writes, std::memory_order_relaxed);
+    const uint32_t at = static_cast<uint32_t>(GetTickCount64());
+    g_sourceAt.store(at ? at : 1u, std::memory_order_release);
+}
+
+Sourced LastSource() {
+    Sourced s;
+    const uint32_t at = g_sourceAt.load(std::memory_order_acquire);
+    if (!at)
+        return s;
+    const ULONGLONG now = GetTickCount64();
+    s.at = now - static_cast<uint32_t>(static_cast<uint32_t>(now) - at);  // (its full time back from the low bits: within 49 days of now)
+    s.source = static_cast<Source>(g_sourceKind.load(std::memory_order_relaxed));
+    s.rightDeg = g_sourceRight.load(std::memory_order_relaxed);
+    s.upDeg = g_sourceUp.load(std::memory_order_relaxed);
+    s.limitDeg = g_sourceLimit.load(std::memory_order_relaxed);
+    s.clamped = g_sourceClamped.load(std::memory_order_relaxed);
+    s.writes = g_sourceWrites.load(std::memory_order_relaxed);
+    return s;
+}
+
 }

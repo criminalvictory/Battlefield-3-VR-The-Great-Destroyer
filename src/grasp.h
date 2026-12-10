@@ -143,6 +143,11 @@ struct Frame {
     int drawSide = -1;  // drawn now from its place into that hand by its pistol grip: put away and nothing waiting only, that hand its own
                         // controller and seen; as a take (its trigger firing once under kArm, its squeeze spent), armed only by its grip past kTake
                         // now (a pick into an open hand isn't: its open grip doesn't drop it, as at a spawn)
+    // Two handgrips side by side (the Javelin's, hands.cpp from skin::HeldHandgrips): either grip alone is a full hold. The trigger hand letting go
+    // while the other hand holds its own grip (HandIn::onSupport) hands the gun over: that hand holds it now (kHeld, its trigger the one that fires),
+    // armed as its grip is, its trigger firing only once it has been under kArm (never at the hand-over with it squeezed: the review of 2026-12-09);
+    // no front held alone (kBarrel). Both let go: it falls, or is put away, as from any hold. False (every other gun): as before.
+    bool handgrips = false;
 };
 
 struct State {
@@ -190,6 +195,8 @@ struct Result {
     float missOff = 0.0f, missDepth = 0.0f;  // ... the least the gun lay off its line (m, the column's radius not asked) and how far below then
     // Holsters' events this frame (the side, -1 none): put away by that hand (a let-go by its pistol grip says letGo too); drawn into that hand.
     int stowed = -1, drawn = -1;
+    // Frame::handgrips: the trigger hand let go (letGo says which) and the hand on the other grip holds it now: that side (-1 none).
+    int handedOver = -1;
 };
 
 inline void Clear(State& s);
@@ -479,7 +486,15 @@ inline Result Update(const Frame& f, State& s) {
             s.low[t] = 0;
             s.letGoAt[t] = s.clock;
             const int o = 1 - t;
-            if (barrelPossible && h[o].onSupport && h[o].tracked) {
+            if (barrelPossible && f.handgrips && h[o].onSupport && h[o].tracked) {
+                // (Two handgrips: the hand on the other grip holds it alone, as a take's hand: armed by its grip held, its trigger re-armed only under
+                // kArm, take()'s rule, so a squeezed trigger never fires at the hand-over.)
+                s.holder = Holder::kHeld, s.trigger = o, s.barrel = -1;
+                s.armed[o] = h[o].live && !f.gameReload && !f.frozen && !f.keyAwaited;
+                s.low[o] = 0;
+                s.fireReset[o] = h[o].triggerRead && h[o].trigger < kArm;
+                r.handedOver = o;
+            } else if (barrelPossible && h[o].onSupport && h[o].tracked) {
                 s.holder = Holder::kBarrel, s.trigger = -1, s.barrel = o;
                 r.toBarrel = o;
             } else if (barrelPossible && h[t].stows) {

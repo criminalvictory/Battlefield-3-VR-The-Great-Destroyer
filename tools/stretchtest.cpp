@@ -7,7 +7,9 @@
 //       rocketposes, shellposes, pistolposes, m320carry), on skin and flipped onto the right glove; each blended onto the controller's own relaxed and
 //       closed hands (hands.cpp's BlendAbout, copied) at every share; every hold shipped that a glove's place is put on a turn
 //   s4  a blend between two hands a half turn apart (the Mk11's palm-up take onto its over-the-top hold, done bone by bone): a finger's joint off by more
-//       than 5 cm found, the bone and its parent named, from where it starts; a quarter turn's stays under
+//       than 5 cm found, the bone and its parent named, from where it starts (found at each share exactly where a joint is more than 5 cm off: from
+//       share 0.35 with the lever's fingers as fitted on the old glove, from between 0.35 and 0.5 since they were fitted again for the new hand,
+//       2026-12-09), none at shares 0 and 0.05; a quarter turn's stays under
 //   s5  the rods' leads named: a finger bone moved 6 cm off its joint (a joint), one drawn twice its length (a stretch), heldtest 4's scripted glove as
 //       it was (its palm vector's x the wrong way: not a turn, 0.76 to 1.19) found at its place, heldtest 3's and the corrected 4's clean; d: heldtest.h's
 //       LeverWrist, the glove hands.cpp gives heldtest 3 and 4 now, clean at its place over and under, either side's handle
@@ -35,6 +37,10 @@
 #include "../src/heldtest.h"
 #include "../src/m320carry.h"
 #include "../src/magposes.h"
+#include "../src/f2000rows.h"  // (the F2000's fitted tables come with its header: the street guns' lane)
+#include "../src/sg553rows.h"  // (the SG 553's too)
+#include "../src/g36crows.h"   // (the G36C's too)
+#include "../src/p90rows.h"    // (the P90's too)
 #include "../src/pistolposes.h"
 #include "../src/reload.h"
 #include "../src/rocketposes.h"
@@ -283,6 +289,18 @@ const Named kShipped[] = {
     {"magposes::kPkpLeverOverFingers", magposes::kPkpLeverOverFingers}, {"magposes::kPkpLeverUnderFingers", magposes::kPkpLeverUnderFingers},
     {"magposes::kSaiga12kFingers", magposes::kSaiga12kFingers}, {"magposes::kSaiga12kLeverFingers", magposes::kSaiga12kLeverFingers},
     {"magposes::kSaiga12kLeverUnderFingers", magposes::kSaiga12kLeverUnderFingers},
+    // (Comrades' AS Val, fitted from its own recorded reloads, 2026-12-09: src/asvalrows.h.)
+    {"magposes::kAsValFingers", magposes::kAsValFingers}, {"magposes::kAsValLeverFingers", magposes::kAsValLeverFingers},
+    {"magposes::kAsValLeverUnderFingers", magposes::kAsValLeverUnderFingers},
+    // (Comrades' F2000, fitted from its own recorded reloads at the glove's own width, fingers whole, 2026-12-09: src/f2000rows.h, the street guns' lane.)
+    {"magposes::kF2000Fingers", magposes::kF2000Fingers}, {"magposes::kF2000LeverFingers", magposes::kF2000LeverFingers},
+    {"magposes::kF2000LeverUnderFingers", magposes::kF2000LeverUnderFingers},
+    // (Comrades' SG 553, fitted from its own recorded reloads at the glove's own width, fingers whole, 2026-12-09: src/sg553rows.h, the street guns' lane.)
+    {"magposes::kSg553Fingers", magposes::kSg553Fingers}, {"magposes::kSg553LeverFingers", magposes::kSg553LeverFingers},
+    {"magposes::kSg553LeverUnderFingers", magposes::kSg553LeverUnderFingers},
+    // (Comrades' G36C and P90, fitted at the glove's own width, fingers whole, 2026-12-09: src/g36crows.h and src/p90rows.h, the street guns' lane.)
+    {"magposes::kG36cFingers", magposes::kG36cFingers}, {"magposes::kG36cLeverFingers", magposes::kG36cLeverFingers},
+    {"magposes::kP90Fingers", magposes::kP90Fingers}, {"magposes::kP90LeverFingers", magposes::kP90LeverFingers},
     {"magposes::kFim92LiftFingers[0]", magposes::kFim92LiftFingers[0]}, {"magposes::kFim92LiftFingers[1]", magposes::kFim92LiftFingers[1]},
     {"magposes::kFim92LiftFingers[2]", magposes::kFim92LiftFingers[2]}, {"magposes::kFim92LiftFingers[3]", magposes::kFim92LiftFingers[3]},
     {"magposes::kFim92LiftFingers[4]", magposes::kFim92LiftFingers[4]}, {"magposes::kFim92LiftFingers[5]", magposes::kFim92LiftFingers[5]},
@@ -291,6 +309,13 @@ const Named kShipped[] = {
     {"pistolposes::kCarry", pistolposes::kCarry}, {"pistolposes::kFlat", pistolposes::kFlat}, {"pistolposes::kSeated", pistolposes::kSeated},
     {"pistolposes::kGamePinch", pistolposes::kGamePinch}, {"pistolposes::kCarryG2", pistolposes::kCarryG2}, {"pistolposes::kSlide", pistolposes::kSlide},
     {"pistolposes::kSlideLeft", pistolposes::kSlideLeft}, {"pistolposes::kSlidePinch", pistolposes::kSlidePinch},
+    // (The base grip's, 2026-12-09: the magazine held by its base in the fist; tools/magfit.cpp base.)
+    {"magposes::kAn94BaseFingers", magposes::kAn94BaseFingers}, {"magposes::kRpkBaseFingers", magposes::kRpkBaseFingers},
+    {"magposes::kAek971BaseFingers", magposes::kAek971BaseFingers}, {"magposes::kAk74BaseFingers", magposes::kAk74BaseFingers},
+    {"magposes::kG3a3BaseFingers", magposes::kG3a3BaseFingers}, {"magposes::kKh2002BaseFingers", magposes::kKh2002BaseFingers},
+    {"magposes::kM16a4BaseFingers", magposes::kM16a4BaseFingers}, {"magposes::kM4a1BaseFingers", magposes::kM4a1BaseFingers},
+    {"magposes::kAks74uBaseFingers", magposes::kAks74uBaseFingers}, {"magposes::kUmp45BaseFingers", magposes::kUmp45BaseFingers},
+    {"magposes::kMk11BaseFingers", magposes::kMk11BaseFingers}, {"magposes::kSaiga12kBaseFingers", magposes::kSaiga12kBaseFingers},
 };
 
 // The most a table's joints are off their rigid places (each bone's own step off its parent's carry, added out along the finger, as CheckTable has it) and
@@ -433,7 +458,13 @@ void RowClean() {
         {"kRpkLeverUnderHold", magposes::kRpkLeverUnderHold}, {"kUmp45Hold", magposes::kUmp45Hold}, {"kUmp45LeverHold", magposes::kUmp45LeverHold},
         {"kPkpHold", magposes::kPkpHold}, {"kPkpLidHold", magposes::kPkpLidHold}, {"kPkpLeverOverHold", magposes::kPkpLeverOverHold},
         {"kPkpLeverUnderHold", magposes::kPkpLeverUnderHold}, {"kSaiga12kHold", magposes::kSaiga12kHold}, {"kSaiga12kLeverHold", magposes::kSaiga12kLeverHold},
-        {"kSaiga12kLeverUnderHold", magposes::kSaiga12kLeverUnderHold}, {"kFim92LiftGlove[0]", magposes::kFim92LiftGlove[0]},
+        {"kSaiga12kLeverUnderHold", magposes::kSaiga12kLeverUnderHold}, {"kAsValHold", magposes::kAsValHold},
+        {"kAsValLeverHold", magposes::kAsValLeverHold}, {"kAsValLeverUnderHold", magposes::kAsValLeverUnderHold},
+        {"kF2000Hold", magposes::kF2000Hold}, {"kF2000LeverHold", magposes::kF2000LeverHold}, {"kF2000LeverUnderHold", magposes::kF2000LeverUnderHold},
+        {"kSg553Hold", magposes::kSg553Hold}, {"kSg553LeverHold", magposes::kSg553LeverHold}, {"kSg553LeverUnderHold", magposes::kSg553LeverUnderHold},
+        {"kG36cHold", magposes::kG36cHold}, {"kG36cLeverHold", magposes::kG36cLeverHold}, {"kP90Hold", magposes::kP90Hold},
+        {"kP90LeverHold", magposes::kP90LeverHold},
+        {"kFim92LiftGlove[0]", magposes::kFim92LiftGlove[0]},
         {"kFim92LiftGlove[1]", magposes::kFim92LiftGlove[1]}, {"kFim92LiftGlove[2]", magposes::kFim92LiftGlove[2]},
         {"kFim92LiftGlove[3]", magposes::kFim92LiftGlove[3]}, {"kFim92LiftGlove[4]", magposes::kFim92LiftGlove[4]},
         {"kFim92LiftGlove[5]", magposes::kFim92LiftGlove[5]}, {"kFim92LiftGlove[6]", magposes::kFim92LiftGlove[6]},
@@ -500,8 +531,11 @@ void RowHalfTurn() {
     if (at[4].bad)
         stretch::FindingWords(at[4], words, sizeof(words));
     const bool named = at[4].bad && at[4].joint && at[4].bone >= 0 && at[4].parent == stretch::ParentOf(at[4].bone);
+    bool fromWhereItStarts = true;  // found at each share exactly where a joint is over the bound
+    for (int k = 0; k < 6; ++k)
+        fromWhereItStarts = fromWhereItStarts && at[k].bad == (worst[k] > stretch::kJointMost);
     Report("s4", "a blend of two hands a half turn apart: a joint off by more than 5 cm found and named; a quarter turn's stays under",
-           !at[0].bad && !at[1].bad && at[3].bad && named && quarterWorst < stretch::kJointMost,
+           !at[0].bad && !at[1].bad && fromWhereItStarts && named && quarterWorst < stretch::kJointMost,
            "the most a joint is off at shares 0, 0.05, 0.2, 0.35, 0.5, 0.65: %.1f %.1f %.1f %.1f %.1f %.1f cm (found %d %d %d %d %d %d); at 0.5: %s; a quarter "
            "turn's blends at most %.1f cm",
            worst[0] * 100, worst[1] * 100, worst[2] * 100, worst[3] * 100, worst[4] * 100, worst[5] * 100, at[0].bad, at[1].bad, at[2].bad, at[3].bad, at[4].bad,

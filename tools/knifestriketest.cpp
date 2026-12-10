@@ -29,6 +29,7 @@
 //       presses nothing, said why
 //   K20 the aim and the reach from the game's own eye, never the head's 6DoF lean (RoomWay: a 0.2 m lean beside a guard 0.5 m ahead, 20 degrees)
 //   K21 a hard slash's path cast (the tip's step judged by the controller's own speeds, JumpLimit), a tracking jump not
+//   K21b Dima's machete's longer tip (kMacheteTipArm) allows its longer arc, the knife's arm the default
 //   K22 one press a swing: the speed-only swing's tap at a prompt spends the swing's blade contacts (Spend)
 //   K23 the test's cast from the game's eye to past the blade's tip (a still blade: a guard it's in is met even when the blade's cast starts in him)
 //   K24 the takedown watched from the tap's press; a strike whose tap was barred or never run drops its aim and watches nothing
@@ -592,6 +593,13 @@ void RowsSettle() {
                "the hard slash %d casts (path %d), the leap %d, 20 cm at 3 m/s %d; limits: hard %.3f, slow %.3f, still %.3f, a 0.1 s gap %.3f, not finite "
                "%.3f m",
                fast.asks, fast.asks == 2 && fast.ask[1].path, leap.asks, jump.asks, hard, slow, still, gap, bad);
+        // ... Dima's machete (its tip 33 cm from the grip: knifestrike::kMacheteTipArm, hands.cpp's In::tipArm with it in the hand): the same hard slash
+        // allows its tip's longer arc, the turn's share by its own arm; the knife's default arm as before.
+        const float machete = knifestrike::JumpLimit(6.0f, 20.0f, 14, knifestrike::kMacheteTipArm);
+        Report("K21b", "Dima's machete's tip (33 cm from the grip): the same hard slash allows its longer arc; the knife's arm the default, as before",
+               machete > hard + 0.02f && machete <= knifestrike::kJumpMost && knifestrike::kMacheteTipArm > knifestrike::kTipArm &&
+                   std::fabs(knifestrike::JumpLimit(6.0f, 20.0f, 14, knifestrike::kTipArm) - hard) < 1e-6f && knifestrike::In{}.tipArm == knifestrike::kTipArm,
+               "the machete's limit %.3f m, the knife's %.3f m", machete, hard);
     }
     // K22: one press a swing: the speed-only swing's tap at a prompt (input.cpp: knifeswing answering a stealth kill) spends the swing (Spend): its blade's
     // contacts after press nothing, said why ("pressed already"); quiet again, the next swing strikes.
@@ -816,7 +824,10 @@ void RowsSource() {
     const std::string update = BodyOf(hands, "void Update(const XrPosef& head) {");
     const std::string step = BodyOf(hands, "void KnifeStrikeStep(const skin::HandTargets& t, const float* headPose) {");
     const bool handsOk = Before(update, "PublishAim(t, head, aim, headTurn, frameSeconds);", "KnifeStrikeStep(t, headPose);") &&
-                         Has(step, "knifehand::Place(in.hand, glove, kniferows::kHold.rel, knife);") && Has(step, "skin::LatestSeenFrom(seenFrom, origin)") &&
+                         Has(step, "knifehand::Place(in.hand, glove, kniferows::HoldOf(machete).rel, knife);") &&
+                         Has(step, "Transform(knife, machete ? kniferows::kMacheteTip : knifestrike::kTip, tip);") &&
+                         Has(step, "in.tipArm = machete ? knifestrike::kMacheteTipArm : knifestrike::kTipArm;") && Has(step, "const bool machete = g_knifeMachete;") &&
+                         Has(step, "skin::LatestSeenFrom(seenFrom, origin)") &&
                          Has(step, "ground::Sweep(o.ask[i].from, o.ask[i].to, knifestrike::kFlags)") && Has(step, "ground::SweepBack(b.serial, h)") &&
                          Has(step, "input::InCutscene() || input::QteFightLive() || mountseat::InVehicle() ||") && Has(step, "input::OnFoot() != 1") &&
                          Has(step, "g_strikeSerial.fetch_add(1, std::memory_order_release);") && Has(step, "in.self = input::PlayerPhysics();") &&

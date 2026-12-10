@@ -279,3 +279,55 @@ What only the game can prove: that the push takes the mod's E with the check liv
 (step 4's lines), that the reader and the owner run with the session out of focus without a cost (the frame lines in steps 5-6), that a finished
 mission's train with its hidden Fire live still wins its grapple with the held and the fresh grip and that nothing presses the gun's Fire after it
 (step 10), and the real grip and headset, the owner owning a squeeze again as the headset comes back (step 9). Until then `qtegrips` stays 0 by default.
+
+## 6. A fist fight's six left live in play (Comrades' corridor, 2026-12-09)
+
+Built and checked offline only (qtetest 38); not yet run in the game. Not behind a word: it acts with `qtegrips` 0 or 1 alike.
+
+**What was wrong.** [data] Three fist fights are never stopped by their level, so their six quick-time triggers (0x3C-0x41) stay live on their
+bus after the fight: Comrades' corridor by the lift (`CorridorSluice_Squad_Logic` BB472C3E, started by the scenario 9FEFE6ED's TriggerProps; that
+scenario's ScenarioFinished goes to Stop on 2A0F11D3, the fail animation's entity, never to the prefab), Uprising's rat (MeatMarket 2AECE263,
+started by a GeometryTrigger, no Stop) and Kaffarov's ending (SP_Villa, Blackburn's AA363546, started by a Delay, only Failed wired). Every other
+fight's Stop is wired (the metro 3A679633, the stairs BB85EFD2, the cellar 8674DCE8, the parking lot 8BB79EF8, the bank's bathroom F71B6944, the
+finale's, the villa's Chopper and Rail). [code] input.cpp's `QteOwnStep` stored the quick-time flag (`g_qteAnyLiveNow`) true while any bus was live,
+so after such a fight B's hold was refused ("a quick-time event is live", pausemenu.h), the right A was not X (ejectkey.h `ACounts`) and a free grip's
+click with no prompt was not the use key's tap (usepoint.h `TapBar::kQuickTime`). [game] In three of the owner's rat runs (2026-12-02) that was 17.4 s,
+23.9 s and 170.6 s of play; the six went 2.8-3.5 s into the next scripted scene each time (not at the level's end, as uprising.md item 6 says). No log
+has a refused pause yet: the case rests on the data and the code. Nothing that answers a quick-time event reads the flag.
+
+**The rule** (qte.h `FightsAlone`, `LeftoverStep`; input.cpp `QteOwnStep`, `SayLeftover`). Alone: in play (QTE on, bf3 in front, `InPlay`), every live
+bus read as an attached fist fight, nothing awaited, barred or riding, no prompt, the frame read, no fight's run (`FightStep`: a prompt and 6 s after).
+After **10 s of play alone** (`kLeftoverMs`) the flag is stored false, from that frame on. It is counted again on the first frame of anything else: a
+prompt, a key awaited, a scripted moment, a frame not read, a bus not read as a fight, more buses than when it was set aside (another fight's six), the
+clock gone back. None live on a frame read (the six gone, a load) ends it unsaid. Frames not stepped (the headset off) neither count nor end it. The
+flag's expression is otherwise as before; the grips' presses, the fights' guard and run and the other flags are untouched.
+- Real fights' waits stay under 10 s even with no scene at all: in 21 fights in the logs the six came 0.3-0.7 s before their scene and 2.2-8.4 s
+  before the first prompt, and each next prompt within 8.8 s of the last; a fight's run holds 6 s past each prompt, so only a gap of over 16 s from
+  prompt to prompt could be set aside, and a prompt counts again on its first frame (qtetest 38d, its edges).
+- The blind spot: buses are not told apart, so a left fight's six swapped on one frame for a new fight's (the same count), or a new fight's coming
+  during frames not read for under a second, stay set aside through its lead-in (0.3-0.7 s) to its scene's first frame. A key does nothing with every
+  gate shut (qtetest 24e, 24h), and B's pause is refused in a scene anyway.
+- Not built: the review's amendment 5 (set aside only a fight the mod saw run). Lead-ins of 0.3-0.7 s and first prompts 2.2-8.4 s after the six are
+  already under 10 s, and it would keep the fault wherever the mod didn't see the fight's prompt (the headset off during it, a load right after).
+
+**Log** (once each, 200 lines at most): `QTE: a fist fight's quick-time triggers left live: 10 s of play with only them live (1 bus, each read as an
+attached fist fight; no prompt, no key awaited, no fight's run, no scripted moment): ... set aside: B's pause, A as X and a free grip's click with no
+prompt no longer wait for them; ...`, and when counted again `QTE: a fist fight's quick-time triggers left live count again after 7.4 s set aside: a
+second or more not alone in play (...), counted from its first frame (1 bus live, 1 before): ...` (or "another fist fight's triggers came live", "the
+clock went back"), said 1 s after the first frame not alone (at once for the other two).
+
+**Offline:** qtetest 38a (the rule's cases), 38b (the corridor as its data has it, won, then 600 s of play: B refused at A + 7.5 s, the menu at 11 s
+and closed at 21.5 s; a click and A at 9.9 s barred, at 10.1 s the use key's tap and X; the tap's E with the gates shut: nothing), 38c (the rat as the
+owner played it), 38d (every real fight with no scene, never set aside; the edges), 38e (singles never), 38f (what counts them again), 38g (input.cpp's
+lines word for word).
+
+**In the game** (Comrades from `Elevator Fight Save`, or Uprising before the meat market): win the fight; about 10 s after its run ends in play the
+set-aside line; B held 1.5 s opens the menu, again closes it; A as X and a free grip's click work. Pass: no `no pause menu: a quick-time event is
+live` between a set-aside line and the next count-again line, except in its last second; the count-again line 1 s into the next scene. Ask for B only
+after the set-aside line (a scene, a prompt or a load before it starts the 10 s again). In a scene with the six still live a refusal names the
+quick-time event first (pausemenu.h and usepoint.h ask it before the scene), as before. A load says a count-again line only if the six are still read a
+second into it; otherwise the next line is a new set-aside line. With nobody in the headset none of this steps outside a weapon.txt `qtetest` window
+with the stand-in on (`QteAloneOn`): there `ReleaseAll` stores the flag false every frame anyway.
+
+**No live off switch:** no weapon.txt word turns the rule off (`qtefight 0` would stop the grips answering fights too); a fault found in the game
+means a rebuild.

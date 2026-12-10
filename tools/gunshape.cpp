@@ -167,8 +167,11 @@ int main(int argc, char** argv) {
             lo[k] = std::min(lo[k], gun.pos[v * 3 + k]), hi[k] = std::max(hi[k], gun.pos[v * 3 + k]);
     std::printf("the gun (no magazine): x %.3f..%.3f, y %.3f..%.3f, z %.3f..%.3f\n", lo[0], hi[0], lo[1], hi[1], lo[2],
                 hi[2]);
-    // 2 mm voxels with 5 cm of air round the gun, then the field sampled every cell.
-    constexpr float kMargin = 0.05f, kFine = 0.002f;
+    // 2 mm voxels with 5 cm of air round the gun, then the field sampled every cell. Under a coarser grid (the Javelin's 5 mm cells: a launcher 1.37 m
+    // long, whose 3 mm grid would be 44.8 MB and 1.7 GB to make, more than this 32-bit tool has) voxels 0.6 of a cell (3 mm): 516 MB to make. Every
+    // 3 mm shape's voxels stay 2 mm, byte for byte as before.
+    constexpr float kMargin = 0.05f;
+    const float kFine = cell > 0.0035f ? 0.6f * cell : 0.002f;
     float from[3], to[3];
     for (int k = 0; k < 3; ++k)
         from[k] = lo[k] - kMargin, to[k] = hi[k] + kMargin;

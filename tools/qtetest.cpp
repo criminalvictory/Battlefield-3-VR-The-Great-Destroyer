@@ -107,6 +107,13 @@
 //   37   the finished missions' windows the same with qtegrips 1 as with 0: Semper Fidelis's train (its clone The Great Destroyer's), the fist fights
 //        (the interrogation, the cellar, Solomon, the rat and its free play), The Great Destroyer's train kick beside its hidden play Fire till it's won;
 //        after the kick, the hidden Fire still live (37d): qtegrips 0's fresh squeeze tapping the left button on (the van's fault), qtegrips 1 nothing
+// A fist fight's six left live in play (2026-12-09: Comrades' corridor, its level never stopping them, refused B's pause, A as X and a click's use):
+//   38   input.cpp's quick-time flag (QteOwnStep) and its readers, B's pause, the right A as X and a free grip's click, frame by frame: the rule alone
+//        (FightsAlone, LeftoverStep); the corridor's fight as the data has it, won, then 600 s of play (the flag till 10 s of play alone, then nothing;
+//        B refused before, the menu after; the click and A at 9.9 s and 10.1 s), its scene's two endings, its last gates left open, wholly in play;
+//        Uprising's rat as the owner played it on 2026-12-02 and wholly in play; every real fight's waits wholly in play never set aside, and the edges;
+//        singles never; what wakes it (a scene, a key, another fight, a frame not read, a load, the clock) and what doesn't (the headset off with the
+//        menu open); input.cpp's lines word for word (SKIP without the source)
 // Usage: qtetest
 // The exit code is the number of failed checks.
 
@@ -118,13 +125,17 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <limits>
 #include <map>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "../src/ejectkey.h"
 #include "../src/grasp.h"
+#include "../src/pausemenu.h"
 #include "../src/qte.h"
 #include "../src/qtefight.h"
 #include "../src/qtelist.h"
@@ -3004,8 +3015,10 @@ struct FightGame {
     const char* failed = "";
     bool neverStopped = false;  // its six left live after it (the meat market, the corridor, the ending)
     bool lastLeftOpen = false;  // its last prompt's gates never lowered: the animation's success comes with them still open
+    std::vector<unsigned long long> gaps;  // (38) each prompt's own wait before it opens, from the Start or the last prompt's close; gapMs past them
 
     explicit FightGame(std::vector<Beat> b) : beats(std::move(b)) { g.Enable(false); }
+    unsigned long long GapBefore(int b) const { return b >= 0 && static_cast<size_t>(b) < gaps.size() ? gaps[static_cast<size_t>(b)] : gapMs; }
     bool Over() const { return phase == Phase::kWon || phase == Phase::kFailed; }
     void Fail(const char* why) {
         if (phase != Phase::kFailed)
@@ -3055,7 +3068,7 @@ struct FightGame {
                 g.Count(b->mash ? count : 10);
             }
         }
-        if (phase == Phase::kGap && now >= phaseAt + gapMs) {
+        if (phase == Phase::kGap && now >= phaseAt + GapBefore(beat)) {
             if (beat >= static_cast<int>(beats.size())) {
                 Win();
                 return;
@@ -3104,10 +3117,12 @@ struct FightMod {
     int heldUp = 0, saidHeldUp = 0, promptFrames = 0, keysOutsidePrompts = 0;
     unsigned proper = 0;  // the frame's keys a quick-time action proper awaits (qtewatch.cpp's Frame::proper: the key each goes down as, input.cpp)
     std::vector<unsigned> trace;  // the keys the game was sent, each frame (37: the same with weapon.txt qtegrips 1 as without)
+    qtefight::Frame last;         // (38) the fights' frame, as qtewatch.cpp's Update gives it to input.cpp; its time run.lastIn's
     unsigned Frame(FightGame& game, float left, float right, unsigned other = 0) {
         const qtelist::List now = ReadList(game.g.m);
         const qtelist::List& list = qtelist::Settle(steady, now, run.now);
         const qtefight::Frame f = qtefight::Step(w, game.g.m, kFightTypes, list, scripted, run.now, reader);
+        last = f;
         if (oldV2) {  // (version 2 before the fights' reader: every live trigger's key)
             unsigned all = 0;
             for (int i = 0; i < list.count; ++i)
@@ -6176,6 +6191,777 @@ void SameWindows() {
            "qtegrips 0: fresh %d left presses after the kick, held %d; qtegrips 1: fresh %d, held %d", after[1][0], after[0][0], after[1][1], after[0][1]);
 }
 
+// ---- 38: a fist fight's six left live in play (Comrades' corridor, its level never stopping them) set aside after 10 s alone (qte::LeftoverStep) ----
+
+// input.cpp's QteOwnStep as version 2 runs it each frame after Step2 (FightStep, KeyKeepsGun, FightsAlone, LeftoverStep and g_qteAnyLiveNow's store, its
+// expression as there), and the flag's readers on the same frame: PauseStep's quick-time input to B's pause (pausemenu.h: nothing targeted, no Ctrl, bf3
+// in front; scene: the cutscene camera), AAsX's to the right A as X (ejectkey.h's ACounts, a profiled gun in the right hand by its pistol grip) and
+// hands.cpp's tap (usepoint.h's TapBarOf: free hands awake on foot). a: the fights' frame as qtewatch.cpp's Update gives it.
+struct OwnFlags {
+    qte::FightLive run;
+    qte::KeyAge keyAge;
+    qte::Leftover left;
+    pausemenu::State pause;
+    bool fight = false, keepsGun = false, anyLive = false, awaitedNow = false, alone = false;
+    qte::LeftoverOut out;
+    std::vector<unsigned long long> asideAt, backAt, backAsideMs, escapeAt, refusedAt;
+    std::vector<qte::LeftoverWhy> backWhy;
+    std::vector<int> backBefore;
+    std::vector<pausemenu::Why> refusedWhy;
+    void Step(const qte::In& in, const qtewatch::Frame& a) {
+        fight = qte::FightStep(run, a.prompt, a.unknown, a.fights, in.nowMs);
+        const bool keyInPlay = in.on && in.front && (in.await & qte::kKeysV2) && qte::InPlay(in) && !fight;
+        keepsGun = qte::KeyKeepsGun(keyAge, keyInPlay, in.nowMs);
+        alone = qte::FightsAlone(in, a.live, a.fights, a.barred | a.ride, fight);
+        out = qte::LeftoverStep(left, alone, a.live, !a.unknown, in.nowMs);
+        anyLive = out.counts && (fight || a.live > 0 || a.await || a.barred || a.prompt || a.unknown);
+        awaitedNow = (a.await & qte::kKeysV2) != 0 || a.prompt;
+        if (out.setAside)
+            asideAt.push_back(in.nowMs);
+        if (out.back) {
+            backAt.push_back(in.nowMs);
+            backWhy.push_back(out.why);
+            backAsideMs.push_back(out.asideMs);
+            backBefore.push_back(out.liveBefore);
+        }
+    }
+    // ReleaseAll (the headset off, bf3 behind: QteStep not run): the flags false, the fight's run forgotten, B's hold let go; LeftoverStep not stepped.
+    void Release() {
+        run = qte::FightLive{};
+        fight = keepsGun = anyLive = awaitedNow = false;
+        pausemenu::LetGo(pause);
+    }
+    void B(bool b, bool scene, unsigned long long nowMs) {
+        pausemenu::In p;
+        p.nowMs = nowMs;
+        p.b = b;
+        p.front = true;
+        p.quickTime = anyLive || awaitedNow || fight || keepsGun;
+        p.scene = scene;
+        const pausemenu::Out o = pausemenu::Step(pause, p);
+        if (o.press)
+            escapeAt.push_back(nowMs);
+        if (o.refused != pausemenu::Why::kNone) {
+            refusedAt.push_back(nowMs);
+            refusedWhy.push_back(o.refused);
+        }
+    }
+    bool ACounts(const qtefight::Guard& guard, unsigned long long nowMs) const {
+        return ejectkey::ACounts(true, true, 1, awaitedNow || anyLive || qtefight::GuardOn(guard, nowMs), false);
+    }
+    usepoint::TapBar Tap(bool scripted) const {
+        usepoint::TapIn t;
+        t.on = t.awake = true;
+        t.fight = fight;
+        t.quickTime = anyLive;
+        t.scripted = scripted;
+        t.onFoot = 1;
+        return usepoint::TapBarOf(t);
+    }
+};
+
+qtewatch::Frame WatchOf(const qtefight::Frame& f) {
+    qtewatch::Frame a;
+    a.await = f.await;
+    a.hold = f.hold;
+    a.prompt = f.prompt;
+    a.answer = f.answer;
+    a.mash = f.mash;
+    a.unknown = f.unknown;
+    a.fights = f.fights;
+    a.live = f.live;
+    a.read = !f.unknown;
+    return a;
+}
+
+// A made-up frame of the fights: buses live, fights read among them, keys awaited, a fight's prompt, the fights not read.
+qtewatch::Frame MadeFights(int live, int fights, unsigned await = 0, bool prompt = false, bool unknown = false) {
+    qtewatch::Frame a;
+    a.live = live;
+    a.fights = fights;
+    a.await = await;
+    a.prompt = prompt;
+    a.answer = prompt ? await : 0u;
+    a.unknown = unknown;
+    a.read = true;
+    return a;
+}
+
+// Made-up frames at 72 Hz through OwnFlags, with QteStep's In for them (version 2, bf3 in front; scripted: a cutscene's camera) and B as held.
+struct MadeRun {
+    OwnFlags fl;
+    unsigned long long t = 100000;
+    int on = 0, off = 0;                           // the last Frames' frames with the flag true, false
+    unsigned long long firstOn = 0, firstOff = 0;  // ... the first of each
+    void Frames(unsigned long long ms, const qtewatch::Frame& a, bool scripted = false, bool b = false) {
+        on = off = 0;
+        firstOn = firstOff = 0;
+        for (const unsigned long long end = t + ms; t < end; t += kFrame) {
+            qte::In in;
+            in.nowMs = t;
+            in.on = in.front = true;
+            in.cutscene = scripted;
+            in.await = a.await;
+            in.prompt = a.prompt;
+            in.unknown = a.unknown;
+            fl.Step(in, a);
+            fl.B(b, scripted, t);
+            if (fl.anyLive) {
+                firstOn = firstOn ? firstOn : t;
+                ++on;
+            } else {
+                firstOff = firstOff ? firstOff : t;
+                ++off;
+            }
+        }
+    }
+    // B held 1.6 s (its verdict at 1.5 s), then let go 0.1 s.
+    void Hold(const qtewatch::Frame& a, bool scripted = false) {
+        Frames(1600, a, scripted, true);
+        Frames(100, a, scripted, false);
+    }
+};
+
+// A fight its level never stops, as played: its six from its Start, a fresh squeeze 0.3 s into each prompt; its scene's camera from 0.3 s after its six
+// are first read to `ending` after its last prompt (scene false: none, the fight wholly in play); then play with its six live. Timed from A, the first
+// frame of play with only its six live after its last prompt: later scenes, its six going, a single coming live, B held 1.6 s, a free hand's click (its
+// use key's tap, E 70 ms, when the tap isn't barred), the flags read.
+struct LeftoverPlay {
+    std::vector<Beat> beats = {{0, false, 2000}};  // (the corridor's: E, one press)
+    std::vector<unsigned long long> gaps;       // (FightGame::gaps)
+    bool lastLeftOpen = false, scene = true;
+    unsigned long long ending = 8500;
+    unsigned long long playMs = 600000;
+    std::vector<std::pair<unsigned long long, unsigned long long>> scenes;  // later scenes: from, to
+    unsigned long long goneAt = 0, singleAt = 0;                            // its six gone; the gas mask's E live (0: never)
+    std::vector<unsigned long long> bAt, clickAt, probeAt;
+    // What came of it:
+    bool won = false, offEarly = false;  // offEarly: the flag false with buses live before A + 10 s
+    int wrong = 0, between = 0, clicksSent = 0, liveAtEnd = 0, promptOff = 0;  // promptOff: frames of a prompt up with the flag false
+    unsigned long long startAt = 0, firstPromptAt = 0, lastPromptAt = 0, aloneAt = 0, firstOffAt = 0, onAgainAt = 0, wonAt = 0;
+    OwnFlags fl;
+    std::vector<int> probeLive, probeA;
+    std::vector<usepoint::TapBar> probeTap;
+};
+
+void PlayLeftover(LeftoverPlay& p) {
+    FightGame game(p.beats);
+    game.gaps = p.gaps;
+    game.neverStopped = true;
+    game.lastLeftOpen = p.lastLeftOpen;
+    FightMod mod;
+    unsigned long long openedAt = 0;
+    int lastBeat = -1, eFrames = 0;
+    bool singleOn = false, goneDone = false;
+    std::vector<char> clicked(p.clickAt.size(), 0);
+    p.probeLive.assign(p.probeAt.size(), -1);
+    p.probeA.assign(p.probeAt.size(), -1);
+    p.probeTap.assign(p.probeAt.size(), usepoint::TapBar::kOff);
+    const int most = static_cast<int>((p.playMs + 120000) / kFrame);
+    for (int i = 0; i < most; ++i) {
+        const unsigned long long t = mod.run.now;
+        if (p.aloneAt && t >= p.aloneAt + p.playMs)
+            break;
+        const bool lastDone = game.Over() || game.beat >= static_cast<int>(game.beats.size());
+        bool scripted = p.scene && p.startAt && t >= p.startAt + 300 && (!lastDone || t < p.lastPromptAt + p.ending);
+        for (const auto& s : p.scenes)
+            scripted = scripted || (p.aloneAt && t >= p.aloneAt + s.first && t < p.aloneAt + s.second);
+        mod.scripted = scripted;
+        if (p.aloneAt && p.goneAt && !goneDone && t >= p.aloneAt + p.goneAt) {
+            goneDone = true;
+            game.g.Enable(false);
+        }
+        if (p.aloneAt && p.singleAt && !singleOn && t >= p.aloneAt + p.singleAt) {
+            singleOn = true;
+            g_triggerBus = LevelBus(game.g.m, 0xE7380000u, "Levels/SP_Paris/GasEventSluice_Logic_Schematic", 300);
+            const uint32_t gas = Entity(game.g.m, 0x3C);
+            g_triggerBus = 0;
+            std::vector<uint32_t> enabled = {game.g.yaw, game.g.pitch, gas};
+            for (uint32_t trigger : game.g.f.trigger)
+                enabled.push_back(trigger);
+            Manager(game.g.m, enabled);
+        }
+        if (game.phase == FightGame::Phase::kOpen && game.beat != lastBeat)
+            lastBeat = game.beat, openedAt = t;
+        const float grip = game.phase == FightGame::Phase::kOpen && t >= openedAt + 300 ? 1.0f : 0.0f;
+        const unsigned other = eFrames > 0 ? kE : 0u;
+        eFrames -= eFrames > 0;
+        mod.Frame(game, grip, 0.0f, other);
+        p.fl.Step(mod.run.lastIn, WatchOf(mod.last));
+        const qtefight::Frame& f = mod.last;
+        p.startAt = p.startAt ? p.startAt : f.live > 0 ? t : 0;
+        if (f.prompt) {
+            p.firstPromptAt = p.firstPromptAt ? p.firstPromptAt : t;
+            p.lastPromptAt = t;
+            p.promptOff += !p.fl.anyLive;
+        }
+        if (!p.wonAt && game.phase == FightGame::Phase::kWon)
+            p.wonAt = t;
+        if (!p.aloneAt && p.fl.alone && p.lastPromptAt && t > p.lastPromptAt && lastDone)
+            p.aloneAt = t;
+        if (f.live > 0 && !p.fl.anyLive && (!p.aloneAt || t < p.aloneAt + qte::kLeftoverMs))
+            p.offEarly = true;
+        if (!p.firstOffAt && f.live > 0 && !p.fl.anyLive)
+            p.firstOffAt = t;
+        if (p.firstOffAt && !p.onAgainAt && p.fl.anyLive)
+            p.onAgainAt = t;
+        bool b = false;
+        for (const unsigned long long at : p.bAt)
+            b = b || (p.aloneAt && t >= p.aloneAt + at && t < p.aloneAt + at + 1600);
+        p.fl.B(b, scripted, t);
+        for (size_t k = 0; k < p.clickAt.size(); ++k)
+            if (p.aloneAt && !clicked[k] && t >= p.aloneAt + p.clickAt[k]) {
+                clicked[k] = 1;
+                if (p.fl.Tap(scripted) == usepoint::TapBar::kNone) {
+                    eFrames = 5;  // (the use key's tap from the next frame, 70 ms)
+                    ++p.clicksSent;
+                }
+            }
+        for (size_t k = 0; k < p.probeAt.size(); ++k)
+            if (p.aloneAt && p.probeLive[k] < 0 && t >= p.aloneAt + p.probeAt[k]) {
+                p.probeLive[k] = p.fl.anyLive;
+                p.probeTap[k] = p.fl.Tap(scripted);
+                p.probeA[k] = p.fl.ACounts(mod.guard, t);
+            }
+        p.liveAtEnd = f.live;
+    }
+    p.won = game.phase == FightGame::Phase::kWon;
+    p.wrong = game.wrongPresses;
+    p.between = game.betweenPresses;
+}
+
+// ms from A, or -1 (none, or no A).
+long long FromA(const LeftoverPlay& p, unsigned long long t) {
+    return p.aloneAt && t >= p.aloneAt ? static_cast<long long>(t - p.aloneAt) : -1;
+}
+long long FromA(const LeftoverPlay& p, const std::vector<unsigned long long>& at, size_t i) {
+    return i < at.size() ? FromA(p, at[i]) : -1;
+}
+bool Within(long long v, long long from, long long to) {
+    return v >= from && v <= to;
+}
+
+// 38a: the rule alone.
+void LeftoverRule() {
+    {
+        qte::In base;
+        base.on = base.front = true;
+        struct Case {
+            const char* what;
+            qte::In in;
+            int live, fights;
+            unsigned keysOut;
+            bool run, want;
+        };
+        const auto with = [&base](void (*change)(qte::In&)) {
+            qte::In i = base;
+            change(i);
+            return i;
+        };
+        const Case cases[] = {
+            {"one fight's six", base, 1, 1, 0, false, true},
+            {"two fights' six", base, 2, 2, 0, false, true},
+            {"the game turning the look with a gun in hand as it began (play)", with([](qte::In& i) { i.turn = i.turnArmed = true; }), 1, 1, 0, false, true},
+            {"qte off", with([](qte::In& i) { i.on = false; }), 1, 1, 0, false, false},
+            {"bf3 behind", with([](qte::In& i) { i.front = false; }), 1, 1, 0, false, false},
+            {"none live", base, 0, 0, 0, false, false},
+            {"a single beside", base, 2, 1, 0, false, false},
+            {"a bus not read as a fight", base, 1, 0, 0, false, false},
+            {"a key awaited", with([](qte::In& i) { i.await = qte::kKeyE; }), 1, 1, 0, false, false},
+            {"a key barred or riding", base, 1, 1, qte::kKeyLeftMouse, false, false},
+            {"a prompt", with([](qte::In& i) { i.prompt = true; }), 1, 1, 0, false, false},
+            {"the fights not read", with([](qte::In& i) { i.unknown = true; }), 1, 1, 0, false, false},
+            {"a fight's run", base, 1, 1, 0, true, false},
+            {"a cutscene's camera", with([](qte::In& i) { i.cutscene = true; }), 1, 1, 0, false, false},
+            {"the game turning the look with no gun in hand", with([](qte::In& i) { i.turn = true; }), 1, 1, 0, false, false},
+        };
+        int apart = 0;
+        const char* first = "";
+        for (const Case& c : cases)
+            if (qte::FightsAlone(c.in, c.live, c.fights, c.keysOut, c.run) != c.want) {
+                first = apart ? first : c.what;
+                ++apart;
+            }
+        const int count = static_cast<int>(sizeof(cases) / sizeof(cases[0]));
+        Report("38a", "FightsAlone: in play, every live bus an attached fight, nothing awaited, barred or riding, no prompt, no fight's run, the frame read: "
+                      "alone; any one of them otherwise: not",
+               apart == 0, "%d of %d cases as wanted%s%s", count - apart, count, apart ? "; first apart: " : "", first);
+    }
+    {
+        // 10 s of play with only them live: counted to 9.99 s, set aside from the first frame at 10 s, said once; B, A and the tap with it.
+        MadeRun r;
+        const qtewatch::Frame six = MadeFights(1, 1);
+        r.Frames(10000, six);
+        const int before = r.off;
+        r.Frames(60000, six);
+        const long long asideAt = r.fl.asideAt.empty() ? -1 : static_cast<long long>(r.fl.asideAt[0] - 100000);
+        const bool after = r.on == 0 && r.fl.asideAt.size() == 1 && r.fl.backAt.empty();
+        Report("38a", "LeftoverStep: a fight's six alone in play: counted the first 10 s, set aside from the first frame at 10 s to the end (60 s more), said "
+                      "once",
+               before == 0 && Within(asideAt, 10000, 10000 + kFrame) && after, "off in the first 10 s %d frames; set aside at %lld ms; after: on %d frames, said %d, counted again %d",
+               before, asideAt, r.on, static_cast<int>(r.fl.asideAt.size()), static_cast<int>(r.fl.backAt.size()));
+    }
+}
+
+// 38b: Comrades' corridor as its data has it (CorridorSluice: its prefab started by the scenario's TriggerProps, its Stop never wired): E, one press, in
+// its scene, won; the scene's end 8.5 s after it (its run over at 6 s: A is the scene's end); then 600 s of play with its six live.
+void LeftoverCorridor() {
+    {
+        LeftoverPlay p;
+        p.bAt = {6000, 9500, 20000};
+        p.clickAt = {9900, 10100};
+        p.probeAt = {9900, 10100};
+        PlayLeftover(p);
+        const long long sceneEnd = p.aloneAt && p.lastPromptAt ? static_cast<long long>(p.aloneAt - p.lastPromptAt) : -1;
+        const long long off = FromA(p, p.firstOffAt);
+        Report("38b", "Comrades' corridor (E, one press, never stopped) won in its scene, then 600 s of play with its six live: the flag on to 10 s of play "
+                      "with only them, off from there to the end; set aside said once, never counted again",
+               p.won && p.wrong == 0 && Within(sceneEnd, 8500 - kFrame, 8500 + 2 * kFrame) && !p.offEarly && Within(off, 10000, 10000 + kFrame) &&
+                   p.onAgainAt == 0 && p.fl.asideAt.size() == 1 && p.fl.backAt.empty() && p.liveAtEnd == 1,
+               "won %d (wrong %d); A %lld ms after its last prompt; off from A + %lld ms, %s; said %d, counted again %d; buses live at the end %d", p.won,
+               p.wrong, sceneEnd, off, p.onAgainAt ? "ON AGAIN" : "never on again", static_cast<int>(p.fl.asideAt.size()),
+               static_cast<int>(p.fl.backAt.size()), p.liveAtEnd);
+        const long long refused = FromA(p, p.fl.refusedAt, 0), esc1 = FromA(p, p.fl.escapeAt, 0), esc2 = FromA(p, p.fl.escapeAt, 1);
+        const bool quick = !p.fl.refusedWhy.empty() && p.fl.refusedWhy[0] == pausemenu::Why::kQuickTime;
+        Report("38b", "... B held from A + 6 s: refused at 7.5 s (a quick-time event is live); from 9.5 s: Escape at 11 s (the game's menu); from 20 s: "
+                      "Escape at 21.5 s (closed)",
+               p.fl.refusedAt.size() == 1 && quick && Within(refused, 7500, 7500 + 2 * kFrame) && p.fl.escapeAt.size() == 2 &&
+                   Within(esc1, 11000, 11000 + 2 * kFrame) && Within(esc2, 21500, 21500 + 2 * kFrame),
+               "refused %d (at A + %lld ms, %s); Escape %d (at A + %lld and %lld ms)", static_cast<int>(p.fl.refusedAt.size()), refused,
+               quick ? "a quick-time event" : "NOT a quick-time event", static_cast<int>(p.fl.escapeAt.size()), esc1, esc2);
+        Report("38b", "... a free hand's click and the right A at A + 9.9 s: the tap barred (a quick-time trigger live), A not X's; at 10.1 s: the use key "
+                      "tapped, A X's; the tap's E to the fight's six with their gates shut: nothing, never failed",
+               p.probeLive[0] == 1 && p.probeTap[0] == usepoint::TapBar::kQuickTime && p.probeA[0] == 0 && p.probeLive[1] == 0 &&
+                   p.probeTap[1] == usepoint::TapBar::kNone && p.probeA[1] == 1 && p.clicksSent == 1 && p.between == 1 && p.wrong == 0 && p.won,
+               "9.9 s: the flag %d, the tap %s, A %d; 10.1 s: the flag %d, the tap %s, A %d; taps made %d, the game's presses between prompts %d, wrong %d",
+               p.probeLive[0], usepoint::TapWord(p.probeTap[0]), p.probeA[0], p.probeLive[1], usepoint::TapWord(p.probeTap[1]), p.probeA[1],
+               p.clicksSent, p.between, p.wrong);
+    }
+    {
+        // B's edge: held from A + 8.4 s (its 1.5 s at 9.9 s: refused) and, in another run, from 8.6 s (at 10.1 s: Escape).
+        LeftoverPlay early, late;
+        early.playMs = late.playMs = 15000;
+        early.bAt = {8400};
+        late.bAt = {8600};
+        PlayLeftover(early);
+        PlayLeftover(late);
+        Report("38b", "... B's edge: held from A + 8.4 s, its 1.5 s at 9.9 s: refused; from 8.6 s, at 10.1 s: Escape",
+               early.fl.refusedAt.size() == 1 && early.fl.escapeAt.empty() && late.fl.refusedAt.empty() && late.fl.escapeAt.size() == 1 &&
+                   Within(FromA(late, late.fl.escapeAt, 0), 10100, 10100 + 2 * kFrame),
+               "8.4 s: refused %d, Escape %d; 8.6 s: refused %d, Escape %d (at A + %lld ms)", static_cast<int>(early.fl.refusedAt.size()),
+               static_cast<int>(early.fl.escapeAt.size()), static_cast<int>(late.fl.refusedAt.size()), static_cast<int>(late.fl.escapeAt.size()),
+               FromA(late, late.fl.escapeAt, 0));
+    }
+    {
+        // Its scene's other ending, 0.5 s after the prompt (the run holds 6 s: A at its end); six presses won with the last one's gates left open (its fail
+        // gate shut by its success: no prompt after); the corridor wholly in play (no scene: A at its run's end).
+        LeftoverPlay soon, open, play;
+        soon.ending = 500;
+        open.beats = SixPresses();
+        open.lastLeftOpen = true;
+        play.scene = false;
+        int good = 0;
+        char what[3][96];
+        LeftoverPlay* runs[3] = {&soon, &open, &play};
+        const long long run = static_cast<long long>(qte::kFightGap);
+        const long long wantA[3] = {run, 8500, run};
+        for (int k = 0; k < 3; ++k) {
+            LeftoverPlay& p = *runs[k];
+            p.playMs = 30000;
+            PlayLeftover(p);
+            const long long a = p.aloneAt && p.lastPromptAt ? static_cast<long long>(p.aloneAt - p.lastPromptAt) : -1;
+            const long long off = FromA(p, p.firstOffAt);
+            const bool ok = p.won && p.wrong == 0 && Within(a, wantA[k], wantA[k] + 2 * kFrame) && !p.offEarly && Within(off, 10000, 10000 + kFrame) &&
+                            p.onAgainAt == 0 && p.fl.asideAt.size() == 1 && p.fl.backAt.empty();
+            good += ok;
+            std::snprintf(what[k], sizeof(what[k]), "won %d, A %lld ms after the last prompt, off at A + %lld%s", p.won, a, off, ok ? "" : " (NOT AS WANTED)");
+        }
+        Report("38b", "... the scene's end 0.5 s after the prompt (A at its run's end, 6 s); six presses, the last one's gates left open; wholly in play: "
+                      "the same, off from A + 10 s",
+               good == 3, "0.5 s: %s; six, left open: %s; in play: %s", what[0], what[1], what[2]);
+    }
+}
+
+// 38c: Uprising's rat as the owner played it (2026-12-02: its six read 13:57:48.780, its scene 0.29 s on, the quick-time Fire 8.41 s after its six, the
+// scene's end 13:58:05.707, 17.42 s of play, the next scene 13:58:23.125, the six gone 2.76 s into it); and the same fight wholly in play.
+void LeftoverRat() {
+    {
+        LeftoverPlay p;
+        p.beats = {{1, false, 2000}};
+        p.gaps = {8414};
+        p.ending = 7900;
+        p.scenes = {{17418, 17418 + 8000}};
+        p.goneAt = 17418 + 2764;
+        p.playMs = 17418 + 8000;
+        p.bAt = {12000};
+        PlayLeftover(p);
+        const long long off = FromA(p, p.firstOffAt), on = FromA(p, p.onAgainAt), back = FromA(p, p.fl.backAt, 0);
+        const unsigned long long asideMs = p.fl.backAsideMs.empty() ? 0 : p.fl.backAsideMs[0];
+        const bool gap = !p.fl.backWhy.empty() && p.fl.backWhy[0] == qte::LeftoverWhy::kGap;
+        Report("38c", "Uprising's rat as played: won in its scene; off from 10 s into the play after it (13:58:15.7), on again at the next scene's first frame, "
+                      "counted again said 1 s into it (7.4 s set aside); B held in the play: the menu (before: refused, a quick-time event)",
+               p.won && p.wrong == 0 && !p.offEarly && Within(off, 10000, 10000 + kFrame) && Within(on, 17418, 17418 + kFrame) &&
+                   p.fl.backAt.size() == 1 && gap && Within(back, 17418 + 1000 - kFrame, 17418 + 1000 + kFrame) && Within(static_cast<long long>(asideMs), 7350, 7450) &&
+                   p.fl.asideAt.size() == 1 && p.fl.escapeAt.size() == 1 && p.fl.refusedAt.empty() && p.liveAtEnd == 0,
+               "won %d; off at A + %lld ms, on at %lld, counted again at %lld (%s, %.2f s set aside), said %d; B: Escape %d, refused %d; buses at the end %d",
+               p.won, off, on, back, gap ? "a second not alone" : "NOT a second not alone", static_cast<double>(asideMs) / 1000.0,
+               static_cast<int>(p.fl.asideAt.size()), static_cast<int>(p.fl.escapeAt.size()), static_cast<int>(p.fl.refusedAt.size()), p.liveAtEnd);
+    }
+    {
+        LeftoverPlay p;
+        p.beats = {{1, false, 2000}};
+        p.gaps = {8414};
+        p.scene = false;
+        p.playMs = 15000;
+        PlayLeftover(p);
+        const long long a = p.aloneAt && p.lastPromptAt ? static_cast<long long>(p.aloneAt - p.lastPromptAt) : -1;
+        const long long first = p.firstPromptAt && p.startAt ? static_cast<long long>(p.firstPromptAt - p.startAt) : -1;
+        Report("38c", "... the rat wholly in play: its 8.4 s before the prompt alone in play counted (under 10 s), the prompt and its run; off 10 s after "
+                      "the run's end",
+               p.won && p.wrong == 0 && !p.offEarly && p.promptOff == 0 && Within(first, 8414, 8414 + 3 * kFrame) &&
+                   Within(a, qte::kFightGap, qte::kFightGap + 2 * kFrame) && Within(FromA(p, p.firstOffAt), 10000, 10000 + kFrame) && p.fl.asideAt.size() == 1,
+               "won %d; the prompt %lld ms after its six; A %lld ms after it; off at A + %lld ms; said %d", p.won, first, a, FromA(p, p.firstOffAt),
+               static_cast<int>(p.fl.asideAt.size()));
+    }
+}
+
+// 38d: every real fight's waits wholly in play (the worst case: no scene at all), never set aside while it runs; their times from the logs where they are
+// (the six to the first prompt, the longest logged; prompt to prompt less the 0.6 s a fresh squeeze's prompt is up; 21 fights logged: first prompts
+// 2.2-8.4 s after the six, the next within 8.8 s), 37b's otherwise; and the edges.
+void LeftoverRealFights() {
+    struct RealFight {
+        const char* name;
+        std::vector<Beat> beats;
+        std::vector<unsigned long long> gaps;
+    };
+    const RealFight fights[] = {
+        {"The Great Destroyer's interrogation", {{4, false, 1720}, {0, false, 790}}, {5010, 8230}},
+        {"Swordbreaker's cellar", {{0, false, 2470}, {1, false, 410}}, {8087, 5197}},
+        {"Solomon on the train", {{2, false, 2000}, {4, false, 2000}}, {2000, 2000}},
+        {"Uprising's rat", {{1, false, 2000}}, {8414}},
+        {"Swordbreaker's parking lot", {{4, false, 2000}, {4, false, 2000}, {4, false, 2000}}, {7320, 2770, 1670}},
+        {"Guillotine's bathroom", {{0, false, 2000}, {1, false, 2000}}, {8084, 5207}},
+        {"Comrades' stairs and corridor", {{0, false, 2000}}, {8000}},
+        {"Comrades' metro (times not logged)", {{0, false, 2000}, {1, false, 2000}, {4, false, 2000}}, {8000, 3000, 3000}},
+    };
+    int good = 0, count = 0;
+    char apart[200] = "";
+    for (const RealFight& def : fights) {
+        LeftoverPlay p;
+        p.beats = def.beats;
+        p.gaps = def.gaps;
+        p.scene = false;
+        p.playMs = 1000;
+        PlayLeftover(p);
+        const bool ok = p.won && p.wrong == 0 && !p.offEarly && p.promptOff == 0 && p.fl.asideAt.empty() && p.fl.backAt.empty();
+        good += ok;
+        ++count;
+        if (!ok && !apart[0])
+            std::snprintf(apart, sizeof(apart), "; NOT AS WANTED: %s (won %d, wrong %d, off early %d, said %d)", def.name, p.won, p.wrong, p.offEarly,
+                          static_cast<int>(p.fl.asideAt.size()));
+    }
+    Report("38d", "every real fight wholly in play (the interrogation, the cellar, Solomon, the rat, the parking lot, the bathroom, Comrades' three): won as "
+                  "before, the flag on every frame from its six to its win, never set aside",
+           good == count, "%d of %d%s", good, count, apart);
+    // The edges: the first prompt 9.9 s after the six (never set aside) or 10.1 s (set aside 0.1 s, counted again on the prompt's first frame, said 1 s
+    // later, won); 15.9 s from a prompt to the next (its run 6 s, then 9.9 s alone: never) or 16.2 s (set aside 0.2 s, the same).
+    struct Edge {
+        const char* name;
+        std::vector<Beat> beats;
+        std::vector<unsigned long long> gaps;
+        bool aside;
+    };
+    const Edge edges[] = {
+        {"first 9.9 s", {{0, false, 2000}}, {9900}, false},
+        {"first 10.1 s", {{0, false, 2000}}, {10100}, true},
+        {"between 15.9 s", {{0, false, 2000}, {1, false, 2000}}, {800, 15900}, false},
+        {"between 16.2 s", {{0, false, 2000}, {1, false, 2000}}, {800, 16200}, true},
+    };
+    char said[4][120];
+    int edgesGood = 0;
+    for (int k = 0; k < 4; ++k) {
+        LeftoverPlay p;
+        p.beats = edges[k].beats;
+        p.gaps = edges[k].gaps;
+        p.scene = false;
+        p.playMs = 1000;
+        PlayLeftover(p);
+        const bool asideBeforeLast = !p.fl.asideAt.empty() && p.fl.asideAt[0] < p.lastPromptAt;
+        const bool backAfter = p.fl.backAt.size() == 1 && p.fl.backWhy[0] == qte::LeftoverWhy::kGap;
+        const bool ok = p.won && p.wrong == 0 && p.promptOff == 0 &&
+                        (edges[k].aside ? p.fl.asideAt.size() == 1 && asideBeforeLast && backAfter : p.fl.asideAt.empty() && p.fl.backAt.empty());
+        edgesGood += ok;
+        std::snprintf(said[k], sizeof(said[k]), "%s: won %d, set aside %d, counted again %d, prompt frames off %d%s", edges[k].name, p.won,
+                      static_cast<int>(p.fl.asideAt.size()), static_cast<int>(p.fl.backAt.size()), p.promptOff, ok ? "" : " (NOT AS WANTED)");
+    }
+    Report("38d", "... the edges: the first prompt 9.9 s after the six never set aside, 10.1 s set aside and counted again on the prompt's first frame; "
+                  "15.9 s between prompts never, 16.2 s the same; won as before",
+           edgesGood == 4, "%s; %s; %s; %s", said[0], said[1], said[2], said[3]);
+}
+
+// 38e: a single's trigger is never set aside: the gas mask's E awaited in play 600 s; beside a fight's six; a launcher's barred left button beside them; and
+// through the fights' reader, the gas mask's E coming live 2 s after the corridor's six were set aside: counted from its first frame, never set aside again.
+void LeftoverSingles() {
+    MadeRun single, beside, barred;
+    single.Frames(600000, MadeFights(1, 0, kE));
+    qtewatch::Frame withBarred = MadeFights(2, 1);
+    withBarred.barred = kLmb;
+    beside.Frames(60000, MadeFights(2, 1, kE));
+    barred.Frames(60000, withBarred);
+    MadeRun holds;  // (B held 30 s into a single in play: refused, a quick-time event)
+    holds.Frames(30000, MadeFights(1, 0, kE));
+    holds.Hold(MadeFights(1, 0, kE));
+    const bool refused = holds.fl.refusedAt.size() == 1 && holds.fl.refusedWhy[0] == pausemenu::Why::kQuickTime && holds.fl.escapeAt.empty();
+    Report("38e", "a single's E awaited in play 600 s, beside a fight's six 60 s, a launcher's barred left button beside them 60 s: never set aside, the "
+                  "flag on throughout; B held in it refused",
+           single.off == 0 && beside.off == 0 && barred.off == 0 && single.fl.asideAt.empty() && beside.fl.asideAt.empty() && barred.fl.asideAt.empty() &&
+               refused,
+           "off frames %d / %d / %d; set aside %d / %d / %d; B %s", single.off, beside.off, barred.off, static_cast<int>(single.fl.asideAt.size()),
+           static_cast<int>(beside.fl.asideAt.size()), static_cast<int>(barred.fl.asideAt.size()), refused ? "refused (a quick-time event)" : "NOT REFUSED");
+    LeftoverPlay p;
+    p.singleAt = 12000;
+    p.playMs = 60000;
+    PlayLeftover(p);
+    const long long on = FromA(p, p.onAgainAt), back = FromA(p, p.fl.backAt, 0);
+    Report("38e", "... the corridor's six set aside, then the gas mask's E live (its own bus, through the fights' reader): on from its first frame, counted "
+                  "again said 1 s on, never set aside again",
+           p.won && Within(FromA(p, p.firstOffAt), 10000, 10000 + kFrame) && Within(on, 12000, 12000 + 2 * kFrame) && p.fl.backAt.size() == 1 &&
+               Within(back - on, 1000 - kFrame, 1000 + kFrame) && p.fl.asideAt.size() == 1 && p.liveAtEnd == 2,
+           "off at A + %lld ms; on at %lld, counted again at %lld; said %d, %d; buses at the end %d", FromA(p, p.firstOffAt), on, back,
+           static_cast<int>(p.fl.asideAt.size()), static_cast<int>(p.fl.backAt.size()), p.liveAtEnd);
+}
+
+// 38f: what counts them again, what doesn't, on made-up frames (each from 10.5 s of a fight's six alone: set aside).
+void LeftoverWakes() {
+    const qtewatch::Frame six = MadeFights(1, 1);
+    // (When a stretch's frames are first off: ms after it began, or -1.)
+    const auto offAfter = [](const MadeRun& r, unsigned long long from) { return r.firstOff >= from ? static_cast<long long>(r.firstOff - from) : -1LL; };
+    {
+        // A single's key awaited one frame: on that frame, set aside again at once after, nothing said. A scripted scene 3 s: on from its first frame, said
+        // 1 s after the last frame alone; 10 s of play after it, set aside again. A fight's prompt (a frame): on through its run (6 s past it) and 10 s of
+        // play after, said 1 s in. A key awaited 1.5 s (a single beside): on, said 1 s in.
+        MadeRun r;
+        r.Frames(10500, six);
+        r.Frames(kFrame, MadeFights(2, 1, kE));
+        const bool keyFrame = r.off == 0;
+        r.Frames(500, six);
+        const bool kept = r.on == 0 && r.fl.backAt.empty();
+        const unsigned long long sceneAt = r.t;
+        r.Frames(3000, six, true);
+        const bool sceneOn = r.off == 0;
+        const long long said = r.fl.backAt.empty() ? -1 : static_cast<long long>(r.fl.backAt[0] - sceneAt);
+        const unsigned long long playAt = r.t;
+        r.Frames(12000, six);
+        const long long again = offAfter(r, playAt);
+        const size_t asides = r.fl.asideAt.size();
+        const unsigned long long promptAt = r.t;
+        r.Frames(kFrame, MadeFights(1, 1, kE, true));
+        r.Frames(20000, six);
+        const long long promptOff = offAfter(r, promptAt);
+        const long long promptSaid = r.fl.backAt.size() < 2 ? -1 : static_cast<long long>(r.fl.backAt[1] - promptAt);
+        const unsigned long long keyAt = r.t;
+        r.Frames(1500, MadeFights(2, 1, kE));
+        const long long keySaid = r.fl.backAt.size() < 3 ? -1 : static_cast<long long>(r.fl.backAt[2] - keyAt);
+        const bool gaps = r.fl.backWhy.size() == 3 && r.fl.backWhy[0] == qte::LeftoverWhy::kGap && r.fl.backWhy[1] == qte::LeftoverWhy::kGap &&
+                          r.fl.backWhy[2] == qte::LeftoverWhy::kGap;
+        Report("38f", "a single's key one frame: on, set aside again at once after, nothing said; a scene: on from its first frame, said 1 s after the last "
+                      "frame alone, set aside again 10 s into play; a fight's prompt: on through its run and 10 s more, said 1 s in; a key 1.5 s: on, said 1 s in",
+               keyFrame && kept && sceneOn && Within(said, 1000 - kFrame, 1000 + kFrame) && Within(again, 10000, 10000 + kFrame) && asides == 2 &&
+                   Within(promptOff, qte::kFightGap + 10000, qte::kFightGap + 10000 + 2 * kFrame) && Within(promptSaid, 1000 - kFrame, 1000 + kFrame) &&
+                   r.off == 0 && Within(keySaid, 1000 - kFrame, 1000 + kFrame) && gaps && r.fl.asideAt.size() == 3,
+               "the key's frame %s, after it %s; the scene %s, said at %lld ms; set aside %lld ms into play; the prompt: off %lld ms after it, said at %lld; "
+               "the key %s, said at %lld ms; set aside %d times, counted again %d",
+               keyFrame ? "on" : "OFF", kept ? "off" : "ON", sceneOn ? "on" : "OFF", said, again, promptOff, promptSaid, r.off == 0 ? "on" : "OFF", keySaid,
+               static_cast<int>(r.fl.asideAt.size()), static_cast<int>(r.fl.backAt.size()));
+    }
+    {
+        // The metro's six come live (another fight's bus: live 2) in play, 0.3 s before its scene: counted again on their first frame (said: another
+        // fight's triggers); its scene 20 s; its six gone with its end (the corridor's alone again): set aside 10 s later. One fight's six going of two:
+        // still set aside, nothing said.
+        MadeRun r;
+        r.Frames(10500, six);
+        const unsigned long long cameAt = r.t;
+        r.Frames(300, MadeFights(2, 2));
+        const bool came = r.off == 0 && r.fl.backAt.size() == 1 && r.fl.backWhy[0] == qte::LeftoverWhy::kCame && r.fl.backAt[0] == cameAt;
+        r.Frames(20000, MadeFights(2, 2), true);
+        const bool scene = r.off == 0;
+        const unsigned long long playAt = r.t;
+        r.Frames(12000, six);
+        const long long again = offAfter(r, playAt);
+        const bool aside = Within(again, 10000, 10000 + kFrame) && r.fl.asideAt.size() == 2 && r.fl.backAt.size() == 1;
+        MadeRun two;
+        two.Frames(10500, MadeFights(2, 2));
+        two.Frames(5000, six);
+        const bool fewer = two.on == 0 && two.fl.backAt.empty() && two.fl.asideAt.size() == 1;
+        Report("38f", "... the metro's six coming live in play: on at their first frame, said (another fight's); on through its scene; its six gone, the "
+                      "corridor's alone: set aside 10 s later; one fight's six going of two: still set aside, nothing said",
+               came && scene && aside && fewer, "came %s, the scene %s, after it set aside at %lld ms (%s); two to one %s", came ? "on, said" : "NOT AS WANTED",
+               scene ? "on" : "OFF", again, aside ? "as wanted" : "NOT AS WANTED", fewer ? "still set aside" : "NOT AS WANTED");
+    }
+    {
+        // A load: none live with the list read (no manager) 3 s: off (nothing live), ended unsaid; the six read again in play: set aside again 10 s in,
+        // nothing said. The list not read 0.5 s: on, then set aside again at once; 1.5 s: on, ended unsaid (none live), set aside again 10 s into play. A
+        // fight not read as attached 1.5 s (unread, a bus live): on, said 1 s in.
+        MadeRun load;
+        load.Frames(10500, six);
+        load.Frames(3000, MadeFights(0, 0));
+        const bool none = load.on == 0 && load.fl.backAt.empty();
+        const unsigned long long loadedAt = load.t;
+        load.Frames(12000, six);
+        const long long loadAgain = offAfter(load, loadedAt);
+        const bool loadOk = none && Within(loadAgain, 10000, 10000 + kFrame) && load.fl.asideAt.size() == 2 && load.fl.backAt.empty();
+        MadeRun unread;
+        unread.Frames(10500, six);
+        unread.Frames(500, MadeFights(0, 0, 0, false, true));
+        const bool shortOn = unread.off == 0;
+        unread.Frames(500, six);
+        const bool shortKept = unread.on == 0;
+        unread.Frames(1500, MadeFights(0, 0, 0, false, true));
+        const bool longOn = unread.off == 0;
+        const unsigned long long readAt = unread.t;
+        unread.Frames(12000, six);
+        const long long readAgain = offAfter(unread, readAt);
+        const bool unreadOk = shortOn && shortKept && longOn && Within(readAgain, 10000, 10000 + kFrame) && unread.fl.asideAt.size() == 2 &&
+                              unread.fl.backAt.empty();
+        MadeRun lost;
+        lost.Frames(10500, six);
+        const unsigned long long lostAt = lost.t;
+        lost.Frames(1500, MadeFights(1, 0, 0, false, true));
+        const long long lostSaid = lost.fl.backAt.empty() ? -1 : static_cast<long long>(lost.fl.backAt[0] - lostAt);
+        const bool lostOk = lost.off == 0 && lost.fl.backAt.size() == 1 && lost.fl.backWhy[0] == qte::LeftoverWhy::kGap && Within(lostSaid, 1000 - kFrame, 1000 + kFrame);
+        Report("38f", "... a load (none live, the list read): off, nothing said, set aside again 10 s into play; the list not read 0.5 s: on, set aside again "
+                      "at once; 1.5 s: on, ended unsaid; a fight not read as attached 1.5 s: on, said 1 s in",
+               loadOk && unreadOk && lostOk, "the load %s; not read %s; not attached %s (said at %lld ms)", loadOk ? "as wanted" : "NOT AS WANTED",
+               unreadOk ? "as wanted" : "NOT AS WANTED", lostOk ? "as wanted" : "NOT AS WANTED", lostSaid);
+    }
+    {
+        // The clock gone back: said, on, counted 10 s afresh. The headset off with the game's menu open (B's Escape, then ReleaseAll and 60 s with no
+        // step): off again at once, nothing said, B closes it at once. The headset off 5 s into the count: 5 s more after it.
+        MadeRun clock;
+        clock.Frames(10500, six);
+        clock.t -= 5000;
+        clock.Frames(9900, six);
+        const bool clockOk = clock.off == 0 && clock.fl.backAt.size() == 1 && clock.fl.backWhy[0] == qte::LeftoverWhy::kClockBack;
+        MadeRun menu;
+        menu.Frames(10500, six);
+        menu.Hold(six);
+        const int opened = static_cast<int>(menu.fl.escapeAt.size());
+        menu.fl.Release();
+        menu.t += 60000;
+        menu.Frames(kFrame, six);
+        const bool offAtOnce = menu.on == 0;
+        menu.Hold(six);
+        const bool menuOk = opened == 1 && offAtOnce && menu.fl.escapeAt.size() == 2 && menu.fl.refusedAt.empty() && menu.fl.backAt.empty() &&
+                            menu.fl.asideAt.size() == 1;
+        MadeRun counting;
+        counting.Frames(5000, six);
+        counting.fl.Release();
+        counting.t += 60000;
+        const unsigned long long resumed = counting.t;
+        counting.Frames(4900, six);
+        const bool stillOn = counting.off == 0;
+        counting.Frames(500, six);
+        const long long offAfter = counting.firstOff ? static_cast<long long>(counting.firstOff - resumed) : -1;
+        const bool countingOk = stillOn && Within(offAfter, 5000, 5000 + 2 * kFrame) && counting.fl.asideAt.size() == 1;
+        Report("38f", "... the clock gone back: on, said, counted afresh; the headset off 60 s with the menu open: off again at once, nothing said, B closes "
+                      "it; the headset off 5 s into the count: set aside 5 s after it's back",
+               clockOk && menuOk && countingOk, "the clock %s; the menu %s (Escape %d); the count %s (off %lld ms after)", clockOk ? "as wanted" : "NOT AS WANTED",
+               menuOk ? "as wanted" : "NOT AS WANTED", static_cast<int>(menu.fl.escapeAt.size()), countingOk ? "as wanted" : "NOT AS WANTED", offAfter);
+    }
+    {
+        // What it can't tell (no bus told from another): the six swapped on one frame for a new fight's (the count the same): still set aside through its
+        // lead-in (0.5 s here), on from its scene's first frame, said 1 s in.
+        MadeRun r;
+        r.Frames(10500, six);
+        r.Frames(500, six);
+        const bool leadIn = r.on == 0;
+        const unsigned long long sceneAt = r.t;
+        r.Frames(3000, six, true);
+        const long long said = r.fl.backAt.empty() ? -1 : static_cast<long long>(r.fl.backAt[0] - sceneAt);
+        Report("38f", "... a fight's six swapped for another's on one frame (the blind spot: no bus told from another): set aside through the new one's "
+                      "lead-in, on from its scene's first frame, said 1 s in",
+               leadIn && r.off == 0 && r.firstOn == sceneAt && Within(said, 1000 - kFrame, 1000 + kFrame), "the lead-in %s; the scene %s from its first frame; said at %lld ms",
+               leadIn ? "off" : "ON", r.off == 0 ? "on" : "NOT ON", said);
+    }
+}
+
+// The source of the mod, as the project's folder has it: the working folder's src, or the one beside the test's build folder; "" if neither.
+std::string SourceText(const char* name) {
+    std::vector<std::string> tries = {std::string("src\\") + name};
+    char exe[MAX_PATH] = "";
+    const DWORD n = GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) {
+        const std::string path(exe, n);
+        const size_t slash = path.find_last_of("\\/");
+        if (slash != std::string::npos)
+            tries.push_back(path.substr(0, slash + 1) + "..\\src\\" + name);
+    }
+    for (const std::string& path : tries) {
+        std::ifstream file(path, std::ios::binary);
+        if (!file)
+            continue;
+        std::ostringstream text;
+        text << file.rdbuf();
+        std::string s = text.str();
+        s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
+        return s;
+    }
+    return "";
+}
+
+// 38g: input.cpp's lines word for word (no test compiles it): QteOwnStep's rule, before the flag's store, its expression as before; the flag's three
+// stores (QteOwnStep's two, ReleaseAll's); its readers; QteStep's version 2 on and in front.
+void LeftoverSource() {
+    const std::string input = SourceText("input.cpp");
+    if (input.empty()) {
+        Skip("38g", "input.cpp's lines (run from the project's folder, or the test in its build folder)");
+        return;
+    }
+    const size_t npos = std::string::npos;
+    const size_t own = input.find("void QteOwnStep(const qte::In& in, const qte::Out& o, const qtewatch::Frame* awaited, const bool tracked[2]) {\n");
+    const size_t end = own == npos ? npos : input.find("\n}\n", own);
+    const auto in = [&](const char* text) {
+        const size_t p = own == npos ? npos : input.find(text, own);
+        return p != npos && p < end ? p : npos;
+    };
+    const size_t fight = in("    const bool fight = awaited && qte::FightStep(g_qteFightRun, awaited->prompt, awaited->unknown, awaited->fights, in.nowMs);\n");
+    const size_t keyInPlay = in("    const bool keyInPlay = awaited && in.on && in.front && (in.await & qte::kKeysV2) && qte::InPlay(in) && !fight;\n");
+    const size_t live = in("    static qte::Leftover s_leftover;\n    const int live = awaited ? awaited->live : 0;\n");
+    const size_t alone = in("    const bool alone = awaited && qte::FightsAlone(in, live, awaited->fights, awaited->barred | awaited->ride, fight);\n");
+    const size_t step = in("    const qte::LeftoverOut leftover = qte::LeftoverStep(s_leftover, alone, live, awaited && !awaited->unknown, in.nowMs);\n"
+                           "    SayLeftover(leftover, live);\n");
+    const size_t store = in("    if (!leftover.counts) {\n        g_qteAnyLiveNow.store(false, std::memory_order_relaxed);\n        return;\n    }\n"
+                            "    g_qteAnyLiveNow.store(fight || (awaited && (awaited->live > 0 || awaited->await || awaited->barred || awaited->prompt || "
+                            "awaited->unknown)),\n                          std::memory_order_relaxed);\n}\n");
+    const bool order = fight != npos && keyInPlay != npos && live != npos && alone != npos && step != npos && store != npos && fight < keyInPlay &&
+                       keyInPlay < live && live < alone && alone < step && step < store;
+    int stores = 0;
+    for (size_t p = input.find("g_qteAnyLiveNow.store("); p != npos; p = input.find("g_qteAnyLiveNow.store(", p + 1))
+        ++stores;
+    const bool readers = input.find("    in.quickTime = g_qteAnyLiveNow.load(std::memory_order_relaxed) || g_qteAwaitedNow || g_qteFightNow.load(") != npos &&
+                         input.find("    const bool qte = g_qteAwaitedNow || g_qteAnyLiveNow.load(std::memory_order_relaxed) || qtefight::GuardOn(g_fightGuard, now);") != npos &&
+                         input.find("bool QteAnyLive() {\n    return g_qteAnyLiveNow.load(std::memory_order_relaxed);\n}") != npos;
+    const size_t qteStep = input.find("unsigned QteStep() {\n");
+    const bool v2 = qteStep != npos && input.find("    in.front = true;\n", qteStep) < input.find("    if (version == 2) {\n", qteStep) &&
+                    input.find("        in.on = true;\n        in.await = awaited.await;\n", qteStep) < input.find("        QteOwnStep(in, o, &awaited, tracked);\n", qteStep);
+    const bool lines = input.find("set aside: B's pause, A as X and a free grip's click with no prompt no longer wait for them") != npos &&
+                       input.find("count again after %.1f s set aside: %s (%d bus%s live, %d before)") != npos;
+    Report("38g", "input.cpp's lines word for word: QteOwnStep's run, key, FightsAlone and LeftoverStep, then the flag false while they're set aside, its "
+                  "expression as before; three stores of it; PauseStep's, AAsX's and QteAnyLive's reads; QteStep's version 2 on and in front; the lines said",
+           order && stores == 3 && readers && v2 && lines, "the rule %s; stores %d; the readers %s; version 2 %s; the lines %s", order ? "in order" : "NOT AS WANTED", stores,
+           readers ? "as wanted" : "NOT AS WANTED", v2 ? "on and in front" : "NOT AS WANTED", lines ? "there" : "NOT THERE");
+}
+
+void LeftoverTriggers() {
+    LeftoverRule();
+    LeftoverCorridor();
+    LeftoverRat();
+    LeftoverRealFights();
+    LeftoverSingles();
+    LeftoverWakes();
+    LeftoverSource();
+}
+
 int main() {
     Play();
     Moment();
@@ -6231,6 +7017,8 @@ int main() {
     VanPushes();
     OwnersLost();
     SameWindows();
+    // A fist fight's six left live in play (Comrades' corridor, 2026-12-09): set aside from the quick-time flag after 10 s of play with only them live.
+    LeftoverTriggers();
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

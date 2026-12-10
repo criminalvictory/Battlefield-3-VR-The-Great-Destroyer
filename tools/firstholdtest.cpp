@@ -25,6 +25,8 @@
 //   g2  a gun with no shape file: none, known as none once read (shapemake then makes it), never pending for ever
 //   g3  the owner's AKS-74u shape (build\guns\aks74u.bin, from the project's folder): its read on the caller's thread as before (the time), and
 //       UseSoon back at once (three tries as g1; SKIP where build\guns has no such file)
+//   g4  (run with the switch off, after x0) the held Javelin's shape as hands.cpp asks for it, UseSoon with always: a file of its 9.8 MB read on a
+//       thread of its own even without a firsthold line, back at once with none yet, there a moment later (three tries as g1)
 //   x1  weapon.txt "firsthold 0" (shadercache::SetAhead, gunshape::SetSoon off): as before 2026-12-02, each Get compiles on its caller's thread
 //       every time (the same code, nothing kept, nothing counted), UseSoon reads on the caller's thread (never pending); on again, as above
 //   x2  the switch as the sources have it (src\skin.cpp, src\dllmain.cpp of the folder it is run from): off without a line, "firsthold" alone or
@@ -578,6 +580,49 @@ void RowShapes() {
     RemoveDirectoryW(dir.c_str());
 }
 
+// g4: the held Javelin's shape, as hands.cpp asks for it (UseSoon's always): read on a thread of its own with no firsthold line (the switch off, as
+// after x0), back at once with none yet, there a moment later. (Its first hold comes in the middle of Operation Guillotine's tank fight: the review of
+// 2026-12-09.) A try where only the time went over is taken again under a new name, three times at most, as g1.
+void RowAlways() {
+    const char* what = "the held Javelin's 9.8 MB shape asked for with always: on a thread of its own with no firsthold line, back at once with none yet";
+    const std::wstring dir = TempFolder();
+    for (int attempt = 1; attempt <= 3; ++attempt) {
+        char name[32];
+        std::snprintf(name, sizeof(name), "javelinsoon%d", attempt);
+        const std::wstring file = dir + std::wstring(name, name + std::strlen(name)) + L".bin";
+        // The Javelin's 9,756,132 bytes: 36 + 2 x its 122 x 136 x 294 cells.
+        if (!WriteShape(file, 122, 136, 294)) {
+            Report("g4", what, false, "the test's shape file couldn't be written in %%TEMP%%");
+            DeleteFileW(file.c_str());
+            break;
+        }
+        gunshape::SetFolder(dir.c_str());
+        bool pending = false;
+        const double t0 = Ms();
+        const bool first = gunshape::UseSoon(name, pending, true);
+        const double back = Ms() - t0;
+        const bool firstPending = pending;
+        bool have = false;
+        while (Ms() - t0 < 5000.0 && pending) {
+            Sleep(1);
+            have = gunshape::UseSoon(name, pending, true);
+        }
+        const double there = Ms() - t0;
+        float d = 1.0f;
+        const float middle[3] = {0.0f, 0.0f, 0.0f};
+        const bool distance = have && gunshape::Distance(middle, d) && d < -0.04f;
+        gunshape::SetFolder(nullptr);
+        DeleteFileW(file.c_str());
+        const bool works = !first && firstPending && have && !pending && distance;
+        if (works && back >= 5.0 && attempt < 3)
+            continue;
+        Report("g4", what, works && back < 5.0, "back in %.3f ms (pending %s), there after %.1f ms, its middle %.3f m inside; try %d", back,
+               firstPending ? "yes" : "NO", there, -d, attempt);
+        break;
+    }
+    RemoveDirectoryW(dir.c_str());
+}
+
 void RowSwitch() {
     shadercache::ForgetForTests();
     shadercache::SetAhead(false);
@@ -692,6 +737,7 @@ void RowSources() {
 
 int main() {
     RowDefaults();  // (first: nothing has turned the switch on yet)
+    RowAlways();    // (the switch still off)
     // The rest as weapon.txt "firsthold 1" sets it (x1 turns it off and on again).
     shadercache::SetAhead(true);
     gunshape::SetSoon(true);

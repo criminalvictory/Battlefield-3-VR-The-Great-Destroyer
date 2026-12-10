@@ -80,6 +80,13 @@ constexpr uint32_t kFiringBytes = 0xE0;                               // read fr
 constexpr uint32_t kTimeToLive = 0x78, kDetonateOnTimeout = 0x99;     // its fuse (s), and whether it goes off then (a dud: 0)
 constexpr uint32_t kGravityAt = 0xC4;                                 // GrenadeEntityData.Gravity (m/s/s)
 constexpr uint32_t kProjectileBytes = 0xD0;
+// The grenade in the hand and the instant throw (grenadedraw.h, docs/research/grenade-hand.md): written at the key only by their words ("visual copy",
+// "deploy 0"), put back with the rest; checked against the game's own reflection (tools/grenadetest.cpp g1).
+constexpr uint32_t kVisualAtBone = 0xBE;          // Shot.SpawnVisualAtWeaponBone (a byte): 0, the game's visual starts where its grenade does
+constexpr uint32_t kDeployTime = 0x0C;            // WeaponFiringData.DeployTime (s), the firing state's +0x94's
+constexpr uint32_t kDeployPrint = 0x10;           // ... its next three floats, the M67's fingerprint (0.0, 0.25, 2.0): nothing written without them
+constexpr float kDeployPrintWant[3] = {0.0f, 0.25f, 2.0f};
+constexpr uint32_t kBounceAt = 0xC0, kRestBelowAt = 0xCC;  // GrenadeEntityData.CollisionSpeedMultiplier (0.3), MinBounceSpeed (0.5 m/s)
 }  // namespace data
 
 // ---- The game's own throw, as Uprising's second session measured it (2026-12-02 11:11-11:16, DLL 96ba2a3, the Parking Lot, the AKS-74u held by the
@@ -143,7 +150,7 @@ struct Settings {
     float most = 18.25f;        // m/s: never faster than the game's own throw (its data's (0, 3, 18) m/s)
     float chestMore = 0.03f;    // m round the left chest's egg where a squeeze takes one (the reach test's squeezes were 5 cm under the egg's middle)
     float pinReach = 0.12f, pinPull = 0.05f;  // m: the other hand's grip point this near the grenade hooks the ring; pulled this much further, out
-    bool teeth = false;         // teeth 0|1
+    bool teeth = true;          // teeth 0|1 (on by default: the owner, 2026-12-09, "a teeth pull like danindev's")
     float mouthReach = 0.10f, biteSeconds = 0.15f, mouthPull = 0.18f;
     float lookBack = 0.15f, window = 0.08f;  // s: the release velocity, the fastest window this long within the look-back
     float offset = 0.035f;      // m: the grenade's middle from the controller's grip point, along the palm's normal (the spin's lever)
@@ -175,7 +182,45 @@ struct Settings {
                                 // held gun's grip and the game's left arm let go of 30 frames after the gun's last draw, docs/research/grenades.md)
     float buzz = 1.0f;          // the pulses' strength: 0 none
     bool log = false;           // log 1: the hands at the chest and the ring said, once a second at most
+    // The grenade in the hand and the instant throw (grenadedraw.h, docs/research/grenade-hand.md). None of these does anything with "grenades 0" or no
+    // file (the Effective rules below): nothing hooked, caught or changed.
+    bool show = true;           // show 1|0: the M67 drawn in the holding hand, its pin and ring; 0: as before (nothing drawn of the mod's)
+    bool first = true;          // first 1|0: the run's first take drawn too, before the game has drawn its own M67 (Layer 2: m67kit, from the record)
+    int instant = -1;           // instant 1|0: the copy leaves the hand at the let-go and the game's grenade takes over from it; -1 (no word): 1 with
+                                // steer 1. Refused with steer 0 (said once): the game's own throw starts from its eye. Forces throwview hands.
+    int visualCopy = -1;        // visual copy|game: copy writes the shot's SpawnVisualAtWeaponBone 0 at the key; -1 (no word): m67rows.h's choice
+    int deployZero = -1;        // deploy 0|game: 0 writes the firing data's DeployTime 0 at the key; -1 (no word): m67rows.h's choice
+    bool walls = true;          // walls 1|0: the path's and the eye's sweeps (bounces, the start never past what's proven clear); 0: pulled in as before
+    bool converge = true;       // converge 1|0: the drawn copy slides onto the game's own path when its start isn't honoured or proven clear
+    bool ring = true;           // ring 1|0: the ring falls and lies (30 s); 0: it's gone when the finger lets go
+    float late = -1.0f;         // late s (0.2-2): the copy hidden this long after the key with no grenade out; -1: 0.45 with both delays 0, 1.10 the game's
+    float lead = -1.0f;         // lead s (-0.05-0.10): the write's lead ahead of the copy; -1: the record's (m67rows.h), else 1/72 s
+    int leftHold = -1;          // lefthold mirror|inverted: the left hand's M67 mirrored across its fuze-and-spoon plane (Z1) or its equator (Z2);
+                                // -1: the fitter's choice (grenaderows.h)
+    bool gripGame = false;      // grip photos|game: the fingers the fitter closed onto it by the owner's photos, or the game's own right hand's
 };
+
+// What each word does with everything else said (players without "grenades 1" get none of it).
+inline bool ShowOn(const Settings& s) { return s.on && s.show; }
+inline bool FirstOn(const Settings& s) { return s.on && s.show && s.first; }
+// The instant copy: steer 1 and instant not 0 ("instant 1" with steer 0 refused: InstantRefused).
+inline bool InstantOn(const Settings& s) { return s.on && s.steer && s.instant != 0; }
+inline bool InstantRefused(const Settings& s) { return s.on && !s.steer && s.instant == 1; }
+// The hands' view through a throw: "throwview hands", or forced by that throw's own instant copy drawn (copyDrawn: it left the hand from the body drawn
+// in it; grenades.cpp sets it at each throw's key, g_copyView): the game's throw arm and its grenade never shown with it, so never a second grenade. A
+// throw with no copy drawn (the hold owed, the run's first take before the game drew its M67, a hand not drawn, a copy that couldn't start, a test's
+// flown unseen) keeps the view as grenades.txt says: the game's throw arm and its grenade as before (never a throw with no grenade seen).
+inline bool ThrowHands(const Settings& s, bool copyDrawn) { return s.throwHands || (InstantOn(s) && copyDrawn); }
+inline float LateFor(const Settings& s) { return s.late > 0.0f ? s.late : s.zeroDelay ? 0.45f : 1.10f; }
+// The write's lead: the word's, else the record's (recorded: m67rows.h), else a frame.
+inline float LeadFor(const Settings& s, bool recorded, float recordedLead) {
+    if (s.lead >= -0.05f && s.lead <= 0.10f)
+        return s.lead;
+    return recorded && std::isfinite(recordedLead) ? recordedLead : 1.0f / 72.0f;
+}
+// The two writes at the key: the word's, else the record's default (false while it's owed).
+inline bool VisualCopyOn(const Settings& s, bool recordedDefault) { return InstantOn(s) && (s.visualCopy < 0 ? recordedDefault : s.visualCopy == 1); }
+inline bool DeployZeroOn(const Settings& s, bool recordedDefault) { return InstantOn(s) && (s.deployZero < 0 ? recordedDefault : s.deployZero == 1); }
 
 struct ParseReport {
     int lines = 0, read = 0, refused = 0;
@@ -330,6 +375,37 @@ inline bool ParseLine(const char* p, const char* end, Settings& s, char* why, si
         return number(1, v) && within(v, 0.0f, 4.0f) ? (s.hideFor = v, true) : no("hide: s, 0 to 4");
     if (Same(w0, w1, "buzz"))
         return number(1, v) && within(v, 0.0f, 1.0f) ? (s.buzz = v, true) : no("buzz: 0 to 1");
+    // The grenade in the hand and the instant throw (docs/research/grenade-hand.md).
+    const auto second = [&](const char* word) { return n >= 2 && Same(words[1][0], words[1][1], word); };
+    if (Same(w0, w1, "show"))
+        return flag(s.show, "on", "off", "show: 1 (the grenade, its pin and ring in the hand) or 0 (as before)");
+    if (Same(w0, w1, "first"))
+        return flag(s.first, "on", "off", "first: 1 (the run's first take drawn too) or 0");
+    if (Same(w0, w1, "walls"))
+        return flag(s.walls, "on", "off", "walls: 1 (the copy's and the eye's sweeps) or 0 (the start pulled in as before)");
+    if (Same(w0, w1, "converge"))
+        return flag(s.converge, "on", "off", "converge: 1 (the copy slides onto the game's path) or 0");
+    if (Same(w0, w1, "ring"))
+        return flag(s.ring, "on", "off", "ring: 1 (the ring falls and lies) or 0 (gone when let go)");
+    if (Same(w0, w1, "instant")) {
+        bool on = false;
+        if (!flag(on, "on", "off", "instant: 1 (the grenade leaves the hand at the let-go) or 0"))
+            return false;
+        s.instant = on ? 1 : 0;
+        return true;
+    }
+    if (Same(w0, w1, "visual"))
+        return second("copy") ? (s.visualCopy = 1, true) : second("game") ? (s.visualCopy = 0, true) : no("visual: copy or game");
+    if (Same(w0, w1, "deploy"))
+        return second("0") ? (s.deployZero = 1, true) : second("game") ? (s.deployZero = 0, true) : no("deploy: 0 or game");
+    if (Same(w0, w1, "lefthold"))
+        return second("mirror") ? (s.leftHold = 0, true) : second("inverted") ? (s.leftHold = 1, true) : no("lefthold: mirror or inverted");
+    if (Same(w0, w1, "grip"))
+        return second("photos") ? (s.gripGame = false, true) : second("game") ? (s.gripGame = true, true) : no("grip: photos or game");
+    if (Same(w0, w1, "late"))
+        return number(1, v) && within(v, 0.2f, 2.0f) ? (s.late = v, true) : no("late: s, 0.2 to 2");
+    if (Same(w0, w1, "lead"))
+        return number(1, v) && within(v, -0.05f, 0.10f) ? (s.lead = v, true) : no("lead: s, -0.05 to 0.10");
     return no("not a word of grenades.txt");
 }
 }  // namespace detail
@@ -454,6 +530,8 @@ struct Result {
     bool holding = false, armed = false, hooked = false, bitten = false;
     bool byTeeth = false;       // kPinPulled: by the teeth
     float point[3] = {};        // the grenade's middle now (the room); a let-go's: where it left the hand
+    float pointNow[3] = {};     // a let-go's: the grenade's middle in the frame the let-go is seen (the room; its last seen place): where it's drawn then,
+                                // the instant copy's start while the hold isn't drawn (grenade-hand.md: no jump from the hand)
     float velocity[3] = {};     // a let-go's release velocity (the room, m/s), as the hand gave it (no strength)
     float speed = 0.0f;
     bool sensedVelocity = false;  // from the runtime's own speeds (else the steps between places)
@@ -712,6 +790,7 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
                 return r;
             }
             const Release rel = ReleaseVelocity(st.samples, st.count, st.next, st.openAt, s.lookBack, s.window);
+            std::memcpy(r.pointNow, point, sizeof(point));  // (where it is now: the instant copy leaves from here)
             // Where it left the hand: its place at the first open frame.
             for (int k = 0; k < st.count; ++k) {
                 const Sample& sm = st.samples[((st.next - 1 - k) % kSamples + kSamples) % kSamples];
@@ -957,13 +1036,22 @@ inline Launch MakeLaunch(const Settings& s, const LaunchIn& in) {
 struct Flight {
     float point[3] = {}, velocity[3] = {};
     float gravity = kGravity;
-    float reach = 0.8f;  // m: its start never written further from the eye than its launch's (Launch::reach): no wall check exists yet
+    float reach = 0.8f;  // m: its start never written further from the eye than its launch's (Launch::reach), unless the eye's sweep proves more clear
+    // The instant copy's (grenadedraw.h): its turn at since (the M67's mesh into the world's axes, rows), its spin (rad/s, the world's axes), and its
+    // bounce state: point and velocity are the place and speed at since (s from the let-go: a bounce starts it again there), resting once a bounce was
+    // slower than the game's MinBounceSpeed. Untouched (since 0, not resting) it flies as before.
+    float rotation[9] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    float spin[3] = {};
+    float since = 0.0f;
+    bool resting = false;
+    int bounces = 0;
 };
 inline void FlightAt(const Flight& fl, float t, float p[3], float v[3]) {
+    const float tau = fl.resting ? 0.0f : t - fl.since;
     for (int i = 0; i < 3; ++i) {
-        const float g = i == 1 ? fl.gravity : 0.0f;
-        p[i] = fl.point[i] + fl.velocity[i] * t + 0.5f * g * t * t;
-        v[i] = fl.velocity[i] + g * t;
+        const float g = i == 1 && !fl.resting ? fl.gravity : 0.0f;
+        p[i] = fl.point[i] + fl.velocity[i] * tau + 0.5f * g * tau * tau;
+        v[i] = fl.velocity[i] + g * tau;
     }
 }
 // Its start and speed in the shot frame now (the eye and the aim as they are now): the speed the copy's own; the start the copy's place, pulled in

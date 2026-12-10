@@ -15,6 +15,8 @@
 //       "..._loose", are taken by "loose", a word found std::strstr's way: said with the numbers, the reader's own since before this row.)
 //   w6  a word's line with more words after its number (the review of lane-seat3-1202: "seatarms 1 any", the gunner's arms in any seat the player
 //       controls): taken by its own handler, never by a word earlier in the chain found in what follows (skipped where the sources have no "seatarms")
+//   w7  the base grip's switch (the magazine held by its base, lane-magbase-1209): "magbase 0" (magazines held only the old way), "magbase 1" and
+//       "magbase 1 <split>" taken by its own handler (skipped where the sources have no "magbase")
 // Usage: weaponwordstest   (from the project folder: it reads src\skin.cpp, tools\weaponkeep.ps1 and tools\gamesounds.cpp)
 // The exit code is the number of failed checks.
 
@@ -350,6 +352,30 @@ void RowMoreWords(const std::string& code) {
            "%d of %d lines taken by another%s%s", wrong, static_cast<int>(sizeof(lines) / sizeof(lines[0])), list.empty() ? "" : ": ", list.c_str());
 }
 
+// ---- w7: the base grip's switch ----
+void RowMagBase(const std::string& code) {
+    const std::vector<Handler> chain = ReadChain(code);
+    const int own = Own(chain, "magbase");
+    if (own < 0) {
+        std::printf("%-4s %-5s %s\n", "w7", "SKIP", "no \"magbase\" in these sources (main before the magbase lane): nothing to check");
+        return;
+    }
+    const char* const lines[] = {"magbase 0", "magbase 1", "magbase 1 0.6", "magbase 1 0.35", "magbase 0 0.5"};
+    int wrong = 0;
+    std::string list;
+    for (const char* line : lines) {
+        const int taker = Taker(chain, line);
+        if (taker != own) {
+            ++wrong;
+            char one[128];
+            std::snprintf(one, sizeof(one), "%s\"%s\" by %s", list.empty() ? "" : ", ", line, WordOf(chain, taker));
+            list += one;
+        }
+    }
+    Report("w7", "the base grip's switch: \"magbase 0\", \"magbase 1\" and \"magbase 1 <split>\" taken by its own handler", wrong == 0,
+           "%d of %d lines taken by another%s%s", wrong, static_cast<int>(sizeof(lines) / sizeof(lines[0])), list.empty() ? "" : ": ", list.c_str());
+}
+
 }  // namespace
 
 int main() {
@@ -363,6 +389,7 @@ int main() {
         RowKeep(keep);
         RowClips(code, sounds);
         RowMoreWords(code);
+        RowMagBase(code);
     }
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;

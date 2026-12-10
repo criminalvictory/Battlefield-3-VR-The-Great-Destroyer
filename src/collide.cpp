@@ -257,11 +257,23 @@ void LiftAtMost(float* v, const float (*ways)[3], int n, float most) {
 // a hand in its side, the glove crept up past the hand until the palm met the side). Kept only if
 // it brings the glove nearer the hand: where a few spheres touch at once, which of them hold it
 // turns the way along the surface, and the glove went back and forth between two places.
-constexpr float kDeep = 0.02f;  // the hand this far into the gun from the glove: no catching up along it
-void CatchUp(const Glove& g, float* m, const float* to, float& budget) {
+// With the hand sliding along the gun (handMove: its move this frame, more than kSliding, its cosine
+// with the way to the hand under kAcross; nullptr when it turns, see KeepOut), never past the hand
+// along that move, nor further behind it along it than it is: sliding up over the receiver's top edge
+// with the hand pressed into its side, the thumb's tip on the edge's bevel turned the way along the
+// surface up past the hand, then down as the thumb came off the edge, and the glove went up and
+// down 0.4-0.7 mm a frame between the two (tools/collidetest.cpp with the new hand's spheres, its
+// "slide up over the top edge", 2026-12-09; the old hand's did the same, a reversal fewer). Not with
+// the hand going into the gun or out of it (a slap: its move along the way to it) nor turning (its
+// middle's move isn't where the parts that touch go): those as before.
+constexpr float kDeep = 0.02f;      // the hand this far into the gun from the glove: no catching up along it
+constexpr float kSliding = 0.001f;  // m a frame the hand moves along the gun (7 cm/s at 72 Hz), at least
+constexpr float kAcross = 0.5f;     // the cosine of its move with the way to the hand, at most (60 degrees off)
+void CatchUp(const Glove& g, float* m, const float* to, float& budget, const float* handMove) {
     float ways[kSpheres][3];
     const int n = Touching(g, m, ways, kNear);
     float toward[3] = {to[0] - m[0], to[1] - m[1], to[2] - m[2]};
+    const float toHand[3] = {toward[0], toward[1], toward[2]};
     const float now = Length(toward);
     AlongSurface(toward, ways, n);
     const float across = Length(toward), deep = std::sqrt(std::max(now * now - across * across, 0.0f));
@@ -272,6 +284,15 @@ void CatchUp(const Glove& g, float* m, const float* to, float& budget) {
     const float was[3] = {m[0], m[1], m[2]};
     for (float& t : toward)
         t *= step;
+    const float moving = handMove ? Length(handMove) : 0.0f;
+    if (moving > kSliding && std::fabs(Dot(handMove, toHand)) < kAcross * moving * now) {
+        const float way[3] = {handMove[0] / moving, handMove[1] / moving, handMove[2] / moving};
+        const float lead = Dot(way, m) - Dot(way, to);  // the glove ahead of the hand along its move (behind: < 0)
+        const float after = lead + Dot(way, toward);
+        const float most = std::clamp(after, std::min(lead, 0.0f), std::max(lead, 0.0f));
+        for (int c = 0; c < 3; ++c)
+            toward[c] -= way[c] * (after - most);
+    }
     Glide(g, m, toward, budget);
     const float d[3] = {to[0] - m[0], to[1] - m[1], to[2] - m[2]};
     if (Length(d) >= now)
@@ -288,10 +309,12 @@ void CatchUp(const Glove& g, float* m, const float* to, float& budget) {
 // with the way to the hand blocked (the hand in the gun, or beyond it): no more than kLift a frame
 // of that move off the surface (back from the gun's far side in one frame, beside the glove, the
 // hand took it 15 cm out with it), and no catching up straight into the gun (it only slid into the
-// gun's skin and back out, creeping).
+// gun's skin and back out, creeping). turning: the hand turned more than kTurning since last frame
+// (CatchUp's rule for a hand sliding along the gun stays out of it).
+constexpr float kTurning = 0.99996192f;  // cos 0.5 degrees: the hand turned less than that a frame (36 degrees a second)
 constexpr float kLeaving = 0.001f;  // m towards the hand before the way stops: it isn't blocked
 constexpr float kLift = 0.003f;     // m a frame off the surface with the hand's move, blocked
-void Slide(const Glove& g, float* m, const float* to, const float* handMove) {
+void Slide(const Glove& g, float* m, const float* to, const float* handMove, bool turning) {
     float ways[kSpheres][3], toHand[3] = {to[0] - m[0], to[1] - m[1], to[2] - m[2]};
     const float apart = Length(toHand);
     if (apart < 1e-6f)
@@ -333,7 +356,7 @@ void Slide(const Glove& g, float* m, const float* to, const float* handMove) {
     for (int c = 0; c < 3; ++c)
         rest[c] = follow[c] * (1.0f - f);
     Glide(g, m, rest, budget);
-    CatchUp(g, m, to, budget);
+    CatchUp(g, m, to, budget, turning ? nullptr : handMove);
 }
 
 }
@@ -360,6 +383,17 @@ bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* 
     float hand[3], m[3];
     Transform(toGun, kMiddle, hand);
     std::memcpy(m, hand, sizeof(m));
+    // Turning: the turn since last frame more than kTurning (the cosine of its angle under it; any
+    // scale in the two turns taken out, so a scaled one can't pass for still).
+    float same = 0.0f, was = 0.0f, is = 0.0f;
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c) {
+            const float a = state.turn[r * 3 + c], b = toGun[r * 4 + c];
+            same += a * b, was += a * a, is += b * b;
+            state.turn[r * 3 + c] = b;
+        }
+    const float scale = std::sqrt(was * is) / 3.0f;
+    const bool turning = !state.have || !(scale > 1e-6f) || (same / scale - 1.0f) * 0.5f < kTurning;
     // From where it was drawn last frame, unless the hand has gone far round the gun (20 cm from the
     // glove held off it): then it follows the hand again.
     bool kept = false;
@@ -377,7 +411,7 @@ bool KeepOut(const float (*bones)[12], const float* toGun, State& state, float* 
     // towards the hand along the gun's surface (Slide), and out of the gun's skin it may have slid into.
     PushOut(g, m);
     if (kept)
-        Slide(g, m, hand, moved);
+        Slide(g, m, hand, moved, turning);
     PushOut(g, m);
     std::memcpy(state.middle, m, sizeof(m));
     std::memcpy(state.handMiddle, hand, sizeof(hand));

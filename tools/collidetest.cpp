@@ -6,8 +6,9 @@
 //   thru  whether the glove ever ends up beyond the gun from where the hand came in
 //   jerk  the most the glove moves in a frame beyond what the tracked hand moves (mm, any sphere)
 //   rev   back-and-forth reversals of the correction (the glove's offset from the hand) in one
-//         contact: reversals the hand's own motion doesn't explain (it kept moving the same way
-//         along the correction) that come within 5 frames of another (20 with the hand still)
+//         contact (a change of 0.2 mm or more in a frame going back more than 0.05 mm along the
+//         last such change): reversals the hand's own motion doesn't explain (it kept moving the
+//         same way along the correction) that come within 5 frames of another (20 with the hand still)
 //   slap  frames reload.cpp takes for a slap of the bolt release (a fresh touch in its zone, the
 //         palm faster than 0.25 m/s); each slap into the zone needs one
 //   ms    the solver's time a frame: the most, of each frame's fastest of seven runs (the game may be
@@ -57,10 +58,14 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 constexpr float kDt = 1.0f / 72.0f;  // a frame at 72 Hz (13.9 ms)
-// As hands.cpp holds the free glove: the fingers apart (g_spread), the palm drawn wider
-// (g_leftWidth), and the palm point reload.cpp goes by (g_leftAnchor: where the arm folds into the
-// glove, in the gloves' bind space).
-constexpr float kSpread = 0.7f, kWidth = 1.15f;
+// As hands.cpp holds the free glove: the fingers apart (g_spread), the palm at the glove's own width
+// with the fingers whole (the new hand, every player's since 2026-12-09: weapon.txt leftlikeright on,
+// leftlike.h; KeepOutOfGun has posed the spheres so since the word came in), and the palm point
+// reload.cpp goes by (g_leftAnchor: where the arm folds into the glove, in the gloves' bind space).
+// "oldhand" among the arguments: the old left of leftlikeright 0 instead, its palm 1.15 wide with its
+// fingers slimmed to 0.88 (what this test measured before 2026-12-09), to set the two side by side.
+constexpr float kSpread = 0.7f;
+float g_width = 1.0f, g_slim = 1.0f;
 constexpr float kAnchor[3] = {0.502f, 1.146f, 0.144f};
 // reload.cpp's bolt release slap: the glove touching the receiver's left side (x), between these
 // heights (y) and along it (z), a touch that wasn't there the frame before, the palm faster than this.
@@ -75,6 +80,7 @@ constexpr float kMaxPen = 0.002f, kMaxJerk = 0.003f;
 constexpr int kMaxRev = 1;
 constexpr double kMaxMs = 0.3;
 constexpr float kSignificant = 0.0002f;  // a change of the correction this big in a frame counts for rev
+constexpr float kBack = 0.00005f;        // ... as a reversal when it goes back along the last one more than this
 constexpr float kTouching = 0.004f;      // collide.cpp's touch: a sphere this near the gun
 
 float Dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -155,9 +161,10 @@ Glove MakeGlove(float curl = 0.0f) {
     Glove g;
     handpose::Fingers fingers;
     fingers.spread = kSpread;
+    fingers.slim = g_slim;
     for (float& c : fingers.curl)
         c = curl;
-    handpose::Pose(fingers, kWidth, g.bones);
+    handpose::Pose(fingers, g_width, g.bones);
     PlaceSpheres(g);
     return g;
 }
@@ -400,7 +407,11 @@ Result Run(const Glove& g, const Scenario& s, bool verbose) {
             r.jerk = std::max(r.jerk, jerks[f]);
             still[f] = handMoved < 0.00005f;
             // Reversals of the correction, unless the hand turned back along it too (a sphere's
-            // motion along it changed sign between the two changes).
+            // motion along it changed sign between the two changes). Back along the last change more
+            // than kBack, half the shape's 0.1 mm step: a change square across it isn't one (the
+            // thumb off the receiver's top edge, the glove settling 0.4 mm into its side 15 frames
+            // after it last lagged on the edge: by the sign of their product alone, under a
+            // micrometre either way, it was counted, 2026-12-09).
             const float change[3] = {shifts[f * 3] - shifts[f * 3 - 3], shifts[f * 3 + 1] - shifts[f * 3 - 2],
                                      shifts[f * 3 + 2] - shifts[f * 3 - 1]};
             if (Length(change) >= kSignificant) {
@@ -408,8 +419,8 @@ Result Run(const Glove& g, const Scenario& s, bool verbose) {
                     const int l = lastSignificant;
                     float before[3] = {shifts[l * 3] - shifts[l * 3 - 3], shifts[l * 3 + 1] - shifts[l * 3 - 2],
                                        shifts[l * 3 + 2] - shifts[l * 3 - 1]};
-                    if (Dot(change, before) < 0.0f) {
-                        Normalize(before);
+                    Normalize(before);
+                    if (Dot(change, before) < -kBack) {
                         bool handTurned = false;
                         for (int i = 0; i < spheres && !handTurned; ++i) {
                             const float* h0 = at(tracked, f - 1, i);
@@ -799,6 +810,8 @@ int main(int argc, char** argv) {
             verbose = argv[++i];
         else if (!std::strcmp(argv[i], "probe"))
             probe = true;
+        else if (!std::strcmp(argv[i], "oldhand"))
+            g_width = 1.15f, g_slim = 0.88f;
         else
             path.assign(argv[i], argv[i] + std::strlen(argv[i]));
     }
@@ -807,6 +820,8 @@ int main(int argc, char** argv) {
         return 100;
     }
     const Glove g = MakeGlove();
+    std::printf("the free left glove posed at width %.2f with its fingers at %.2f of their width (%s)\n", g_width, g_slim,
+                g_slim == 1.0f ? "the new hand, every player's since 2026-12-09" : "the old left, leftlikeright 0");
 
     // The glove's turns. The slap as the user's video shows it (2026-10-30): the palm flat on the
     // receiver's left side (facing -x), the fingers up and leaning a little towards the muzzle. Palm

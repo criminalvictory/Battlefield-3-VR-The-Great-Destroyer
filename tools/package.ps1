@@ -300,6 +300,10 @@ CONTROLS (they work while the game's window is in front on the PC)
                           remembered) (with the game's window in front)
   No aim button: bring the gun up to your eye and look through its sights.
 
+WORTH TRYING
+Operation Swordbreaker's parking lot: stand beside the van, facing it, when the RPG hits it:
+its blast throws you back ("vanknock 0" in build\weapon.txt switches that off).
+
 CAMPAIGN ONLY: the mod refuses to load into multiplayer or co-op. Never use it online. Once in,
 it stays in that game until it closes: close the game before you play online, and never join a
 multiplayer or co-op game from Battlelog while the campaign started with the mod is open.

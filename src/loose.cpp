@@ -205,7 +205,12 @@ V3 TurnBetween(const M3& a, const M3& b) {
 }
 
 // ---------------------------------------------------------------- shapes
-constexpr int kPoints = 22, kDiscs = 4;
+// kPoints: a hull's points at most (bodyfit::kMostHullLauncher: the Javelin's 64; every other gun's 22, bodyfit::kMostHull). Each step goes by the
+// body's own count, so more room changes no other body's step. kDiscKey: a round end's contact keys (Thing::touching's bits), from 22 as they always
+// were: a round thing has no hull points (HullPoints), so they never meet a hull point's bit, and its sounds start as before.
+constexpr int kPoints = 64, kDiscs = 4, kDiscKey = 22;
+static_assert(kPoints <= 64, "Thing::touching keeps a bit for each hull point");
+static_assert(kDiscKey + 3 * kDiscs <= 64, "a round end's three rim keys stay within Thing::touching's 64 bits");
 struct Shape {
     V3 com;                    // its middle in its own vertices' space
     M3 inertia;                // about its middle, per kg, on its own axes
@@ -415,6 +420,30 @@ const Spec kSpecs[] = {
     // back straight (scarhrows.h's box, skin.cpp's kScarhBones), its bottom rising 1.8 cm to the front, no sweep worth the name; about 0.25 kg empty (the
     // SCAR-H's twenty-round magazine). Only with weapon.txt "scarh 1" (its held row).
     {"scarh", {-0.0126f, -0.2321f, 0.0651f}, {0.0128f, -0.0864f, 0.1447f}, 0.0f, 0.0f, 0.25f, 0.024f, 20, 1.0f},
+    // The AS Val's: a steel box of twenty 9x39 rounds (about 23 g a round), 18.8 cm tall, 7 cm from back to front at its top and 7.9 at its widest
+    // (asvalrows.h's box, skin.cpp's kAsValBones), curved forward: its back 3.6 cm forward from its top to its bottom, its middle 3 mm behind that line
+    // (its mesh's slices, docs/research/as-val.md); about 0.12 kg empty. Off with weapon.txt "asval 0" (its held row).
+    {"asval", {-0.0142f, -0.2739f, 0.0377f}, {0.0147f, -0.0862f, 0.1484f}, 0.036f, 0.0032f, 0.12f, 0.023f, 20, 1.0f},
+    // The F2000's: a STANAG of thirty 5.56 rounds (12.3 g a round), 19.3 cm tall, 8 cm from back to front (f2000rows.h's box, skin.cpp's kF2000Bones),
+    // curved forward as the STANAGs are: its sweep their rule's, its box's depth less 6.6 cm; about 0.12 kg empty, as the M4A1's and the M16A4's.
+    // Off with weapon.txt "f2000 0" (its held row; the street guns' lane).
+    {"f2000", {-0.0142f, -0.2769f, 0.0605f}, {0.0140f, -0.0842f, 0.1401f}, 0.0136f, 0.0f, 0.12f, 0.0123f, 30, 1.0f},
+    // The SG 553's: a see-through polymer box of thirty 5.56 rounds (12.3 g a round), 15.5 cm tall, 7.6 cm from back to front (sg553rows.h's box, skin.cpp's
+    // kSg553Bones), curved forward: its back 3.0 cm forward from its top to its bottom, its middle 3.7 mm behind that line (its mesh's back edge, kBack);
+    // about 0.11 kg empty (an approximate published figure for SIG's 30-round polymer magazine); hollow plastic, the AK family's bounce. Off with weapon.txt
+    // "sg553 0" (its held row).
+    {"sg553", {-0.0175f, -0.2384f, 0.0557f}, {0.0130f, -0.0832f, 0.1564f}, 0.030f, 0.0037f, 0.11f, 0.0123f, 30, 1.15f},
+    // The MP7's: a straight polymer box of twenty 4.6x30 rounds (6.4 g a round), 8.5 cm of it (mp7rows.h's regular box, skin.cpp's kMp7Bones), no sweep;
+    // about 0.05 kg empty; hollow plastic. Only ever dropped once its reload by hand is in (mp7rows.h kReloadMeasured). Off with weapon.txt "mp7 0".
+    {"mp7", {-0.0117f, -0.1785f, 0.0754f}, {0.0117f, -0.0936f, 0.1313f}, 0.0f, 0.0f, 0.05f, 0.0064f, 20, 1.15f},
+    // The G36C's: a see-through polymer box of thirty 5.56 rounds (12.3 g a round), 19.1 cm tall, 10.2 cm from back to front at its widest (g36crows.h's
+    // box, skin.cpp's kG36cBones), curved forward at its bottom: its back 2.6 cm forward from its top to its bottom, its middle 9.5 mm behind that line
+    // (its mesh's back edge: straight down to 8 cm under the well, then forward); about 0.127 kg empty (an approximate published figure for HK's 30-round
+    // polymer magazine); hollow plastic, the AK family's bounce. Off with weapon.txt "g36c 0" (its held row).
+    {"g36c", {-0.0167f, -0.2839f, 0.0428f}, {0.0171f, -0.0928f, 0.1444f}, 0.026f, 0.0095f, 0.127f, 0.0123f, 30, 1.15f},
+    // The P90's: a see-through polymer box of fifty 5.7x28 rounds (6.2 g a round), 27.3 cm long, 5.4 cm across, 3.2 cm tall (p90rows.h's box, skin.cpp's
+    // kP90Bones), straight; about 0.10 kg empty (an approximate figure); hollow plastic, the AK family's bounce. Off with weapon.txt "p90 0" (its held row).
+    {"p90", {-0.0272f, -0.1298f, -0.0665f}, {0.0272f, -0.0755f, 0.2078f}, 0.0f, 0.0f, 0.10f, 0.0062f, 50, 1.15f},
     {.name = "smaw", .massEmpty = 2.0f, .bounce = 1.2f, .round = 2, .roundAt = {0.0f, -0.0935f}, .rings = 3, .ringAt = {-0.481f, -0.447f, 0.160f},
      .ringRadius = {0.068f, 0.068f, 0.0445f}},
     {.name = "m320", .massEmpty = 0.045f, .bounce = 1.3f, .round = 2, .rings = 2, .ringAt = {0.0f, 0.046f}, .ringRadius = {0.0255f, 0.0255f},
@@ -464,7 +493,7 @@ bool Same(const Built& built, const Spec& b) {
                 return false;
     return a.sweep == b.sweep && a.sag == b.sag && a.massEmpty == b.massEmpty && a.massRound == b.massRound && a.capacity == b.capacity &&
            a.bounce == b.bounce && a.round == b.round && a.roundAt[0] == b.roundAt[0] && a.roundAt[1] == b.roundAt[1] && a.rings == b.rings &&
-           a.head == b.head && a.casing == b.casing;
+           a.head == b.head && a.casing == b.casing && a.trueRest == b.trueRest;
 }
 Built g_built[24];
 int g_builtNext = 0;
@@ -570,6 +599,7 @@ struct Thing {
     uint64_t touching = 0;     // its contact points (and round ends) touching in the last substep
     int props = 0;             // a gun stopped propped upright on a narrow base: the times it was tipped (kPropMost)
     bool tipBack = false;      // ... and on its back on one (Spec::tipBack)
+    bool trueRest = false;     // never tipped; at rest only over its support (Spec::trueRest)
 };
 Thing g_big[kMost], g_small[kCasings];
 int g_nextId = 1;
@@ -580,9 +610,10 @@ M3 InertiaWorld(const Thing& t, const M3& r) { return r * t.inertiaBody * Transp
 M3 InverseWorld(const Thing& t, const M3& r) { return r * t.inverseBody * Transposed(r); }
 
 // A gun stopped with its top up on a base under kPropWide across (its touching hull points, across its own x): tipped over, about its length. With
-// Spec::tipBack, one stopped on its back on such a base too (a sight's top: the Kobra's, 3.1 cm).
+// Spec::tipBack, one stopped on its back on such a base too (a sight's top: the Kobra's, 3.1 cm). Never one that rests by the physics alone
+// (Spec::trueRest: the Javelin's).
 bool TipPropped(Thing& t) {
-    if (!t.keep || t.shape.discs > 0 || t.shape.points < 1 || t.props >= kPropMost)
+    if (!t.keep || t.trueRest || t.shape.discs > 0 || t.shape.points < 1 || t.props >= kPropMost)
         return false;
     const M3 r = ToM3(t.q);
     const V3 top = r * V3{0.0f, 1.0f, 0.0f};
@@ -603,6 +634,50 @@ bool TipPropped(Thing& t) {
     ++t.props;
     t.L = t.L + InertiaWorld(t, r) * (along * (way * kPropTurn * static_cast<float>(t.props)));
     return true;
+}
+
+// Spec::trueRest: how far its middle lies inside its support, m: the outline its touching hull points (Thing::touching: within kSkin of the ground)
+// make seen from above, along gravity (the arms' -y), as a real body's weight must fall inside what it stands on to stay. Below 0: outside it, or
+// fewer than three of them not in a line (on an edge or a point it can't rest: it goes on falling). Its middle is the hull points' origin, so the
+// outline's taken round (0, 0) in x and z; the least of its edges' distances, inward.
+float OverSupport(const Thing& t) {
+    const M3 r = ToM3(t.q);
+    float px[kPoints], pz[kPoints];
+    int n = 0;
+    for (int i = 0; i < t.shape.points; ++i)
+        if (t.touching & (uint64_t{1} << (i & 63))) {
+            const V3 w = r * t.shape.point[i];
+            px[n] = w.x, pz[n] = w.z, ++n;
+        }
+    if (n < 3)
+        return -1.0f;
+    int order[kPoints], outline[2 * kPoints];
+    for (int i = 0; i < n; ++i)
+        order[i] = i;
+    std::sort(order, order + n, [&](int a, int b) { return px[a] < px[b] || (px[a] == px[b] && pz[a] < pz[b]); });
+    auto turn = [&](int o, int a, int b) { return (px[a] - px[o]) * (pz[b] - pz[o]) - (pz[a] - pz[o]) * (px[b] - px[o]); };
+    int k = 0;  // (the outline counter-clockwise in x, z: each side's lower run, then its upper; a point in a line with its neighbours left out)
+    for (int i = 0; i < n; ++i) {
+        while (k >= 2 && turn(outline[k - 2], outline[k - 1], order[i]) <= 0.0f)
+            --k;
+        outline[k++] = order[i];
+    }
+    for (int i = n - 2, lower = k + 1; i >= 0; --i) {
+        while (k >= lower && turn(outline[k - 2], outline[k - 1], order[i]) <= 0.0f)
+            --k;
+        outline[k++] = order[i];
+    }
+    --k;  // (its last is its first)
+    if (k < 3)
+        return -1.0f;
+    float least = 1e9f;
+    for (int i = 0; i < k; ++i) {
+        const int a = outline[i], b = outline[(i + 1) % k];
+        const float ex = px[b] - px[a], ez = pz[b] - pz[a], l = std::sqrt(ex * ex + ez * ez);
+        if (l > 1e-6f)
+            least = std::min(least, (ez * px[a] - ex * pz[a]) / l);  // (the middle's side of the edge from a to b: inside is on its left)
+    }
+    return least < 1e8f ? least : -1.0f;
 }
 
 void Afresh() {
@@ -664,6 +739,7 @@ void Begin(Thing& t, const Spec& spec, int kind, int rounds, const Frame& f) {
     t.small = spec.casing;
     t.keep = spec.keep;
     t.tipBack = spec.keep && spec.tipBack;
+    t.trueRest = spec.trueRest && spec.round < 0;  // (a hull's or a box's corners: a round thing's ends aren't points)
     t.shape = ShapeOf(spec);
     std::memcpy(t.anchor, f.origin, sizeof(t.anchor));
     t.mass = Weighs(spec, rounds);
@@ -787,7 +863,9 @@ struct Contact {
     int plane;
     bool disc;
 };
-constexpr int kContacts = 48;
+// Contacts a substep at most: a body of a gun's 22 hull points or fewer (and any round thing) as always, 48 (on up to 4 planes a 22-point gun can
+// reach that and be cut there: kept so every such body steps bit for bit as before); a launcher's longer hull 128 (its 64 points on 2 planes).
+constexpr int kContactsSmall = 48, kContacts = 128, kSmallHull = 22;
 
 // One substep free: gravity, the air, its turn, its contacts with the ground it knows. Back: the fastest new contact into the ground, and its surface.
 float FreeStep(Thing& t, float h, int iterations, int& surface, int& contacts) {
@@ -806,6 +884,7 @@ float FreeStep(Thing& t, float h, int iterations, int& surface, int& contacts) {
     inv = InverseWorld(t, r);
     V3 w = inv * t.L;
     Contact c[kContacts];
+    const int mostContacts = t.shape.points > kSmallHull ? kContacts : kContactsSmall;
     int n = 0;
     float fastest = 0.0f;
     uint64_t touching = 0;
@@ -815,7 +894,7 @@ float FreeStep(Thing& t, float h, int iterations, int& surface, int& contacts) {
         const Feel& feel = kFeel[std::clamp(plane.surface, 0, kSurfaces - 1)];
         auto add = [&](V3 world, int key, bool disc, V3 axis) {
             const float depth = Dot(on - world, normal);
-            if (depth < -kSkin || n >= kContacts)
+            if (depth < -kSkin || n >= mostContacts)
                 return;
             Contact& k = c[n++];
             k.r = world - t.p, k.n = normal, k.depth = depth, k.plane = pl;
@@ -833,7 +912,7 @@ float FreeStep(Thing& t, float h, int iterations, int& surface, int& contacts) {
             const V3 centre = t.p + r * t.shape.discCentre[i], axis = r * t.shape.discAxis[i];
             const V3 across = normal - axis * Dot(normal, axis);
             const float l = Len(across);
-            const int key = kPoints + 3 * i;
+            const int key = kDiscKey + 3 * i;
             if (l > 1e-4f) {
                 add(centre - across * (t.shape.discRadius[i] / l), key, true, axis);
             } else {  // flat on the plane: three points of its rim
@@ -1039,7 +1118,7 @@ void StepThing(Thing& t, const Frame& f, const Timing& time, Result& r) {
         const bool steady = contacts >= 3 || (t.shape.discs > 0 && contacts >= 2);  // flat, or a round one on its side; else on an edge
         if (t.quiet >= (steady ? kSleepFor : kSleepForEdge) && TipPropped(t)) {
             t.quiet = 0.0f;  // (not at rest so: over it goes)
-        } else if (t.quiet >= (steady ? kSleepFor : kSleepForEdge)) {
+        } else if (t.quiet >= (steady ? kSleepFor : kSleepForEdge) && (!t.trueRest || OverSupport(t) > 0.0f)) {  // (Spec::trueRest: never off it)
             t.phase = Phase::kRest;
             t.v = {}, t.L = {};
             t.quiet = 0.0f;

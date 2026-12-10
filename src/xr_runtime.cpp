@@ -1829,7 +1829,8 @@ void BuildProjection(FrameLayers& out) {
     out.count = 1;
 }
 
-// The eyes as last located, for the headless frames below.
+// The eyes as last located (BuildStereo): a film's screen is placed by them (PlaceFilmScreen, only by this frame's), and the headless frames
+// take their field of view from them (never their place or turn: a standing level head, BuildStereo).
 XrView g_lastViews[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
 bool g_haveLastViews = false;
 
@@ -2426,9 +2427,16 @@ void FilterViews(XrView* views, XrTime time) {
 }
 
 // headless: the headset isn't asking for frames (taken off, asleep: the session never got past
-// synchronized), but the stand-in hand is on (weapon.txt "standin 1"): the frame's work is done as
-// usual from the eyes as last seen (or a default standing head), so the aim, the hands and the
-// self-test (tools/selftest.ps1) run overnight; nothing is handed to the headset.
+// synchronized), or weapon.txt "forceheadless 1" says so while it asks, and the stand-in hand is on
+// (weapon.txt "standin 1"): the frame's work is done as usual, so the aim, the hands and the self-test
+// (tools/selftest.ps1) run overnight; nothing is handed to the headset. Its eyes are always a standing
+// level head's: the eyes 1.6 m up and 6.4 cm apart, looking straight ahead along the room's -z, with the
+// field of view as last seen (none seen yet: a default), then "standin"'s pitch and "headwave"'s yaw on
+// top. Never the eyes as last seen: the Steam Frame woke by itself lying face-down (2026-12-09), the
+// game ran 1:45 of real frames from it, and when it slept again the headless frames kept its last eyes,
+// the game's view steeply down at a dark floor where the test scripts' picture checks couldn't judge it.
+// A fresh launch with no real frame has always had this head (the morning's hours of headless runs).
+// Players never run headless: it needs "standin", a test word the shipped weapon.txt never has.
 void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime displayTime, FrameLayers& out,
                  bool headless = false) {
     XrViewLocateInfo locate{XR_TYPE_VIEW_LOCATE_INFO};
@@ -2439,14 +2447,11 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
     XrView views[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
     uint32_t viewCount = 0;
     if (headless) {
-        if (g_haveLastViews) {
-            views[0] = g_lastViews[0], views[1] = g_lastViews[1];
-        } else {
-            for (int e = 0; e < 2; ++e) {
-                views[e].pose.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
-                views[e].pose.position = {e == 0 ? -0.032f : 0.032f, 1.6f, 0.0f};
-                views[e].fov = {-0.87f, 0.87f, 0.87f, -0.87f};
-            }
+        // (Said as each stretch of these frames begins: RenderFrame.)
+        for (int e = 0; e < 2; ++e) {
+            views[e].pose.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
+            views[e].pose.position = {e == 0 ? -0.032f : 0.032f, 1.6f, 0.0f};
+            views[e].fov = g_haveLastViews ? g_lastViews[e].fov : XrFovf{-0.87f, 0.87f, 0.87f, -0.87f};
         }
         // "standin 1 45": the head tilted up that far about its own right (test shots into the sky).
         if (const float pitch = input::StandInPitch(); pitch != 0.0f) {
@@ -2613,6 +2618,13 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         static float s_placeWorst = 0.0f, s_turnWorst = 0.0f;
         static uint32_t s_count = 0;
         static ULONGLONG s_logged = 0;
+        static bool s_headless = false;  // (the last frame's eyes were the headless frames' standing head)
+        // The headless frames' standing head and the located one are two heads: the step from the one to the other, as the frames switch, is neither's
+        // moving. Not counted: a headset lying still that sleeps or wakes (or "forceheadless" switched while it's awake) would read for that second as a
+        // head moving like a person's, which tools/selftest.ps1 and the films' guard refuse to run beside.
+        if (headless != s_headless)
+            s_have = 0;
+        s_headless = headless;
         const XrVector3f place{(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2};
         const XrQuaternionf turn = views[kLeftEye].pose.orientation;
         if (s_have >= 2) {
@@ -2880,7 +2892,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // pistol grip): the right controller, as before.
         XrQuaternionf freeAim{0.0f, 0.0f, 0.0f, 1.0f};
         const bool fromHands = config::Get().controllerAim && hands::Aim(freeAim);
-        // The knife in the left hand (drawn or taken there at the hip, weapon.txt "knifehip 1"; free hands sleep with the knife up): the left controller,
+        // The knife in the left hand (drawn or taken there at the rib cage, weapon.txt "knifehip"; free hands sleep with the knife up): the left controller,
         // so the knife's own attack goes where the hand that has it points (the review of 1863003); the right controller otherwise, as before.
         const bool knifeLeft = !fromHands && config::Get().controllerAim && input::KnifeAimPose(hand);
         const bool handAim = knifeLeft || (config::Get().controllerAim && input::AimPose(hand));
@@ -2908,6 +2920,8 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         XrQuaternionf strikeAim;
         if (!fromHands && useHand && hands::KnifeStrikeAim(strikeAim))
             LookAngles(strikeAim, yaw, pitch);
+        float aimRightDeg = 0.0f, aimUpDeg = 0.0f;  // (the hand's aim off the facing before the limit, and whether it cut in: aim::NoteSource below)
+        bool aimClamped = false;
         if (useHand) {
             // BF3 only draws what's in front of where it aims. With the hand far off to one side,
             // what the head looks at isn't drawn at all, so the aim is kept within a limit of the
@@ -2920,6 +2934,10 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                 offset -= 2 * kPi;
             if (offset < -kPi)
                 offset += 2 * kPi;
+            const float pitchOffset = pitch - headPitch;
+            aimRightDeg = -offset * 180.0f / kPi;  // (LookAngles' yaw grows turning left)
+            aimUpDeg = pitchOffset * 180.0f / kPi;
+            aimClamped = std::fabs(offset) > limit || std::fabs(pitchOffset) > limit;
             yaw = headYaw + std::clamp(offset, -limit, limit);
             pitch = headPitch + std::clamp(pitch - headPitch, -limit, limit);
             yaw += aim::TestTurn();  // weapon.txt "aimtest": a gun turn without moving it
@@ -2954,6 +2972,19 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // no mouse aim, as in a cutscene; the stick's turn is the body's (never the mouse's: below, UpdateTurn). On the gun the seat's own view: the body
         // fixed to the vehicle, the eye at the gunner's place (mountseat::SeatView, which steers the gun by the hands too).
         const bool seated = mountseat::Quiet(mountgun::kLookWrites);
+        // What the look is taken from this frame, how far the hand's aim lies off the facing before the limit and whether the limit cut in, and whether
+        // the look is meant to be written: the Javelin's lock by the tube reads it (skin.cpp's JavelinFrame: the game locks along the look). (Which of the
+        // hand's aims the look took: hands' two answers above asked again, the same this frame: they only read what hands::Update left.)
+        XrQuaternionf asked;
+        const bool struck = !fromHands && useHand && hands::KnifeStrikeAim(asked);
+        const bool steered = !fromHands && useHand && hands::AimOrientation(asked);
+        aim::NoteSource(!useHand    ? aim::Source::kHead
+                        : struck    ? aim::Source::kKnifeStrike
+                        : fromHands ? aim::Source::kHands
+                        : knifeLeft ? aim::Source::kKnifeLeft
+                        : steered   ? aim::Source::kTwoHands
+                                    : aim::Source::kRightController,
+                        aimRightDeg, aimUpDeg, config::Get().maxAimOffsetDeg, aimClamped, !(g_cutscene || seated));
         mountseat::View seatView;
         if (g_cutscene || seated) {
             aim::Forget(seated ? "the gunner's seat: the game locks the look to it" : nullptr);
@@ -3376,6 +3407,21 @@ void RenderFrame(IDXGISwapChain* swap) {
     // the same while it asks (awake on a desk), so a film's head looks where "standin" says.
     const bool headless = (!frame.shouldRender || g_forceHeadless.load(std::memory_order_relaxed)) && g_scWidth && input::StandInOn() &&
                           config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews;
+    // Each stretch of headless frames said as it begins (the frame before not worked headless, or none for over a second: the session stopped
+    // meanwhile): their eyes a standing level head's (BuildStereo), wherever the headset last looked.
+    {
+        static ULONGLONG s_headlessAt = 0;  // the last headless frame's time (0: the frame before wasn't one)
+        const ULONGLONG headlessNow = headless ? GetTickCount64() : 0;
+        if (headless && (!s_headlessAt || headlessNow - s_headlessAt > 1000)) {
+            const float up = input::StandInPitch() * (180.0f / kPi);
+            char tilt[64] = "";
+            if (up != 0.0f)
+                std::snprintf(tilt, sizeof(tilt), ", then %.0f degrees %s by standin", std::fabs(up), up > 0.0f ? "up" : "down");
+            Log("Headset: headless frames (%s, the stand-in on) from a standing level head (eyes at 1.6 m, looking ahead%s), not the eyes as last seen",
+                g_forceHeadless.load(std::memory_order_relaxed) ? "weapon.txt forceheadless 1" : "the headset not asking for frames", tilt);
+        }
+        s_headlessAt = headlessNow;
+    }
     // (Today's rule; in a gun's seat UpdateTurn takes the stick directly whatever this says, never as mouse X by the turn thread: the mouse's X turns the
     // ring there. mountgun::RouteStick, tested offline.)
     input::UpdateTurn(g_turnDirect && (frame.shouldRender || headless) && config::Get().mode == config::Mode::Stereo && config::Get().headTracking);

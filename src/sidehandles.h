@@ -10,8 +10,9 @@
 // own empty reloads pull them, back and home (no hold-open). Their magazines are other blocks too (the catalogue's 4.2): the SCAR-H's a straight box
 // ahead of the grip with a button (block C); the F2000's behind the grip, released in the grip and pulled out by hand, and the PDW-R's behind the grip, a
 // mesh of its own, a button (both block B, the bullpup reach); the USAS-12's ahead of the grip, a mesh of its own with its shells, a button (block C).
-// So only the SCAR-H is built now (Guillotine's kit); each of the others gets its held row with its own level (Comrades, Kaffarov), its handle's numbers
-// here.
+// So the SCAR-H was built first (Guillotine's kit); each of the others gets its held row with its own level (Comrades, Kaffarov), its handle's numbers
+// here: the F2000's since 2026-12-09 (Comrades' street, the street guns' lane: f2000rows.h, skin.cpp asserting its knob and rest on this row; its handle
+// home 2.96 s into its long wave by its recording's bones, the 3.07 below the bolt's last sound).
 
 #pragma once
 
@@ -39,7 +40,9 @@ inline constexpr Handle kHandles[] = {
     // The F2000 (Comrades' and Kaffarov's drops, Kaffarov's basement): a paddle 3 cm out of the gun's left, forward on its top, a part of its own. Its
     // long reload: the handle back 2.74 to 2.87, home 2.91 to 3.07 (five sharp sounds).
     {"F2000", 18720, 1, {0.0f, -0.0271f, 0.1048f}, {0.0267f, 0.0380f, 0.4979f}, {0.0567f, 0.0617f, 0.5801f}, true, false, false, false, 2.74, 3.07, 4.100,
-     "not yet: a bullpup, its magazine behind the grip pulled out by hand (block B); racked after every empty magazine; Comrades and Kaffarov"},
+     "built: f2000rows.h, weapon.txt f2000 1 (off by default till its runbook passes, f2000rows::kOnByDefault; lane-streetguns-1209): by hand on the "
+     "held F2000, its magazine behind the grip by its button or by hand along its own reload's way (block B); racked after every empty magazine; "
+     "Comrades and Kaffarov"},
     // The PDW-R (Kaffarov's drops): a bar across the gun's front top, out of both sides (3 cm each), a part of its own. Its long reload: the handle back
     // 2.63 to 2.75, home 2.82 to 2.93.
     {"PDW-R", 12336, 1, {0.0042f, -0.0489f, 0.1146f}, {-0.0305f, 0.0191f, 0.5086f}, {0.0301f, 0.0361f, 0.5282f}, true, true, false, false, 2.63, 2.93, 4.167,

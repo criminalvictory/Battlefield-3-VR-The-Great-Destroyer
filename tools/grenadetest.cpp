@@ -47,6 +47,32 @@
 //           made or no throw, the dud put back only where the M67's data still names it, no throw mid-way through the launcher's shot or a reload,
 //           the hands stale by frames, the probe's written numbers and gravity) and src\hands.cpp (every module leaves a grenade's hand alone)
 //   g1      every offset of the game's data grenade.h writes or reads, against bf3_mem.exe's own reflection (build\bf3_mem.exe; SKIP without it)
+// The grenade in the hand and the instant throw (src/grenadedraw.h, grenaderows.h, m67rows.h; docs/research/grenade-hand.md):
+//   p5-p8   grenades.txt's words for it: their defaults, none of them doing anything with grenades 0, each read, the refusals, instant by steer (and
+//           refused with steer 0), the hands' view forced only by a throw's own copy drawn, late and lead, visual and deploy only with the instant copy
+//   q1-q3   the body in a hand: the hold a turn, the left's S H Z a turn with either mirror, the hold drawn only once measured (HoldReady), a palm's
+//           widening taken off (Rigid along its own axes; HandBone the glove's as handpose puts it on: the old left's 1.15 palm about the hand's
+//           middle, either hand), the left body the right's mirror image across the room, never drawn wider
+//   q4      the fingers closed onto it in the right hand: the left's grip posed at the right glove's own width and slim (the fingers whole, every bone
+//           rigid, the fit's own hand), never the old 0.88; PoseJoints with no slim the new hand (whole, since 2026-12-09)
+//   q5      the left's M67 turned over (Z2, "lefthold inverted") only with a finger fit for it (none yet: Z1, the word refused)
+//   i1-i5   the pin and ring: with the body, slid out along the pin, onto the index over 3 frames (the left's a turn too; an index slimmed to the old
+//           0.88 as handpose slims it: on the finger as drawn, HandBone), falling (the trigger, a grip, 1.0 s), loose, gone
+//   i6      the right on the gun's pistol grip pulls the left's pin as before (and either hand, and the teeth); the ring kept at the pin's place on
+//           the body, never on an index not drawn
+//   k1, k2  the palettes (the pin in one draw, out two), once a frame, eye, pass and view (FirstWins)
+//   a1-a5   the copy: from the body as drawn, its flight against a step-by-step one and its spin, a bounce and a rest, broken numbers, the converge
+//   o1-o8   the write a lead ahead (proven clear, no answer, a wall, a short line, a line along another way, the guards), the hiding (handed over, the
+//           count a frame on, late, stale, blocked), the game's grenade near the copy
+//   o9      the path's sweeps tile the copy's flight from the hand whatever the frame's time (72 Hz, 60 Hz, a hitch, a bounce answered late)
+//   o10     a grenade already in the world (one dropped at the feet, one by the wall thrown at) never taken for this throw's: handed over by its own
+//   l4, l5  src\skin.cpp's draws of it (after the arms' draws, once a pass, Layer 1; the game's own M67 draw taken only for the body or the copy; the
+//           copy gone from the game's grenade's first draw near it; a world draw placed only by its own palette; the palm and the ring's index taken
+//           without the glove's widening, HandBone) and src\grenades.cpp's copy from the body as drawn (a player's own throw only with the body drawn:
+//           else as before; a test's from the hand's point; the hands' view forced only by a throw's own copy drawn; its place watched from its start;
+//           its path swept with no gap), read from the tree this program was built from
+//   l6      src\hands.cpp's RightGlove: the M67's grip in the right hand posed at the right glove's own width and slim (q4's), read from the same tree
+//   l7      src\grenades.cpp's latch (q5's rule, its refusal said) and src\skin.cpp's ring (i6's RingShown), read from the same tree
 // Usage: grenadetest   (from the project folder: build\bf3_mem.exe there)
 // The exit code is the number of failed checks.
 
@@ -62,7 +88,11 @@
 #include <vector>
 
 #include "../src/grenade.h"
+#include "../src/grenadedraw.h"
+#include "../src/grenaderows.h"
+#include "../src/leftlike.h"
 #include "../src/grenadewalk.h"
+#include "../src/m67rows.h"
 
 namespace {
 
@@ -206,7 +236,7 @@ void RowsParse() {
         Report("p1", "no grenades.txt: every default (grenades off, steer off, delays zero, camera the game's, the start the game's reach, 1.8 m/s, "
                      "strength 1.5, cap 18.25 m/s)",
                !s.on && !s.steer && s.zeroDelay && s.camera && s.fly && !s.startHand && s.throwSpeed == 1.8f && s.strength == 1.5f && s.ratio == 1.0f &&
-                   s.most == 18.25f && !s.teeth && s.pinReach == 0.12f && s.pinPull == 0.05f && s.lookBack == 0.15f && s.window == 0.08f && rep.lines == 0,
+                   s.most == 18.25f && s.teeth && s.pinReach == 0.12f && s.pinPull == 0.05f && s.lookBack == 0.15f && s.window == 0.08f && rep.lines == 0,
                "on %d steer %d delays %s camera %s start %s throwspeed %.2f strength %.2f ratio %.2f most %.2f teeth %d", s.on, s.steer,
                s.zeroDelay ? "zero" : "game", s.camera ? "game" : "off", s.startHand ? "hand" : "game", s.throwSpeed, s.strength, s.ratio, s.most, s.teeth);
         // The timings from Uprising's second session (2026-12-02, grenade.h's probe::): the key held at least its 0.16 s, given up 2.0 s after the key (its
@@ -537,10 +567,11 @@ void RowsPin() {
         g.f.headPose[3] = 0.0f, g.f.headPose[7] = 1.3f, g.f.headPose[11] = 0.0f;
         const float mouth[3] = {-g.s.offset, 1.22f, -0.09f};  // (the grip so the grenade's middle is at the mouth)
         g.Move(0, mouth, 0.2f);
+        g.s.teeth = false;  // (on by default since 2026-12-09: n7 checks that "teeth 0" turns it off)
         Result r;
         for (int i = 0; i < 36; ++i)
             r = g.Step();
-        Report("n7", "the teeth off by default: the grenade at the mouth half a second does nothing", !r.bitten && !r.armed, "bitten %d, armed %d", r.bitten,
+        Report("n7", "teeth 0: the grenade at the mouth half a second does nothing", !r.bitten && !r.armed, "bitten %d, armed %d", r.bitten,
                r.armed);
         g.s.teeth = true;
         Event seen = Event::kNone;
@@ -1680,7 +1711,7 @@ void RowSourceFixes() {
     }
     const std::string all = Squash(g);
     const std::string begin = Squash(BodyOf(g, "bool BeginThrow(const Plan& p) {"));
-    const std::string hand = Squash(BodyOf(g, "void ThrowFromHand(const grenade::Result& r, bool thrown, bool dud = false) {"));
+    const std::string hand = Squash(BodyOf(g, "void ThrowFromHand(const grenade::Result& r, bool thrown, bool dud = false, const float* spinRoom = nullptr,"));
     const std::string dud = Squash(BodyOf(g, "void PutBackDud() {"));
     const std::string frame = Squash(BodyOf(g, "void OnFrame() {"));
     const std::string hands = Squash(BodyOf(g, "void Hands(const HandsIn& in, HandsOut& out) {"));
@@ -1889,6 +1920,8 @@ void RowReflection() {
         return all;
     };
     const std::vector<Field> pe = withBases(projectile), ge = withBases(grenadeData);
+    const uint32_t weaponFiring = ClassData(m, "WeaponFiringData");
+    const std::vector<Field> wf = withBases(weaponFiring);
     struct Want {
         const char* what;
         int got;
@@ -1903,6 +1936,7 @@ void RowReflection() {
         {"... SpawnDelay", shot + Offset(sc, "SpawnDelay"), kSpawnDelay},
         {"... ForceSpawnToCamera", shot + Offset(sc, "ForceSpawnToCamera"), kToCamera},
         {"... ActiveForceSpawnToCamera", shot + Offset(sc, "ActiveForceSpawnToCamera"), kActiveToCamera},
+        {"... SpawnVisualAtWeaponBone", shot + Offset(sc, "SpawnVisualAtWeaponBone"), kVisualAtBone},
         {"FiringFunctionData.FireLogic.HoldAndRelease.MaxHoldTime", logic + hold + Offset(hr, "MaxHoldTime"), kHoldMost},
         {"... MinPowerModifier", logic + hold + Offset(hr, "MinPowerModifier"), kPowerLeast},
         {"... MaxPowerModifier", logic + hold + Offset(hr, "MaxPowerModifier"), kPowerMost},
@@ -1911,6 +1945,10 @@ void RowReflection() {
         {"ProjectileEntityData.TimeToLive", Offset(pe, "TimeToLive"), kTimeToLive},
         {"ProjectileEntityData.DetonateOnTimeout", Offset(pe, "DetonateOnTimeout"), kDetonateOnTimeout},
         {"GrenadeEntityData.Gravity", Offset(ge, "Gravity"), kGravityAt},
+        {"... CollisionSpeedMultiplier", Offset(ge, "CollisionSpeedMultiplier"), kBounceAt},
+        {"... MinBounceSpeed", Offset(ge, "MinBounceSpeed"), kRestBelowAt},
+        {"WeaponFiringData.PrimaryFire", Offset(wf, "PrimaryFire"), kPrimaryFire},
+        {"... DeployTime", Offset(wf, "DeployTime"), kDeployTime},
     };
     int right = 0;
     std::string wrong;
@@ -1926,8 +1964,8 @@ void RowReflection() {
     const int n = static_cast<int>(sizeof(wants) / sizeof(wants[0]));
     const bool types = TypeName(m, shotType) == "ShotConfigData" && TypeName(m, logicType) == "FireLogicData" && TypeName(m, holdType) == "HoldAndReleaseData";
     Report("g1", "every offset of the game's data grenade.h writes or reads, against bf3_mem.exe's own reflection (FiringFunctionData's Shot and FireLogic, "
-                 "HoldAndRelease, the projectile's data, the grenade's)",
-           right == n && types && firing && projectile && grenadeData,
+                 "HoldAndRelease, the projectile's data, the grenade's, WeaponFiringData's)",
+           right == n && types && firing && projectile && grenadeData && weaponFiring,
            "%d of %d as grenade.h has them%s%s; Shot at +0x%X (%s), FireLogic at +0x%X (%s), HoldAndRelease at +0x%X (%s)", right, n, wrong.empty() ? "" : ": ",
            wrong.c_str(), shot, TypeName(m, shotType).c_str(), logic, TypeName(m, logicType).c_str(), hold, TypeName(m, holdType).c_str());
 }
@@ -1945,7 +1983,7 @@ void RowThrowView() {
         skin = ReadText("src\\skin.cpp");
         g = ReadText("src\\grenades.cpp");
     }
-    const std::string first = BodyOf(skin, "bool GrenadeFirstPerson(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
+    const std::string first = BodyOf(skin, "bool GrenadeFirstPerson(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
     const std::string draw = BodyOf(skin, "void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
     const std::string arms = BodyOf(skin, "bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const ArmDraw& draw) {");
     const std::string rig = BodyOf(skin, "bool DrawLauncherRig(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const ArmDraw& draw) {");
@@ -1957,7 +1995,7 @@ void RowThrowView() {
     const bool hidden = first.find("if (!grenade::draws::LeaveOut(grenades::ThrowViewHands(), g_throwHold.load(std::memory_order_relaxed), "
                                    "g_throwArmsFrame.load(std::memory_order_relaxed),") != std::string::npos &&
                         first.find("if (stencil != kFirstPersonStencil)") != std::string::npos &&
-                        draw.find("if (GrenadeFirstPerson(ctx, count, start, base))\n                return;") != std::string::npos &&
+                        draw.find("if (GrenadeFirstPerson(which, ctx, count, start, base))\n                return;") != std::string::npos &&
                         skin.find("g_glovesSeenFrame") == std::string::npos;
     // The arms' draw stamped only when the mod drew it through the throw: the gloves' colour draw by DrawLauncherRig or DrawArms, the bare arms on a rig.
     const bool stamped = draw.find("if (moved && arms == &kArmDraws[0] && g_throwHold.load(std::memory_order_relaxed))\n                    g_throwArmsFrame.store(") !=
@@ -1978,9 +2016,10 @@ void RowThrowView() {
                       update.find("const bool rig = g_launcherOn.load(std::memory_order_relaxed) && (LauncherDrawnLast() || HeldDrawnLast());") != std::string::npos &&
                       update.find("g_rigThisFrame.store(LauncherDrawnLast() || HeldDrawnLast() || (g_throwHold.load(std::memory_order_relaxed) && "
                                   "g_throwHoldRig.load(std::memory_order_relaxed)),") != std::string::npos;
-    // (The view held from the key, g_viewHold, till the throw's over and the gun's drawn again: grenade::ViewHeld in OnFrame, e5.)
-    const bool gated = view.find("return g_on.load(std::memory_order_relaxed) && g_throwHands.load(std::memory_order_relaxed) && g_viewHold.load(std::memory_order_relaxed);") !=
-                           std::string::npos &&
+    // (The view held from the key, g_viewHold, till the throw's over and the gun's drawn again: grenade::ViewHeld in OnFrame, e5; "throwview hands", or
+    // forced for a throw by its own copy drawn, g_copyView: l5.)
+    const bool gated = Squash(view).find(Squash("return g_on.load(std::memory_order_relaxed) && (g_throwHands.load(std::memory_order_relaxed) || "
+                                                "g_copyView.load(std::memory_order_relaxed)) && g_viewHold.load(std::memory_order_relaxed);")) != std::string::npos &&
                        begin.find("grenade::Begin(g_driver, gr.count(), w.on, w.dud, keepAfterOut);") != std::string::npos;
     // The probe's summary: past its own window (kProbeSeconds), never the first 3 s.
     const bool past = summary.find("std::snprintf(past, sizeof(past), \"past %.0f\", static_cast<double>(kProbeSeconds));") != std::string::npos &&
@@ -2326,8 +2365,1362 @@ void RowsWatch() {
 
 }  // namespace
 
+// ---- The grenade in the hand and the instant throw (src/grenadedraw.h, grenaderows.h, m67rows.h; docs/research/grenade-hand.md) ----
+namespace gdr = grenadedraw;
+
+// A pose: a turn of angle radians about axis (made unit), at (x, y, z).
+void PoseAbout(float* m, const float* axis, float angle, float x, float y, float z) {
+    const float l = Len(axis);
+    const float w[3] = {axis[0] / l * angle, axis[1] / l * angle, axis[2] / l * angle};
+    gdr::SpinTurn(w, 1.0f, m);
+    m[3] = x, m[7] = y, m[11] = z;
+}
+float Diff12(const float* a, const float* b) {
+    float worst = 0.0f;
+    for (int i = 0; i < 12; ++i)
+        worst = std::max(worst, std::fabs(a[i] - b[i]));
+    return worst;
+}
+float TurnDiff(const float* a, const float* b) {
+    float worst = 0.0f;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            worst = std::max(worst, std::fabs(a[i * 4 + j] - b[i * 4 + j]));
+    return worst;
+}
+float PlaceDiff(const float* m, const float* p) {
+    const float d[3] = {m[3] - p[0], m[7] - p[1], m[11] - p[2]};
+    return Len(d);
+}
+float Apart(const float* a, const float* b) {
+    const float d[3] = {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    return Len(d);
+}
+
+// ---- p5-p8: the hand's words in grenades.txt ----
+void RowsHandSettings() {
+    {
+        ParseReport rep;
+        const Settings s = Parse(nullptr, 0, &rep);
+        const bool defaults = s.show && s.first && s.instant == -1 && s.visualCopy == -1 && s.deployZero == -1 && s.walls && s.converge && s.ring &&
+                              s.late == -1.0f && s.lead == -1.0f && s.leftHold == -1 && !s.gripGame;
+        const bool none = !ShowOn(s) && !FirstOn(s) && !InstantOn(s) && !InstantRefused(s) && !VisualCopyOn(s, true) && !DeployZeroOn(s, true) &&
+                          !ThrowHands(s, true) && !ThrowHands(s, false);
+        Settings said = s;  // (steer and every word of the hand's said, grenades still 0)
+        said.steer = true;
+        said.instant = 1;
+        said.visualCopy = 1;
+        said.deployZero = 1;
+        const bool offWins = !InstantOn(said) && !InstantRefused(said) && !VisualCopyOn(said, true) && !DeployZeroOn(said, true) && !ThrowHands(said, true) &&
+                             !ShowOn(said) && !FirstOn(said);
+        Report("p5", "no grenades.txt: the hand's words at their defaults (show 1, first 1, instant by steer, visual and deploy the record's, walls 1, converge "
+                     "1, ring 1, late by the delays, lead the record's, lefthold the fitter's, grip photos), and none of them does anything with grenades 0 "
+                     "(nothing drawn, no copy, nothing written, the view the game's), even with steer, instant, visual and deploy said",
+               defaults && none && offWins, "defaults %d, nothing with grenades 0 %d, nor with the words said %d", defaults, none, offWins);
+    }
+    {
+        const char text[] = "grenades 1\nsteer 1\nshow 0\nfirst 0\ninstant 0\nvisual copy\ndeploy 0\nwalls 0\nconverge 0\nring 0\nlate 0.6\nlead 0.02\n"
+                            "lefthold inverted\ngrip game\n";
+        ParseReport rep;
+        const Settings s = Parse(text, sizeof(text) - 1, &rep);
+        const bool ok = s.on && s.steer && !s.show && !s.first && s.instant == 0 && s.visualCopy == 1 && s.deployZero == 1 && !s.walls && !s.converge &&
+                        !s.ring && s.late == 0.6f && s.lead == 0.02f && s.leftHold == 1 && s.gripGame;
+        const char back[] = "instant 1\nvisual game\ndeploy game\nlefthold mirror\ngrip photos\nshow on\nfirst on\nwalls on\nconverge on\nring on\nlate 0.2\n"
+                            "lead -0.05\n";
+        ParseReport rb;
+        const Settings g = Parse(back, sizeof(back) - 1, &rb);
+        const bool other = g.instant == 1 && g.visualCopy == 0 && g.deployZero == 0 && g.leftHold == 0 && !g.gripGame && g.show && g.first && g.walls &&
+                           g.converge && g.ring && g.late == 0.2f && g.lead == -0.05f;
+        const char edges[] = "late 2\nlead 0.10\n";
+        const Settings e = Parse(edges, sizeof(edges) - 1);
+        Report("p6", "the hand's words read as written (each switch both ways, the two-word ones each word, late and lead at their range's ends)",
+               ok && rep.read == 14 && rep.refused == 0 && other && rb.read == 12 && rb.refused == 0 && e.late == 2.0f && e.lead == 0.10f,
+               "%d read, %d refused; the other words %d read, %d refused; late %.2f, lead %.3f at the ends", rep.read, rep.refused, rb.read, rb.refused, e.late,
+               e.lead);
+    }
+    {
+        const char text[] = "grenades 1\nsteer 1\nlate 0.1\nlate 3\nlead 0.2\nlead -0.1\nvisual maybe\ndeploy 1\nlefthold left\ngrip both\ninstant 2\n"
+                            "show maybe\nlate\n";
+        ParseReport rep;
+        const Settings s = Parse(text, sizeof(text) - 1, &rep);
+        Report("p7", "the hand's words refused (late and lead out of range or missing, visual, deploy, lefthold and grip not one of their words, a switch "
+                     "not 0/1): each as it was, the good lines read",
+               rep.refused == 11 && rep.read == 2 && s.on && s.steer && s.late == -1.0f && s.lead == -1.0f && s.visualCopy == -1 && s.deployZero == -1 &&
+                   s.leftHold == -1 && !s.gripGame && s.instant == -1 && s.show,
+               "%d refused, %d read; first: %s", rep.refused, rep.read, rep.why[0]);
+    }
+    {
+        Settings s;
+        s.on = true;
+        s.steer = true;
+        const bool byDefault = InstantOn(s) && !InstantRefused(s);
+        s.instant = 0;
+        const bool saidOff = !InstantOn(s) && !InstantRefused(s);
+        Settings n;
+        n.on = true;
+        const bool steerOff = !InstantOn(n) && !InstantRefused(n);
+        n.instant = 1;
+        const bool refused = !InstantOn(n) && InstantRefused(n);
+        Report("p8", "instant: on with steer 1 and no word, off with \"instant 0\"; with steer 0 off, and \"instant 1\" refused (said: the game's own throw "
+                     "starts from its eye)",
+               byDefault && saidOff && steerOff && refused, "by default %d, said off %d, steer 0 %d, refused %d", byDefault, saidOff, steerOff, refused);
+        Settings v;
+        v.on = true;
+        v.steer = true;
+        const bool forced = !ThrowHands(v, false) && ThrowHands(v, true);
+        v.throwHands = true;
+        const bool saidHands = ThrowHands(v, false);
+        v.throwHands = false;
+        v.instant = 0;
+        const bool noInstant = !ThrowHands(v, true);
+        Report("p8", "the hands' view through a throw: forced by its own instant copy drawn (a throw with none: as said); \"throwview hands\" as said; "
+                     "the game's otherwise (its throw arm and grenade as before: never a throw with no grenade seen, never a second grenade)",
+               forced && saidHands && noInstant, "forced once drawn %d, said %d, no instant %d", forced, saidHands, noInstant);
+        Settings t;
+        t.on = true;
+        const float zeroLate = LateFor(t);
+        t.zeroDelay = false;
+        const float gameLate = LateFor(t);
+        t.late = 0.7f;
+        const float saidLate = LateFor(t);
+        Settings l;
+        l.on = true;
+        const float frameLead = LeadFor(l, false, 0.03f), recordLead = LeadFor(l, true, 0.03f), brokenRecord = LeadFor(l, true, std::nanf(""));
+        l.lead = -0.02f;
+        const float saidLead = LeadFor(l, true, 0.03f);
+        Report("p8", "late: 0.45 s with both delays 0, 1.10 s with the game's, the word's over both; lead: a frame (1/72 s) till recorded (a record not "
+                     "finite: a frame), the record's, the word's over it",
+               zeroLate == 0.45f && gameLate == 1.10f && saidLate == 0.7f && frameLead == 1.0f / 72.0f && recordLead == 0.03f && brokenRecord == 1.0f / 72.0f &&
+                   saidLead == -0.02f,
+               "late %.2f %.2f %.2f s; lead %.4f %.4f %.4f %.4f s", zeroLate, gameLate, saidLate, frameLead, recordLead, brokenRecord, saidLead);
+        Settings w;
+        w.on = true;
+        w.steer = true;
+        const bool recDefault = VisualCopyOn(w, true) && !VisualCopyOn(w, false) && DeployZeroOn(w, true) && !DeployZeroOn(w, false);
+        w.visualCopy = 1;
+        w.deployZero = 1;
+        const bool saidOn = VisualCopyOn(w, false) && DeployZeroOn(w, false);
+        w.visualCopy = 0;
+        w.deployZero = 0;
+        const bool saidGame = !VisualCopyOn(w, true) && !DeployZeroOn(w, true);
+        w.visualCopy = 1;
+        w.deployZero = 1;
+        w.instant = 0;
+        const bool notInstant = !VisualCopyOn(w, true) && !DeployZeroOn(w, true);
+        Report("p8", "visual and deploy written at the key only with the instant copy: the record's default (the game's own while owed, m67rows.h), the "
+                     "word's over it",
+               recDefault && saidOn && saidGame && notInstant && !m67rows::kVisualCopy && !m67rows::kDeployZero,
+               "the record's default %d, said copy and 0 %d, said game %d, no instant %d; m67rows.h: visual %s, deploy %s", recDefault, saidOn, saidGame,
+               notInstant, m67rows::kVisualCopy ? "copy" : "game", m67rows::kDeployZero ? "0" : "game");
+    }
+}
+
+// ---- q1-q3: the body in a hand ----
+void RowsHold() {
+    {
+        const float* h = grenaderows::kHoldRel;
+        float sh[12], shz1[12], shz2[12], zz1[12], zz2[12], id[12];
+        gdr::SideMirror(h, sh);
+        gdr::Compose(sh, grenaderows::kMirror, shz1);
+        gdr::Compose(sh, grenaderows::kMirrorInverted, shz2);
+        gdr::Compose(grenaderows::kMirror, grenaderows::kMirror, zz1);
+        gdr::Compose(grenaderows::kMirrorInverted, grenaderows::kMirrorInverted, zz2);
+        gdr::Identity(id);
+        const bool rigid = gdr::IsRigid(h);
+        const float d1 = gdr::Det3(shz1), d2 = gdr::Det3(shz2);
+        const bool mirrors = Near(gdr::Det3(grenaderows::kMirror), -1.0f, 1e-6f) && Near(gdr::Det3(grenaderows::kMirrorInverted), -1.0f, 1e-6f) &&
+                             Diff12(zz1, id) < 1e-6f && Diff12(zz2, id) < 1e-6f && grenaderows::kRingMirror == grenaderows::kMirror;
+        Report("q1", "the hold (grenaderows.h kHoldRel) a turn and a place; the left's S H Z a turn too with either mirror (Z1 across the M67's own plane, "
+                     "Z2 across its equator: each a mirror, twice none): no face drawn inside out",
+               rigid && Near(d1, 1.0f, 1e-5f) && Near(d2, 1.0f, 1e-5f) && mirrors, "H rigid %d; det(S H Z1) %.6f, det(S H Z2) %.6f; the mirrors %d", rigid, d1,
+               d2, mirrors);
+        const grenaderows::Owed* owed = grenaderows::Missing();
+        const bool gated = grenaderows::HoldReady() == (owed == nullptr || (grenaderows::kOwed[0].measured && grenaderows::kOwed[1].measured &&
+                                                                            grenaderows::kOwed[2].measured)) &&
+                           (!grenaderows::RingReady() || grenaderows::HoldReady()) && (!grenaderows::GripReady() || grenaderows::HoldReady());
+        Report("q1", "the hold drawn only with the M67's mesh, the game's hold and the photos' seat measured (HoldReady), the ring on the finger only with "
+                     "its own rows too (RingReady); nothing posed from a start value",
+               gated, "hold %s, grip %s, ring %s; first owed: %s", grenaderows::HoldReady() ? "measured" : "OWED", grenaderows::GripReady() ? "measured" : "OWED",
+               grenaderows::RingReady() ? "measured" : "OWED", owed ? owed->what : "none");
+    }
+    {
+        const float axis[3] = {0.3f, -0.5f, 0.8f};
+        float r[12], wide[12], back[12];
+        PoseAbout(r, axis, 1.1f, 0.12f, -0.4f, 1.3f);
+        const float scale[3] = {1.08f, 0.93f, 1.15f};  // (a palm drawn wider, a finger slimmed: the bind space scaled along its own axes)
+        std::memcpy(wide, r, sizeof(wide));
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                wide[i * 4 + j] = r[i * 4 + j] * scale[j];
+        const bool ok = gdr::Rigid(wide, back);
+        const float off = Diff12(back, r);
+        float mirrored[12], mback[12];
+        std::memcpy(mirrored, wide, sizeof(mirrored));
+        for (int i = 0; i < 3; ++i)
+            mirrored[i * 4 + 2] = -mirrored[i * 4 + 2];
+        gdr::Rigid(mirrored, mback);
+        const float mdet = gdr::Det3(mback);
+        float flat[12] = {0, 0, 1, 0.5f, 0, 0, 0, 0.25f, 0, 0, 0, 0.125f}, fback[12];
+        const bool flatOk = gdr::Rigid(flat, fback);
+        const bool flatId = fback[0] == 1.0f && fback[5] == 1.0f && fback[10] == 1.0f && fback[1] == 0.0f && fback[3] == 0.5f && fback[7] == 0.25f &&
+                            fback[11] == 0.125f;
+        Report("q2", "a palm drawn wider (its bind space scaled 1.08, 0.93, 1.15 along its own axes) taken without its widening (Rigid): its turn and place "
+                     "back; a mirrored one stays mirrored; a flat one: the identity at its place",
+               ok && off < 2e-6f && Near(mdet, -1.0f, 1e-5f) && !flatOk && flatId, "%.1e off; the mirrored one's det %.6f; flat: %s", off, mdet,
+               !flatOk && flatId ? "the identity at its place" : "NOT");
+    }
+    {
+        // The glove as handpose widens it, not along the bind space's own axes about its origin as above: across the hand about its middle (1.24 m from
+        // the origin), the fingers slimmed about their own knuckles. The old left (weapon.txt leftlikeright 0: grip.txt's 1.15, the fingers at handpose's
+        // own 0.88) against the same hand at the glove's own width, whose palm the hold is on (the review of int-1209: Rigid alone kept a turn and a place
+        // that only fit the widening). (The old left's 0.88 passed: since 2026-12-09 handpose's own unspecified slim is all of it, the new hand.)
+        handpose::Fingers old, whole;
+        old.slim = leftlike::kOldSlim;
+        whole.slim = 1.0f;
+        float wide[handpose::kBones][12], own[handpose::kBones][12];
+        handpose::Pose(old, 1.15f, wide);
+        handpose::Pose(whole, 1.0f, own);
+        const float axis[3] = {0.2f, 0.7f, -0.5f};
+        float place[12], hold[12], middle[3];
+        PoseAbout(place, axis, 0.8f, 0.3f, -1.1f, 0.6f);  // (the glove's placement in the draw's space)
+        handpose::Pivot(1, middle);                       // (the hand's middle, the palm's pivot)
+        PoseAbout(hold, axis, -0.4f, -middle[0], middle[1], middle[2]);  // (the M67's mesh origin at the hand's middle: S H's place there, the right's H's)
+        const float origin[3] = {0.0f, 0.0f, 0.0f};
+        float worst = 0.0f, oldApart = 0.0f, oldTurn = 0.0f;
+        for (int side = 0; side < 2; ++side) {
+            float wideBone[12], ownBone[12];
+            if (side == 0) {
+                std::memcpy(wideBone, wide[1], sizeof(wideBone));
+                std::memcpy(ownBone, own[1], sizeof(ownBone));
+            } else {
+                handpose::Mirror(wide[1], wideBone);  // (the right glove's palm, bone 32: its twin's move mirrored)
+                handpose::Mirror(own[1], ownBone);
+            }
+            const int bone = side == 0 ? 1 : 32;
+            float palm[12], want[12], before[12], body[12], bodyWant[12], bodyOld[12];
+            gdr::HandBone(place, bone, wideBone, palm);
+            gdr::Compose(place, ownBone, want);
+            gdr::Compose(place, wideBone, before);  // (as drawn before: the glove's placement times the widened palm)
+            gdr::BodyInHand(side, palm, hold, grenaderows::kMirror, body);
+            gdr::BodyInHand(side, want, hold, grenaderows::kMirror, bodyWant);
+            gdr::BodyInHand(side, before, hold, grenaderows::kMirror, bodyOld);
+            worst = std::max(worst, Diff12(body, bodyWant));
+            float at[3], atWant[3];
+            gdr::Transform(bodyOld, origin, at);
+            gdr::Transform(bodyWant, origin, atWant);
+            oldApart = std::max(oldApart, Apart(at, atWant));
+            float tr = 0.0f;
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    tr += bodyOld[i * 4 + j] * bodyWant[i * 4 + j];
+            oldTurn = std::max(oldTurn, std::acos(std::min(1.0f, std::max(-1.0f, 0.5f * (tr - 1.0f)))) * 57.29578f);
+        }
+        // Every bone of the old left taken to a turn and a place (the cuff half as wide, each finger unslimmed), and a rigid one (the left posed as the
+        // right one is, either glove) given back bit for bit.
+        bool allRigid = true, sameBits = true;
+        for (int b = 0; b < handpose::kBones; ++b) {
+            float r[12], m[12], rm[12];
+            handpose::RigidBone(b, wide[b], r);
+            allRigid = allRigid && gdr::IsRigid(r, 1e-4f);
+            handpose::RigidBone(b, own[b], r);
+            sameBits = sameBits && std::memcmp(r, own[b], sizeof(r)) == 0;
+            handpose::Mirror(own[b], m);
+            handpose::RigidBone(handpose::kRightOfLeft[b], m, rm);
+            sameBits = sameBits && std::memcmp(rm, m, sizeof(rm)) == 0;
+        }
+        Report("q2", "a palm drawn wider as handpose widens the glove (the old left's 1.15 across about the hand's middle: leftlikeright 0) taken off by "
+                     "HandBone (handpose::RigidBone): the body where the palm at the glove's own width puts it, either hand; every bone of that hand a turn "
+                     "and a place; a rigid bone (the word on) back bit for bit (Rigid alone left it far off: the case)",
+               worst < 1e-5f && allRigid && sameBits && oldApart > 0.01f,
+               "%.1e off (either hand); every bone rigid %d; rigid ones back bit for bit %d; the old way (Rigid alone) %.1f mm off at the hand's middle, "
+               "turned %.2f degrees",
+               worst, allRigid, sameBits, oldApart * 1000.0f, oldTurn);
+    }
+    {
+        const float axis[3] = {-0.2f, 0.9f, 0.4f};
+        float right[12], left[12], mx[12], s[12], t[12];
+        PoseAbout(right, axis, 0.7f, 0.25f, 1.1f, -0.35f);
+        gdr::Identity(mx);
+        mx[0] = -1.0f;
+        gdr::Identity(s);
+        s[0] = -1.0f;
+        gdr::Compose(mx, right, t);
+        gdr::Compose(t, s, left);  // (the left palm: the right's mirror across the room's x = 0, its bind space the right's mirrored: Mx P S, a turn)
+        float hold[12];
+        PoseAbout(hold, axis, -0.4f, 0.01f, -0.03f, 0.08f);  // (a hold off the identity, as the fit's will be)
+        const float mesh[4][3] = {{0.0f, 0.0f, 0.0f}, {0.03f, 0.0f, 0.0f}, {0.0f, 0.05f, 0.01f}, {-0.02f, 0.01f, 0.04f}};
+        float bodyRight[12], expectRight[12];
+        gdr::BodyInHand(1, right, hold, grenaderows::kMirror, bodyRight);
+        gdr::Compose(right, hold, expectRight);
+        const float rightOff = Diff12(bodyRight, expectRight);
+        float worst[2] = {}, dets[3] = {gdr::Det3(bodyRight), 0.0f, 0.0f};
+        for (int z = 0; z < 2; ++z) {
+            const float* mirror = z == 0 ? grenaderows::kMirror : grenaderows::kMirrorInverted;
+            float bodyLeft[12];
+            gdr::BodyInHand(0, left, hold, mirror, bodyLeft);
+            dets[1 + z] = gdr::Det3(bodyLeft);
+            for (const auto& x : mesh) {
+                // B_left x = Mx B_right (Z x): each point of the left's mesh where the right's mirror puts its mirrored point.
+                float zx[3], rzx[3], got[3];
+                gdr::Transform(mirror, x, zx);
+                gdr::Transform(bodyRight, zx, rzx);
+                const float want[3] = {-rzx[0], rzx[1], rzx[2]};
+                gdr::Transform(bodyLeft, x, got);
+                worst[z] = std::max(worst[z], Apart(got, want));
+            }
+        }
+        float wide[12], bodyWide[12];
+        std::memcpy(wide, right, sizeof(wide));
+        for (int i = 0; i < 3; ++i)
+            wide[i * 4] *= 1.1f;
+        gdr::BodyInHand(1, wide, hold, grenaderows::kMirror, bodyWide);
+        const float wideOff = Diff12(bodyWide, bodyRight);
+        Report("q3", "the body in a hand (BodyInHand): the right's B = P32 H; the left's B = P1 S H Z the right's mirror image across the room (a hand "
+                     "mirrored: each point of its mesh where the right's mirror puts it), with either Z; det +1 all three; never drawn wider with the palm",
+               rightOff < 2e-6f && worst[0] < 2e-6f && worst[1] < 2e-6f && Near(dets[0], 1.0f, 1e-5f) && Near(dets[1], 1.0f, 1e-5f) &&
+                   Near(dets[2], 1.0f, 1e-5f) && wideOff < 2e-6f,
+               "the right %.1e off; the left %.1e (Z1), %.1e (Z2) off the mirror image; det %.6f %.6f %.6f; a palm 10%% wider: %.1e off", rightOff, worst[0],
+               worst[1], dets[0], dets[1], dets[2], wideOff);
+    }
+    {
+        // The fingers closed onto it in the right hand (hands.cpp RightGlove): the left's grip (kHandLeft's joint numbers) posed at the right glove's own
+        // width and slim (freehands.txt rightwidth, 1 1 by default), then flipped onto it. With the fingers whole every bone is rigid, the fit's own hand
+        // (made at width 1 with the fingers whole: SkinTable of the 0.88 pose gives it back), every finger as wide as the right glove's own; posed with
+        // the old 0.88 (PoseJoints with no slim before the review of int-1209, handpose's own unspecified slim then; leftlike::kOldSlim now) its fingers
+        // were 88% as wide: the case. No slim: the new hand since 2026-12-09, the fingers whole, bit for bit slim 1.
+        float grip[handpose::kBones][12], thin[handpose::kBones][12], skinned[handpose::kBones][12], again[handpose::kBones][12],
+            stated[handpose::kBones][12];
+        handpose::PoseJoints(grenaderows::kHandLeft, 1.0f, grip, 1.0f);
+        handpose::PoseJoints(grenaderows::kHandLeft, 1.0f, thin, leftlike::kOldSlim);
+        handpose::SkinTable(thin, skinned);
+        handpose::PoseJoints(grenaderows::kHandLeft, 1.0f, again, 0.0f);
+        handpose::PoseJoints(grenaderows::kHandLeft, 1.0f, stated, 0.88f);
+        float flipped[handpose::kRightBones][12], own[handpose::kRightBones][12];
+        handpose::LeftToRight(grip, flipped);
+        handpose::Fingers whole;
+        whole.slim = 1.0f;
+        handpose::PoseRight(whole, 1.0f, own);
+        float offRigid = 0.0f, offFit = 0.0f, thinnest = 1.0f, flippedLeast = 2.0f, ownLeast = 2.0f;
+        for (int b = 0; b < handpose::kBones; ++b) {
+            offRigid = std::max(offRigid, handpose::OffRigid(grip[b]));
+            offFit = std::max(offFit, Diff12(grip[b], skinned[b]));
+            thinnest = std::min(thinnest, gdr::Det3(thin[b]));
+        }
+        for (int r = 0; r < handpose::kRightBones; ++r) {
+            flippedLeast = std::min(flippedLeast, gdr::Det3(flipped[r]));
+            ownLeast = std::min(ownLeast, gdr::Det3(own[r]));
+        }
+        const bool asBefore = std::memcmp(again, grip, sizeof(grip)) == 0 && std::memcmp(stated, thin, sizeof(thin)) == 0;
+        Report("q4", "the fingers closed onto it in the right hand: the left's grip posed at the right glove's own width and slim (1 1: the fingers "
+                     "whole), every bone rigid, the fit's own hand (made at width 1 with the fingers whole), as wide as the right glove's own fingers "
+                     "once flipped (the old 0.88 thinned them: the case); PoseJoints with no slim the new hand (whole), bit for bit slim 1",
+               offRigid < 1e-4f && offFit < 1e-5f && Near(flippedLeast, ownLeast, 1e-4f) && thinnest < 0.9f && asBefore,
+               "every bone %.1e off rigid; %.1e off SkinTable of the 0.88 pose; the narrowest bone flipped %.4f, the right glove's own %.4f; at 0.88 "
+               "%.4f; no slim whole, 0.88 stated the old %d",
+               offRigid, offFit, flippedLeast, ownLeast, thinnest, asBefore);
+    }
+    // q5 (the hands check of int-1209, D3): the left's M67 turned over (Z2, grenades.txt "lefthold inverted") only with a finger fit for it; the one fit
+    // closes round the body as Z1 places it, so asked for without one it's Z1 and refused (grenades.cpp says so as grenades.txt is read).
+    {
+        const bool noFit = !grenaderows::kInvertedFitted;
+        const bool z1 = !grenaderows::LeftInverted(-1) && !grenaderows::LeftInverted(0) && !grenaderows::LeftInverted(1);
+        const bool refused = grenaderows::InvertedRefused(1) && !grenaderows::InvertedRefused(0) &&
+                             grenaderows::InvertedRefused(-1) == grenaderows::kLeftInverted;
+        // With a fit the word would be honoured: the rule itself, with kInvertedFitted taken as true.
+        const auto rule = [](int want, bool fitted) { return (want < 0 ? grenaderows::kLeftInverted : want == 1) && fitted; };
+        const bool honoured = rule(1, true) && !rule(0, true) && rule(-1, true) == grenaderows::kLeftInverted;
+        Report("q5", "the left's M67 turned over (Z2, \"lefthold inverted\") only with a finger fit for it: none yet (the one fit closes round Z1's body, "
+                     "the right's grip its mirror), so Z1 drawn and the word refused; with a fit it would be honoured",
+               noFit && z1 && refused && honoured, "fitted %d; drawn Z2 for no line, mirror, inverted: %d %d %d; refused %d; honoured with a fit %d",
+               grenaderows::kInvertedFitted, grenaderows::LeftInverted(-1), grenaderows::LeftInverted(0), grenaderows::LeftInverted(1), refused, honoured);
+    }
+}
+
+// ---- i1-i6: the pin and ring ----
+void RowsRing() {
+    const float axis[3] = {0.4f, 0.2f, -0.9f};
+    float body[12], r[12], pulled[12];
+    PoseAbout(body, axis, 0.9f, 0.3f, 1.0f, -0.4f);
+    gdr::RingIn in;
+    in.body = body;
+    in.pinAxis[0] = 1.0f, in.pinAxis[1] = 0.0f, in.pinAxis[2] = 0.0f;
+    in.pinLength = 0.03f;
+    {
+        in.mode = gdr::Ring::kIn;
+        const bool inOk = gdr::RingPose(in, r) && Diff12(r, body) == 0.0f;
+        in.mode = gdr::Ring::kHooked;
+        float none[12], half[12], over[12], under[12];
+        in.slide = 0.0f;
+        const bool a = gdr::RingPose(in, none);
+        in.slide = 0.5f;
+        const bool b = gdr::RingPose(in, half);
+        in.slide = 1.0f;
+        const bool c = gdr::RingPose(in, pulled);
+        in.slide = 3.0f;
+        const bool d = gdr::RingPose(in, over);
+        in.slide = -1.0f;
+        const bool e = gdr::RingPose(in, under);
+        float wantHalf[3], wantAll[3];
+        for (int i = 0; i < 3; ++i) {
+            wantHalf[i] = body[i * 4 + 3] + body[i * 4] * 0.015f;  // (the pin's axis the mesh's x: B's first column)
+            wantAll[i] = body[i * 4 + 3] + body[i * 4] * 0.03f;
+        }
+        const float bodyAt[3] = {body[3], body[7], body[11]};
+        const bool slid = a && b && c && d && e && PlaceDiff(none, bodyAt) < 1e-6f && PlaceDiff(half, wantHalf) < 1e-6f && PlaceDiff(pulled, wantAll) < 1e-6f &&
+                          Diff12(over, pulled) < 1e-7f && Diff12(under, none) < 1e-7f && TurnDiff(half, body) < 1e-6f;
+        gdr::RingIn noBody = in;
+        noBody.body = nullptr;
+        const bool needsBody = !gdr::RingPose(noBody, r);
+        noBody.mode = gdr::Ring::kIn;
+        const bool needsBodyIn = !gdr::RingPose(noBody, r);
+        Report("i1", "the pin and ring (the M67's bone 1): with the body while the pin's in; hooked, slid out along the pin's own axis as the body turns it "
+                     "(none, half, all of its 3 cm; more than all: all, less than none: none), its turn the body's; nothing without the body",
+               inOk && slid && needsBody && needsBodyIn, "in %d; slid %d (half-way %.3f mm off, all of it %.3f mm off); nothing without the body %d %d", inOk,
+               slid, PlaceDiff(half, wantHalf) * 1000.0f, PlaceDiff(pulled, wantAll) * 1000.0f, needsBody, needsBodyIn);
+    }
+    {
+        float finger[12], onIndex[12], want[12];
+        PoseAbout(finger, axis, -0.6f, 0.35f, 1.05f, -0.5f);
+        PoseAbout(onIndex, axis, 0.3f, 0.0f, 0.01f, -0.02f);  // (the ring on the finger off the identity, as the fit's will be)
+        gdr::Compose(finger, onIndex, want);
+        gdr::RingIn on = in;
+        on.mode = gdr::Ring::kOnFinger;
+        on.finger = finger;
+        on.fingerSide = 1;
+        on.onIndex = onIndex;
+        on.ringMirror = grenaderows::kRingMirror;
+        float at1[12], at0[12], atHalf[12];
+        on.blend = 1.0f;
+        const bool ok1 = gdr::RingPose(on, at1);
+        on.blend = 0.0f;
+        const bool ok0 = gdr::RingPose(on, at0);
+        on.blend = 0.5f;
+        const bool okHalf = gdr::RingPose(on, atHalf);
+        const float mid[3] = {0.5f * (pulled[3] + want[3]), 0.5f * (pulled[7] + want[7]), 0.5f * (pulled[11] + want[11])};
+        const bool right = ok1 && ok0 && okHalf && Diff12(at1, want) < 1e-6f && Diff12(at0, pulled) < 1e-5f && PlaceDiff(atHalf, mid) < 1e-6f &&
+                           gdr::IsRigid(atHalf, 1e-4f);
+        gdr::RingIn left = on;
+        left.fingerSide = 0;
+        left.blend = 1.0f;
+        float atLeft[12];
+        const bool okLeft = gdr::RingPose(left, atLeft);
+        const float detLeft = gdr::Det3(atLeft);
+        gdr::RingIn noMirror = left;
+        noMirror.ringMirror = nullptr;
+        const bool needsMirror = !gdr::RingPose(noMirror, r);
+        gdr::RingIn after = on;
+        after.body = nullptr;
+        after.blend = 1.0f;
+        const bool afterThrow = gdr::RingPose(after, r) && Diff12(r, want) < 1e-6f;
+        after.blend = 0.5f;
+        const bool blendNeedsBody = !gdr::RingPose(after, r);
+        gdr::RingIn noFinger = on;
+        noFinger.finger = nullptr;
+        const bool needsFinger = !gdr::RingPose(noFinger, r);
+        float slim[12];
+        std::memcpy(slim, finger, sizeof(slim));
+        for (int i = 0; i < 3; ++i)
+            slim[i * 4 + 1] *= 0.8f;
+        gdr::RingIn slimmed = on;
+        slimmed.finger = slim;
+        slimmed.blend = 1.0f;
+        const bool slimSame = gdr::RingPose(slimmed, r) && Diff12(r, want) < 2e-6f;
+        Report("i2", "the ring on the pin hand's index once out (F K; the left's F S K Zring a turn too): from the pin's last place on the body onto the "
+                     "finger by its blend (0: the pin pulled out, 1: on the finger, half-way between); on the finger alone after the throw; never without "
+                     "the finger, the left's mirror, or the body for a blend; a finger drawn slimmer: the same",
+               right && okLeft && Near(detLeft, 1.0f, 1e-5f) && needsMirror && afterThrow && blendNeedsBody && needsFinger && slimSame,
+               "the right %d (at 0 %.1e off the pin pulled out, at 1 %.1e off F K); the left's det %.6f; needs its mirror %d, the body for a blend %d, the "
+               "finger %d; after the throw %d; slimmer %d",
+               right, Diff12(at0, pulled), Diff12(at1, want), detLeft, needsMirror, blendNeedsBody, needsFinger, afterThrow, slimSame);
+    }
+    {
+        // The index slimmed as handpose slims it (about its own knuckle, on the old left's 1.15 palm: leftlikeright 0), its last segment (the left's
+        // bone 15, the right's 31) through HandBone: the ring where the same finger unslimmed is drawn (its middle line, the tip), either hand; the old
+        // way (Rigid alone) the case. (The old left's 0.88 passed: since 2026-12-09 handpose's own unspecified slim is all of it, the new hand.)
+        handpose::Fingers old, whole;
+        old.slim = leftlike::kOldSlim;
+        whole.slim = 1.0f;
+        float slimmed[handpose::kBones][12], unslimmed[handpose::kBones][12], joints[5][4][3];
+        handpose::Pose(old, 1.15f, slimmed);
+        handpose::Pose(whole, 1.15f, unslimmed);  // (the fingers whole where the widened palm puts them)
+        handpose::Joints(joints);
+        const float* tip = joints[1][3];
+        float place[12];
+        PoseAbout(place, axis, -0.7f, 0.4f, 0.9f, -0.3f);
+        float worst = 0.0f, oldApart = 0.0f;
+        for (int side = 0; side < 2; ++side) {
+            float slimBone[12], wholeBone[12], onIndex[12];
+            if (side == 0) {
+                std::memcpy(slimBone, slimmed[15], sizeof(slimBone));
+                std::memcpy(wholeBone, unslimmed[15], sizeof(wholeBone));
+            } else {
+                handpose::Mirror(slimmed[15], slimBone);
+                handpose::Mirror(unslimmed[15], wholeBone);
+            }
+            // (K: the M67's mesh origin, its ring, at the right index's tip; the left's F S K Zring puts it at the left's.)
+            PoseAbout(onIndex, axis, 0.3f, -tip[0], tip[1], tip[2]);
+            float finger[12], want[12], before[12];
+            gdr::HandBone(place, side == 0 ? 15 : 31, slimBone, finger);
+            gdr::Compose(place, wholeBone, want);
+            gdr::Compose(place, slimBone, before);
+            gdr::RingIn on;
+            on.mode = gdr::Ring::kOnFinger;
+            on.fingerSide = side;
+            on.onIndex = onIndex;
+            on.ringMirror = grenaderows::kRingMirror;
+            on.blend = 1.0f;
+            float ring[12], ringWant[12], ringOld[12];
+            on.finger = finger;
+            const bool a = gdr::RingPose(on, ring);
+            on.finger = want;
+            const bool b = gdr::RingPose(on, ringWant);
+            on.finger = before;
+            const bool c = gdr::RingPose(on, ringOld);
+            worst = std::max(worst, a && b && c ? Diff12(ring, ringWant) : 1.0f);
+            const float origin[3] = {0.0f, 0.0f, 0.0f};
+            float at[3], atWant[3];
+            gdr::Transform(ringOld, origin, at);
+            gdr::Transform(ringWant, origin, atWant);
+            oldApart = std::max(oldApart, Apart(at, atWant));
+        }
+        Report("i2", "the ring on an index slimmed as handpose slims it (to 0.88 about its own knuckle, on the old left's 1.15 palm: leftlikeright 0) "
+                     "through HandBone: where the same finger unslimmed is drawn, either hand (Rigid alone left it far off at the tip: the case)",
+               worst < 1e-5f && oldApart > 0.01f, "%.1e off (either hand); the old way (Rigid alone) %.1f mm off at the index's tip", worst,
+               oldApart * 1000.0f);
+    }
+    {
+        const bool frames = gdr::RingBlend(-2) == 0.0f && gdr::RingBlend(0) == 0.0f && Near(gdr::RingBlend(1), 1.0f / 3.0f, 1e-6f) &&
+                            Near(gdr::RingBlend(2), 2.0f / 3.0f, 1e-6f) && gdr::RingBlend(3) == 1.0f && gdr::RingBlend(40) == 1.0f;
+        Report("i3", "the ring onto the finger over 3 frames from the out (0, a third, two thirds, on)", frames && gdr::kRingFrames == 3,
+               "%.3f %.3f %.3f %.3f", gdr::RingBlend(0), gdr::RingBlend(1), gdr::RingBlend(2), gdr::RingBlend(3));
+        const bool held = !gdr::RingFalls(0.9f, false, 0.5f);
+        const bool letGo = gdr::RingFalls(kTrigOff - 0.01f, false, 0.2f) && !gdr::RingFalls(kTrigOff, false, 0.2f);
+        const bool gripping = gdr::RingFalls(0.9f, true, 0.2f);
+        const bool late = gdr::RingFalls(0.9f, false, 1.0f) && !gdr::RingFalls(0.9f, false, 0.99f);
+        const bool broken = gdr::RingFalls(std::nanf(""), false, 0.2f) && gdr::RingFalls(0.9f, false, std::nanf(""));
+        Report("i4", "the ring on the finger falls when the trigger's let go (under 0.35), that hand grips something, or 1.0 s after the out; held, it "
+                     "stays; a number not finite: it falls",
+               held && letGo && gripping && late && broken, "held %d, let go %d, gripping %d, at 1.0 s %d, broken %d", held, letGo, gripping, late, broken);
+        float loose[12];
+        PoseAbout(loose, axis, 2.0f, 4.0f, 0.1f, -2.0f);
+        gdr::RingIn l;
+        l.mode = gdr::Ring::kLoose;
+        l.loose = loose;
+        const bool looseOk = gdr::RingPose(l, r) && Diff12(r, loose) == 0.0f;
+        l.loose = nullptr;
+        const bool looseNeeds = !gdr::RingPose(l, r);
+        gdr::RingIn gone;
+        gone.mode = gdr::Ring::kGone;
+        gone.body = body;
+        const bool goneNone = !gdr::RingPose(gone, r);
+        Report("i5", "the ring loose: drawn where loose has it (its pose as given); gone (\"ring 0\", its 30 s over): nothing",
+               looseOk && looseNeeds && goneNone, "loose %d, without its pose nothing %d, gone %d", looseOk, looseNeeds, goneNone);
+    }
+    // i6 (the hands check of int-1209, D4): the left holding, the right on the gun's pistol grip (not empty: the game's own hand there, skin::kRightOnGrip)
+    // pulls the pin with its trigger, as the owner's pull by the other hand (the gun kept in it) has it; the ring isn't put on an index that isn't drawn:
+    // it stays at the pin's place on the body (RingShown), hooked or out. Either hand's pull and the teeth unchanged.
+    {
+        Rig onGrip;
+        onGrip.Take(0);
+        onGrip.f.hand[1].empty = false;  // (its hand on the gun's pistol grip)
+        float point[3], lever[3];
+        GrenadePoint(onGrip.f.hand[0], 0, onGrip.s.offset, point, lever);
+        const float at[3] = {point[0] + 0.05f, point[1], point[2]};
+        onGrip.Place(1, at);
+        onGrip.Step();
+        onGrip.f.hand[1].trigger = 0.9f;
+        const Result hooked = onGrip.Step();
+        const float away[3] = {at[0] + 0.07f, at[1], at[2]};
+        Event seen = Event::kNone;
+        const Result out = onGrip.Move(1, away, 0.1f, &seen);
+        const bool gripPulls = hooked.event == Event::kHooked && hooked.triggerTaken[1] && seen == Event::kPinPulled && out.armed;
+        Rig right;
+        right.Take(1);
+        const Result byLeft = right.PinOut(1);
+        Rig left;
+        left.Take(0);
+        const Result byRight = left.PinOut(0);
+        Rig teeth;
+        teeth.Take(0);
+        teeth.f.head = true;
+        teeth.f.headPose[0] = teeth.f.headPose[5] = teeth.f.headPose[10] = 1.0f;
+        teeth.f.headPose[7] = 1.3f;
+        const float mouth[3] = {-teeth.s.offset, 1.22f, -0.09f};
+        teeth.Move(0, mouth, 0.2f);
+        Event bite = Event::kNone;
+        for (int i = 0; i < 18; ++i)
+            if (const Result r = teeth.Step(); r.event != Event::kNone)
+                bite = r.event;
+        const float yank[3] = {-0.25f, 1.0f, -0.35f};
+        Event yanked = Event::kNone;
+        const Result bitten = teeth.Move(0, yank, 0.15f, &yanked);
+        const bool pulls = gripPulls && byLeft.event == Event::kPinPulled && byLeft.armed && byRight.event == Event::kPinPulled && byRight.armed &&
+                           teeth.s.teeth && bite == Event::kBitten && yanked == Event::kPinPulled && bitten.armed;
+        // Drawn: hooked or out with no index of the player's own drawn on the ring hand, at the pin's place on the body (the body's own pose, bone 1 as
+        // bone 0); with one drawn, as before; the other modes as they are either way.
+        const float axis[3] = {0.4f, 0.2f, -0.9f};
+        float body[12], ring[12], finger[12];
+        PoseAbout(body, axis, 0.9f, 0.3f, 1.0f, -0.4f);
+        PoseAbout(finger, axis, 0.2f, 0.35f, 1.05f, -0.38f);
+        gdr::RingIn in;
+        in.body = body;
+        in.pinAxis[0] = 1.0f, in.pinAxis[1] = 0.0f, in.pinAxis[2] = 0.0f;
+        in.pinLength = 0.03f;
+        in.slide = 0.6f;
+        in.onIndex = grenaderows::kRingOnIndex;
+        in.ringMirror = grenaderows::kRingMirror;
+        in.fingerSide = 1;
+        in.blend = 1.0f;
+        in.mode = gdr::RingShown(gdr::Ring::kOnFinger, false);
+        const bool outKept = in.mode == gdr::Ring::kIn && gdr::RingPose(in, ring) && Diff12(ring, body) == 0.0f;
+        in.mode = gdr::RingShown(gdr::Ring::kHooked, false);
+        const bool hookKept = in.mode == gdr::Ring::kIn && gdr::RingPose(in, ring) && Diff12(ring, body) == 0.0f;
+        in.mode = gdr::RingShown(gdr::Ring::kOnFinger, true);
+        in.finger = finger;
+        float onFinger[12], want[12];
+        gdr::Rigid(finger, want);
+        gdr::Compose(want, grenaderows::kRingOnIndex, want);
+        const bool ownFinger = in.mode == gdr::Ring::kOnFinger && gdr::RingPose(in, onFinger) && Diff12(onFinger, want) < 1e-6f;
+        const bool ownHook = gdr::RingShown(gdr::Ring::kHooked, true) == gdr::Ring::kHooked;
+        bool others = true;
+        for (const gdr::Ring m : {gdr::Ring::kIn, gdr::Ring::kLoose, gdr::Ring::kGone})
+            others = others && gdr::RingShown(m, false) == m && gdr::RingShown(m, true) == m;
+        Report("i6", "the right on the gun's pistol grip (the game's own hand there) pulls the left's pin with its trigger as before, and either hand's pull "
+                     "and the teeth as before; the ring then kept at the pin's place on the body, hooked or out, never on an index not drawn (D4); with "
+                     "the hand's own glove drawn, on its index as before",
+               pulls && outKept && hookKept && ownFinger && ownHook && others,
+               "the hand on the grip: %s then %s, armed %d; the left's pull %s, the right's %s; the teeth %s then %s; drawn with no index: out %s, "
+               "hooked %s; with its own: on the finger %d, hooked %d; in, loose, gone as they are %d",
+               Ev(hooked.event), Ev(seen), out.armed, Ev(byLeft.event), Ev(byRight.event), Ev(bite), Ev(yanked), outKept ? "at the pin's place" : "NOT",
+               hookKept ? "at the pin's place" : "NOT", ownFinger, ownHook, others);
+    }
+}
+
+// ---- k1, k2: the palettes, once a frame, eye and pass ----
+void RowsPalettes() {
+    {
+        const float axis[3] = {0.5f, 0.5f, 0.1f};
+        float body[12], ring[12];
+        PoseAbout(body, axis, 0.5f, 0.1f, 0.2f, 0.3f);
+        PoseAbout(ring, axis, 0.6f, 0.11f, 0.21f, 0.31f);
+        static float out[2][gdr::kBones * 12];
+        int part[2] = {-1, -1};
+        const auto junk = [&] {
+            for (auto& o : out)
+                for (float& f : o)
+                    f = 7.0f;
+        };
+        junk();
+        const int nIn = gdr::Palettes(true, body, ring, out, part);
+        bool restZero = true;
+        for (int k = 24; k < gdr::kBones * 12; ++k)
+            restZero = restZero && out[0][k] == 0.0f;
+        const bool inOk = nIn == 1 && part[0] == 0 && std::memcmp(out[0], body, 48) == 0 && std::memcmp(out[0] + 12, ring, 48) == 0 && restZero;
+        const bool inNoRing = gdr::Palettes(true, body, nullptr, out, part) == 1 && std::memcmp(out[0] + 12, body, 48) == 0;
+        junk();
+        const int nOut = gdr::Palettes(false, body, ring, out, part);
+        bool zero0 = true, zero1 = true;
+        for (int k = 12; k < gdr::kBones * 12; ++k)
+            zero0 = zero0 && out[0][k] == 0.0f;
+        for (int k = 0; k < gdr::kBones * 12; ++k)
+            if (k < 12 || k >= 24)
+                zero1 = zero1 && out[1][k] == 0.0f;
+        const bool outOk = nOut == 2 && part[0] == 0 && part[1] == 1 && std::memcmp(out[0], body, 48) == 0 && std::memcmp(out[1] + 12, ring, 48) == 0 &&
+                           zero0 && zero1;
+        const bool ringOnly = gdr::Palettes(false, nullptr, ring, out, part) == 1 && part[0] == 1 && std::memcmp(out[0] + 12, ring, 48) == 0;
+        const bool none = gdr::Palettes(false, nullptr, nullptr, out, part) == 0 && gdr::Palettes(true, nullptr, ring, out, part) == 0;
+        Report("k1", "the palettes: the pin in, one draw [B, R1, 0 ...] (R1 the body's without a ring); the pin out, two: [B, 0 ...] and [0, R1, 0 ...] "
+                     "(each its own near cut); the ring alone after the throw; nothing without either",
+               inOk && inNoRing && outOk && ringOnly && none, "pin in %d (no ring %d), pin out %d, the ring alone %d, nothing %d", inOk, inNoRing, outOk, ringOnly,
+               none);
+    }
+    {
+        gdr::FirstWins w;
+        const bool first = w.Claim(10, 0, 77, 5);
+        const bool again = !w.Claim(10, 0, 77, 5);
+        const bool otherEye = w.Claim(10, 1, 77, 5);
+        const bool otherPass = w.Claim(10, 0, 78, 5);
+        const bool otherView = w.Claim(10, 0, 77, 6);
+        const bool nextFrame = w.Claim(11, 0, 77, 5);
+        const bool claimed = w.Claimed(10, 0, 77, 5) && !w.Claimed(12, 0, 77, 5);
+        const bool zero = w.Claim(20, 0, 0) && !w.Claim(20, 0, 0) && w.Claimed(20, 0, 0) && !w.Claim(20, 0, 1);
+        Report("k2", "ours once in each frame, eye, pass and view (FirstWins: hosted after the arms, or the game's own M67 redrawn at our bones, whichever "
+                     "comes first): the first claim wins, the same again doesn't; another eye, pass, view or frame its own; a pass of 0 the same as 1 both ways",
+               first && again && otherEye && otherPass && otherView && nextFrame && claimed && zero, "%d %d %d %d %d %d %d %d", first, again, otherEye,
+               otherPass, otherView, nextFrame, claimed, zero);
+    }
+}
+
+// ---- a1-a5: the copy ----
+void RowsCopy() {
+    const float axis[3] = {0.1f, 0.7f, -0.3f};
+    {
+        float body[12];
+        PoseAbout(body, axis, 0.8f, 1.5f, 1.2f, -3.0f);
+        const float centre[3] = {0.002f, -0.01f, 0.004f}, v0[3] = {1.0f, 3.5f, -9.0f}, spin[3] = {0.0f, 30.0f, 0.0f};
+        gdr::Copy c;
+        const bool ok = gdr::StartCopy(c, body, centre, 0.032f, v0, spin, -9.81f, 0.8f);
+        float mid[3];
+        gdr::Transform(body, centre, mid);
+        bool turn = true;
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                turn = turn && c.flight.rotation[i * 3 + j] == body[i * 4 + j];
+        const float spinNow = Len(c.flight.spin);
+        Report("a1", "the copy started from the body as drawn in the hand: its middle at the body's, its turn the body's, the launch's speed, the hand's "
+                     "spin capped at 20 rad/s (30 asked, its axis kept), its clock at 0, the launch's reach",
+               ok && c.on && Near3(c.flight.point, mid, 1e-6f) && turn && Near3(c.flight.velocity, v0, 0.0f) && Near(spinNow, gdr::kSpinMost, 1e-4f) &&
+                   c.flight.spin[0] == 0.0f && c.flight.spin[2] == 0.0f && c.flight.since == 0.0f && !c.flight.resting && c.flight.reach == 0.8f &&
+                   c.flight.gravity == -9.81f,
+               "started %d; its middle %.4f mm off; its spin %.2f rad/s", ok, Apart(c.flight.point, mid) * 1000.0f, spinNow);
+    }
+    {
+        float body[12];
+        gdr::Identity(body);
+        body[3] = 0.3f, body[7] = 1.1f, body[11] = -0.4f;
+        const float centre[3] = {0.01f, -0.02f, 0.005f}, v0[3] = {1.0f, 4.0f, -10.0f}, spin[3] = {0.0f, 20.0f, 0.0f};
+        gdr::Copy c;
+        gdr::StartCopy(c, body, centre, 0.032f, v0, spin, -9.81f, 0.8f);
+        // Step by step (1 ms, doubles): the game's gravity alone, so the steps' sum is the curve itself.
+        double p[3] = {0.3 + 0.01, 1.1 - 0.02, -0.4 + 0.005}, v[3] = {1.0, 4.0, -10.0};
+        const double dt = 0.001;
+        for (int k = 0; k < 500; ++k)
+            for (int i = 0; i < 3; ++i) {
+                const double g = i == 1 ? -9.81 : 0.0;
+                p[i] += v[i] * dt + 0.5 * g * dt * dt;
+                v[i] += g * dt;
+            }
+        float at[3], speed[3];
+        gdr::CopyAt(c, 0.5f, nullptr, at, speed);
+        float worst = 0.0f, worstV = 0.0f;
+        for (int i = 0; i < 3; ++i) {
+            worst = std::max(worst, std::fabs(at[i] - static_cast<float>(p[i])));
+            worstV = std::max(worstV, std::fabs(speed[i] - static_cast<float>(v[i])));
+        }
+        float pose[12], mid[3], p2[3];
+        gdr::CopyAt(c, 0.05f, pose, p2, nullptr);
+        gdr::Transform(pose, centre, mid);
+        const float cs = std::cos(1.0f), sn = std::sin(1.0f);
+        const float ry[12] = {cs, 0.0f, sn, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, -sn, 0.0f, cs, 0.0f};
+        const float turnOff = TurnDiff(pose, ry);
+        Report("a2", "its flight (CopyAt) against a step-by-step one at 1 ms (0.5 s, the game's gravity): within 0.1 mm and 1 mm/s; its turn at its spin "
+                     "(20 rad/s about y for 0.05 s: a radian), its middle on its path",
+               worst < 1e-4f && worstV < 1e-3f && turnOff < 1e-5f && Near3(mid, p2, 1e-6f), "%.4f mm, %.4f mm/s off; its turn %.1e off; its middle %.1e m off",
+               worst * 1000.0f, worstV * 1000.0f, turnOff, Apart(mid, p2));
+    }
+    {
+        float body[12];
+        gdr::Identity(body);
+        body[7] = 1.0f;
+        const float zero[3] = {}, v0[3] = {2.0f, 0.0f, 0.0f}, w0[3] = {0.0f, 0.0f, 10.0f};
+        gdr::Copy c;
+        gdr::StartCopy(c, body, zero, 0.032f, v0, w0, -9.81f, 0.8f);
+        const float t = 0.4f;
+        float p[3], v[3];
+        gdr::CopyAt(c, t, nullptr, p, v);
+        const float h[3] = {p[0], 0.2f, p[2]}, n[3] = {0.0f, 2.0f, 0.0f};  // (its normal not unit: made so)
+        const bool b = gdr::Bounce(c, t, h, n, 0.3f, 0.5f);
+        const float want[3] = {0.3f * v[0], -0.3f * v[1], 0.3f * v[2]}, at[3] = {h[0], 0.2f + 0.032f, h[2]};
+        float atNow[3], later[3];
+        gdr::CopyAt(c, t, nullptr, atNow, nullptr);
+        gdr::CopyAt(c, t + 0.1f, nullptr, later, nullptr);
+        const float wantLater[3] = {at[0] + want[0] * 0.1f, at[1] + want[1] * 0.1f - 0.5f * 9.81f * 0.01f, at[2] + want[2] * 0.1f};
+        const bool bounced = b && Near3(c.flight.velocity, want, 1e-5f) && Near3(atNow, at, 1e-6f) && Near3(later, wantLater, 1e-5f) && c.flight.since == t &&
+                             c.flight.bounces == 1 && !c.flight.resting && Near(c.flight.spin[2], 3.0f, 1e-5f);
+        gdr::Copy s;
+        const float slow[3] = {0.3f, -1.0f, 0.0f};
+        gdr::StartCopy(s, body, zero, 0.032f, slow, w0, -9.81f, 0.8f);
+        const float floor[3] = {0.0f, 0.968f, 0.0f}, up[3] = {0.0f, 1.0f, 0.0f};
+        const bool sb = gdr::Bounce(s, 0.0f, floor, up, 0.3f, 0.5f);
+        float rest[3], restV[3];
+        gdr::CopyAt(s, 2.0f, nullptr, rest, restV);
+        const float restAt[3] = {0.0f, 1.0f, 0.0f}, none[3] = {};
+        const bool rests = sb && s.flight.resting && Near3(rest, restAt, 1e-6f) && Near3(restV, none, 0.0f) && Len(s.flight.spin) == 0.0f;
+        gdr::Copy u;
+        const float rising[3] = {0.0f, 3.0f, 0.0f};
+        gdr::StartCopy(u, body, zero, 0.032f, rising, w0, -9.81f, 0.8f);
+        const float nan3[3] = {std::nanf(""), 1.0f, 0.0f}, nought[3] = {};
+        const bool away = !gdr::Bounce(u, 0.0f, floor, up, 0.3f, 0.5f) && !gdr::Bounce(c, t + 0.1f, h, nan3, 0.3f, 0.5f) &&
+                          !gdr::Bounce(c, t + 0.1f, h, nought, 0.3f, 0.5f) && u.flight.bounces == 0 && c.flight.bounces == 1;
+        Report("a3", "a path's hit: started again its radius off the surface at the hit's time, bounced at the game's 0.3 (v' = k (v - 2 (v.n) n)), its "
+                     "spin cut as much; slower than the game's 0.5 m/s: at rest where it met; moving away from it, a normal not finite or of no length: "
+                     "no bounce",
+               bounced && rests && away, "bounced %d (its speed %.3f %.3f %.3f m/s), at rest %d, none moving away %d", bounced, c.flight.velocity[0],
+               c.flight.velocity[1], c.flight.velocity[2], rests, away);
+    }
+    {
+        float body[12], wide[12];
+        gdr::Identity(body);
+        gdr::Identity(wide);
+        wide[0] = 2.0f;
+        const float zero[3] = {}, v0[3] = {1.0f, 2.0f, 3.0f}, nanV[3] = {1.0f, std::nanf(""), 3.0f};
+        gdr::Copy c;
+        const bool nanSpeed = !gdr::StartCopy(c, body, zero, 0.032f, nanV, zero, -9.81f, 0.8f) && !c.on;
+        const bool notRigid = !gdr::StartCopy(c, wide, zero, 0.032f, v0, zero, -9.81f, 0.8f) && !c.on;
+        const bool noRadius = !gdr::StartCopy(c, body, zero, 0.0f, v0, zero, -9.81f, 0.8f);
+        const bool nanGravity = !gdr::StartCopy(c, body, zero, 0.032f, v0, zero, std::nanf(""), 0.8f);
+        const bool noBody = !gdr::StartCopy(c, nullptr, zero, 0.032f, v0, zero, -9.81f, 0.8f);
+        const bool nanSpin = !gdr::StartCopy(c, body, zero, 0.032f, v0, nanV, -9.81f, 0.8f);
+        const bool badReach = gdr::StartCopy(c, body, zero, 0.032f, v0, zero, -9.81f, std::nanf("")) && c.flight.reach == 0.0f;
+        Report("a4", "numbers not finite, a body drawn wider than a turn and a place, no radius or no body: no copy (the throw as before); a reach not "
+                     "finite: none (its start pulled in to the eye)",
+               nanSpeed && notRigid && noRadius && nanGravity && noBody && nanSpin && badReach, "%d %d %d %d %d %d %d", nanSpeed, notRigid, noRadius, nanGravity,
+               noBody, nanSpin, badReach);
+    }
+    {
+        const float pc[3] = {1.0f, 2.0f, 3.0f}, gap[3] = {0.3f, 0.0f, 0.0f}, end[3] = {1.3f, 2.0f, 3.0f};
+        float at0[3], atEnd[3], atPast[3], before[3];
+        gdr::Converge(pc, gap, 0.0f, 0.0f, 0.33f, at0);
+        gdr::Converge(pc, gap, 0.33f, 0.0f, 0.33f, atEnd);
+        gdr::Converge(pc, gap, 0.5f, 0.0f, 0.33f, atPast);
+        gdr::Converge(pc, gap, 0.33f - 0.001f, 0.0f, 0.33f, before);
+        const float slope = (atEnd[0] - before[0]) / 0.001f;  // (the gap's own speed at the out: none)
+        const float startSlope = (gdr::Smooth(0.001f) - gdr::Smooth(0.0f)) / 0.001f;
+        const float pull = gdr::ConvergeAccelMost(gap, 0.0f, 0.33f);
+        Report("a5", "the converge (a start not honoured): the copy's own place at the let-go, the game's at the out expected and after (s(u) = 3u^2 - "
+                     "2u^3: no jump in place or speed at either end), its pull at most 6 |gap| / span^2 (0.3 m over 0.33 s: 16.5 m/s/s)",
+               Near3(at0, pc, 0.0f) && Near3(atEnd, end, 1e-6f) && Near3(atPast, end, 1e-6f) && std::fabs(slope) < 0.02f && std::fabs(startSlope) < 0.01f &&
+                   Near(pull, 16.53f, 0.01f) && gdr::Smooth(0.5f) == 0.5f && gdr::Smooth(-1.0f) == 0.0f && gdr::Smooth(2.0f) == 1.0f &&
+                   gdr::ConvergeAccelMost(gap, 1.0f, 1.0f) > 1e20f,
+               "at the out %.1e m off, the gap's speed there %.4f m/s; its pull at most %.2f m/s/s", std::fabs(atEnd[0] - end[0]), slope, pull);
+    }
+}
+
+// ---- o1-o8: the write ahead, the hiding ----
+void RowsWriteAhead() {
+    Settings s;
+    s.on = true;
+    s.steer = true;
+    const float eye[3] = {0.0f, 1.6f, 0.0f};
+    const float yaw = 0.0f, pitch = 0.0f;  // (the aim along the world's +z: the shot frame's x left, y up, z ahead)
+    float body[12];
+    gdr::Identity(body);
+    body[3] = 0.1f, body[7] = 1.4f, body[11] = 0.5f;
+    const float zero[3] = {}, v0[3] = {0.0f, 3.0f, 10.0f};
+    gdr::Copy c;
+    gdr::StartCopy(c, body, zero, 0.032f, v0, zero, -9.81f, 0.8f);
+    const float t = 0.1f, lead = 1.0f / 72.0f;
+    float p[3], v[3];
+    gdr::CopyAt(c, t + lead, nullptr, p, v);
+    const float d[3] = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]};
+    const float m = Len(d);
+    const float dir[3] = {d[0] / m, d[1] / m, d[2] / m};
+    const auto fromEye = [&](const gdr::Ahead& a) { return Apart(a.startWorld, eye); };
+    {
+        gdr::EyeLine line;
+        line.have = true;
+        line.hit = false;
+        line.metres = m + 0.5f;
+        std::memcpy(line.dir, dir, sizeof(dir));
+        const gdr::Ahead a = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, line, true);
+        Basis b;
+        ShotBasis(yaw, pitch, b);
+        float back[3], speedBack[3];
+        FromShot(b, a.start, back);
+        FromShot(b, a.speed, speedBack);
+        const float startWorld[3] = {eye[0] + back[0], eye[1] + back[1], eye[2] + back[2]};
+        Report("o1", "the write (WriteAhead) with the eye's line proven clear past the copy: the game's start and speed the copy's own a lead (1/72 s) "
+                     "ahead, within 1 mm, not pulled in, the guard 10 m",
+               a.ok && a.proven && !a.pulledIn && Near3(a.startWorld, p, 1e-3f) && Near3(startWorld, p, 1e-3f) && Near3(a.speedWorld, v, 1e-5f) &&
+                   Near3(speedBack, v, 1e-4f) && a.guard == gdr::kGuardProven && Near(a.metres, m, 1e-5f),
+               "the copy %.3f m from the eye; the start %.4f mm off it; proven %d, the guard %.0f m", m, Apart(a.startWorld, p) * 1000.0f, a.proven, a.guard);
+    }
+    {
+        const gdr::Ahead a = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, gdr::EyeLine{}, true);
+        gdr::EyeLine line;
+        line.have = true;
+        line.metres = m + 0.5f;
+        std::memcpy(line.dir, dir, sizeof(dir));
+        const gdr::Ahead off = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, line, false);
+        float along[3];
+        for (int i = 0; i < 3; ++i)
+            along[i] = eye[i] + dir[i] * 0.8f;
+        Report("o2", "no line answered (or \"walls 0\" whatever it says): unproven, the start pulled in along the line from the eye to the launch's reach "
+                     "(0.8 m), the guard grenades.txt's 5 m; the speed the copy's",
+               a.ok && !a.proven && a.pulledIn && Near(fromEye(a), 0.8f, 1e-5f) && Near3(a.startWorld, along, 1e-5f) && a.guard == s.guard &&
+                   Near3(a.speedWorld, v, 1e-5f) && off.ok && !off.proven && Near3(off.startWorld, a.startWorld, 0.0f),
+               "%.4f m from the eye (the copy %.3f m); walls 0 the same %d", fromEye(a), m, Near3(off.startWorld, a.startWorld, 0.0f));
+    }
+    {
+        gdr::EyeLine wall;
+        wall.have = true;
+        wall.hit = true;
+        wall.metres = 1.2f;
+        std::memcpy(wall.dir, dir, sizeof(dir));
+        const gdr::Ahead a = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, wall, true);
+        Report("o3", "a wall on the line at 1.2 m (the copy past it): the start never past it, pulled in to 1.1 m (kClearMore inside), unproven",
+               a.ok && !a.proven && a.pulledIn && Near(fromEye(a), 1.2f - gdr::kClearMore, 1e-5f) && a.guard == s.guard, "%.4f m from the eye", fromEye(a));
+        gdr::EyeLine shortLine = wall;
+        shortLine.hit = false;
+        shortLine.metres = m - 0.2f;
+        const gdr::Ahead b = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, shortLine, true);
+        gdr::EyeLine past = wall;
+        past.metres = m + 0.3f;
+        const gdr::Ahead e = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, past, true);
+        Report("o4", "a clear line that ends 0.2 m before the copy: pulled in to its end less 0.1 m; a wall 0.3 m past the copy: the start at the copy "
+                     "(proven clear to it), unproven (the guard 5 m)",
+               b.ok && !b.proven && b.pulledIn && Near(fromEye(b), m - 0.3f, 1e-5f) && e.ok && !e.proven && !e.pulledIn && Near3(e.startWorld, p, 1e-5f) &&
+                   e.guard == s.guard,
+               "%.4f m (the copy %.4f m); the wall past it: %.4f m", fromEye(b), m, fromEye(e));
+    }
+    {
+        const auto turned = [&](float degrees, float* out) {
+            const float a = degrees * 3.14159265f / 180.0f;
+            out[0] = dir[0] * std::cos(a) + dir[2] * std::sin(a);
+            out[1] = dir[1];
+            out[2] = -dir[0] * std::sin(a) + dir[2] * std::cos(a);
+        };
+        gdr::EyeLine other;
+        other.have = true;
+        other.hit = false;
+        other.metres = m + 2.0f;
+        turned(10.0f, other.dir);
+        const gdr::Ahead a = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, other, true);
+        other.hit = true;
+        other.metres = 0.5f;
+        const gdr::Ahead b = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, other, true);
+        gdr::EyeLine nearby;
+        nearby.have = true;
+        nearby.metres = m + 2.0f;
+        turned(2.0f, nearby.dir);
+        const gdr::Ahead n = gdr::WriteAhead(s, c, t, lead, eye, yaw, pitch, nearby, true);
+        Report("o5", "a line answered along another way (10 degrees off the copy's): nothing proven, the launch's reach (0.8 m); a hit it found at 0.5 m: "
+                     "never past it (0.4 m); 2 degrees off (within 3): proven",
+               a.ok && !a.proven && Near(fromEye(a), 0.8f, 1e-5f) && b.ok && !b.proven && Near(fromEye(b), 0.4f, 1e-5f) && n.ok && n.proven && !n.pulledIn,
+               "10 degrees: %.4f m, proven %d; its hit at 0.5 m: %.4f m; 2 degrees: proven %d", fromEye(a), a.proven, fromEye(b), n.proven);
+    }
+    {
+        float farBody[12];
+        gdr::Identity(farBody);
+        farBody[11] = 7.0f;
+        farBody[7] = 1.6f;
+        const float slow[3] = {0.0f, 0.0f, 1.0f};
+        gdr::Copy f;
+        gdr::StartCopy(f, farBody, zero, 0.032f, slow, zero, -9.81f, 0.8f);
+        float fp[3];
+        gdr::CopyAt(f, lead, nullptr, fp, nullptr);
+        const float fd[3] = {fp[0] - eye[0], fp[1] - eye[1], fp[2] - eye[2]};
+        const float fm = Len(fd);
+        gdr::EyeLine clear;
+        clear.have = true;
+        clear.metres = fm + 1.0f;
+        for (int i = 0; i < 3; ++i)
+            clear.dir[i] = fd[i] / fm;
+        const gdr::Ahead proven = gdr::WriteAhead(s, f, 0.0f, lead, eye, yaw, pitch, clear, true);
+        const gdr::Ahead unproven = gdr::WriteAhead(s, f, 0.0f, lead, eye, yaw, pitch, gdr::EyeLine{}, true);
+        Settings wide = s;
+        wide.guard = 12.0f;
+        const gdr::Ahead more = gdr::WriteAhead(wide, f, 0.0f, lead, eye, yaw, pitch, clear, true);
+        const gdr::Ahead bad = gdr::WriteAhead(s, f, std::nanf(""), lead, eye, yaw, pitch, clear, true);
+        gdr::Copy none;
+        const gdr::Ahead noCopy = gdr::WriteAhead(s, none, 0.0f, lead, eye, yaw, pitch, clear, true);
+        Report("o6", "the guard: a copy 7 m out written proven clear (10 m), not unproven (grenades.txt's 5 m: the last written stays); grenades.txt's 12 m "
+                     "over the 10; a time not finite or no copy: nothing written",
+               proven.ok && proven.proven && proven.guard == gdr::kGuardProven && !unproven.ok && std::strcmp(unproven.why, "past the guard") == 0 && more.ok &&
+                   more.guard == 12.0f && !bad.ok && !noCopy.ok,
+               "%.2f m out: proven %d (the guard %.0f m), unproven %d (%s), the guard 12 m %d", fm, proven.ok, proven.guard, unproven.ok, unproven.why, more.ok);
+    }
+}
+void RowsHide() {
+    gdr::HideIn base;
+    base.copy = true;
+    base.frame = 100;
+    base.keySent = true;
+    base.sinceKey = 0.2f;
+    base.late = 0.45f;
+    {
+        gdr::HideIn none = base;
+        none.copy = false;
+        const bool noCopy = gdr::HideNow(none) == gdr::Hide::kNoCopy;
+        const bool shown = gdr::HideNow(base) == gdr::Hide::kShown;
+        gdr::HideIn drawn = base;
+        drawn.gameDrawn = true;
+        drawn.gameDrawnFrame = 100;
+        drawn.worldFirst = true;
+        const bool sameFrame = gdr::HideNow(drawn) == gdr::Hide::kHandedOver;
+        drawn.worldFirst = false;
+        const bool notYet = gdr::HideNow(drawn) == gdr::Hide::kShown;
+        drawn.frame = 101;
+        const bool next = gdr::HideNow(drawn) == gdr::Hide::kHandedOver;
+        Report("o7", "the copy hidden at the game's grenade's first frame drawn near it (handed over): that same frame when the world's draws come first, "
+                     "else the next (never a frame with neither); shown before",
+               noCopy && shown && sameFrame && notYet && next, "no copy %d, shown %d, the same frame %d, else not yet %d, the next %d", noCopy, shown, sameFrame,
+               notYet, next);
+        gdr::HideIn count = base;
+        count.countDropped = true;
+        count.countFrame = 100;
+        const bool countSame = gdr::HideNow(count) == gdr::Hide::kShown;
+        count.frame = 101;
+        const bool countNext = gdr::HideNow(count) == gdr::Hide::kOutByCount;
+        gdr::HideIn late = base;
+        late.sinceKey = 0.44f;
+        const bool before = gdr::HideNow(late) == gdr::Hide::kShown;
+        late.sinceKey = 0.45f;
+        const bool atLate = gdr::HideNow(late) == gdr::Hide::kLate;
+        late.countDropped = true;
+        late.countFrame = 100;
+        const bool outNotLate = gdr::HideNow(late) == gdr::Hide::kShown;
+        Report("o7", "no fingerprint: hidden at the game's count down a frame on; no grenade out by the late cut-off (0.45 s with both delays 0): hidden, "
+                     "nothing misleading left flying (out by then: not late)",
+               countSame && countNext && before && atLate && outNotLate, "%d %d %d %d %d", countSame, countNext, before, atLate, outNotLate);
+        gdr::HideIn stale = drawn;
+        stale.stale = true;
+        const bool staleFirst = gdr::HideNow(stale) == gdr::Hide::kStale;
+        gdr::HideIn blocked = base;
+        blocked.blocked = true;
+        const bool blockedNow = gdr::HideNow(blocked) == gdr::Hide::kBlocked;
+        const bool ends = gdr::HideEnds(gdr::Hide::kHandedOver) && gdr::HideEnds(gdr::Hide::kOutByCount) && gdr::HideEnds(gdr::Hide::kLate) &&
+                          gdr::HideEnds(gdr::Hide::kStale) && gdr::HideEnds(gdr::Hide::kNoCopy) && !gdr::HideEnds(gdr::Hide::kBlocked) &&
+                          !gdr::HideEnds(gdr::Hide::kShown);
+        Report("o7", "a death, a load or the hands stale: hidden at once (before every other reason); its line from the eye blocked: hidden this frame only "
+                     "(never seen through a wall); every other reason for good",
+               staleFirst && blockedNow && ends, "stale %d, blocked %d, for good %d", staleFirst, blockedNow, ends);
+    }
+    {
+        const float copy[3] = {1.0f, 1.0f, 1.0f}, nearBy[3] = {2.5f, 1.0f, 1.0f}, farBy[3] = {2.51f, 1.0f, 1.0f}, broken[3] = {std::nanf(""), 1.0f, 1.0f};
+        const bool nearOk = gdr::NearCopy(nearBy, copy), farOk = !gdr::NearCopy(farBy, copy), brokenOk = !gdr::NearCopy(broken, copy) && !gdr::NearCopy(copy, broken);
+        Report("o8", "the game's grenade drawn within 1.5 m of the copy is its own (handed over); 1.51 m, or a place not finite: not", nearOk && farOk && brokenOk,
+               "1.5 m %d, 1.51 m %d, not finite %d", nearOk, farOk, brokenOk);
+    }
+}
+
+// ---- o9: the path's sweeps tile the copy's flight whatever the frame's time (grenadedraw.h PathStretches, as src\grenades.cpp's AskSweeps asks) ----
+// Frames of dt from the let-go (the first ask at the Present after it: its clock a frame on), each frame's pieces asked from where the last left off; a
+// bounce sets that back to its hit's time. What's checked: every piece starts where the one before ended (the first at the hand, 0; after a bounce at its
+// hit), the frame's last reaches kSweepAhead past the clock, none is longer than kSweepPiece where the free asks allow, nothing is swept twice.
+struct SweepRun {
+    bool tiled = true;     // each piece from where the last ended, the frame's last at its clock + kSweepAhead
+    float longest = 0.0f;  // s: the longest piece
+    int asks = 0, firstFrame = 0, mostInFrame = 0;
+    float sweptTo = 0.0f, clock = 0.0f;
+};
+SweepRun RunSweeps(const float* dts, int frames, int most, int bounceFrame = -1, float bounceBack = 0.0f) {
+    SweepRun r;
+    for (int f = 0; f < frames; ++f) {
+        r.clock += dts[f];
+        if (f == bounceFrame)
+            r.sweptTo = r.clock - bounceBack;  // (a hit answered late: the copy bounced back there, its new path swept from it)
+        float at[gdr::kSweepPieces + 1];
+        const int n = gdr::PathStretches(r.sweptTo, r.clock, most, at);
+        if (f == 0)
+            r.firstFrame = n;
+        r.mostInFrame = std::max(r.mostInFrame, n);
+        r.asks += n;
+        if (n > 0) {
+            r.tiled = r.tiled && at[0] == r.sweptTo && at[n] == r.clock + gdr::kSweepAhead;
+            for (int k = 0; k < n; ++k) {
+                r.tiled = r.tiled && at[k + 1] > at[k];
+                r.longest = std::max(r.longest, at[k + 1] - at[k]);
+            }
+            r.sweptTo = at[n];
+        } else {
+            r.tiled = r.tiled && !(r.clock + gdr::kSweepAhead > r.sweptTo);  // (nothing asked only with nothing new to ask)
+        }
+    }
+    return r;
+}
+void RowsPathSweeps() {
+    constexpr int kFrames = 40;
+    float at72[kFrames], at60[kFrames], hitch[kFrames];
+    for (int f = 0; f < kFrames; ++f) {
+        at72[f] = 1.0f / 72.0f;
+        at60[f] = 1.0f / 60.0f;
+        hitch[f] = f == 12 ? 0.1f : 1.0f / 60.0f;  // (a 100 ms hitch: OnFrame's longest frame)
+    }
+    const float piece = gdr::kSweepPiece + 1e-6f;
+    {
+        const SweepRun a = RunSweeps(at72, kFrames, 6);
+        Report("o9", "the path swept at 72 Hz from the hand: its first frame from 0 (the stretch from the hand to a couple of frames ahead, in two), then "
+                     "one sweep a frame, every stretch from where the last ended (no gap, nothing twice), a couple of frames past the clock",
+               a.tiled && a.firstFrame == 2 && a.mostInFrame == 2 && a.asks == kFrames + 1 && a.longest <= piece, "tiled %d, %d asks over %d frames (the "
+               "first frame %d), the longest %.1f ms", a.tiled, a.asks, kFrames, a.firstFrame, a.longest * 1000.0f);
+    }
+    {
+        const SweepRun b = RunSweeps(at60, kFrames, 6);
+        // (The old fixed stretch, [clock + 2/72, clock + 3/72] each frame and [clock, clock + 2/72] once: at 60 Hz each frame's 1/60 s of flight had only
+        // 1/72 s asked, 2.8 ms of it (4-5 cm at 15 m/s) never swept, and the first frame's 1/60 s from the hand never.)
+        const float oldGap = (kFrames - 1) * (1.0f / 60.0f - 1.0f / 72.0f) + 1.0f / 60.0f;
+        Report("o9", "at 60 Hz (the floor): every frame's whole flight swept, no gap (the old fixed 1/72 s a frame left 2.8 ms of each frame and the "
+                     "first frame from the hand unswept)",
+               b.tiled && b.longest <= piece && b.asks >= kFrames, "tiled %d, %d asks, the longest %.1f ms; the old way's unswept %.0f ms over these %d frames",
+               b.tiled, b.asks, b.longest * 1000.0f, oldGap * 1000.0f, kFrames);
+    }
+    {
+        const SweepRun c = RunSweeps(hitch, kFrames, 6);
+        Report("o9", "a 100 ms hitch: its whole stretch swept in pieces of at most 3 frames (3 in that frame), no gap",
+               c.tiled && c.longest <= piece && c.mostInFrame == 3, "tiled %d, the longest %.1f ms, at most %d in a frame", c.tiled, c.longest * 1000.0f,
+               c.mostInFrame);
+    }
+    {
+        const SweepRun d = RunSweeps(at72, kFrames, 6, 20, 0.3f);
+        const SweepRun e = RunSweeps(at72, kFrames, 1, 20, 0.3f);
+        float at[gdr::kSweepPieces + 1];
+        const bool none = gdr::PathStretches(0.0f, 0.1f, 0, at) == 0 && gdr::PathStretches(std::nanf(""), 0.1f, 6, at) == 0 &&
+                          gdr::PathStretches(0.0f, std::nanf(""), 6, at) == 0 && gdr::PathStretches(0.2f + gdr::kSweepAhead, 0.2f, 6, at) == 0;
+        Report("o9", "a bounce answered 0.3 s late: its new path swept from the hit on (longer pieces where 3 can't cover it at 3 frames each, never a gap); "
+                     "one ask free: one piece; none free, numbers not finite, or nothing new: none asked",
+               d.tiled && e.tiled && e.mostInFrame == 1 && none, "tiled %d (the longest %.0f ms), one free %d, none %d", d.tiled, d.longest * 1000.0f,
+               e.tiled, none);
+    }
+}
+
+// ---- o10: a grenade already in the world never taken for this throw's (grenadedraw.h PrintPlaces, as src\grenades.cpp's NoteGameGrenadeDrawn asks) ----
+// The copy from the hand (0 0 0) straight on at 14 m/s; the game's own grenade first drawn at frame 23 after the key (0.32 s) 20 cm from it; each draw
+// in both eyes. A draw hands the copy over when it's new to the world (Note) and near the copy (NearCopy), as NoteGameGrenadeDrawn does; "before": with
+// no PrintPlaces (near the copy alone).
+int HandoverFrame(const float lying[3], bool learn, int frames = 40) {
+    constexpr uint32_t kStart = 1000;
+    gdr::PrintPlaces pp;
+    pp.Reset(kStart);
+    for (int k = 0; k < frames; ++k) {
+        const uint32_t f = kStart + static_cast<uint32_t>(k);
+        const float copy[3] = {0.0f, 0.0f, 14.0f * k / 72.0f};
+        const float own[3] = {copy[0] + 0.1f, copy[1] + 0.05f, copy[2] - 0.15f};
+        for (int eye = 0; eye < 2; ++eye) {
+            const float* draws[2] = {lying, k >= 23 ? own : nullptr};
+            for (const float* p : draws)
+                if (p && (!learn || pp.Note(f, p)) && gdr::NearCopy(p, copy))
+                    return k;
+        }
+    }
+    return -1;
+}
+void RowsLyingGrenades() {
+    {
+        // (The owner plays seated: one dropped at his feet lies 0.9 m below the hand the next leaves from; one thrown at a near wall lies at its foot, 4 m
+        // on, where the next copy passes within 1.5 m of it from frame 15.)
+        const float feet[3] = {0.3f, -0.9f, 0.2f}, wall[3] = {0.0f, -1.1f, 3.9f}, none[3] = {50.0f, 0.0f, 50.0f};
+        const int feetNow = HandoverFrame(feet, true), wallNow = HandoverFrame(wall, true), clearNow = HandoverFrame(none, true);
+        const int feetBefore = HandoverFrame(feet, false), wallBefore = HandoverFrame(wall, false);
+        Report("o10", "one lying at the seated player's feet, or at the foot of the wall the next is thrown at: the copy handed over only by this throw's "
+                      "own grenade, at its first draw (frame 23: as with none lying); near the copy alone it went at once, or as it passed the wall's",
+               feetNow == 23 && wallNow == 23 && clearNow == 23 && feetBefore == 0 && wallBefore >= 0 && wallBefore < 23,
+               "handed over at frame %d (the feet), %d (the wall), %d (none lying); near the copy alone %d, %d", feetNow, wallNow, clearNow, feetBefore,
+               wallBefore);
+    }
+    {
+        // Each draw alone: the first frames only learnt; one rolling to rest (3 cm a frame, slowing) followed, never new; this throw's own new each frame
+        // as it flies (the other eye's draw of it in the same frame not again); a far one's track (40 places, more than are kept) never pushing out
+        // those drawn every frame; not finite, or a frame before the start: never.
+        constexpr uint32_t kStart = 500;
+        gdr::PrintPlaces pp;
+        pp.Reset(kStart);
+        const float a[3] = {1.0f, 0.0f, 1.0f}, b[3] = {2.0f, 0.0f, 1.0f}, c[3] = {3.0f, 0.0f, 1.0f}, d[3] = {4.0f, 0.0f, 1.0f};
+        const bool learnt = !pp.Note(kStart, a) && !pp.Note(kStart + 1, b) && !pp.Note(kStart + 2, c) && pp.Note(kStart + 3, d) &&
+                            !pp.Note(kStart + 5, a) && !pp.Note(kStart + 9, b);
+        gdr::PrintPlaces q;
+        q.Reset(kStart);
+        const float feet[3] = {0.3f, -0.9f, 0.2f};
+        int lying = 0, rolling = 0, own = 0, ownAgain = 0, passing = 0;
+        for (int k = 0; k < 60; ++k) {
+            const uint32_t f = kStart + static_cast<uint32_t>(k);
+            const float roll[3] = {2.0f + 0.03f * k * (1.0f - k / 120.0f), -0.9f, 1.0f};
+            const float past[3] = {-20.0f + 0.5f * k, 3.0f, 15.0f};
+            const float mine[3] = {0.194f * (k - 23), 0.1f, 0.5f};
+            for (int eye = 0; eye < 2; ++eye) {
+                lying += q.Note(f, feet);
+                rolling += q.Note(f, roll);
+                passing += q.Note(f, past) && eye == 0;
+                if (k >= 23) {
+                    const bool counted = q.Note(f, mine);
+                    own += counted && eye == 0;
+                    ownAgain += counted && eye == 1;
+                }
+            }
+        }
+        const float nan3[3] = {std::nanf(""), 0.0f, 0.0f}, fresh[3] = {9.0f, 9.0f, 9.0f};
+        const bool never = !q.Note(kStart + 70, nan3) && !q.Note(kStart - 1, fresh);
+        q.Reset(kStart + 100);
+        int again = 0;
+        for (int k = 0; k < 10; ++k)
+            again += q.Note(kStart + 100 + static_cast<uint32_t>(k), feet);
+        Report("o10", "each draw: the first 3 frames only learnt; one lying or rolling to rest never new (followed, kept past a far one's 40 places); this "
+                      "throw's own new each frame as it flies, not again in the other eye; not finite or before the start never; each throw learns afresh",
+               learnt && lying == 0 && rolling == 0 && own == 37 && ownAgain == 0 && passing == 57 && never && again == 0,
+               "learnt %d, lying %d, rolling %d, own %d (again %d), a far one's %d, never %d, the next throw's %d", learnt, lying, rolling, own, ownAgain, passing, never,
+               again);
+    }
+}
+
+// ---- l4, l5: the grenade in the hand where only the game runs it, read from the tree this program was built from ----
+void RowSourceHand() {
+    const std::string tree = OwnTree();
+    std::string skin = tree.empty() ? std::string() : ReadText((tree + "src\\skin.cpp").c_str());
+    std::string g = tree.empty() ? std::string() : ReadText((tree + "src\\grenades.cpp").c_str());
+    if (skin.empty() || g.empty()) {
+        skin = ReadText("src\\skin.cpp");
+        g = ReadText("src\\grenades.cpp");
+    }
+    if (skin.empty() || g.empty()) {
+        Report("l4", "the sources read (the tree this program was built from, or the project folder)", false, "src\\skin.cpp %s, src\\grenades.cpp %s",
+               skin.empty() ? "not read" : "read", g.empty() ? "not read" : "read");
+        return;
+    }
+    const auto has = [](const std::string& body, const char* code) { return !body.empty() && body.find(Squash(code)) != std::string::npos; };
+    struct Check {
+        const char* what;
+        bool ok;
+    };
+    const auto tell = [](const Check* checks, int n, std::string& wrong) {
+        int right = 0;
+        for (int k = 0; k < n; ++k) {
+            if (checks[k].ok)
+                ++right;
+            else
+                wrong += std::string(wrong.empty() ? "" : "; ") + checks[k].what;
+        }
+        return right;
+    };
+    const std::string draw = Squash(BodyOf(skin, "void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {"));
+    const std::string host = Squash(BodyOf(skin, "void DrawGrenade(int which, ID3D11DeviceContext* ctx) {"));
+    const std::string first = Squash(BodyOf(skin, "bool GrenadeFirstPerson(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {"));
+    const std::string parts = Squash(BodyOf(skin, "bool M67PartsNow(ID3D11DeviceContext* ctx, const grenadedraw::Latched& d, M67Parts& out) {"));
+    const std::string watch = Squash(BodyOf(skin, "void WatchWorldDraw(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {"));
+    const Check drawing[] = {
+        {"hosted right after the gloves' colour and depth and the body's depth (DrawArms, a rig)",
+         has(draw, "if (moved && (arms == &kArmDraws[0] || arms == &kArmDraws[1] || arms == &kArmDraws[4]))\nDrawGrenade(which, ctx);")},
+        {"after the bare arms", has(draw, "moved = DrawBareArms(which, ctx, count, start, base, bare == barestate::kCuff);") &&
+                                    has(draw, "if (moved) {\nDrawGrenade(which, ctx);")},
+        {"after Dima's gloves and depth passes",
+         has(draw, "if (moved && (dimaDraw == dimaarms::kGloves || dimaDraw == dimaarms::kDrawCount - 1 || dimaDraw == dimaarms::kDrawCount - 2))\n"
+                   "DrawGrenade(which, ctx);")},
+        {"nothing hosted with the hold not shown, in the scope's view, or before the game drew its M67 once (Layer 1)",
+         has(host, "if (!grenades::ShowsHold() || scopeview::Drawing() || !g_handsActive.load(std::memory_order_relaxed))\nreturn;") &&
+             has(host, "if (!gunhost::KeptAsDrawn(kM67Kind)) {")},
+        {"once a frame, eye and pass: hosted only where the game's own wasn't redrawn first, the game's own left out only where ours is drawn",
+         has(host, "if (g_m67Wins.Claimed(key.frame, key.eye, key.pass, key.view))\nreturn;") &&
+             has(first, "first = g_m67Wins.Claim(key.frame, key.eye, key.pass, key.view);") && has(first, "bool first = true;") &&
+             has(first, "if (d.any && M67PartsNow(ctx, d, parts) && (parts.body || parts.copy)) {")},
+        {"the game's own M67 draw taken for ours only with the body or the copy among them (the ring alone never empties the game's throw arm: hosted "
+         "after the arms, the game's own as the throw's view says)",
+         has(first, "if (d.any && M67PartsNow(ctx, d, parts) && (parts.body || parts.copy)) {") && has(parts, "out.body = out.body || part[k] == 0;") &&
+             has(parts, "out.copy = true;") && first.find(Squash("if (d.any && M67PartsNow(ctx, d, parts)) {")) == std::string::npos},
+        {"the copy left out from the game's own grenade's first draw near it in the same frame (grenades::CopyHandedOver), kept only for the rest of a "
+         "frame it was drawn in already (both eyes alike)",
+         has(parts, "const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);") &&
+             has(parts, "if (d.copy && world && out.n < 3 && (!grenades::CopyHandedOver() || g_m67CopyFrame.load(std::memory_order_relaxed) == frame)) {") &&
+             has(parts, "g_m67CopyFrame.store(frame, std::memory_order_relaxed);")},
+        {"the game's M67 kept as it drew it and pinned only with the hold shown or the record taken",
+         has(first, "if ((shows || grenades::ProbeLevel() >= 3) && g_handsActive.load(std::memory_order_relaxed)) {") && has(first, "gunhost::Pin(kM67Kind);")},
+        {"the world's draws watched only while a copy flies", has(draw, "if (grenades::WatchingWorld())\nWatchWorldDraw(ctx, count, start, base);")},
+        {"the palm and the ring's index as the glove draws them without its widening and slimming (grenadedraw::HandBone), either hand; never a glove's "
+         "bone composed as it is",
+         has(parts, "grenadedraw::HandBone(t.rightGlovePose, 32, t.rightFingers[32 - handpose::kRightFirst], palm);") &&
+             has(parts, "grenadedraw::HandBone(t.leftPose, 1, t.leftFingers[1], palm);") &&
+             has(parts, "grenadedraw::HandBone(t.rightGlovePose, 31, t.rightFingers[31 - handpose::kRightFirst], finger);") &&
+             has(parts, "grenadedraw::HandBone(t.leftPose, 15, t.leftFingers[15], finger);") &&
+             parts.find(Squash("grenadedraw::Compose(t.leftPose, t.leftFingers[")) == std::string::npos &&
+             parts.find(Squash("grenadedraw::Compose(t.rightGlovePose, t.rightFingers[")) == std::string::npos},
+        {"a world draw placed only by the palette bound for it (BoundSlot: never another draw's bones), asked only of a draw that would count; every "
+         "fingerprinted one told, near the copy or not (one lying in the world learnt before the copy passes it), at its place in the world",
+         has(watch, "const bool record = search && apart <= 3.0f;") && has(watch, "if ((!print && !record) || BoundSlot(ctx, u.resource) < 0)\nreturn;") &&
+             has(watch, "place[i] = apartArms < apartWorld ? at[i] + (world[i] - arms[i]) : at[i];") &&
+             has(watch, "grenades::NoteGameGrenadeDrawn(place);") && has(watch, "if (record)\ngrenades::RecordWorldDraw(count, start, base, at, apart);")},
+    };
+    std::string wrong;
+    const int nd = static_cast<int>(sizeof(drawing) / sizeof(drawing[0]));
+    const int rd = tell(drawing, nd, wrong);
+    Report("l4", "src\\skin.cpp: the M67 in the hand drawn once a frame, eye and pass, right after the arms' own draws (the gloves, the bare arms, Dima's) or "
+                 "as the game's own M67 redrawn at our bones (only with the body or the copy); nothing with the hold not shown, in the scope, or before "
+                 "the game's first M67; the copy gone from the game's grenade's first draw near it; the world watched only while a copy flies, each "
+                 "draw placed only by its own palette; the palm and the ring's index without the glove's widening (HandBone)",
+           rd == nd, "%d of %d%s%s", rd, nd, wrong.empty() ? "" : ": missing ", wrong.c_str());
+    const std::string hand = Squash(BodyOf(g, "void ThrowFromHand(const grenade::Result& r, bool thrown, bool dud = false, const float* spinRoom = nullptr,"));
+    const std::string tuning = Squash(BodyOf(g, "void ReadTuning() {"));
+    const std::string whole = Squash(g);
+    const std::string begin = Squash(BodyOf(g, "bool BeginThrow(const Plan& p) {"));
+    const std::string frame = Squash(BodyOf(g, "void OnFrame() {"));
+    const std::string view = Squash(BodyOf(g, "bool ThrowViewHands() {"));
+    const std::string ask = Squash(BodyOf(g, "void AskSweeps(const float eye[3], bool haveEye) {"));
+    const std::string bounce = Squash(BodyOf(g, "void BounceAt(float t, const float point[3], const float normal[3]) {"));
+    const std::string floor = Squash(BodyOf(g, "void FloorCheck() {"));
+    const std::string recordDraw = Squash(BodyOf(g, "void RecordWorldDraw(unsigned count, unsigned start, int base, const float* world, float apart) {"));
+    const std::string noted = Squash(BodyOf(g, "void NoteGameGrenadeDrawn(const float* world) {"));
+    const size_t learnt = begin.find(Squash("g_printPlaces.Reset(g_frame);")), newOnly = noted.find(Squash("if (!g_printPlaces.Note(")),
+                 nearCopy = noted.find(Squash("if (grenadedraw::NearCopy(world, copy)) {"));
+    // (Where in BeginThrow: the copy's place published before it's flying (watched); this throw's view cleared before it's held, forced only in the
+    // copy's start.)
+    const size_t published = begin.find(Squash("gdraw::CopyAt(c.copy, 0.0f, nullptr, p0, nullptr);")), flying = begin.find(Squash("g_copyFlying = true;"));
+    const size_t viewCleared = begin.find(Squash("g_copyView = false;")), viewHeld = begin.find(Squash("g_viewHold = true;")),
+                 viewForced = begin.find(Squash("g_copyView = grenade::ThrowHands(g_set, p.drawable);")),
+                 copyStarts = begin.find(Squash("if (p.instant && w.on && w.fly) {"));
+    const Check copy[] = {
+        {"the copy leaves from the body as drawn in the hand, else the hand's grenade point now (never the launch's pulled-in start)",
+         has(hand, "const bool drawn = BodyWorld(r.side, body);") && has(hand, "body[3] = nowWorld[0], body[7] = nowWorld[1], body[11] = nowWorld[2];") &&
+             has(hand, "if (gdraw::StartCopy(p.copy, body, drawn ? grenaderows::kMesh.centre : zero,") &&
+             hand.find(Squash("StartCopy(p.copy, l.startWorld")) == std::string::npos},
+        {"only with the instant copy on (steer 1)", has(hand, "if (grenade::InstantOn(g_set) && p.steer) {")},
+        {"a player's own throw only from the body drawn in the hand (else as before: no copy flown unseen); a test's (grenadehand) from the hand's point",
+         has(hand, "if (drawn || test) {") && has(hand, "bool deploy = false, bool test = false) {") &&
+             has(whole, "args.find(\"deploy0\") != std::string::npos, true);") &&
+             has(whole, "ThrowFromHand(r, r.event == Event::kThrown, false, h.sensed ? h.spin : nullptr);")},
+        {"the hold drawn only once measured (grenaderows.h HoldReady)", has(tuning, "g_showsHold = grenade::ShowOn(s) && grenaderows::HoldReady();")},
+        {"the hands' view forced only for a throw whose own copy left the hand drawn (else grenades.txt's: the game's throw arm and grenade as before), "
+         "till that throw's view is let go",
+         has(tuning, "g_throwHands = s.throwHands;") && tuning.find(Squash("ThrowHands(")) == std::string::npos &&
+             has(view, "return g_on.load(std::memory_order_relaxed) && (g_throwHands.load(std::memory_order_relaxed) || "
+                       "g_copyView.load(std::memory_order_relaxed)) && g_viewHold.load(std::memory_order_relaxed);") &&
+             viewCleared != std::string::npos && viewHeld != std::string::npos && viewCleared < viewHeld && copyStarts != std::string::npos &&
+             viewForced != std::string::npos && viewForced > copyStarts &&
+             has(frame, "if (!g_viewHold.load(std::memory_order_relaxed))\ng_copyView = false;")},
+        {"the copy's place published as it starts, before the world's draws are watched against it (never the last copy's place, nor the arms' origin)",
+         published != std::string::npos && flying != std::string::npos && published < flying &&
+             has(begin, "g_copyAt[i].store(p0[i], std::memory_order_relaxed);") &&
+             has(begin, "g_copyArms[i].store(p0[i] - static_cast<float>(g_origin[i]), std::memory_order_relaxed);")},
+        {"a grenade already in the world (an earlier throw's lying at the feet or by a wall) never taken for this throw's: the places learnt afresh at "
+         "each copy's start, before it's watched; only one new to the world compared with the copy",
+         learnt != std::string::npos && flying != std::string::npos && learnt < flying && newOnly != std::string::npos && nearCopy != std::string::npos &&
+             newOnly < nearCopy && has(noted, "if (!g_printPlaces.Note(g_frameNow.load(std::memory_order_relaxed), world))\nreturn;")},
+        {"the path's sweeps tile its flight (from the hand, each frame from where the last left off, a bounce's from its hit, the floor's too); a "
+         "stretch not asked counted lost (the floor check then)",
+         has(ask, "const int n = gdraw::PathStretches(c.sweptTo, c.t, open, at);") && has(ask, "c.sweptTo = at[n];") &&
+             has(ask, "if (!serial) {\n++c.lost;\ncontinue;\n}") && has(ask, "a->t0 = at[k], a->t1 = at[k + 1];") && has(bounce, "c.sweptTo = at;") &&
+             has(floor, "BounceAt(c.t, onPlane, h.normal);") && whole.find("firstAsked") == std::string::npos &&
+             has(frame, "if (!c.sweeps || !g_set.walls || c.lost > 0)\nFloorCheck();")},
+        {"grenadeprobe 3's world draws: each throw's own from its copy's start, each place once a frame, up to its most",
+         has(begin, "g_recordDraws = 0;") && has(recordDraw, "g_recordDraws.load(std::memory_order_relaxed) >= kRecordDrawsMost") &&
+             has(recordDraw, "return;  // (drawn there already this frame: the other eye, another pass)")},
+    };
+    std::string missing;
+    const int nc = static_cast<int>(sizeof(copy) / sizeof(copy[0]));
+    const int rc = tell(copy, nc, missing);
+    Report("l5", "src\\grenades.cpp: the instant copy from where the body was drawn in the hand (no jump at the let-go), only with steer and instant, a "
+                 "player's own throw only with the body drawn (else as before), a test's from the hand's point; the hold drawn only once measured; the "
+                 "hands' view forced only by a throw's own copy drawn; its place watched from its start; its path swept with no gap",
+           rc == nc, "%d of %d%s%s", rc, nc, missing.empty() ? "" : ": missing ", missing.c_str());
+    // The fingers closed onto it (q4's posing, where only the game runs it): the right's grip at the right glove's own width and slim, read in RightGlove.
+    std::string h = tree.empty() ? std::string() : ReadText((tree + "src\\hands.cpp").c_str());
+    if (h.empty())
+        h = ReadText("src\\hands.cpp");
+    const std::string right = Squash(BodyOf(h, "void RightGlove("));
+    const bool ownSlim = has(right, "float width = 1.0f, slim = 1.0f;\nfreetune::RightWidth(width, slim);\nfingers.slim = slim;") &&
+                         has(right, "handpose::PoseJoints(grenaderows::kHandLeft, width, grip, slim);") &&
+                         right.find(Squash("handpose::PoseJoints(grenaderows::kHandLeft, width, grip);")) == std::string::npos;
+    Report("l6", "src\\hands.cpp: the M67's grip in the right hand posed at the right glove's own width and slim (RightGlove's freehands.txt rightwidth, "
+                 "as its own pose), never the old 0.88",
+           ownSlim, "%s", h.empty() ? "src\\hands.cpp not read" : right.empty() ? "RightGlove not found" : ownSlim ? "as it should" : "NOT");
+    // The hands check of int-1209, D3 and D4, where only the game runs them: grenades.cpp's latch takes Z2 by grenaderows.h's rule (an inverted fit
+    // needed) and says why it refuses one; skin.cpp's parts put the ring on an index only where the ring hand's own glove is drawn (RingShown); the
+    // right's own fit word gone (no code read it).
+    std::string rows = tree.empty() ? std::string() : ReadText((tree + "src\\grenaderows.h").c_str());
+    if (rows.empty())
+        rows = ReadText("src\\grenaderows.h");
+    const std::string latch = Squash(BodyOf(g, "void Latch() {"));
+    const std::string read = Squash(g);
+    const bool d3 = has(latch, "d.leftInverted = grenaderows::LeftInverted(g_set.leftHold);") &&
+                    latch.find(Squash("g_set.leftHold == 1;")) == std::string::npos && has(read, "if (grenaderows::InvertedRefused(s.leftHold))") &&
+                    !rows.empty() && rows.find("constexpr bool kHandRightOwn") == std::string::npos;
+    const bool d4 = has(parts, "const bool fingerDrawn = d.ringHand == 1 ? t.rightGlove == skin::kRightOwn : d.ringHand == 0 && t.left;") &&
+                    has(parts, "ri.mode = grenadedraw::RingShown(d.ring, fingerDrawn);") && has(parts, "if (ri.mode == grenadedraw::Ring::kOnFinger) {") &&
+                    parts.find(Squash("ri.mode = d.ring;")) == std::string::npos;
+    Report("l7", "src\\grenades.cpp's latch draws the left's M67 turned over only by grenaderows.h's rule (an inverted fit) and says why it refuses one; "
+                 "src\\skin.cpp puts the ring on an index only where the ring hand's own glove is drawn (RingShown); grenaderows.h's kHandRightOwn gone",
+           d3 && d4, "D3 %s, D4 %s", d3 ? "as it should" : "NOT", d4 ? "as it should" : "NOT");
+}
+
 int main() {
     RowsParse();
+    RowsHandSettings();
     RowsTake();
     RowsPin();
     RowsRelease();
@@ -2342,8 +3735,17 @@ int main() {
     RowsThrowViewTimes();
     RowsThrowViewHold();
     RowsWatch();
+    RowsHold();
+    RowsRing();
+    RowsPalettes();
+    RowsCopy();
+    RowsWriteAhead();
+    RowsHide();
+    RowsPathSweeps();
+    RowsLyingGrenades();
     RowSource();
     RowSourceFixes();
+    RowSourceHand();
     RowReflection();
     std::printf("%d of %d checks failed%s\n", g_failed, g_counted, g_skipped ? " (some skipped)" : "");
     return g_failed;

@@ -19,8 +19,13 @@ What stands in the way, most important first:
 1. **The kit's guns are not held guns.** The SCAR-H with ACOG (the primary from the first wall to the
    end of the bridge) and the 870 MCS (the secondary for the whole mission) are not in `kHeldKinds`.
    They stay as the game draws them (`skin.cpp:9139`).
-2. **The Javelin** (three T-90s on the bank plaza have to be destroyed) is not a held launcher and
-   its lock-on by held aim has never been tried in VR.
+2. **The Javelin** (three T-90s on the bank plaza have to be destroyed) is not a held launcher.
+   Played on 2026-12-09 (the owner, Steam Frame) with the game's own Javelin and `javelinlock 1`: the tanks
+   went down, but "really difficult": the launcher pick raised the 870 and nothing brought the Javelin
+   back, and nothing told the lock. Fixed outside the game on lane-javelin-1209 (section 12): the picks,
+   the lock by the tube, its log lines; then (build 2) the held Javelin's own body, its shape and free
+   hands for it (either hand, let go, taken up, behind the neck by hand); the held Javelin still off by
+   default till that is filmed.
 3. **The ACOG on a held gun** is not in `kHeldSights`. The M4A1 the game hands over after the bridge
    carries one, and it stays the primary to the end.
 4. **The mortar carry** at the very start: a kit with only the M224 in the arms, never seen in VR.
@@ -82,7 +87,7 @@ Notes:
 | --- | --- | --- | --- | --- | --- |
 | M320 standalone (`Weapons/Gadgets/M320/U_M320_HE`) | Assault, `Assault_LOG.txt:36968` (the crater past the first wall [web]) | 0, else 1 | none | 8 | **No.** The mod's M320 is the one under the M416, found by slot 2 (`ammo.cpp:283`); in slot 0 or 1 nothing of it applies |
 | AEK-971 (`U_AEK971`) | Assault, `Assault_LOG.txt:37047` | 0, else 1 | heavy barrel, foregrip, **PK-AS** | 82 | Yes ("aek971"; PK-AS in `kHeldSights`). The foregrip and heavy barrel on a held gun: **check** |
-| FGM-148 Javelin (`Weapons/FGM148/U_FGM148_SP`) | Plaza, `Tank_LOG.txt:8765` (the dead Javelin team [web]) | 5 | none | 0 by its data; a hint asks to resupply | **No** (recoil placeholder `recoilguns.h:440`, kind kMissile; the launcher holster place knows the kind) |
+| FGM-148 Javelin (`Weapons/FGM148/U_FGM148_SP`) | Plaza, `Tank_LOG.txt:8765` (the dead Javelin team [web]) | 5 | none | 0 by its data; a hint asks to resupply | **No** by default (recoil placeholder `recoilguns.h:440`, kind kMissile; the launcher holster place knows the kind). Held only with `javelinbyhand 1` (section 9; its body and free hands built on 2026-12-09, off till filmed: section 12). The game's own: the launcher pick raises it (slot 5) since 2026-12-09, its no-zoom lock (`javelinlock 1`) given only while the game aims along its tube (section 11) |
 | M98B (`Weapons/Model98B/U_M98B`) | Bank atrium, `Bank_LOG.txt:4688` (the game's own files: `Bank_LOG` at (269.356 155.945 -632.186)) | 0, else 1 | **ballistic scope (12x)**, flash suppressor, bipod | 15 | **Built, off by default** (weapon.txt `m98b 1`: held by the mod, its bolt and reload the game's own; its bolt by hand built offline, not wired till measured: section 8, `docs/research/m98b.md`) |
 | M1014 (`U_M1014`) | Vault, `Vault_LOG.txt:4488` | 0, else 1 | lists F2000 EoTech, foregrip and flashlight (can't fit: bare) | 16 | Yes ("m1014", shells by hand) |
 
@@ -157,10 +162,10 @@ camera (head free, body locked, per-eye body) is what should carry it.
 | 5.9 | Bridge | Fight under the overpass, the hut (`BRIDGEHUTSAVE`), the top, the flank run. Out of bounds here is an invisible SVD shot. Three T-90s on sequences of 4, 29.9 and 31.9 s (`BMD_LOGIC`): "flee tank" | - | As any fight |
 | 5.10 | Bridge: the rift (`Bridge_LOG.txt:122`) | After `POSTBRIDGESAVE`: prompt `ID_H_INT_SP_BANK_TO_CLIMB`. Scenario `2CCC`, **player is an actor**, input off till it ends. Then Sequence `EFF9` (10 s), "ExplosionTeleport", **fade out**, the M4A1 kit, the bridge unloaded | **Jump**, r 3.0, 360 degrees | Jump button as is. Scene and kit swap under a fade: **check** (the holster memo) |
 | 5.11 | Passage (`Passage_CUTSCENE`, `TrappedByTank`) | Fade, the player **moved** to a new place and stood up (`CharacterStateTrigger B774`), scene with Campo, Montes, Matkovic and a red signal flare, **player is an actor**; movement off, looking free (InputRestriction `D16A`) | none | Scene: **check** |
-| 5.12 | Plaza | Fight on the plaza, the roof (`SAMSITESAVE`, a HAWK site), the Javelin pickup, three T-90s | Javelin: aim held to lock | **Javelin missing** (section 4) |
+| 5.12 | Plaza | Fight on the plaza, the roof (`SAMSITESAVE`, a HAWK site), the Javelin pickup, three T-90s | Javelin: aim held to lock | **Played 2026-12-09** with the game's own Javelin and `javelinlock 1` (the tanks down, hard); the picks and the lock by the tube fixed outside the game (section 12); the held Javelin off by default (section 4) |
 | 5.13 | Plaza: the low wall (`Tank_LOG.txt:4110`) | Prompt `ID_H_INT_SP_BANK_CLIMB_OVER`, 3 s after its scene is ready. Advances scenario `CE8F` (Matkovic and the **player as actors**), input off till it ends | **Jump**, r 2.0 | Jump button as is. Scene: **check** |
 | 5.14 | Plaza: ladder and window (`Prefabs/anim/ClimbingBankEntry`, `BankEntry_Ladder`, `Tank_LOG.txt:4058`) | Matkovic is boosted up and drops a ladder (a 20 s delay). **The ladder is climbed by holding forward:** trigger `1B3E782F` reads **Throttle** (0x00) as a value, integrates it and drives the climb animation's time. No fail, no time limit. Then prompt `ID_H_INT_SP_BANK_JUMP_IN_WINDOW`, enabled 16 s after its start. InputRestriction `E1C9` leaves throttle, jump, reload and weapon change free | Left stick forward (analog), then **Jump**, r 2.0, **180 degrees** | The grips don't answer Throttle (`KeyOf(0x00)` is 0), and need not: the walking stick is the game's throttle. **Check** that the stick still reaches the game while the game holds the camera (the W fallback counts too) |
-| 5.15 | Bank: the bathroom (`Bank_BATHROOM.txt:570`, `Prefabs/anim/ToiletFight`) | On entering: InputRestriction `D9E3` (no fire, zoom, weapon change, reload, melee, grenade; walking free). 5 s later the **knife is forced into the hand** (slot 7). A soldier bursts in; Matkovic, the guard and the **player are actors**. **Fist fight** on the shared `QuickTimePrefab`, started 0.15 s into the scene, stopped when it ends. PC keys [web]: **E, then left mouse**. `Failed` goes to the level's fail logic: **mission failed, checkpoint reloaded** [data] (the wiki speaks of a second chance [web]) | the awaited key only | **FIGHT.** `qtefight.h` reads the one awaited key. Proven with the test grip (The Great Destroyer); **real grips failed on Swordbreaker 2026-11-19**, fix in work. The trigger and the use button answer too. The knife forced into the hand: the mod's hands with slot 7: **check** |
+| 5.15 | Bank: the bathroom (`Bank_BATHROOM.txt:570`, `Prefabs/anim/ToiletFight`) | On entering: InputRestriction `D9E3` (no fire, zoom, weapon change, reload, melee, grenade; walking free). 5 s later the **knife is forced into the hand** (slot 7). A soldier bursts in; Matkovic, the guard and the **player are actors**. **Fist fight** on the shared `QuickTimePrefab`, started 0.15 s into the scene, stopped when it ends. PC keys [web]: **E, then left mouse**. `Failed` goes to the level's fail logic: **mission failed, checkpoint reloaded** [data] (the wiki speaks of a second chance [web]) | the awaited key only | **FIGHT.** `qtefight.h` reads the one awaited key. Proven with the test grip (The Great Destroyer); **real grips failed on Swordbreaker 2026-11-19**, fix in work. The trigger and the use button answer too. The knife forced into the hand: the mod's hands with slot 7: **check**. Since 2026-12-09 (the owner's run): the knife stays in the hand after the fight till either hand puts it back at the left rib cage, or the free hand draws the M4A1 at its shoulder (section 11) |
 | 5.16 | Bank: the atrium guard (`Bank_SNEAKATTACK`, `Prefabs/anim/BankKillPlayer`) | A guard with his senses off and no melee target. Inside a zone near him the shared `PlayerFireCheck` logic opens the scripted kill on **Fire**: `SP_Bank_SFX_Stealth_Kill`, every input off, **player is an actor**. If the player's **flashlight is on** while looking at him (LookAt, 15 degrees), he wakes up and fights. Killing him any way also moves on (his `OnKilled` feeds the same gates) | **Fire** (the trigger) in the zone | Not a quick-time trigger and not a prompt: the trigger pull is the input. Walkthroughs call it the knife (F) [web]. **Check:** the gun must not also fire, the scene's body |
 | 5.17 | Bank: the atrium, regroup | Fight (waves counted by kills), the M98B, a supply crate. Leaving back through the bathroom is a 1000-a-second damage area. `LobbyBrady` scene with Brady, Campo, Montes (the player is not an actor) | - | As any fight |
 | 5.18 | Vault: the rappel (`Prefabs/anim/RapellScene2.txt:487`, `Vault_DESCENT.txt:719`, `:734`) | Prompt `ID_H_INT_SP_BANK_TO_RAPPEL`. 0.5 s later input off for the scene (**player is an actor**: rope, carabiner, a flashbang). Two quick-time triggers, each enabled by its own scene event, one live at a time, each disabling itself on the press: **Space** (`EIAQuicktimeJumpClimb` 0x40, `61E404C1`) and **left mouse** (`EIAQuicktimeFire` 0x3D, `CFCA2683`). The left-mouse press also saves checkpoint `Shaft`. **No fail link read.** Input back 7.8 s after a scene event | Interact, r 2.0, **180 degrees**; then one press each | Prompt: button. Presses: QTE version 2 as built (single triggers): a grip answers each. **AS IS, check** |
@@ -196,7 +201,7 @@ moments.
 | --- | --- | --- | --- | --- | --- |
 | 1 | gun | SCAR-H as a held gun (frame, magazine by button and hand, charging handle, recoil recorded) | Kit primary, sections 2 to 5 | Large (a new rifle, measured like the Mk11) | Yes |
 | 2 | scope | ACOG as a `kHeldSights` row (on the M4A1 and the SCAR-H) | Kit primary both halves | Medium (the M416's ACOG lens and marks exist) | Yes |
-| 3 | launcher | FGM-148 Javelin: held, lock by held aim, its sight picture, reload, holster | Plaza, three T-90s | Large | Yes, unless the marines' Javelin is seen to finish the tanks |
+| 3 | launcher | FGM-148 Javelin: held, lock by held aim, its sight picture, reload, holster | Plaza, three T-90s | Large | Yes, unless the marines' Javelin is seen to finish the tanks. 2026-12-09: passed with the game's own Javelin and `javelinlock 1`; build 1 of lane-javelin-1209 (the picks, the lock by the tube, its lines) done outside the game, build 2 (its body, free hands, holster) next: section 11 |
 | 4 | other | Mortar carry at the start (the game's own carry, the mod's hands out of the way) | Intro | Small if it only needs a look, medium otherwise | Yes, until seen |
 | 5 | gun | 870 MCS as a held gun, pump by hand, shells by hand | Kit secondary, whole mission | Large (the M1014's shell loading helps) | No (the primary is enough) |
 | 6 | ride | Humvee ride and ambush in slow motion, never run | Convoy, Ambush | Small to check, medium if the seated hold or slow motion need work | No, expected to work |
@@ -254,7 +259,7 @@ its CLU's sight line in the game's own model; the standalone M320's bore lies 1.
 
 | # (section 7) | Item | State |
 | --- | --- | --- |
-| 3 | Javelin | `javelinbyhand 1`: held, the game's own arms on its two handgrips (placed by its rest learned in play), its missile from the tube's front opening, its count and reload the game's, its kick a placeholder (none in the hands under the shipped recoil.txt's `gun Javelin 0`, as the other launchers'). `javelinlock 1` (or with javelinbyhand): its lock by the aim with no zoom (its unzoomed slot given its zoomed LockOnRadar while it's in the hands, put back after; looked for afresh after a death or a checkpoint). No loose body yet (a gun's hull leaves its mesh 4-6 cm out), so free hands sleep for it: held by the right hand, never dropped, no holster by hand (the D-pad, Y): **javelinbyhand stays out of the owner's and players' weapon.txt till a launcher hull gives it either hand and the left shoulder** (javelin.md 7.5); the owner's own try is the game's own Javelin with `javelinlock 1` alone. No CLU picture till its zoomed eye is measured. The kit's NoJavelin: the game's switch, the data put back |
+| 3 | Javelin | `javelinbyhand 1`: held, the game's own arms on its two handgrips (placed by its rest learned in play), its missile from the tube's front opening, its count and reload the game's, its kick a placeholder (none in the hands under the shipped recoil.txt's `gun Javelin 0`, as the other launchers'). `javelinlock 1` (or with javelinbyhand): its lock by the aim with no zoom (its unzoomed slot given its zoomed LockOnRadar while it's in the hands, put back after; looked for afresh after a death or a checkpoint). Since build 2 (2026-12-09, section 12) its own loose body (a launcher's hull of 64 points) gives it free hands: either hand on its own grip, handed over between them, let go (it falls and rests by the physics alone, the owner's ask of 2026-12-09: most often upside down leaning onto its left side, or on its right side with the CLU up; javelin.md 10.1), taken up, put away by hand behind the neck (the 870 at the left shoulder) and drawn by either hand: **javelinbyhand stays out of the owner's and players' weapon.txt till that is filmed** (javelin.md 7.5, 8.9); the owner's own try is the game's own Javelin with `javelinlock 1` alone. No CLU picture till its zoomed eye is measured. The kit's NoJavelin: the game's switch, the data put back. Since 2026-12-09 (section 12): the held aim along the tube while no CLU picture, the lock given only while the game aims along the tube, the launcher pick raising it |
 | 4 | Mortar carry | No change: the game's own carry arms (a gun the hands don't know), every rule of the mod checked safe for the kit (m224carrytest); the set-up prompt answered by the left grip's click (or Y); the SCAR-H kit mid-scene on no shoulder (`kitguns none`). A carry in the hands designed, not built (needs its carry recorded) |
 | 15 | M320 standalone | `m320alone 1`: held, either hand, a loose body, its collision shape made on the player's PC at rest (a recipe as the 870's), holsters by hand, its count and reload the game's, its kick its own recoil row's (design 6's 4 cm and 6 degrees, a placeholder till R8 records it). Its break-open by hand refused till its own reload is recorded (R8); the underbarrel M320 on Rock untouched (its recoil row its own by name, its recording as before; a recoil.txt `gun M320` line still reaches it) |
 
@@ -324,3 +329,54 @@ all); put the owner's `bf3vr.ini` back (its SHA1 4C4CC0BD).
 - **Both go on**: the theory is wrong. Write down what held the level in the run instead (part 4's next reading); the shipped
   value stays.
 - **Both stall**: not the bodies. The same: find what holds it, and the shipped value stays.
+
+## 11. The bathroom's knife and the left rib cage (2026-12-09, lane-knifeholster-1209; offline only)
+
+The owner played the mission from beginning to end on 2026-12-09 (the Steam Frame). Of what still went wrong, the knife came first: in the
+bathroom (5.15) the game forces the knife into the hand for the fist fight, and after it he wanted to take the knife from whichever hand held it and
+put it back in a holster, and he moved that holster from the left hip (2026-11-30) to the **left rib cage**. Built as `docs/research/knife.md`
+section 8 describes, on by default for every player:
+
+- **In the scene:** the knife forced in the right hand, the game's own way; the fight's squeezes at the rib cage do nothing, quietly (no double
+  click: a refusal line once a second), so they never fight the quick-time grips. Nothing of the mod's switches the weapon in a scripted moment.
+- **After it:** the knife stays in the right hand (no switch back of the mod's; the game's own, if it ever made one, is followed). Then any of:
+  the left hand's squeeze at the left rib cage takes it (the left trigger attacks with it, the left controller aims it); the knife's hand opened at
+  the rib cage puts it back (key 1: the M4A1, as the holsters bring it: held before the scene, into the hand; put on the right shoulder before, still
+  there); either hand's squeeze at the right shoulder draws the M4A1 into that hand, the knife's own right too (`knifeshoulders 1`, the default:
+  his right hand squeezed there at 06:44:54.655, and the lane's first default, the hand without the knife only, refused it); the knife goes away.
+  Inside the scene's 2 s end window too: the knife's own switch is not taken as a new life (`knifehip::ArrivalNewLife`), so the M4A1 isn't pushed
+  into the right hand as at a spawn; held in the left before the scene, it comes back into the left (the hand of free hands' last awake frame,
+  whatever its age, since the knife came in a scripted moment).
+- **The fight's end: still open.** In his run the hands' draws were placed **in the right eye alone** in the fight's last seconds with the scene's
+  camera still up (`Hands: draws placed for the left eye 0, the right eye 12`, then 18, 18, 12, 6, at 06:44:45-49; 12 and 6 at 06:44:31-32), most
+  likely the glitch he saw as the knife "trying to render" at the end. Not found nor fixed yet: from the knife up in the scene till 2 s after its end
+  the log now counts every placed draw by eye and by what it draws (`Scene draws: ...` once a second, `Knife: the scene's watch over, ...`), and the
+  knife back in the hand says how long after the end it came and how its frames went (`Knife: in the right hand, N ms after the scripted moment
+  ended (...)`). His next run through the bathroom names the draws; the fix follows (`knife.md` 8.5).
+- **Offline:** knifetest H20 (this bathroom, the BankKit: M4A1, 870, M67, knife), H22, H25 (his reach at 06:44:54 by the knife's right hand: the
+  M4A1 drawn) and H26 (a left-handed player's M4A1 back into the left); holstertest KG6b and KG6c (the M4A1's arrival after the put-back, put away or
+  held before). Not run in the game: no save of this PC's is before the bathroom (`og_POSTBANKSAVE_2026-12-09` is after it,
+  with the same kit: the headless rounds `kniferibtest 1`-`6` run there, `knife.md` section 8.9). **check** in the owner's next run through the
+  bathroom: the lines above, the knife in the hand after the fight, the put-back and the M4A1 back.
+
+## 12. The Javelin on the plaza, played (2026-12-09), and build 1 of lane-javelin-1209
+
+The owner played the plaza on the Steam Frame with the game's own Javelin and `javelinlock 1` (his weapon.txt): the tanks went down and
+the kit's NoJavelin came at 06:41:13.741, but "Man, this is really difficult. I'd rather just have the Javelin implemented into VR." His log
+(javelin.md 8.1): the game's own Javelin locked along his right controller's aim, not his head's; 8 trigger pulls and the locks and launches
+went unlogged; the launcher pick at 06:35:31.704 raised the 870 MCS (slot 1) and no button brought the Javelin (slot 5) back, so he loaded the
+last checkpoint to take it again; the frame rate fell to 40-50 from 06:34:03 to 06:36:30 (the scene, not the lock: javelin.md 8.6).
+
+Built outside the game on lane-javelin-1209 (from main a27ae87; **none of it run in the game**; javelin.md section 8 has it whole, with the
+runbook for the main session, R-0 to R-7, and the owner's checks):
+
+| Item | State |
+| --- | --- |
+| The picks (on for every player) | The launcher pick (the D-pad, the trackpad, Y held from the rifle) raises the launcher you carry; with none, your second gun: on the plaza the Javelin, never the 870; the rifle's pick pressed twice within 0.5 s with the M4A1 in a hand brings the 870 (a second apart, or with the M4A1 put away, it stays the M4A1); Y held goes round the three, the M4A1, the Javelin, the 870 (the Quest's only pick). Every other mission's picks as before (knifetest S12 on thirteen kits, S13, holstertest KG8) |
+| The lock by the tube | `javelinlock 1`'s no-zoom lock given only while the game aims along the tube: withheld with no hand on it, with the head's aim, past the aim's limit (27 of 30 degrees, back within 25), with no look written; given again after 250 ms. The held Javelin's aim line the tube's while no CLU picture is drawn |
+| Its lines | The lock given, withheld (why) and given again; each press of Fire with a round in it; each launch of the game's own Javelin; each pick, naming the gun and why. The lock gained and lost (what, how far) is built and waits for M1: `javelinlockwatch 1` logs the game's lock data to measure it; once measured every player's, its holder found by Route 1 alone (no walk of memory) |
+| The lock's tones | The game's own, if it plays them with no zoom: unproven (M2). If it plays none, the mod plays the game's own two waves while it holds the Javelin (built, off till M1 and M2: javelin.md 8.5). M1 and M2 are preconditions of `javelinbyhand`'s flip |
+| The frame drop | Not the lock (javelin.md 8.6) |
+| What the plaza needs | `javelinlock 1` in a player's weapon.txt (the release has none): the README says so. Whether the no-line case gives the lock to the game's own Javelin is the main session's decision (javelin.md 8.3) |
+| `SAMSITESAVE` | None yet in `build\saves`: the runbook's R-0 gets one from his next play |
+| Build 2 (same branch, built 2026-12-09) | The held Javelin's loose body (64 hull points; since 2026-12-09 it falls and rests by the physics alone, no rule turning it, at rest only with its middle over what it touches), its collision shape (5 mm cells, made on each PC, read off the drawing thread), free hands for it (either hand on its own grip, handed over as one lets go, a squeezed trigger firing only once let off), put away by hand behind the neck with the 870 at the left shoulder and drawn by either hand, film round 15 (javelin.md section 10). Not run in the game; pictures of its rests for the owner before it merges (one of each kind, made again 2026-12-09); then R-5's film and the flip of `javelinbyhand`'s default (javelin.md 8.8, 8.9) |

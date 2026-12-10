@@ -64,7 +64,9 @@ float Apart(const float* a, const float* b) {
     return std::sqrt((a[3] - b[3]) * (a[3] - b[3]) + (a[7] - b[7]) * (a[7] - b[7]) + (a[11] - b[11]) * (a[11] - b[11]));
 }
 
-// skin.cpp's rows for the two guns of the train (kHeldKinds, HeldMagBones), and the Mk11's and the M4A1's (gloves).
+// skin.cpp's rows for the two guns of the train (kHeldKinds, HeldMagBones), and the Mk11's, the M4A1's, the AS Val's, the F2000's, the SG 553's, the
+// G36C's and the P90's (gloves). A gun with no rounds' draw (rounds {0, 0}) or no rounds' bone in its depth pass (depthMag[1] -1) has that many seats
+// fewer: the P90's, its rounds part of its magazine.
 struct Gun {
     const char* name;
     int body[2], bodyFrame, bodyMag;
@@ -79,6 +81,27 @@ constexpr Gun kGuns[] = {
     {"UMP45", {19314, 234}, 2, 0, {19638, 19638}, 3, {1, 0}, {234, 0}, 0, {0, 0}},
     {"MK11", {12456, 2214}, 0, 3, {14670, 14670}, 0, {1, 2}, {312, 1902}, 0, {1902, 0}, 1, true},
     {"M4A1", {22194, 312}, 2, 3, {22506, 22506}, 3, {0, 4}, {312, 0}, 0, {0, 0}, 0, true},
+    // Comrades' AS Val (2026-12-09, src/asvalrows.h; Dima's arms not the bare arms: the gloves' rule): its frame bone 1, its magazine 3, its depth pass
+    // 15450 from 15450 (bone 3 the magazine, 4 its rounds), its rounds 312 from 15012 on their bone 0; its recordings build\survey\ASVal_partial.bin
+    // and ASVal_empty.bin.
+    {"ASVal", {15012, 0}, 1, 3, {15450, 15450}, 1, {3, 4}, {312, 15012}, 0, {0, 0}, 0, true},
+    // Comrades' F2000 (2026-12-09, src/f2000rows.h, the street guns' lane; in Dima's arms: the gloves' rule): its frame bone 4, its magazine 2, its depth
+    // pass 19032 from 19032 (bone 2 the magazine, 5 its rounds), its rounds 312 from 18720 on their bone 0; its recordings build\survey\F2000_partial.bin
+    // and F2000_empty.bin.
+    {"F2000", {18720, 0}, 4, 2, {19032, 19032}, 4, {2, 5}, {312, 18720}, 0, {0, 0}, 0, true},
+    // Comrades' SG 553 (2026-12-09, src/sg553rows.h, the street guns' lane; in Dima's arms: the gloves' rule): its frame bone 3, its magazine 1, its
+    // depth pass 18249 from 18249 (bone 1 the magazine, 4 its rounds), its rounds 312 from 17937 on their bone 0; its recordings
+    // build\survey\SG553LB_partial.bin and SG553LB_empty.bin. (The MP7's magazine is a socket of its own, never drawn in its recordings: no seat to
+    // take from them.)
+    {"SG553LB", {17937, 0}, 3, 1, {18249, 18249}, 3, {1, 4}, {312, 17937}, 0, {0, 0}, 0, true},
+    // Comrades' G36C (2026-12-09, src/g36crows.h, the street guns' lane; in Dima's arms: the gloves' rule): its frame bone 0, its magazine 4, its depth
+    // pass 21525 from 21525 (bone 4 the magazine, 5 its rounds), its rounds 312 from 21213 on their bone 0; its recordings
+    // build\survey\G36C_partial.bin and G36C_empty.bin.
+    {"G36C", {21105, 0}, 0, 4, {21525, 21525}, 0, {4, 5}, {312, 21213}, 0, {0, 0}, 0, true},
+    // Comrades' P90 (2026-12-09, src/p90rows.h): its frame bone 3, its magazine 0, its depth pass 16398 from 16398 (bone 0 the magazine), its rounds
+    // part of its magazine (no draw of their own: two seats, the colour pass's and the depth pass's); its recordings build\survey\P90_partial.bin and
+    // P90_empty.bin.
+    {"P90", {16398, 0}, 3, 0, {16398, 16398}, 3, {0, -1}, {0, 0}, 0, {0, 0}, 0, true},
 };
 constexpr int kSeats = 4;  // skin.cpp's kMagBones: the colour pass's, the rounds', the depth pass's two
 
@@ -290,7 +313,8 @@ int main(int argc, char** argv) {
                 for (int at : r.firstAt)
                     if (at >= 0)
                         ++slots, latest = std::max(latest, at);
-                const int wanted = gun.part[0] ? 5 : 4;  // the body's, the rounds', the depth pass's two, the AK's other piece
+                // (the body's, the rounds', the depth pass's two, the AK's other piece: those the gun has)
+                const int wanted = 2 + (gun.rounds[0] ? 1 : 0) + (gun.depthMag[1] >= 0 ? 1 : 0) + (gun.part[0] ? 1 : 0);
                 if (gun.gloves) {
                     // The gloves' rule: a seat from the magazine at rest only while none is known (the palms not yet at rest: a first draw, prone, a sprint).
                     float apart = 0.0f;

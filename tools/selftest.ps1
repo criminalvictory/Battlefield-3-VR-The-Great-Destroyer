@@ -466,6 +466,9 @@ if (Test-Path $heldmagtest) {
 # grip or its front alone the other works every part, either hand in either role (the owner's M249, 2026-11-19; the PKP's belt and the Saiga 12K's
 # magazine too); a squeeze at the front or the pistol grip is theirs, not a part's.
 Offline 'Either hand at work (offline)' 'otherhandtest'
+# Each hand its own side (tools/handednesstest.cpp, the hands check of int-1209): every glove pose and fitted table on its own side by its drawn points, every
+# held thing's place in either hand, the side switches frame by frame, no cross-talk between the hands, the wiring read from src.
+Offline 'Each hand its own side (offline)' 'handednesstest'
 # The fingers on a lever or a charging handle (tools/leverfingerstest.cpp: weapon.txt heldtest 3 and 4's scripted hand, src/heldtest.h, through handmag.cpp
 # and the fitted hands, drawn as hands.cpp draws either glove): every gun with a lever, over the top and from under it, either hand, every frame of the
 # pull: the glove a turn, each finger bone its own length, none stretched (the proof of 2026-11-25: the Mk11's fingers from under drawn as rods); the
@@ -611,6 +614,33 @@ Offline 'Mortar carried, the game''s own (offline)' 'm224carrytest'
 # the mod's only with weapon.txt "m98b 1", its bolt by hand not wired into play, nothing in the game runs it yet): its rows in order and against its own
 # mesh, the family's table, the bolt's lift, back, forward and down by either hand, the sources that keep it opt-in and the bolt unwired.
 Offline 'M98B and the turn bolt (offline)' 'm98btest'
+# The AS Val as a held gun, offline (tools/asvaltest.cpp: src/asvalrows.h; Comrades' starting gun, the mod's by default, weapon.txt "asval 0" the
+# game's own): its rows against its own mesh, the game's own hands and reloads in its recordings and its zoomed eye, the places in the sources that
+# carry it, tools/dimagloves.h on its recordings (each skipped, and named, without its files).
+Offline 'AS Val held, its magazine and handle by hand (offline)' 'asvaltest'
+# The F2000 as a held gun, offline (tools/f2000test.cpp on tools/streetrec.h: src/f2000rows.h; Comrades' street guns, the mod's by default,
+# weapon.txt "f2000 0" the game's own): its rows against its own mesh and sight, the game's own hands, reloads, kick and counts in its recordings and
+# their Marines' gloves, its magazine along its own way and its handle by either hand, the places in the sources that carry it (each skipped, and
+# named, without its files).
+Offline 'F2000 held, its magazine and handle by hand (offline)' 'f2000test'
+# The SG 553 as a held gun, offline (tools/sg553test.cpp on tools/streetrec.h: src/sg553rows.h; the mod's by default, weapon.txt "sg553 0" the game's
+# own): its rows against its own mesh and irons, the game's own hands, reloads, kick, counts and release in its recordings and their Marines' gloves,
+# its magazine rocked, its release and its knob by either hand, the places in the sources that carry it (each skipped, and named, without its files).
+Offline 'SG 553 held, its magazine, release and knob by hand (offline)' 'sg553test'
+# The MP7 as a held gun, offline (tools/mp7test.cpp on tools/streetrec.h: src/mp7rows.h; the mod's by default, weapon.txt "mp7 0" the game's own): its
+# rows against its own mesh and its magazines' sockets, the game's own hands and counts in its recordings, its zoomed eye on its irons, its magazine by
+# hand refused till its own recorded reload, the places in the sources that carry it (each skipped, and named, without its files).
+Offline 'MP7 held, its reload by hand refused till recorded (offline)' 'mp7test'
+# The G36C as a held gun, offline (tools/g36ctest.cpp on tools/streetrec.h: src/g36crows.h; the police's in Comrades, the mod's by default, weapon.txt
+# "g36c 0" the game's own): its rows against its own mesh and dots, the game's own hands, reloads, kick, counts and folding handle in its recordings and
+# their Marines' gloves, its zoomed eye on its sight, its magazine rocked and its handle swung out and drawn by either hand, the places in the sources
+# that carry it (each skipped, and named, without its files).
+Offline 'G36C held, its magazine and folding handle by hand (offline)' 'g36ctest'
+# The P90 as a held gun, offline (tools/p90test.cpp on tools/streetrec.h: src/p90rows.h; the police's in Comrades, the mod's by default, weapon.txt
+# "p90 0" the game's own): its rows against its own mesh and irons, the game's own hands, reloads, kick, counts and knobs in its recordings and their
+# Marines' gloves, its zoomed eye on its irons, its magazine along its own way off the top and its knobs by either hand, the places in the sources that
+# carry it (each skipped, and named, without its files).
+Offline 'P90 held, its magazine and knobs by hand (offline)' 'p90test'
 # The game's quick-time events on the grips, offline (tools/qtetest.cpp: src/qte.h as input.cpp runs it): nothing held in ordinary play, a fresh squeeze of
 # either grip in a scripted moment, everything let go the frame the moment ends (version 1); version 2 (the default): exactly the keys the game's live input
 # triggers await, tapped (and mashed by holding the grip) or held, the reader of the game's trigger list on a made-up memory image (src/qtelist.h), the

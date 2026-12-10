@@ -22,6 +22,29 @@ constexpr float kOnMiddle = 0.02f;
 // Taking the seated one, and not the gun (the user, 2026-11-05: "when I'm trying to grip the gun it takes the magazine out"): the hand's middle this near the magazine's middle and not forward of it, where the
 // handguard starts; and a palm facing up there is a hand going for the handguard (the game's own hand faces 0.75 to 0.9 up on it, 0 on a magazine), unless the hand's well down the magazine, under the handguard's reach.
 constexpr float kGrabReach = 0.09f, kGrabForward = 0.045f, kGrabLow = 0.025f, kPalmUp = 0.5f;
+// The base grip (Gun::baseHold; the owner, 2026-12-09). The fist's bottom in the gloves' bind space: on the palm's skin at the little finger's outer
+// side, where the base grip has the floor plate's front corner (tools/magfit.cpp base's kCornerAt: 5 mm along the hand from its middle, 45 across
+// towards the little finger, 12 out of the palm); [1] the right glove's. How far down the magazine the hand closes is measured by it (BaseShare), from
+// where the middle grip has it (0) to where the base grip has it (1), the middle grip's taken this far above the base grip's at least: the two fitted
+// grips' fists' bottoms are 0.6 cm apart up the KH2002's magazine, 1.1 the Saiga's, the Mk11's middle grip's 0.5 cm lower than its base grip's (on
+// those three the middle grip is round the magazine's bottom already: below), 2.4 cm the AKS-74u's, 2.7 the AK-74M's and 2.9 the AN-94's (a hand where
+// their middle grip has it 0.28, 0.19 and 0.12 of the way: by the middle). The base grip's own take, besides the middle grip's (whose test is as
+// before: OnMagazine), only where the hand closes low on the magazine: the same test measured from the floor plate's middle (the RPK's long magazine
+// is out of grab's reach down there), or the hand's middle this near where the base grip has it (the palm on the magazine's front: out of that test's
+// forward reach), a palm up there only well under it. (The review of a9975e5: the take had been widened from grab to the base grip's place, out in
+// front of the magazine, front grip squeezes and the KH2002's pistol grip taken; and a palm up allowed wherever the split said base.)
+constexpr float kFistBottom[2][3] = {{0.5600f, 1.0692f, 0.1781f}, {-0.5600f, 1.0692f, 0.1781f}};
+constexpr float kBaseSpanLeast = 0.033f, kBaseZone = 0.035f;
+// The grip as it was is kept (the owner's rule, 2026-12-09: the base grip is a second grip, the one he always had stays; the review of int-1209): the
+// seated one is offered by its base only on a gun whose two grips are told apart by where the hand closes, a hand closing just where the middle grip
+// was fitted scoring under this (BaseShare's measure at the middle grip's own place, the left's fitted tables, the right's being their mirror image;
+// the split as shipped, so a split tuned in weapon.txt changes no gun's rule). On a gun whose middle grip is round the magazine's bottom already (its
+// fist's bottom at most half kBaseSpanLeast, 1.65 cm, above the base grip's, or lower) that place scored at or past the split and the hand closing
+// where it always did was given the base grip: there the seated one is taken by its middle alone, exactly as with magbase 0, the base grip never
+// offered on that pull (BaseOnPull); a fresh one from the belly is still held by its base. Found from the fitted places, not by a list: on the tables
+// as shipped the KH2002's (its middle grip's own place 0.81 of the way), the Saiga 12K's (0.67) and the Mk11's (1.00); every other gun's 0.28 or
+// less (the AKS-74u's), its split as before, bit for bit.
+constexpr float kOwnShareBelow = 0.5f;
 // Pulled this far down from where it was taken, it comes free; meanwhile it rocks forward about its hook by up to this. Only down: a hand going along the gun isn't pulling it.
 constexpr float kPullOut = 0.05f, kPullDead = 0.006f, kRockOut = 20.0f * kDegree;
 // Gone up or forward from there instead, with no pull yet: the hand is going for the gun.
@@ -111,6 +134,12 @@ float g_wayMove[3] = {};    // the hand's move from where it took it, last frame
 // a table's hold), not at the game's own place: on its way off, in the hand, and home again should it go back in; not a fresh one from the belly.
 bool g_takeOwn = false;
 float g_takeHold[12] = {};
+// The base grip (Gun::baseHold; SetBaseGrip, weapon.txt "magbase"): switched on, and the share of the way from the middle grip's place to the base's past
+// which a take of the seated one is by its base; and whether the magazine of this take is held by its base (from its take until it's home, let go of or
+// gone: false whenever nothing is held).
+std::atomic<bool> g_baseOn{true};
+std::atomic<float> g_baseSplit{0.5f};
+bool g_base = false;
 float g_frontAt[kSpeedFrames][3] = {}, g_frontDt[kSpeedFrames] = {};
 int g_frontNext = 0, g_frontCount = 0;
 float g_frontThen[3] = {};
@@ -563,9 +592,11 @@ const float* LeverHoldFor(const Gun& gun, int side, bool under, float* mirrored,
     return mirrored;
 }
 
-void HoldFor(const Gun& gun, float* hold, int side) {
+void HoldFor(const Gun& gun, float* hold, int side, bool base) {
     float left[12];
-    if (gun.hold) {
+    if (base && gun.baseHold) {
+        std::memcpy(left, gun.baseHold, sizeof(left));
+    } else if (gun.hold) {
         std::memcpy(left, gun.hold, sizeof(left));
     } else {
         float m416[12];
@@ -579,11 +610,102 @@ void HoldFor(const Gun& gun, float* hold, int side) {
         std::memcpy(hold, left, sizeof(left));
 }
 
-void GloveFor(const Gun& gun, const float* magPose, float* glove, int side) {
+void GloveFor(const Gun& gun, const float* magPose, float* glove, int side, bool base) {
     float hold[12], inverse[12];
-    HoldFor(gun, hold, side);
+    HoldFor(gun, hold, side, base);
     InvertRigid(hold, inverse);
     Compose(magPose, inverse, glove);
+}
+
+void SetBaseGrip(bool on, float split) {
+    g_baseOn = on;
+    g_baseSplit = std::isfinite(split) ? std::clamp(split, 0.0f, 1.0f) : 0.5f;
+}
+
+bool BaseGripOn() {
+    return g_baseOn.load(std::memory_order_relaxed);
+}
+
+float BaseGripSplit() {
+    return g_baseSplit.load(std::memory_order_relaxed);
+}
+
+bool BaseFromBelly(const Gun& gun) {
+    return g_baseOn.load(std::memory_order_relaxed) && gun.baseHold && gun.baseFingers && !gun.wide && !gun.way && !gun.belt;
+}
+
+namespace {
+
+// Where a fitted hold has a point of that side's glove on the gun's frame, the magazine seated: the base grip's, or the middle's.
+void OnMagazineBy(const Gun& gun, int side, bool base, const float* inGlove, float* out) {
+    float hold[12], toGun[12];
+    HoldFor(gun, hold, side, base);
+    InvertRigid(hold, toGun);
+    Transform(toGun, inGlove, out);
+}
+
+// The share of a point along a stretch of the magazine (0 at from, 1 at to), times its length: the point's projection on it, kept on it.
+float AlongPiece(const float* from, const float* to, const float* p) {
+    const float d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+    const float length2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+    if (!(length2 > 1e-10f))
+        return 0.0f;
+    const float s = ((p[0] - from[0]) * d[0] + (p[1] - from[1]) * d[1] + (p[2] - from[2]) * d[2]) / length2;
+    return std::clamp(s, 0.0f, 1.0f) * std::sqrt(length2);
+}
+
+}
+
+float UpMagazine(const Gun& gun, const float* onGun) {
+    if (!gun.basePlate)
+        return 0.0f;
+    // (Each stretch's share summed: continuous, a point past the bend on the curve's inner side counted a little on both.)
+    return AlongPiece(gun.basePlate, gun.grab, onGun) + AlongPiece(gun.grab, gun.top, onGun);
+}
+
+bool BaseOnPull(const Gun& gun) {
+    if (!BaseFromBelly(gun) || !gun.basePlate)
+        return false;
+    // (A hand closing where the middle grip was fitted: its fist's bottom there, the share BaseShare gives it, unclamped; not a number: not offered.)
+    float middle[3], base[3];
+    OnMagazineBy(gun, 0, false, kFistBottom[0], middle);
+    OnMagazineBy(gun, 0, true, kFistBottom[0], base);
+    const float low = UpMagazine(gun, base), up = UpMagazine(gun, middle), high = std::max(up, low + kBaseSpanLeast);
+    return (high - up) / (high - low) < kOwnShareBelow;
+}
+
+float BaseShare(const Gun& gun, const float* gunInverse, const float* glove, int side) {
+    side = side == 1 ? 1 : 0;
+    if (!BaseOnPull(gun) || !gunInverse || !glove)
+        return -1.0f;
+    float at[3], fist[3], middle[3], base[3];
+    Transform(glove, kFistBottom[side], at);
+    Transform(gunInverse, at, fist);
+    OnMagazineBy(gun, side, false, kFistBottom[side], middle);
+    OnMagazineBy(gun, side, true, kFistBottom[side], base);
+    const float low = UpMagazine(gun, base), high = std::max(UpMagazine(gun, middle), low + kBaseSpanLeast);
+    const float share = (high - UpMagazine(gun, fist)) / (high - low);
+    return std::isfinite(share) ? std::clamp(share, 0.0f, 1.0f) : -1.0f;
+}
+
+bool BaseTakes(const Gun& gun, const float* onGun, float palmUp, float share, int side, bool byGrip, float* apart) {
+    side = side == 1 ? 1 : 0;
+    if (!BaseOnPull(gun) || !onGun || !(share >= g_baseSplit.load(std::memory_order_relaxed)))
+        return false;
+    const float fromPlate[3] = {onGun[0] - gun.basePlate[0], onGun[1] - gun.basePlate[1], onGun[2] - gun.basePlate[2]};
+    float base[3];
+    OnMagazineBy(gun, side, true, kHandInGlove[side], base);
+    const float toPlate = Length(fromPlate), toBase = Apart(onGun, base);
+    const bool byPlate = byGrip ? OnMagazine(gun, fromPlate, palmUp) : toPlate <= kGrabReach && fromPlate[2] <= kGrabForward;
+    // (A palm up near the base grip's place only well under it, as OnMagazine has it under grab: the G3A3's is under its handguard's back end.)
+    const bool inZone = toBase <= kBaseZone && (!byGrip || onGun[1] - base[1] < -kGrabLow || palmUp <= kPalmUp);
+    if (apart)
+        *apart = byPlate && inZone ? std::min(toPlate, toBase) : byPlate ? toPlate : toBase;
+    return byPlate || inZone;
+}
+
+bool BaseHeld() {
+    return g_base && (g_state == State::kHand || g_state == State::kFly || g_state == State::kOnGun);
 }
 
 void SetKnockSpeed(float metresPerSecond) {
@@ -598,7 +720,7 @@ void SetFlyTime(float seconds) {
     g_flyTime = seconds;
 }
 
-Result Update(const Frame& f) {
+static Result Step(const Frame& f) {
     Result r;
     const float dt = std::clamp(f.dt, 0.0f, 0.1f);
     // Whose hand (free hands: the hand at work). Fed the other one: what the last one had of the gun's is let go of as when the gun leaves the hands (below,
@@ -712,7 +834,9 @@ Result Update(const Frame& f) {
     Transform(f.glove, kHandInGlove[side], palm);
     Transform(gunInverse, palm, onGun);
     float hold[12];
-    HoldFor(gun, &hold[0], side);
+    if (g_state == State::kNone)  // (held by its base: from a take, below, until it's home, let go of or gone)
+        g_base = false;
+    HoldFor(gun, &hold[0], side, g_base);
     // Where this side's fitted hold has the hand on the seated magazine or box (its grab: the right's mirrored about the part's own middle).
     const float ownGrab[3] = {side == 1 ? 2.0f * PartMiddle(gun) - gun.grab[0] : gun.grab[0], gun.grab[1], gun.grab[2]};
     if (g_state == State::kNone)  // (a wide box held where the hand took it: from a take of it on the gun, below, until it's let go of or home)
@@ -823,6 +947,7 @@ Result Update(const Frame& f) {
             break;
         }
         g_state = State::kNone;
+        g_base = false;
         g_lostFor = 0.0f;
         if (handOver)
             g_gloveBlend = 0.0f;  // (eased off this frame on the last hand: none on the new one's)
@@ -847,18 +972,24 @@ Result Update(const Frame& f) {
         const float toLever = Apart(onGun, gun.lever);
         float from[3];
         FromGrab(gun, onGun, from);
+        // How far down the magazine the hand closes on it (the owner, 2026-12-09: by its base when it closes on its bottom, by its middle on its upper
+        // part), and the base grip's own take there (each -1 and false without the base grip, and on a gun whose middle grip is round the magazine's
+        // bottom already, BaseOnPull: as before, bit for bit).
+        const float share = BaseShare(gun, gunInverse, f.glove, side);
+        const bool byBase = share >= g_baseSplit.load(std::memory_order_relaxed);
         float gloveInGun[12], palmFaces[3];
         Compose(gunInverse, f.glove, gloveInGun);
         const float* palmIn = kPalmInGlove[side];
         for (int i = 0; i < 3; ++i)
             palmFaces[i] = gloveInGun[i * 4] * palmIn[0] + gloveInGun[i * 4 + 1] * palmIn[1] + gloveInGun[i * 4 + 2] * palmIn[2];
+        const bool baseTakes = BaseTakes(gun, onGun, palmFaces[1], share, side, crossedGrip);
         // (How far the hand is from the front grip's place: by its middle, or by its palm as the front grip's own take has it, the nearer.)
         float palmOnGun[3] = {};
         if (g_frontByPalm)
             Transform(gunInverse, f.palm, palmOnGun);
         const float toFront = FrontApart(onGun, g_frontByPalm ? palmOnGun : nullptr, f.frontGrip);
         // The trigger isn't the front grip's: near enough is enough. The grip, only with the hand on the magazine or the lever and not on its way to the gun.
-        const bool onMagazine = crossedGrip ? OnMagazine(gun, from, palmFaces[1]) : Length(from) <= kGrabReach && from[2] <= kGrabForward;
+        const bool onMagazine = (crossedGrip ? OnMagazine(gun, from, palmFaces[1]) : Length(from) <= kGrabReach && from[2] <= kGrabForward) || baseTakes;
         const bool onLever = crossedGrip ? toLever < kLeverReachGrip && toLever < toFront : toLever < kLeverReach;
         // A wide box taken anywhere along it (Gun::wide): by its far end it's under the lever's knob (the M249's pouch's right end, 9.9 cm under its
         // handle's), and the nearer of the two is taken there, not the lever first; but only a hand on the box, below its top, its palm not up as a
@@ -918,6 +1049,12 @@ Result Update(const Frame& f) {
                 InvertRigid(gloveInGun, g_takeHold);
                 std::memcpy(hold, g_takeHold, sizeof(hold));
             }
+            // By its base when the hand closes on its bottom, by its middle on its upper part (BaseShare against the split; Gun::baseHold). On a gun whose
+            // middle grip is round the magazine's bottom already, by its middle wherever the hand closes (BaseOnPull: the share -1).
+            g_base = !g_takeOwn && byBase;
+            if (g_base)
+                HoldFor(gun, hold, side, true);
+            r.baseShare = share;
             r.grabbed = true;
             r.spentSqueeze = true;
         } else if (f.shoulder) {
@@ -931,6 +1068,13 @@ Result Update(const Frame& f) {
                 g_gripCount = 0;
                 r.took = true;
                 r.spentSqueeze = true;
+                // From the belly, by its base where the gun has the grip (the owner, 2026-12-09), on every gun with it (BaseOnPull or not: the
+                // owner's priority from the belly).
+                g_base = BaseFromBelly(gun);
+                if (g_base) {
+                    HoldFor(gun, hold, side, true);
+                    r.baseShare = -1.0f;
+                }
             }
         } else if (crossed && f.handFree && !f.wellEmpty && Length(from) < kGrabReach + 0.05f) {
             r.leftForGrip = true;
@@ -1380,6 +1524,12 @@ Result Update(const Frame& f) {
     return r;
 }
 
+Result Update(const Frame& f) {
+    Result r = Step(f);
+    r.byBase = g_base && (r.took || r.grabbed || r.holding);
+    return r;
+}
+
 bool Claims(const Gun& gun, const float* gunPose, const float* glove, const float* palm, int side, float* apart) {
     side = side == 1 ? 1 : 0;
     float unused = 0.0f;
@@ -1438,10 +1588,12 @@ bool Claims(const Gun& gun, const float* gunPose, const float* glove, const floa
         from = toLever;
         return true;
     }
-    float fromGrab[3];
+    float fromGrab[3], toBase = 0.0f;
     FromGrab(gun, onGun, fromGrab);
-    if (!g_wasEmpty && OnMagazine(gun, fromGrab, palmFaces[1]) && (!gun.belt || g_lid > 0.5f)) {
-        from = Length(fromGrab);
+    const bool onMagazine = OnMagazine(gun, fromGrab, palmFaces[1]);
+    const bool baseTakes = BaseTakes(gun, onGun, palmFaces[1], BaseShare(gun, gunInverse, glove, side), side, true, &toBase);
+    if (!g_wasEmpty && (onMagazine || baseTakes) && (!gun.belt || g_lid > 0.5f)) {
+        from = onMagazine && baseTakes ? std::min(Length(fromGrab), toBase) : onMagazine ? Length(fromGrab) : toBase;
         return true;
     }
     return false;
@@ -1467,6 +1619,7 @@ void BeltReset() {
 
 void Clear() {
     g_state = State::kNone;
+    g_base = false;
     g_gloveBlend = 0.0f;
     g_wayEasing = false;
     g_takeOwn = false;

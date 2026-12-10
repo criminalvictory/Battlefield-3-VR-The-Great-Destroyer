@@ -1,4 +1,4 @@
-# The knife: its Fire prompts, the left hip, the swing, B for the knife and the claymore, the knife in the hand
+# The knife: its Fire prompts, its holster at the left rib cage, the swing, B for the knife and the claymore, the knife in the hand
 
 Written 2026-11-25 (THE KNIFE: `docs/research/missions/PLAN.md` A14 and B7, `docs/research/missions/uprising.md` items 4 and 11, Night Shift's
 E7); the hip, the swing and the stealth kills added 2026-12-02 (the owner's decision of 2026-11-30: the knife at the LEFT HIP / WAIST, grabbed there by
@@ -13,9 +13,15 @@ for the player's own draws, the wait for a first pair limited, the runbook's fil
 sections 4.8 and 4.9 has.** The owner's own look at the knife in his hand (2026-12-02 ~17:30) and his knife design (~17:35) are section 7: the knife in
 the hand ON by default, its fingers firm, held still through the game's attack, and real-time swings, world impacts and the sneak takedown behind
 `knifestrike` (off), settled after two reviews the same evening (section 7.9). Section 7 supersedes what the earlier sections say about the knife in
-the hand being off. Tags: [data] the game's data (the Venice-EBX dump in the
-scratchpad's `vebx\`), [files] the game's own files read with `gamesounds --mesh`, [game] measured in the game, [owner] the owner's own settings file,
-[code] the mod's source.
+the hand being off. **On 2026-12-09**, after playing Operation Guillotine from beginning to end, the owner moved the knife's holster from the left hip
+to the **LEFT RIB CAGE**, on for every player, either hand drawing, taking and putting back the knife (section 8: built and checked offline, not yet
+run in the game). Section 8 supersedes what sections 2.3, 2.7, 3, 5 and 6.3 say about the hip and `knifehip 1`. **The same day**, with Comrades
+played as Dima, his machete (slot 7) was made the knife's equal: in either hand, its own hold fitted offline from that level's recording, drawn, taken
+and put back at the same left rib cage, its swing the knife's (section 9: built and checked offline, not yet run in the game, **off for players till
+the owner approves its pictures**: one constant, `kniferows.h kMacheteApproval`; weapon.txt `machetehand 1` films it). Section 9 supersedes what
+sections 4.6, 6, 8.3 and 8.10 say about the machete. Tags: [data] the game's data (the
+Venice-EBX dump, a local copy), [files] the game's own files read with `gamesounds --mesh`, [game] measured in the game, [owner] the
+owner's own settings file, [code] the mod's source.
 
 ## 1. What the game does
 
@@ -116,6 +122,10 @@ the knife in every mission. With `slotkeys 1` it is on every controller the mod 
 
 ### 2.3 The knife at the left hip (`src/knifehip.h`, hands.cpp's `KnifeHipStep`): weapon.txt `knifehip 1` (0, the default)
 
+**Superseded on 2026-12-09: the knife's holster is the left rib cage, on by default (section 8).** What follows is the hip as it was built on
+2026-12-02; its rules (the draw, the take, the put-back, the cuts, the floor's take first) carry over to the rib cage, with the changes section 8
+lists.
+
 The owner's place (2026-11-30): "for knives, in terms of holstering them, I think they need to be on the left hip or waist area ... In case someone
 wants to use a knife, they can just grab it from the left waist area."
 
@@ -180,7 +190,8 @@ wants to use a knife, they can just grab it from the left waist area."
   - **a real move:** the grip moved at least **8 cm** in a straight line over the last **0.12 s**, every frame of it seen and none a jump of more
     than 15 cm (or 8 m/s times the frame's time): a jolt of the tracking or a flick of the wrist is none;
   - **not back toward the body:** a way within **40 degrees** of the body's backward (a stab's return) is none;
-  - **not into the hip** (with `knifehip 1`): a way within **40 degrees** of the way from the hand to the hip's middle, the hand within **60 cm** of
+  - **not into the knife's holster** (the hip with `knifehip 1` until 2026-12-09; the left rib cage, on by default, since: section 8.6, where a reach
+    from in front is a stab's return already): a way within **40 degrees** of the way from the hand to the hip's middle, the hand within **60 cm** of
     it, is the reach that puts the knife back (down and back at about 45 degrees, no "back" by the body's heading: before the settle a quick put-back
     at 2 m/s or more was a swing, and with `knifeswing 2` the knife attacked as it went away). A slash in front of the body crosses the way to the hip
     at 40 degrees and more (knifetest W9: the left hand's reach from 30 cm in front and the right hand's across, none; a backhand slash and a downward
@@ -209,8 +220,8 @@ wants to use a knife, they can just grab it from the left waist area."
   knife's own attack, its Fire tapped 120 ms (weapon.txt knifeswing 2)`, `a swing of the right hand (2.6 m/s, 18 cm in 0.12 s) pressed nothing: the
   knife still coming up (0.5 s)`, and for the measuring session, every move of the knife's hand past 0.8 m/s as it ends while `knifeswing` isn't 0
   (three a second at most): `a move of the right hand with the knife up: its peak 2.93 m/s, its longest path 24 cm in 0.12 s, 0.31 s long: a swing (a
-  swing is 2.0 m/s)` or `...: slower than a swing`, `fast, but back toward the body (a stab's return)`, `fast, but into the hip (putting the knife
-  back)`, `fast, but the hand moved less than 8 cm in 0.12 s (a flick, a jolt)`. The moves held back by the three a second are never lost: the next
+  swing is 2.0 m/s)` or `...: slower than a swing`, `fast, but back toward the body (a stab's return)`, `fast, but into the knife's holster (putting
+  the knife back)` (`into the hip` before 2026-12-09), `fast, but the hand moved less than 8 cm in 0.12 s (a flick, a jolt)`. The moves held back by the three a second are never lost: the next
   line ends `(N more moves not said: the fastest peaked N m/s, the longest path N cm in 0.12 s, none a swing)`, or with no next move, a line of their
   own a third of a second on (`Knife: N moves of the knife's hand not said: the fastest peaked ...`). Before the settle only their count was said, so
   the handling's fastest move, the one that sets the threshold, could go missing.
@@ -227,7 +238,8 @@ wants to use a knife, they can just grab it from the left waist area."
   grips, section 4.1). [game] Uprising's run of 2026-12-02: the knife's draws as the game binds them, its frame bone, its rest pose and its slash
   (section 4.2); the second session's recording, frame-paired: the game's own hand on the knife, its rest on the palm and its slash's path in the
   fingers (kniferows.h `kHold`, `kSlashPath`: section 4.8).
-- **Decided:** where the knife is kept on the body (the owner, 2026-11-30: the left hip, `knifehip.h`).
+- **Decided:** where the knife is kept on the body (the owner, 2026-11-30: the left hip; moved by him on 2026-12-09 to the left rib cage,
+  `knifehip.h`: section 8).
 - **Unmeasured:** the swing's speed that is a stab (`knifeswing.h`'s 2.0 m/s is a seated guess, so the swing is off by default till the runbook's
   measuring session fills the row). **Unjudged:** the side-by-side pictures of the knife in the hand (section 4.4 step 7).
 
@@ -257,7 +269,8 @@ the left controller's aim), K15-K16 the knife's numbers, T the time (0.05 us, 0.
 Each guard taken out of a scratch copy fails its checks: the build's 22 mutations (both hands empty H4a; left the hip first H2b; the claim H2a H11; a
 fresh squeeze H5; the prompt keeps it H6; the key again H8; a moment unread H9; the cuts H1c H1e; the path W3; once a swing W1a W2a; back W6; the
 deploy W4; the pace W2b; the jump W3; no swing over a gap W7; the cut K19; one press K17 K21; scripted and off foot K18b; the slash with 1 K18a K20;
-the claymore's row S10; the hip's claim in UseYields C2), and the settle's 15 (section 2.8).
+the claymore's row S10; the hip's claim in UseYields C2), and the settle's 15 (section 2.8). (Since 2026-12-09 the H rows test the rib cage and
+there are 143 checks: section 8.8.)
 
 ### 2.7 Not built (said so)
 
@@ -266,7 +279,8 @@ the claymore's row S10; the hip's claim in UseYields C2), and the settle's 15 (s
 - The enemy's body moving with the knife (the owner, 2026-11-30: after every level works). The damage and the game's own reaction are the game's.
 - F (the quick knife with a gun in hand): no control yet. Guillotine's atrium guard takes Fire with the knife up (the hip with `knifehip 1`, or B
   with `slotkeys 1`), so F isn't needed there. **With every switch at its default no control raises the knife in VR** (the hip and B off), as in main
-  before this branch: Uprising's stab and Night Shift's stairs guard have the knife forced by the game, Guillotine's atrium guard does not.
+  before this branch: Uprising's stab and Night Shift's stairs guard have the knife forced by the game, Guillotine's atrium guard does not. (Since
+  2026-12-09 the knife's holster at the left rib cage is on by default: either empty hand's squeeze there raises it, section 8.)
 - The claymore's key 3 (B held) until a film measures it; the claymore by hand from the right chest.
 - A read of the game's own pause menu (for the swing's click there): runbook step 2.
 - A door's prompt and the hip: with `knifehip 1` and the hip able to draw, a hand's click at the hip draws the knife and leaves the door alone (the use
@@ -293,6 +307,8 @@ copy, each caught by the rows named).
 ## 3. In-game runbook: Uprising, a measuring session
 
 Not run yet. One game, one headset: lane G, never at night with someone in the headset, never while the owner plays, every compile at Idle.
+**Since 2026-12-09** the knife's holster is the left rib cage and on by default: read "the left hip" below as the left rib cage (section 8), leave the
+`knifehip 1` line out, and run section 8.9's checks first.
 
 **Before.** Back up the owner's save (`Documents\Battlefield 3\settings`: the four files, hashes against the latest `build\saves\user_live_*`):
 Replay Missions moves the campaign's resume point to Uprising. The DLL from this branch. **weapon.txt:** its hand-over state plus three lines, each on
@@ -710,7 +726,8 @@ inverse(gloves' bone 32) times the knife's bone 0, per frame; knifehandtest R3 r
 The machete is the same design on its own mesh (Comrades' wire cut forces it for a 4.63 s scene: no hands there; Kaffarov's kit carries it, and
 the hip draws it as the knife): its draws (3990 from 0, 3990 from 3990, from its files) are in knifehand.h's list but never moved until a `drawscan`
 with the machete up confirms them (`measured` false: the knife in the hand refuses it, "its draws aren't measured in play yet"), then section 4.4's
-step for its own hold. The claymore by hand (E7): taken from the right chest (the owner's layout), set down by opening the hand near the floor or by
+step for its own hold. **Done 2026-12-09: section 9** (its draws confirmed in Comrades, its own hold fitted offline, off for players till the owner's
+look). The claymore by hand (E7): taken from the right chest (the owner's layout), set down by opening the hand near the floor or by
 the trigger (the game's own placing), its mesh above: its draws and hold measured the same way first.
 
 ### 4.7 The settle of the knife in the hand after its review (2026-12-02)
@@ -799,12 +816,14 @@ Also corrected: Night Shift is Blackburn's level (`weapons-catalog.md`), not Dim
 
 ## 5. For the owner
 
-- **The knife at your left hip** (`knifehip 1` on a line of its own in `build\weapon.txt`; off by default until you've tried it): with both hands
-  empty (your gun on a shoulder), squeeze either grip at your left hip and the knife comes out the game's way; bring the knife's hand back to the hip
-  and let go to put it away, and your gun comes back to its shoulder. Your right hand reaches it across, in front of your belly's side or behind
-  it. With a gun still in a hand nothing happens there, a gun on the floor under your hand is picked up instead, and with the knife in a hand the
-  shoulders draw nothing (put it back first). With the knife in your left hand you aim it with the left controller. If the hip should sit lower,
-  higher, further back or on the right, say so.
+- **The knife at your left rib cage** (since 2026-12-09, on for everyone: section 8; before, `knifehip 1` at the left hip): with both hands
+  empty (your gun on a shoulder), squeeze either grip at your left side, just under the chest, and the knife comes out the game's way; bring the
+  knife's hand back there and let go to put it away, and your gun comes back to its shoulder (into your hand if it was there when the game raised
+  the knife). Your right hand reaches it across your body. With the knife in one
+  hand, the other hand's squeeze there takes it over, and a squeeze at a gun's shoulder with either hand (the knife's own too) draws that gun (the knife
+  goes back by itself). With a gun still in a hand nothing happens there, and a gun on the floor under your hand is picked up instead. With the knife
+  in your left hand you aim it with the left controller and the left trigger attacks with it. If the place should sit lower, higher, further back
+  or on the right, say so.
 - **The swing** (`knifeswing 2`; off by default because the speed that counts as a stab is a guess until you've swung in the headset): with the knife
   up, a quick stab or slash (2.0 m/s, about 8 cm in a tenth of a second) presses the game's own knife attack once; at the stab prompts it stabs. The
   first session's swings set the real number (`knifeswing 2 2.4` sets it meanwhile). `knifeswing 1` makes swings answer the stab prompts only.
@@ -936,7 +955,8 @@ The owner's rule of 2026-12-02 (14:08): every fix that is safe goes on for them;
 nothing once a gun is in hand, nor in any finished mission: the gate never turns on with a gun in hand (200,000 random frames, emptyhandstest E3),
 nor with any weapon but the knife the game's and drawn (E3), nor on a bare-armed level (Semper Fidelis, The Great Destroyer: E2, E7); without empty
 hands DrawArms's first test is as before in every case (D1). In the finished missions played in VR the knife is never the game's weapon outside a
-scene: B (`slotkeys`) and the hip (`knifehip`) are off by default, the controllers send no knife key (F, key 6), Semper Fidelis's knife fight is a
+scene: B (`slotkeys`) and the hip (`knifehip`) are off by default (since 2026-12-09 the knife's holster at the left rib cage is on, but only a
+hand's squeeze there raises the knife: section 8), the controllers send no knife key (F, key 6), Semper Fidelis's knife fight is a
 scene (and bare-armed), The Great Destroyer's slot 7 is the handcuffs (E7, S4). Only the keyboard's F (the quick knife) on Swordbreaker or Rock and
 a Hard Place could show the player's hands for part of its swing, if the game makes the knife its weapon for it. The jumps' fix changes only a jump
 within 1.5 s of the session's focus changing or the window's front changing in a focused session, or with the menu up: a session never focused
@@ -1241,3 +1261,446 @@ offline only, as the rest of section 7.
 | The test's still blade, its cast starting inside the guard, would meet nothing even with his capsule in the cast, and step 3 would conclude it isn't | The test also casts from the game's eye to past the blade's tip (the eye is inside the player's own body, which a cast from inside never meets); the tally counts those; step 3 reads the two kinds apart. K17, K23 |
 | The tip's path wasn't cast for a step over 15 cm a frame, which the hardest real slashes pass | The jump is judged by the controller's own speed and turn (twice what they allow, plus 5 cm, 15 cm at least, 50 cm at most). K21 |
 | With strikes on, every swing that met nothing logged `knifeswing 2` advice, which strikes override | Away from a prompt on Fire the speed-only swing isn't handed to the prompts' step while strikes are on |
+
+## 8. The knife's holster at the left rib cage, either hand (2026-12-09)
+
+Built on lane-knifeholster-1209 and checked offline only: **nothing of this section has run in the game yet** (section 8.9 is its runbook).
+
+### 8.1 What the owner asked
+
+On 2026-12-09 the owner played Operation Guillotine from beginning to end on the Steam Frame. The hiccups he named were the knife and the Javelin.
+The bathroom's fist fight (`guillotine.md` 5.15) forces the knife into the hand, and after it there was no proper way to put it away. His fix:
+render the knife held in either hand, and give it a holster. He had asked for the left hip (2026-11-30) and now chose the left rib cage instead,
+so that once the fight is over "you can easily just take the knife from whichever hand and just put it back in the holster, which is the left rib
+cage".
+
+What the lane was given on top of that: on by default for every player; either hand draws, holds, takes and puts back the knife; the end of a
+scripted knife moment clean and measured (measured now; not yet clean: 8.5); never stuck (the put-back at the rib cage, and a gun drawn at its
+shoulder with the knife up); a log line
+for every step. The body layout stays as it is (primary right shoulder, secondary left, launchers the left shoulder or behind the neck, grenades left
+chest, C4 right chest, ammo at the belly), and so do the button reloads, A never jumping and every control working on the Quest.
+
+### 8.2 The place (`knifehip.h` `kRib`)
+
+An egg from the holsters' neck point in the body's axes (the same frame and heading as the gun places): middle **24.5 cm left, 36.5 cm down, 2.5 cm in
+front** of the neck point, half-sizes **8.5 x 13.5 x 11.5 cm**: from 16 to 33 cm out to the left, 23 to 50 cm down, 9 cm behind to 14 cm in front.
+A seated player's lower ribs at the left side, under the arm. Its numbers come from the owner's reach test of 2026-11-13 (seated, every reach seen):
+
+| Reach | From the neck point (right, up, forward) | Size (1 at the egg's edge) |
+|---|---|---|
+| The left hand at the left side | -24, -45, +3 cm | 0.63 |
+| The right hand across the body to the left rib | -20, -38, +5 cm (-21, -38, +6 in the tests) | 0.58 (0.52) |
+| The same, higher | -20, -30, +5 cm | 0.75 |
+| The cross reach carried down (knifetest H1f) | -20, -27 to -47, +5 cm | all inside |
+
+Outside it: the arm hanging by the seat (1.92), the old hip's hanging hand (1.73), the lap (3.1), the belly (3.06), the left chest (2.52), the left
+shoulder (2.69), a rifle's front held low (4.08), the right rib cage (5.76). `mirror 1` in holsters.txt puts it at the right rib cage.
+
+**Cut out** wherever a squeeze is something else's, as the hip was: the chests' eggs grown by **10 cm** (`kChestTakeMost`: grenades on the left
+chest and C4 on the right taken by hand may grow that far), the belly's own zone (its magazines, rounds, rockets, shells) and every gun's place. On a
+1 cm grid that leaves **5.47 litres** (6 cm3 cut away), with every setting (the default, `mirror 1`, `launcher neck`); none of it in a chest's
+grown egg, the belly's zone or a gun's place (knifetest H1e).
+
+**The launchers' rib:** holsters.txt's `launcher rib` used the same rib cage. While the knife's place is on, hands.cpp moves a launcher asked
+at the rib **behind the neck** (`knifehip::LauncherWith`), said in the log as holsters.txt is read and whenever `knifehip` changes: `Holster:
+holsters.txt's "launcher rib" goes behind the neck: the left rib cage is the knife's (weapon.txt knifehip; "knifehip 0" gives the rib back to the
+launchers)`. The default launcher place (the secondary's shoulder) is untouched.
+
+### 8.3 Either hand: draw, hold, take, put back
+
+- **Draw:** an empty hand's fresh squeeze inside the rib cage (the grip from under 0.4 to past 0.6 there), its controller seen and the player's own,
+  **neither hand holding a gun, a magazine, a round, a rocket or a grenade** (`grenades::Holding`, new: a grenade in either hand is a hand that
+  holds something), the gun not on the ground, no take under way, the knife in slot 7: **key 6** held as a pick's, the game's own deploy (0.5 s), the
+  holsters' draw sound (`take`, from the game's files) and a click. Not raised 0.6 s after: key 6 again; not after 1.5 s: given up, said.
+- **Hold:** the hand that drew it has it while the knife is the game's weapon: the knife drawn in that hand (section 7), its swing that hand's,
+  **the left trigger attacks with it in the left hand** (hands.cpp `FireHand`: the trigger of the hand that has the knife; outside a scripted moment,
+  a fight and a quick-time key; `Input: the left trigger attacks with the knife now (the knife in the left hand)`), and the game aims with the left
+  controller then (section 2.4). Let go of anywhere but the rib cage, it stays in the hand: the game can't drop a knife.
+- **Take:** the knife up in one hand (drawn there, or raised the game's way: B, a script, a kit, the game forcing it, which puts it in the right
+  hand), the other hand's fresh squeeze at the rib cage takes it into that hand (no key: the game's weapon is the knife already). This is how a
+  left-handed player, or the owner after the bathroom, gets the game's knife into the left hand.
+- **Put back:** the knife's hand, having left the rib cage since it had the knife, **opened inside it** (the egg grown by 3 cm): the gun it came out
+  from back by its key (1, 2 or 4), the holsters' put-away sound (as holsters.txt's `stowsound` has it) and a click. The gun comes back as the
+  holsters bring it: held in the left hand when the knife came up, into the left again if it's seen; held in the right, into the right; put away on
+  its shoulder before, it stays there (a `Holster:` line says which). The hand that held it is the one of free hands' last awake frame: within 1.5 s
+  of the knife coming up, or whatever its age when the knife came up in a scripted moment or a fist fight, whose camera put free hands to sleep long before (the
+  bathroom forced the knife 17 s after its scene began: with the age alone a left-handed player's M4A1 came back into the right hand; the review of
+  2026-12-09, `knifehip::GunHandAtUp` and `BackIntoLeft`, knifetest H26). The game not switching back in 1.5 s: the knife stays, said. Refused (the knife
+  stays, said, two short clicks): no gun to go back to (Uprising's knife alone), a prompt on Fire waiting for the knife (the stab, Night Shift's
+  stealth kill), the machete; quietly (a line, no clicks) the hold-off (8.5), a scripted moment, a fight, a quick-time key, a seat, a pick.
+- **Dima's machete** (Comrades, Kaffarov: slot 7) is refused at the rib cage while its own switch is off, said (`the machete in the hand is off
+  (Dima's levels: not approved yet, weapon.txt machetehand 1 films it): the game's own ways`), never drawn nor taken there; the shoulders still draw
+  with it up. With its switch on it is drawn, taken and put back there as the knife (section 9).
+
+### 8.4 Never stuck: a gun drawn at its shoulder with the knife up
+
+Before this lane, with the knife up free hands slept and the shoulders drew nothing: the only way back to a gun was the hip. Now, with the knife up,
+**a fresh squeeze at a gun's place** (the shoulders, the launchers' place) draws that gun by its key (weapon.txt `knifeshoulders`):
+
+| `knifeshoulders` | Which hand draws |
+|---|---|
+| `1` (the default, no line) | either hand, the knife's own too |
+| `free` | the hand without the knife |
+| `0` | none: put the knife back at the rib cage first |
+
+Either hand by default since the lane's review (2026-12-09; the lane began with `free`): the game gives a knife it forces to the right hand, and
+after the bathroom's fight the owner's right hand, the knife's, squeezed by the right shoulder where the M4A1 was (06:44:54.655 in that run's log:
+20 cm right, 1 cm up, 2 cm behind the neck point). With `free` that squeeze is refused, said only by a line and two short clicks (his binding has no
+vibration), and the left would have had to cross the body to that shoulder: the shoulder as dead to him as before. A draw still wants a fresh crossing
+of the grip at the place (from under 0.4 to past 0.6 within 0.1 s there), so the knife's grip held while the hand passes a shoulder draws nothing
+(knifetest H25).
+
+The gun comes **into the drawing hand** if it still squeezes as the gun comes (hands.cpp's `OnGunChanged`: `knifehip::DrawArrives`, within 2 s), else
+it stays at its place, said (`Holster: <gun> stays put away at <place>: the right hand that drew it with the knife up opened, or held something, as
+it came (squeeze there again to draw it)`); the knife goes back to the rib cage with the game's switch. Only a hand **seen** there draws: one the
+runtime only guesses (its cameras lost it: a hand lifted to the headset, a reach over the shoulder) draws nothing and holds nothing there, as
+holster.h draws a guessed hand at a shoulder only with holsters.txt `unseenshoulders 1` (off by default), within 30 cm and 1.5 s of where it was last
+seen (the lane's review, 2026-12-09: the lane first let a guess draw anywhere at a shoulder, with no limit). The holsters must be on (`holsters 0`:
+nothing). Refused, each said, no key: the knife's own hand (`free`), `knifeshoulders 0`, no gun at that place, the stand-in's hand; quietly a prompt on
+Fire, a fight, a quick-time key, a grenade in that hand, the hold-off.
+
+### 8.5 The scene's end, the moments, the hold-off
+
+- **No automatic switch back.** A scripted moment that forces the knife (Guillotine's bathroom) leaves it in the hand; the mod switches nothing in a
+  scripted moment, and after it the knife stays until a hand puts it back, takes it, or draws a gun at a shoulder (or the game switches by itself).
+- **The fight's squeezes are quiet:** in a scripted moment, a fist fight, with a quick-time key in play, a seat or a pick's key down, a squeeze or a
+  let-go at the rib cage does nothing, said once a second at most, **with no double click**, so a fight's grips never buzz.
+- **The scene's end measured, and not yet clean (open).** The bathroom's run placed the hands' draws **in the right eye alone** in the fight's last
+  seconds, while the scene's camera was still up: `Hands: draws placed for the left eye 0, the right eye 12` (then 18, 18, 12, 6) at 06:44:45-49,
+  and 12 and 6 at 06:44:31-32, against 720 in each eye in plain play; the scripted camera ended at 06:44:49.919 and the knife was in the right hand
+  at 06:44:49.933. Most likely the glitch the owner saw as the knife "trying to render" at the fight's end. Which draws those were, and why one eye
+  (a draw the game drew in the right eye's view alone, or a placement whose view only the right eye's buffer matched), isn't known: nothing of this
+  lane changes that placement yet. A count from the moment's end alone, as the lane first had it, could never see it (this run would have read about
+  "14 ms after the scripted moment ended (1 frames between ...)"), so the measure now starts **when the knife comes up inside a scripted moment** and
+  runs till 2 s after the moment's end:
+  - skin.cpp counts every draw the hands place (`ToArms`) by eye and by what it draws, by the key of the draw under way (the rifle's pass, a held
+    gun, gun parts, the arms, the bare arms, the bare body, a launcher, the knife, other), said once a second: `Scene draws (the knife up in a
+    scripted moment, till 2 s after it): placed for the left eye N (...), the right eye N (...), eye not known N (...)`, with `: NOT the same in both
+    eyes` when they differ;
+  - hands.cpp counts the frames with the knife up in no hand: in the moment (the game's own arms have it), and after its end drawn nowhere while the
+    hand's wait hides it (`knifehand::Hide`) or not hidden (as the game or empty hands had it);
+  - the knife back in a hand says how long after the end, those frames and the draws by eye so far: `Knife: in the right hand, 412 ms after the
+    scripted moment ended (30 frames between: 30 drawn nowhere, 0 not hidden; 1400 frames in the moment in no hand; draws placed since the knife came
+    up in it: the left eye 0, the right eye 66): ...` (made-up numbers; the watch over by then, `its draws by eye in the scene's watch line above`;
+    the knife not up in the moment, only the frames after it); the watch's end says its totals: `Knife: the scene's watch over, 21.8 s from
+    the knife up in the scripted moment to 2 s after its end: draws placed for the left eye N, the right eye N, eye not known N (NOT the same in both
+    eyes: still open, docs/research/knife.md 8.5); frames with the knife up in no hand: ...`.
+  The fix (a draw placed in both eyes or in neither while the scene's camera is up) waits for those lines from the owner's next run through a
+  scripted knife moment: the `Scene draws:` line names the kind. Until then nothing here says the end is clean.
+- **The arrival after a scene:** a change of gun inside a scene's 2 s end window is taken as a new life (the gun into the right hand, as at a spawn).
+  A switch of the knife's own (its put-back, a gun drawn at a shoulder with the knife up) is the player's word and is **not** (`knifehip::
+  ArrivalNewLife`): the gun comes as the holsters bring it (holstertest KG6b, KG6c).
+- **The hold-off (Night Shift's stairs guard):** the game raising the knife by itself, outside a scripted moment and with no key 6 of the mod's in the
+  2 s before (`input::KnifeKeyAt`: B's or the rib's), forces it 0.5 s before a stealth-kill prompt on Fire. For **1.5 s** no put-back and no gun drawn
+  at a shoulder, quietly (`raised by the game itself (no key of the mod's, no scripted moment): no put-back or gun drawn for 1.5 s, a prompt on Fire
+  may follow`); the prompt then holds the knife as before.
+
+### 8.6 The swing, the heading, the grasp
+
+- **The swing** (`knifeswing.h`): its "into the knife's holster" rule now uses the rib cage's middle. A put-back from in front is mostly back toward
+  the body (39 degrees off straight back) and is a stab's return already; from out at the left side (53 degrees off back) and the right hand across
+  (60 degrees) the holster's rule keeps them from being swings; a backhand slash in front and a downward stab at the left side still swing (the stab's
+  way 41.5 degrees off the way to the rib's middle as it starts, past the rule's 40, about 50 by its swing's frame: a small margin, section 8.10).
+  The move line's word is now `fast, but into the knife's holster (putting the knife back)`.
+- **The holsters' heading** (`holster.h` `Frame::moreUp`): a hand at the rib cage **while the knife is in a hand** holds the holsters' heading still,
+  as a hand at a shoulder does, so a look aside while putting the knife back doesn't turn the places (holstertest H10). hands.cpp keys it on the
+  knife's hand (`g_knifeHandNow`), and the rib is grown for it by the let-go's 3 cm (`Frame::moreUpGrow`, `kLetGoMore`), not the holsters' 13 (their
+  put-away margin and grace): the lane first keyed it on the rib answering, which it does with the knife put away too, and grew it by 13 cm, a block
+  over the whole left side (a hand resting at the side with the elbow bent, 25 cm left, 45 down, 10 in front, is inside the rib itself): the places
+  stopped following a turn in every mission (the lane's review, 2026-12-09; holstertest H11: put away, a 60-degree turn followed; the knife in a hand,
+  the other arm hanging by the seat, followed too). With the knife in a hand, a hand resting at the side still holds them till the knife is put back.
+- **The grasp and a prompt's use** leave the knife's squeeze alone (one owner per squeeze), as with the hip; a gun on the ground within the hand's
+  reach wins (the floor's take), as before.
+
+### 8.7 weapon.txt and the log
+
+| Word | What |
+|---|---|
+| `knifehip` (no line: on) | the knife's holster at the left rib cage (the right with holsters.txt `mirror 1`); `knifehip 0` takes it away |
+| `knifeshoulders 1` / `free` / `0` (no line: `1`) | with the knife up, a squeeze at a gun's shoulder draws that gun by either hand, the knife's own too / by the hand without the knife / never |
+| `kniferibtest 1` ... `6` | a headless round of scripted hands at the rib cage (section 8.9); runs only with `standin 1`, nobody in the headset |
+
+Lines (`Knife:`; each with where the hand was, cm from the neck point, right, up, forward):
+
+- at the first read of weapon.txt: `Knife: at the left rib cage (the right with holsters.txt mirror 1), on by default: drawn by either empty hand's
+  squeeze there, put back by letting go of it there, the other hand's squeeze there takes it (weapon.txt knifehip; "knifehip 0" takes it away)`;
+- the draw: `Knife: the left hand's squeeze at the left rib cage (its Size 0.63, -24 -45 +3 cm from the neck point) drew the knife: key 6 held (slot
+  7: Weapons/Knife/Knife), the game's own deploy`, `Input: key 6 held for the knife at its holster (slot 7: the knife, the game's own switch)`,
+  `Knife: the knife up, in the left hand (drawn at the left rib cage): its swing is that hand's and the left trigger attacks with it; let go of it
+  at the left rib cage, having moved it out, to put it back`;
+- the game's own knife: `Knife: the Weapons/Knife/Knife up the game's way (B, a script or a kit: slot 7), in the right hand; back to a gun: let go
+  of it at the left rib cage, a squeeze at a gun's shoulder (either hand), or a pick (Y held, the D-pad)`;
+- the knife up in a scripted moment (the scene's watch, 8.5): `Knife: up in a scripted moment: the hands' draws counted by eye from now till 2 s
+  after the moment ends ("Scene draws:" lines; the frames with the knife in no hand counted too)`, then `Scene draws (...)` once a second and `Knife:
+  the scene's watch over, ...`;
+- the take: `Knife: the left hand took the knife at the left rib cage (its Size N, ...): its swing is that hand's now and the left trigger attacks
+  with it`;
+- the put-back: `Knife: the left hand let go of the knife at the left rib cage (its Size N, ...): key 1 held for the <gun> (slot 0), the game's own
+  switch back`, `Input: key 1 held for the knife's put-back (slot 0: the gun, ...)`, `Knife: the <gun> is the game's weapon again (slot 0): the
+  knife at the left rib cage`;
+- the shoulder draw: `Knife: the right hand's squeeze at the right shoulder (its Size N, ...) with the knife up: key 1 held for the <gun> (slot 0),
+  the game's own switch; the knife back at the left rib cage, the gun into that hand if it still squeezes as it comes`, then `Holster: <gun> in the
+  right hand (drawn from the right shoulder with the knife up; the knife back at the left rib cage)` and `Knife: the <gun> is the game's weapon
+  again (slot 0), drawn at the right shoulder by the right hand: the knife at the left rib cage`;
+- **a near miss** (new): a squeeze within 5 cm outside the rib cage while it would answer, said with how far (to 0.5 cm) and its Size, once a
+  second a hand: `Knife: the left hand's squeeze at -25 -53 +3 cm from the neck point (right, up, forward) is 3.1 cm outside the left rib cage (its
+  Size 1.22): nothing drawn`; a let-go of the knife just outside its put-back egg: `Knife: the left hand let go of the knife 2.2 cm outside the left
+  rib cage (its Size N, ...): the knife stays (let go of it inside the left rib cage to put it back)`;
+- a squeeze inside the egg where it's cut away, or by a hand only guessed there: `... is inside the left rib cage's egg but where the rib is cut
+  away (the belly's zone, a chest, a gun's place)` / `... but its controller isn't seen there (the runtime's guess): nothing drawn`;
+- refusals: `Knife: the left hand's squeeze at the left rib cage (its Size N, ...) did nothing: <why>`, each why in words.
+
+### 8.8 Tests
+
+- `knifetest` **146 checks**, 0 failed (3 mesh checks skipped without the game's dumps), run from the project folder. The H rows now test the rib cage:
+  H1a-H1f the place (the reach test's hands in it, nothing that isn't, `launcher rib` behind the neck while it's on, `mirror 1`, the 1 cm grid of four
+  settings, the cross reach from 28 to 46 cm down), H2-H14 as before at the rib cage (the draw by either hand, the put-back, the right hand across,
+  the refusals now with a grenade in a hand and the moments quiet, the machete refused, a gun on the floor first), and new: **H15** never stuck (the
+  right hand's squeeze at the right shoulder draws the M4A1 with the knife in the left), **H16** the shoulder's gun staying at its place when the hand
+  opened, held something or wasn't placed, **H17** the shoulder draw's refusals (the knife's own hand only with `free`), the default either hand,
+  `knifeshoulders` free and 0, a guessed hand drawing nothing, the holsters off, **H18** the near misses, **H19** the left trigger's attack, **H20**
+  Guillotine's bathroom end to end, **H21** the take refused (a prompt, a fight, the machete), **H22** the arrival's new life, **H23** the hold-off,
+  **H24** the switch record for `OnGunChanged`, **H25** the owner's reach after the bathroom's fight (the knife's right hand at the right shoulder:
+  the M4A1 into it by the default; refused with `free`; the grip held as it came there: nothing), **H26** a left-handed player's bathroom (the M4A1
+  in the left as the scene came, the knife forced 17 s on, put back by the right: the M4A1 into the left again); W8 and W9 the swing at the rib cage;
+  C5 the words and defaults (the rib cage on, `knifeshoulders 1`, no rib test), **C9** to **C11** the new wiring in hands.cpp, input.cpp and skin.cpp
+  (the heading keyed on the knife in a hand, the scene's watch from the knife up in the moment in ToArms, DrawIndexed and Probe, the gun's hand by
+  `GunHandAtUp` and `BackIntoLeft`, the rib test's round 6; skin.cpp's knife draw left as it was: knifehandtest and emptyhandstest read its lines);
+  K16 the place decided (the left rib cage); T the rib cage's step 0.51 us.
+- `holstertest` 297 checks, 0 failed: **H10** a hand at the knife's rib cage holds the holsters' heading; **H11** not with the knife put away (a hand
+  resting at the side, inside the rib: a 60-degree turn followed), nor an arm hanging by the seat with the knife in a hand; **KG6b** the bathroom's put-back inside the
+  scene's end window (the M4A1 put away before: at its place, drawn there; held: into the hand), **KG6c** the same switch taken as a new life (into
+  the right hand even put away: what any other switch in that window does).
+- `emptyhandstest` S4: the knife's holster on by default, B off.
+
+### 8.9 In-game checks (not run yet)
+
+One game; never while the owner plays; his save backed up first and put back after (`build\saves\user_live_*`); the DLL from this lane (the old one
+kept as `bf3vr.HHMM.dll`).
+
+1. **Headless rounds** (nobody in the headset: the headset awake on a desk with `forceheadless 1`, `standin 1`, the game in front), at
+   `build\saves\og_POSTBANKSAVE_2026-12-09` (Operation Guillotine after the bank, the M4A1 in hand, the 870, M67 and knife: the bathroom's kit).
+   Add `kniferibtest 1` on a line of its own; when `Knife rib test: round 1 over` comes, change it to `kniferibtest 2`, and so on to 6. Each round's
+   hands are scripted at the rib's frame (`Knife rib test: round N at T s: ...` for each step); film both eyes (`burstnow 1`) while the knife is in a
+   hand in rounds 1, 2 and 3.
+   - Round 1 (the left draws at its side, out, back, lets go): the draw's lines, `Input: key 6 held ...`, the game's deploy, the knife in the left
+     hand; then the put-back's lines, `Input: key 1 held for the knife's put-back ...`, the M4A1 back, a `Holster:` line for its arrival.
+   - Round 2 (the right across): the same with the right hand (-21 -38 +6 cm).
+   - Round 3 (the right draws, the left takes, the left puts back): `Knife: the left hand took the knife at the left rib cage ...` between.
+   - Round 4: `... is 3.1 cm outside the left rib cage (its Size 1.22): nothing drawn`, then `... its controller isn't seen there (the runtime's
+     guess): nothing drawn`; no key.
+   - Round 5 (the left draws; the right squeezes and holds at the right shoulder): the shoulder draw's lines, `Holster: ... in the right hand (drawn
+     from the right shoulder with the knife up; ...)`, `Knife: the ... is the game's weapon again (slot 0), drawn at the right shoulder by the right
+     hand: ...`.
+   - Round 6 (the right draws across and lets go in front; then the right, the knife's own hand, squeezes at the right shoulder where the owner reached
+     after the bathroom, 20 cm right, 1 up, 2 behind): the knife stays after the let-go in front; the right shoulder's squeeze draws the M4A1 into the
+     right hand (`knifeshoulders 1`, the default).
+   - Pass: every line above, no `Knife: the game didn't ...` failures, no key in round 4, the knife never drawn at the view in the films.
+2. **Uprising** (`up_SaveAfterSneak_2026-12-02`, the same weapon.txt without `kniferibtest`): after the stab, `kniferibtest 1` again with the
+   AKS-74u (slot 0): the same lines with the AKS-74u; at `up_SaveAfterIntro_2026-12-02` (the knife alone, slot 0, up already): round 1's squeeze
+   takes the knife into the left hand (`Knife: the left hand took the knife ...`), and its put-back is refused (`no gun to go back to`): the knife
+   stays.
+3. **Cleanup:** weapon.txt back (`standin 0`, `forceheadless 0`, the `kniferibtest` line out), holsters.txt as it was, the owner's save back.
+4. **The owner, in the headset** (his next Guillotine run through the bathroom, or any level): after the bathroom's fight the knife stays in the
+   right hand; the left hand at the left rib cage takes it; opened there it goes back and the M4A1 returns; with the knife up, either hand at the
+   right shoulder (the knife's own too) draws the M4A1. Elsewhere: either hand draws the knife at the left rib cage with the gun on a shoulder. The
+   log from the knife up in the fight till 2 s after it: the `Scene draws:` lines say what the hands' draws were and whether both eyes had them
+   (`NOT the same in both eyes`: the one-eye glitch of 8.5 still there, its kind named for the fix), and `Knife: in the right hand, N ms after the
+   scripted moment ended (...)` how the end went (0 not hidden: nothing of the game's knife at the view after the end).
+
+### 8.10 Not done, and the risks
+
+- **Not run in the game.** Every number here is from the 2026-11-13 reach test and from tests; whether the rib cage sits right for the owner (seated,
+  reclined, looking down at it) is his to say. If it should be lower, higher, further back or forward, its numbers are one line (`kRib`).
+- **The machete**: its own hold since the same day (section 9), off for players till the owner approves its pictures; refused at the rib cage, said,
+  while its switch is off.
+- **The one-eye draws at the bathroom's end** (8.5): measured from the knife up in the moment now, not fixed; the fix waits for the next run's
+  `Scene draws:` lines.
+- **A guessed hand draws nothing at a shoulder** with the knife up (only a seen hand: the holsters' own rule with `unseenshoulders` off, the
+  default): a reach over the shoulder that loses the controller's cameras draws when the hand is seen again and squeezes again.
+- **The heading with the knife in a hand:** a hand resting at the side (inside the rib cage) holds the holsters' places still, so a body turn with
+  the knife up is followed only once the knife is put back, or past 100 degrees (the drag); a gun drawn at a shoulder after such a turn could miss.
+- **The hold-off** is 1.5 s for a knife the game raises by itself outside a scripted moment; if a level raises it that way for another reason, a
+  put-back in those 1.5 s is refused quietly (said in the log).
+- **The downward stab at the left side** keeps only a small margin (41.5 degrees against the holster rule's 40) as it starts; a stab begun closer
+  to the rib cage could be taken as a reach into it (no swing). Only with `knifeswing` on (off by default).
+- **No knife drawn at the rib cage while it's put away** (no holster model); the draw's and the put-away's sounds are the holsters' own.
+- **`tools/selftest.ps1`** doesn't run `knifetest` (outside this lane's files): the main session may add it to the never-break list.
+- The README's mission table still says Operation Guillotine hasn't been played all the way through; the owner did on 2026-12-09 (left to the main
+  session with the rest of that run's notes).
+
+## 9. Dima's machete in the hand (Comrades, 2026-12-09)
+
+Comrades is played as Dima, his kit slot 0 the AS Val, 1 the AKS-74u, 6 the M67, 7 the machete (Kaffarov's kit carries the machete too). The machete
+now works as the knife does: in either hand, placed on the glove by knifehand with its **own** hold fitted offline, drawn in both eyes, drawn, taken and
+put back at the same left rib cage (section 8), its swing and its hits the knife's (the trigger is the game's own attack; `knifestrike`'s casts from its
+own tip and guard). **Off for players until the owner approves its pictures** (one constant, 9.4); weapon.txt `machetehand 1` shows it for the films.
+Built and checked offline only; nothing of this section has been run in the game.
+
+### 9.1 What the game does with it, measured [game] [files]
+
+From the main session's run of 2026-12-09 08:08 at `og_Save_IntroStart_2026-12-09` (Comrades after the ride, the AS Val in hand, key 6 for slot 7):
+
+- **Its draws** (`build\survey\Machete_draws*.txt`, a draw scan with it up): colour **3990 from 0** (48-byte vertices, the first-person stencil),
+  depth **3990 from 3990** (16-byte), its frame bone 0 in both: as its files have them (4.1's row). knifehand.h's list now marks both measured and the
+  machete's (`Draw::machete`).
+- **Its hold** (`build\survey\Machete_idle_slash.bin`: 12 s, two slashes, 15471 records), frame-paired offline as `DrawKnifePart` pairs on his levels
+  (Dima's gloves' row as `DrawDimaArms` makes it, the Marines' gloves' row, read before the machete's colour draw of the same frame:
+  `NoteKnifeGameHand`): **860 machete frames of 860 paired**, his rows 1719 fresh, 0 stale. The game holds the machete **with the knife's own
+  animation**: its idle hold (306 frames before 4244 ms) sits on the right palm 0.062 mm and 0.000 degrees from the knife's `kHold`, the fingers' bones
+  within 0.001 mm and 0.028 degrees of `kHoldHand` (his wrist and cuff, bones 37 and 44, his own). Its rows are its own anyway (`kMacheteHold`,
+  `kMacheteHoldHand`: the recording's own mean), so a change to either blade's rows never moves the other.
+- **Its slash** (the first, from its first move at 4344 ms, frame 141241): 102 frames back to rest, its farthest **144.5 mm at the grip and 26.96
+  degrees** (`kMacheteSlashPath`): the knife's slash again (the strike's jump of 141 and 108 mm, the strike itself within 25 mm and a degree, the
+  recovery's 147 mm and 27 degrees, the drift turning to 24 degrees, within 2 degrees by frame 79, at rest by its last).
+- **Its mesh** (`build\machete`, `gamesounds --mesh weapons/machete/machete_1p_mesh`): the tip at y -0.3257, the pommel +0.0913, the guard -0.0651 to
+  -0.0594, the grip -0.0594 to +0.0913; its tip 32.9 cm from the palm's middle (the knife's 25.3).
+
+### 9.2 The fit: its own hold on Dima's own hand (`tools/knifegrip.cpp --machete`) [files]
+
+`build\knifegrip.exe --machete --rows --bmp build\machetegrip.bmp` (from the project folder) reads the recording above, **Dima's own right hand**
+(`build\gamemesh\arms1p_rus_mesh`: his gloves' draw 9684 from 6759 and his fingers' 4890 from 16443, at **their own width, the fingers whole**: the new
+left hand's rule, never the old 1.15 palm and 0.88 fingers) and the machete's mesh, and prints every row of 9.3. The rule is the knife's (7.2): each
+finger's middle and last segments on the handle within 1.5 mm, its first segment never deeper than the game's own less 1 mm, the knuckles turned -10
+to 15 degrees, the other joints -30 to 60; for the machete the thumb's base may turn too, up to 40 degrees (`kMacheteThumbBase`: with it fixed the thumb
+stood out of the fist, its middle segment 11 mm through the pommel's end).
+
+| mm (first, middle, last segment; negative: into the machete) | thumb | index | middle | ring | little | palm |
+|---|---|---|---|---|---|---|
+| the game's own idle hold | -5.4 -11.0 -3.4 | -14.1 -4.6 +1.5 | -10.4 -0.5 +0.6 | -9.6 +3.1 +4.5 | -13.8 -2.5 +5.6 | -15.6 |
+| made firmer (`kMacheteGrip`) | -4.5 -0.9 -0.0 | -11.9 -0.9 -0.0 | -10.4 -0.9 -0.0 | -10.1 -0.6 -0.0 | -13.9 -0.9 -0.0 | -15.2 |
+| its bends, degrees towards the palm at the three joints | -36 13.75 26.25 | -7.5 3.5 1.25 | 0 1 0.5 | 1.25 8.5 0 | -6.25 10 23.75 | |
+
+- **No finger through the handle:** every finger's middle and last segments touch it (0.0 to 0.95 mm into its surface); the first segments (the
+  knuckles' skin) stay as deep as the game's own animation has them (4.5 to 13.9 mm; the knife's 0.2 to 9.4), never deeper than the game's own less 1 mm
+  (the little finger's 0.14 mm deeper); the palm 15.2 mm into the handle where the game's own has it 15.6 (no deeper; the knife's 10).
+- **The guard clear:** the nearest skin 21.2 mm from it, no vertex of the hand inside it, before and after.
+- **The thumb's base turned 36 degrees** (with 50 allowed it turns 36 too: a free optimum, not a bound).
+- **The picture:** `build\machetegrip.bmp` in this lane's worktree (top: the game's own hold; below: made firmer; three sides each: along the blade's
+  back, across its flat, from its edge). Not committed (build\ is the build's); the command above makes it again.
+
+### 9.3 Built
+
+- `src/kniferows.h`: the machete's points (`kMacheteTip`, `kMachetePommel`, `kMacheteGripMiddle`, `kMacheteGuard`), its rows `kMacheteHold` (its rest
+  on the palm, the palm on it, its tip in the hand, its slash), `kMacheteSlashPath`, `kMacheteHoldHand` (the 22 bones), `kMacheteGrip`, the one switch
+  `kMacheteApproval`, `MacheteHoldReady()`, and `HoldOf`, `HandOf`, `GripOf` (each blade's own rows by a flag); static_asserts: its grip holds by the
+  knife's rule, approved only with an approval, its tables the knife's shape.
+- `src/knifehand.h`: the machete's two draws measured, its frame bone 0, marked `machete`; `FirmHand`, `HeldRel`, `HeldHand`, `GloveHand` by the
+  blade; `MacheteOn(word)` (`machetehand` 1, 0, or no line: `kMacheteFollow`); the gate's new refusal `kMacheteOff` ("the machete in the hand is off
+  (not approved yet: ...; weapon.txt machetehand 1 films it)"): with it nothing hidden, nothing waited for, free hands never put to sleep for it.
+- `src/skin.cpp`, `src/skin.h`: weapon.txt `machetehand`; `MacheteInHand()` (its switch on and `knifehand` not 0); `DrawKnifePart`: the machete's
+  draws placed the knife's way only with it on and Dima's arms drawn lately, at its own rest; otherwise `MacheteOnDima` as before (his own empty hands,
+  the game's machete unseen); its frame noted only on his levels.
+- `src/hands.cpp`: the blade up remembered (`g_knifeMachete`: the game's weapon while up, the last one's while it goes); the gate fed its row and its
+  switch; the glove by its own hand and grip; free hands asleep for it only with it on; the rib cage's `In::machete`; the switch's bridge left out for
+  it as for the knife whatever its switch (`KnifeBridgeOff`, as before: with it off his own empty hands take its frames straight); `KnifeStrikeStep`
+  with its own rest, guard and tip and its tip's arm. hands.cpp's line names it (`Knife: the machete in the right hand ...`).
+- `src/knifehip.h`: with its switch on the rib cage draws, takes and puts back the machete as the knife (key 6, slot 7; key 1 back); off: refused as
+  before (`kMachete`, said).
+- `src/knifestrike.h`: `kMacheteTipArm` 0.33 m (its tip 32.9 cm from the palm's middle): a slash's path cast allows its longer arc (`JumpLimit`).
+- `src/input.cpp`: the first `Knife:` line with the machete up says which way it is; `src/emptyhands.h` its comment.
+- `tools/knifegrip.cpp`, `tools/knifegripfit.h`: `--machete` (the recording read and frame-paired, Dima's right hand from his gloves' and fingers'
+  dumps, the machete's mesh), `--thumbbase`, the first slash alone.
+
+### 9.4 The switch: off for players till the owner's look
+
+| weapon.txt | What |
+|---|---|
+| no `machetehand` line (every player) | follows `kniferows::kMacheteApproval` in `src/kniferows.h`. Today `nullptr`: the machete as before this work (the game's own ways: his own empty hands at the controllers, the game's machete unseen; refused at the rib cage, said) |
+| `machetehand 1` | the machete in the hand, for the films (the log says "not approved for players yet") |
+| `machetehand 0` | never in the hand, even once approved |
+| `knifehand 0` | neither the knife nor the machete in the hand |
+
+**To turn it on for every player** once the owner has approved the pictures: set `kMacheteApproval` in `src/kniferows.h` to his words with the date
+(for example `"the owner, 2026-12-1x: the machete's pictures approved"`), nothing else. The static_asserts and knifehandtest MA1 keep the rows'
+`approved` and the switch together.
+
+### 9.5 Tests
+
+Every `build\*test.exe` but xrtest and playtest, run from the worktree's root: **98 programs, 0 failed**.
+
+- `knifehandtest` 52 checks, 0 failed (the recording and the dumps present): D1 the machete's draws measured and marked; **MA1** its rows (a proper
+  turn, the palm on its grip, its numbers as its rest gives them, the slash its path's farthest, the knife's own rest within 0.5 mm; the switch: no line
+  follows `kMacheteApproval`, 1 films, 0 never); **MA2** its slash path's shape; **MA3** the gate with it up (off: refused, said, in the knife's test
+  too, nothing hidden nor waited for, free hands never asleep for it; on: either hand, hidden while coming, kept while going; the knife's gate as before;
+  `knifehand 0` neither); **MA4** its hold as drawn (its draws at its rest, its glove made firmer exactly as the fitting tool bends it, the bends within
+  the fit's bounds; the knife's glove as before); **MA5** the recording: 860 of 860 paired; its idle rest 0.062 mm and 0.000 degrees and its hand 0.001
+  mm and 0.028 degrees from the rows; its slash's 102 frames within 0.05 mm and 0.005 degrees of `kMacheteSlashPath`; **drawn as the code draws it on
+  the game's own palm, at idle within 0.13 mm of the game's own machete** (its tip, grip and pommel; held still through the slash as the knife is, 7.3:
+  up to 163 mm off the game's own swing), the left a proper turn (determinant 1.0001) and exactly the right's mirror image; **MA6** the grip on Dima's
+  own hand (9.2's numbers again; `kMacheteGrip`'s rows within 0.07 mm); **MS** its wiring in skin.cpp, hands.cpp and input.cpp; S1's older lines read
+  with the blade's flag.
+- `knifetest` 150 checks, 0 failed: H10 the machete refused at the rib cage with its switch off (as before); **H10b** with it on, Comrades' kit (the
+  AS Val, the AKS-74u, the M67, the machete): drawn at the left rib cage by the left hand (key 6, slot 7) into that hand, taken by the right reaching
+  across, put back by the right (key 1, slot 0), drawn by the right across into the right, and with its switch off refused again (no key).
+- `knifestriketest` 27 checks, 0 failed: S1 reads the machete's strike lines; **K21b** its longer tip allows its longer arc, the knife's arm the default.
+- `dimaarmstest` 15 checks, 0 failed (d10 skipped without `--meshsets`): **d9** Dima's machete in his hand (its draws the knife's way only on his
+  levels with its switch on, paired with his gloves' fresh row, his glove by the machete's own hand and grip).
+- `emptyhandstest` 30 checks, 0 failed: with its switch off still his own empty hands (`MacheteOnDima`), with it on the knife's way.
+- `holstertest` 297 checks, 0 failed; every other test as before.
+- `leftliketest` (the new left hand, lane-lefthand-1209) isn't on this work's base (77bcbca): its l9 runs when the two meet. The machete's tables are
+  rigid turns on the game's right palm, fitted on Dima's own hand at its own width with the fingers whole, the left its mirror image (MA5).
+
+### 9.6 In-game runbook (the main session, nobody in the headset; not run yet)
+
+One game; never while the owner plays. With the game closed: the live save backed up, then `build\saves\og_Save_IntroStart_2026-12-09` (its four
+files: PROF_SAVE_body, PROF_SAVE_header, PROF_SAVE_profile, meta.xml) put in as the live save (the owner's own; every load rewrites the live one);
+this work's DLL installed (the old one kept as `bf3vr.HHMM.dll`). Comrades through Steam, PLAY CAMPAIGN, LOAD LAST CHECKPOINT only (RESTART MISSION is
+the row under it); the ride replays with input off (`Camera: a scripted scene begins (scene 17)`), then Dima on foot with the AS Val. The headset awake
+on a desk; weapon.txt `forceheadless 1`, `standin 1` (sticky: `standin 0` before handing over). Before the gate: no shot, no grenade (the bunker's two
+men wake on either).
+
+1. **The switch.** Add `machetehand 1` on a line of its own. Within 1 s: `Knife: Dima's machete in the hand that holds it, weapon.txt machetehand 1:
+   FOR THE FILMS (its hold not approved for players yet: kniferows.h kMacheteApproval)`.
+2. **The right hand, by the game's own switch.** Key 6 (a key press sent with `-Vk 0x36 -Scan 0x07`). Expect: the game's weapon slot 7 (was 0);
+   `Knife: the machete up: in the hand that holds it, the game's own hand on it by its own rows (kniferows.h kMacheteHold, kMacheteGrip) (weapon.txt
+   machetehand 1, for the films: not approved for players yet); ...`; a `Knife: ... up the game's way (B, a script or a kit: slot 7), in the right hand;
+   back to a gun: let go of it at the left rib cage, ...` line; and `Knife: the machete in the right hand (weapon.txt machetehand 1, for the films: its
+   hold not approved for players yet): the game's own hand on it, taken on its palm, the glove at the right controller (the machete's, by kniferows.h
+   kMacheteHold and kMacheteGrip, draws on it: knifehand.h); the palms in the view: ...`. Pictures: `burstnow 4 9` (build\eye_burst_0-3.bmp, both
+   eyes) copied to `build\survey\machete_right_<n>\`; then with the head moving (build\headtest.txt `shake both 40 15 0.8`, `seconds 25`, `log 2`) two
+   more sets. Each pair judged with `tools\disparity.ps1` (the blade and the glove: within 24 px and never 0 px).
+3. **The slash** (the trigger is the game's own attack): the stand-in looking 45 degrees down (as for firing), `filmtrigger 1 1 1` (one pull of the
+   right trigger, 1 s; never the mouse) with `burstnow 16 2 0` in the same write: the machete stays in the glove through the game's slash (held still,
+   as the knife: 7.3), the fingers unmoved on the handle; no `Knife: drawn nowhere ...` line. Key 1 after (the AS Val back).
+4. **The left hand, at the rib cage.** With the AS Val up: `kniferibtest 1` (round 1: the left hand draws at its side, out in front at 2.7 s, back,
+   lets go at the rib cage's middle at 4 s) with `burstnow 16 6 140` in the same write (pictures from about 2 s after the read, the machete in the left
+   hand). Expect: `Knife rib test: round 1 at ...` lines; `Knife: the left hand's squeeze at the left rib cage (its Size 0.63, -24 -45 +3 cm from the
+   neck point) drew the knife: key 6 held (slot 7: Weapons/Machete/Machete), the game's own deploy` (the rib cage's lines call any blade "the knife";
+   the slot's name is the machete's); `Input: key 6 held ...`; `Knife: the knife up, in the left hand (drawn at the left rib cage): ...`; `Knife: the
+   machete in the left hand ...`; then `Knife: the left hand let go of the knife at the left rib cage (...): key 1 held for the ... (slot 0), the game's
+   own switch back` and `Knife: the ... is the game's weapon again (slot 0): the knife at the left rib cage`. The pictures: the machete in the LEFT
+   glove, the right's mirror image (the blade the same way along the hand, the thumb on the handle), both eyes alike.
+5. **Rounds 2 and 3.** `kniferibtest 2` (the right hand across the body draws it and puts it back), then `kniferibtest 3` (the right draws, the left
+   takes it: `Knife: the left hand took the knife at the left rib cage ...`; the left puts it back), a burst in each while it's in a hand.
+6. **Off again.** `machetehand 0`: `Knife: Dima's machete not in the hand (weapon.txt machetehand 0): the game's own ways with it up, as before`; key 6:
+   `Knife: the machete up, not in the hand (weapon.txt machetehand 0): the game's own ways with it, as before ...` and `Empty hands: on: the knife up, no
+   gun in hand: ...` (his own hands, no machete drawn: as this morning); key 1; `kniferibtest 1`: `Knife: the left hand's squeeze at the left rib cage
+   (...) did nothing: the machete in the hand is off (Dima's levels: not approved yet, weapon.txt machetehand 1 films it): the game's own ways`, no key.
+   Then the line out: no line says the same ("till the owner approves its pictures").
+7. **Pass:** every line above; the machete in the hand in every picture of 2 to 5, both eyes alike; no finger through the handle, the thumb on it (not
+   through the pommel), the guard clear of the index finger; the blade along the hand as the knife's; no game arm and no second machete anywhere; 72
+   frames a second when quiet. **Fail:** a `Knife: drawn nowhere ...` or `Knife: not in the hand: ...` line that stays with `machetehand 1`, or `Empty
+   hands: on: the knife up` with no `Knife: the machete in the ... hand` after it.
+8. **Cleanup:** weapon.txt back (`standin 0`, `forceheadless 0`, the `kniferibtest`, `filmtrigger` and `machetehand` lines out), build\headtest.txt
+   deleted, the live save put back (the owner's `og_Save_IntroStart_2026-12-09`).
+9. **The owner** (the pictures first; then in the headset with `machetehand 1`): draws it at the left rib cage with either hand, swings it, slashes
+   (the trigger), puts it back; at the parking entrance's wire cut the game forces slot 7 for 4.6 s: the machete in his right hand there. If he approves:
+   9.4's one constant, and every player has it.
+
+### 9.7 Not done, and the risks
+
+- **Not run in the game.** Every number is offline: the recording, the dumps, the tests. Its pairing in play is the knife's on Dima's levels (his
+  gloves' row read before the machete's draw: 860 of 860 in the recording).
+- **Off for players** till the owner approves its pictures (9.4).
+- **The palm 15 mm into the handle** and the knuckles' skin 4.5 to 13.9 mm into it, as the game's own animation holds it (the knife's 10, and 0.2 to
+  9.4): the pictures will show whether the handle shows through the fist from some side.
+- **The thumb's base turned 36 degrees** (the knife's not at all): the thumb wraps the handle instead of standing through the pommel; whether it looks
+  natural is the pictures' to say.
+- **Its longer blade:** its tip 33 cm from the palm (the knife's 25): it reaches further into walls and bodies; the strike's path cast allows its longer
+  arc (`kMacheteTipArm`), a tracking jump still not.
+- **Kaffarov** (Dima's other level with it) neither recorded nor checked; the same rows (the game's same animation) are expected to hold there.
+- **The wire cut** (Comrades' parking entrance: slot 7 forced for 4.6 s, no scene camera): with it on, the machete is in the right hand there; not
+  filmed.
+- **The rib cage's lines** call any blade "the knife" (the slot's name says the machete); hands.cpp's and input.cpp's lines name it.
+- **leftliketest l9** (the new left hand) runs only once this work meets lane-lefthand-1209.

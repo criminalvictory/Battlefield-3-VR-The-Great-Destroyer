@@ -14,6 +14,11 @@
 //       "kitguns holster" (the SCAR-H the right's, the 870 the left's); the mortar before it gear: nothing of it carried over
 //   c4  the set-up prompt a hand's (usepoint.h ByHand: the interact key, a press, 2 m, IET_None), by a click anywhere and by reach and hold alike; no gun
 //       given by it (only the reload key's prompts give one): answered with the game's carry in the arms; the jump key's prompts never a hand's
+//   c4b a click of either hand sets it up, the carrier's too (lane-doorclick-1209: the owner's run of 2026-12-09 06:18:26-30, his right's four clicks
+//       "its hand holds something", his left's two given up as moved by the belly): usepoint.h at 72 Hz with hands.cpp's inputs (the carrier hand
+//       empty for the use, UseGearHand; the grasp's gun with free hands asleep a gun in a hand; the near-gun rule off): the right's click asked as it's
+//       let go, the left's moving a little by the belly too; a squeeze held from before and moved by the belly never (letting go of the tube alone is
+//       no click); hands.cpp's gear-hand lines word for word
 //   c5  the sources: no held row for its mesh (skin.cpp: its body 13155 in no kHeldKinds row), DrawArms' first rule (the game's own arms with no gun of
 //       the mod's drawn lately, unless empty hands: c7's), the hands asleep counting the right hand as the game's gun's (a prompt's free hand the left),
 //       a stance key the game doesn't take given up (stance.h)
@@ -165,6 +170,102 @@ void C5() {
           "c5 hands.cpp: free hands asleep (a gun the hands don't know): the right hand the game's gun's, the left a prompt's free hand");
     Check(Has(stance, "one not taken is pressed again once, then given up (no room, water, the air, a scripted lock), and the stance stays what the game says"),
           "c5 stance.h: a stance key the game doesn't take (the restriction's no stance change) pressed once more, then given up; the stance the game's");
+}
+
+// ---- c4b ----
+// The set-up prompt by a click of either hand while the mortar is carried, the carrier's too (lane-doorclick-1209). The owner's run, 2026-12-09: his
+// right's clicks at 06:18:26.942, 27.249, 27.528 and 28.222 were "its hand holds something" (free hands asleep, the right counted the game's gun's), his
+// left's at 29.055 and 29.374 given up as moved by the belly (a gun in a hand: the grasp's, while asleep), the mount used at 29.92 by a held squeeze.
+// usepoint.h's rule at 72 Hz with the inputs hands.cpp gives it now: the carrier hand empty for the use (UseGearHand), both hands' near-gun rule off
+// (no Hand::nearGun), a gun in a hand.
+void C4b() {
+    const float point[3] = {1.0f, 0.0f, 2.0f}, rightAt[3] = {0.25f, 1.0f, 0.3f}, leftAt[3] = {-0.1f, 0.85f, 0.2f};
+    const auto frame = [&](const float* left, float leftSqueeze, float rightSqueeze) {
+        usepoint::Frame f;
+        f.dt = 1.0f / 72.0f;
+        f.anywhere = true;
+        f.point.on = true;
+        std::memcpy(f.point.at, point, sizeof(f.point.at));
+        f.gunHeld = true;  // (the grasp's gun with free hands asleep: hands.cpp's GunInAHand)
+        const float* at[2] = {left, rightAt};
+        const float squeeze[2] = {leftSqueeze, rightSqueeze};
+        for (int s = 0; s < 2; ++s) {
+            usepoint::Hand& h = f.hand[s];
+            h.tracked = true;
+            h.empty = true;  // (the right: the gear hand's line; the left: nothing in it, its tube hold only the glove's blend)
+            h.clear = false;
+            std::memcpy(h.at, at[s], sizeof(h.at));
+            h.squeeze = squeeze[s];
+        }
+        f.hand[0].otherGrip = true;  // (asleep: the left's other hand the game's gun's, hands.cpp's "s == 0")
+        return f;
+    };
+    const auto down = [](int i, int from, int to) { return i >= from && i < to ? 1.0f : 0.0f; };
+    const auto moved = [&](int i, float metresAFrame, int from, int frames, float* at) {  // (from `from`, `frames` frames)
+        const int k = i < from ? 0 : i > from + frames ? frames : i - from;
+        at[0] = leftAt[0], at[1] = leftAt[1], at[2] = leftAt[2] + metresAFrame * static_cast<float>(k);
+    };
+    usepoint::State st;
+    usepoint::Out o;
+    // The right's click (down 5-22, not clear: the carry by the belly), let go at 23.
+    int rightAsked = -1, rightAsks = 0;
+    usepoint::Ask rightHow = usepoint::Ask::kNone;
+    for (int i = 0; i < 50; ++i) {
+        usepoint::Update(frame(leftAt, 0.0f, down(i, 5, 23)), st, o);
+        if (o.use == 1 && rightAsked < 0)
+            rightAsked = i, rightHow = o.how[1];
+        rightAsks += o.use == 1;
+    }
+    // The left's click by the belly (Hand::nearBody, not its own zone), moving 0.2 m/s over its first frames (5-8), down 5-20, let go at 21.
+    usepoint::Clear(st);
+    int leftAsked = -1, leftAsks = 0;
+    bool leftGaveUp = false;
+    usepoint::Ask leftHow = usepoint::Ask::kNone;
+    for (int i = 0; i < 50; ++i) {
+        float at[3];
+        moved(i, 0.2f / 72.0f, 5, 3, at);
+        usepoint::Frame f = frame(at, down(i, 5, 21), 0.0f);
+        f.hand[0].nearBody = true;
+        usepoint::Update(f, st, o);
+        if (o.use == 0 && leftAsked < 0)
+            leftAsked = i, leftHow = o.how[0];
+        leftAsks += o.use == 0;
+        leftGaveUp = leftGaveUp || o.yielded[0] || o.given[0];
+    }
+    // The left's squeeze on the tube held from before (2), moved by the belly, the prompt from 10: never the prompt's; GripOf "the body's".
+    usepoint::Clear(st);
+    int heldAsks = 0;
+    bool body = true;
+    for (int i = 0; i < 60; ++i) {
+        float at[3];
+        moved(i, 0.3f / 72.0f, 3, 5, at);
+        usepoint::Frame f = frame(at, i >= 2 ? 1.0f : 0.0f, 0.0f);
+        f.point.on = i >= 10;
+        f.hand[0].nearBody = true;
+        usepoint::Update(f, st, o);
+        heldAsks += o.use == 0;
+        if (i >= 21)
+            body = body && usepoint::GripOf(f, st, 0) == usepoint::Grip::kBodyHeld;
+    }
+    char what[400];
+    std::snprintf(what, sizeof(what), "c4b the set-up by a click of either hand: the carrier's (the right) asked at %d how %d, %d time(s) (23, let go, once); the left's "
+                                      "moving by the belly at %d how %d, %d time(s), given up %d (21, let go, once, never); held from before by the belly: asked %d, "
+                                      "GripOf the body's %d (0, yes)",
+                  rightAsked, static_cast<int>(rightHow), rightAsks, leftAsked, static_cast<int>(leftHow), leftAsks, leftGaveUp, heldAsks, body);
+    Check(rightAsked == 23 && rightHow == usepoint::Ask::kLetGo && rightAsks == 1 && leftAsked == 21 && leftHow == usepoint::Ask::kLetGo && leftAsks == 1 &&
+              !leftGaveUp && heldAsks == 0 && body,
+          what);
+    const std::string hands = ReadText("src\\hands.cpp");
+    if (hands.empty()) {
+        Skip("c4b hands.cpp's gear-hand lines (src\\hands.cpp not there: run from the project folder or the worktree)");
+        return;
+    }
+    Check(Has(hands, "int UseGearHand() { return !g_freeOn && (g_gearCarrierWas == 0 || g_gearCarrierWas == 1) ? g_gearCarrierWas : -1; }") &&
+              Has(hands, "        const bool gearHand = s == UseGearHand();\n        if (gearHand && !in.busy && !in.onSupport && !onPistol)\n            u.empty = true;") &&
+              Has(hands, "    if (UseGearHand() < 0 && (holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && "
+                         "Finite(f.gunRoom, 12)) {\n        grasp::ToModel(f.gunRoom, at, m);\n        if (grasp::BoxDistance(m, f.boxMin, f.boxMax) < kUseNearGun)\n"
+                         "            return yields(kNearGunWhy);"),
+          "c4b hands.cpp: the carrier hand empty for the use (UseGearHand, last frame's carrier, free hands asleep) and no hand near the grasp's gun then");
 }
 
 // ---- c6 ----
@@ -634,6 +735,7 @@ int main(int argc, char** argv) {
     C2();
     C3();
     C4();
+    C4b();
     C5();
     C6(dir);
     C7();

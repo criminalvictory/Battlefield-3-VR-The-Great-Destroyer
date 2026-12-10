@@ -41,6 +41,29 @@ void End(ID3D11DeviceContext* ctx);
 // weapon.txt "glassdump": how this draw is drawn, into the log, and its textures into build\glass\ as they are, for reading the scope's lines and numbers.
 void NoteMaterial(ID3D11DeviceContext* ctx, const char* name);
 // Once a frame on the frame's own thread, where textures can be read and whole drawings run with the game's state kept: those saves, and each sight's markings drawn the first time they're wanted.
+// Also weapon.txt "scopeglare" read when the file changes, a lens's mark still open closed, and the glares' once-a-second line.
 void OnFrame();
+
+// weapon.txt "scopeglare" (scopeglare.h): the mode as last read (its line gone, scopeglare::kBuiltIn).
+int GlareMode();
+
+// The eyes' glares kept off a magnified lens (scopeglare.h, weapon.txt "scopeglare 1" and "2"). Begin marks the lens in the stencil when its glass is
+// drawn (the eye's own bit, the game's own bits written as the game writes them; End puts the glass's depth-stencil state back). Made on the stack by
+// effects.cpp's Draw hooks for each 6-vertex Draw after the ghost's removal: a glare quad on the marked context, into the marked depth view and the
+// eye's HDR picture, is drawn with the lens's stencil test added (nothing written); the game's own state and reference put back when it goes. Any
+// other draw passes through untouched. A Draw of 6 on that context with another depth view or none (the eye's bloom) ends the mark.
+class GlareGuard {
+public:
+    GlareGuard(ID3D11DeviceContext* ctx, UINT count);
+    ~GlareGuard();
+    GlareGuard(const GlareGuard&) = delete;
+    GlareGuard& operator=(const GlareGuard&) = delete;
+
+private:
+    ID3D11DeviceContext* ctx_ = nullptr;
+    ID3D11DepthStencilState* game_ = nullptr;  // the game's state (held while the variant is bound)
+    UINT ref_ = 0;
+    bool set_ = false;
+};
 
 }

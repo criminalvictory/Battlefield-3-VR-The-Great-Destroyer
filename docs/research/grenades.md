@@ -11,6 +11,11 @@ Grenades by hand: the throw steers the game's own grenade from your hand's motio
 permission (MIT License). His method is rewritten in the mod's own code (no line of his copied): `src\grenade.h` says which parts are his and which
 are the mod's own.
 
+**The grenade in the hand and the instant throw** (the owner's first try, 2026-12-03: "I don't see it in my hand", "make it instantaneous") are in
+docs\research\grenade-hand.md (branch `lane-grenadehand-1209`): the game's own M67 draw kept and drawn at the hand, a copy leaving the hand at the
+let-go that the game's grenade takes over from. Its drawing waits for numbers only the game can give (that file's runbook); till then every throw
+of the hands is as described here (the copy starts only from a grenade drawn in the hand; the test throw `grenadehand` flies it unseen).
+
 ## How it works
 
 The game keeps everything of its grenade: the projectile, the 3.6 s fuse, the blast, the count, its sounds and the enemies' warnings. The mod
@@ -26,8 +31,7 @@ out.
   in the ring (a short buzz). Keep the trigger pulled and pull the hands 5 cm further apart: the pin is out (the game's own pin sound). Let the
   trigger go first and the pin stays in. Within 17 cm of the grenade with its pin in, that hand's trigger is the ring's: it fires nothing, also when
   that hand holds the rifle by its pistol grip (the fire is held off until the trigger is let go, as for the pistol's slide). `teeth 1` adds
-  a one-handed way from DanInDev's work (tried in his headset): hold the grenade at the mouth 0.15 s, then pull it 18 cm away (off by default: the
-  owner decides).
+  a one-handed way from DanInDev's work (tried in his headset): hold the grenade at the mouth 0.15 s, then pull it 18 cm away (on by default since the owner asked for it on 2026-12-09: "a teeth pull like danindev's"; `teeth 0` turns it off).
 - **Let go.** The pin in: the grenade goes back into the chest. The pin out: a **throw** if the hand moved at least 1.8 m/s in its fastest 80 ms of
   the last 150 ms before the fingers opened (hands slow as they open); slower, a **drop** at the hand (it goes off where it falls; only with
   `steer 1`: the game's own throw would send it full speed, so without steering a slow let-go puts it back). The hand's speed is the runtime's own
@@ -107,7 +111,7 @@ Every line optional; no file: every default. Read again whole when it changes; r
 | `most` | 18.25 | m/s, the cap |
 | `chest` | 0.03 | m grown round the left chest's place |
 | `pin` | 0.12 0.05 | m: the reach to the ring, the pull |
-| `teeth 0/1` | 0 | the pin by the teeth |
+| `teeth 0/1` | 1 | the pin by the teeth |
 | `mouth` | 0.10 0.15 0.18 | m to the mouth, s held there, m pulled away |
 | `lookback` | 0.15 0.08 | s looked back, s window |
 | `offset` | 0.035 | m from the grip point to the grenade's middle (the spin's lever) |
@@ -124,6 +128,18 @@ Every line optional; no file: every default. Read again whole when it changes; r
 | `throwview game/hands` | game | through the game's throw: game, its throw arm at the view (head-locked, as on main); hands, the hands as they hold the gun, its own grenade and throw arm left out (for a session's pictures till they pass: the owner's file says `game`) |
 | `buzz` | 1.0 | the pulses' strength |
 | `log 0/1` | 0 | the held grenade's state once a second |
+| `show 1/0` | 1 | the M67, its pin and ring drawn in the hand (once the hold is measured: grenade-hand.md); 0 as before |
+| `first 1/0` | 1 | the run's first take drawn too (Layer 2: not built; the word is read) |
+| `instant 1/0` | 1 with `steer 1` | the copy leaves the hand at the let-go (only from the grenade drawn in the hand: till the hold is measured, every throw as before), its state written a lead ahead each frame; refused with `steer 0` (said once); forces `throwview hands` for a throw whose copy is drawn (a throw with none: the game's throw arm and grenade as before) |
+| `visual copy/game` | game | copy: the shot's SpawnVisualAtWeaponBone (+0xBE) written 0 at the key and put back (step D of grenade-hand.md decides the default) |
+| `deploy 0/game` | game | 0: the firing data's DeployTime (+0x0C) written 0 at the key, only where its fingerprint is the M67's (step DT decides) |
+| `walls 1/0` | 1 | the copy's two sweeps a frame (its path's bounces, the eye's clear line); 0: the start pulled in as before |
+| `converge 1/0` | 1 | the copy slid onto the game's own path (read; not wired till the start rule is measured) |
+| `ring 1/0` | 1 | the ring falls and lies (the loose ring isn't built: gone when the finger lets go either way) |
+| `late` | 0.45 / 1.10 | s from the key with no grenade out before the copy is hidden (0.2-2; with both delays 0 / the game's) |
+| `lead` | 1/72 | s the write leads the copy (-0.05-0.10; the record's once measured) |
+| `lefthold mirror/inverted` | mirror | the left hand's M67 mirrored across its fuze-and-spoon plane or its equator |
+| `grip photos/game` | photos | the fitted fingers (the owner's photos) or the game's own hand (read; the fitter isn't built) |
 
 ## The game's data (bf3.exe 1.6.0.0, from bf3_mem.exe's own reflection)
 
@@ -132,7 +148,9 @@ The player's M67 is found by its slot's row (`weapons/m67/m67`; the enemies' `m6
 Shot.InitialPosition +0x60, InitialDirection +0x70, InitialSpeed +0x80, InheritWeaponSpeedAmount +0x90, ProjectileData +0x98, SpawnDelay +0xAC,
 ForceSpawnToCamera +0xBD, ActiveForceSpawnToCamera +0xBF; FireLogic.HoldAndRelease at +0xC0: MaxHoldTime +0xC0, Min/MaxPowerModifier +0xC4/+0xC8,
 PowerIncreasePerSecond +0xCC, Delay +0xD0. Its projectile's data: TimeToLive +0x78, DetonateOnTimeout +0x99; GrenadeEntityData.Gravity +0xC4.
-tools\grenadetest.cpp `g1` reads every one back from build\bf3_mem.exe (16 of 16).
+For the grenade in the hand (grenade-hand.md): Shot.SpawnVisualAtWeaponBone +0xBE, GrenadeEntityData.CollisionSpeedMultiplier +0xC0 and
+MinBounceSpeed +0xCC, WeaponFiringData.PrimaryFire +0x08 and DeployTime +0x0C. tools\grenadetest.cpp `g1` reads every one back from
+build\bf3_mem.exe (21 of 21).
 
 ## The game's own throw, measured (Uprising's second session, 2026-12-02)
 
@@ -248,9 +266,15 @@ them), not read for a hold yet (not this branch's work); then A: keep the M67's 
 own switch, the side-by-side pictures (the game's hand on the M67 at the view and ours) checked finger by finger before the owner sees it, as the
 knife's.
 
+**2026-12-09 (branch `lane-grenadehand-1209`, docs\research\grenade-hand.md):** A is built: the M67's draw kept as the game draws it and pinned for
+the run (gunhost::KeepAsDrawn, Pin), drawn after the arms' own draw at the hand's bones (src\skin.cpp DrawGrenade), and B's record taken by
+`grenadeprobe 3` (the hold frame-paired on the palm, into build\m67\record.txt). Nothing is drawn till the record's hold and the M67's mesh are
+measured (src\grenaderows.h HoldReady): its runbook's steps 0, M, D, DT.
+
 ## What isn't built, and why
 
-- **The grenade isn't drawn in the hand.** The hand closes as on any squeeze, with nothing in it: the options above (A waits for B's numbers).
+- **The grenade isn't drawn in the hand.** The hand closes as on any squeeze, with nothing in it: the options above (A is built and waits for B's
+  numbers: grenade-hand.md).
 - **Toss and catch: not built.** A grenade in the air has to be seen to be caught, and nothing can draw it yet (above); loose bodies (src\loose.h)
   are drawn only inside their own gun's draw. Once the M67's draw is kept, a round loose body (6.4 cm across, 0.4 kg) carries the toss until a throw
   is committed, with the design's rules (a catch within 15 cm by either hand; a live one's 0.30 s window): build\designs\star05_06_holsters_grenades.md
@@ -258,6 +282,8 @@ knife's.
 - **No wall ray.** Nothing checks for a wall between the eye and the hand: the game's ray cast the mod calls (src\ground.cpp) casts straight down
   only. So with `steer 1` the start is never further from the eye than the game's own throw starts (`start game`, the default), and the flying copy's
   start is held to the same reach. With `start hand` (up to 0.8 m) a hand pushed through a wall the eye is near could start the grenade on its far side.
+  (The instant copy of grenade-hand.md sweeps the eye's line with the knife's cast, ground::Sweep, and writes a start further than that reach only
+  where the line is proven clear past it, up to 10 m; with no answer, the same reach as here.)
 - **No cooking** (the game's grenade never cooks), and the campaign has no other grenade than the M67.
 
 ## The second session's probe (2026-12-02 part 4 B) and this branch's answers

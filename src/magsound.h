@@ -18,6 +18,9 @@ inline Stuff Of(const char* shape) {
     for (const char* polymer : {"ak74", "an94", "aek971", "rpk", "aks74u", "ump45", "saiga12k"})  // (the AKS-74u's is the AK-74's; the UMP-45's and the Saiga 12K's are polymer too)
         if (!std::strcmp(shape, polymer))
             return Stuff::kPlastic;
+    for (const char* polymer : {"sg553", "mp7", "g36c", "p90"})  // (the Comrades street guns' polymer magazines: the SG 553's see-through box, the MP7's, the G36C's, the P90's along its top; lane-streetguns-1209)
+        if (!std::strcmp(shape, polymer))
+            return Stuff::kPlastic;
     return Stuff::kMetal;
 }
 

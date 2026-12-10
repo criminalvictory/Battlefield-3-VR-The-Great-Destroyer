@@ -800,7 +800,8 @@ int main() {
     }
 
     // ---- Let go of, thrown, flicked ----
-    for (const char* name : {"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "kh2002", "m240", "m9", "aks74u", "ump45", "mk11", "m249", "saiga12k", "pkp"})
+    for (const char* name : {"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "kh2002", "m240", "m9", "aks74u", "ump45", "mk11", "m249", "saiga12k", "pkp",
+                             "asval", "f2000", "sg553", "mp7", "g36c", "p90"})
         for (int surface : {loose::kDirt, loose::kTarmac})
             for (int full : {0, 1}) {
                 const loose::Spec& spec = *loose::SpecFor(name);
@@ -1224,14 +1225,19 @@ int main() {
     }
 
     // What ten magazines falling and settling at once cost a frame (the most there can be): the first ten guns', then a ten with the newest two (the AKS-74u's and the UMP-45's) in the
-    // KH2002's and the M240's places.
-    for (int set = 0; set < 2; ++set) {
+    // KH2002's and the M240's places, then (2026-12-09) the AKS-74u's and Comrades' AS Val's there, then the AS Val's and the F2000's (the street guns'
+    // lane), then the SG 553's and the MP7's, then the G36C's and the P90's.
+    for (int set = 0; set < 6; ++set) {
         loose::Clear();
         g_ground = Ground{};
         g_ground.surface = loose::kTarmac;
         loose::Frame f = Base();
-        const char* names[2][10] = {{"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "kh2002", "m240"},
-                                    {"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "aks74u", "ump45"}};
+        const char* names[6][10] = {{"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "kh2002", "m240"},
+                                    {"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "aks74u", "ump45"},
+                                    {"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "aks74u", "asval"},
+                                    {"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "asval", "f2000"},
+                                    {"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "sg553", "mp7"},
+                                    {"an94", "aek971", "ak74", "rpk", "g3a3", "m416", "m16a4", "m4a1", "g36c", "p90"}};
         for (int k = 0; k < loose::kMost; ++k) {
             const float tilt[3] = {0.6f, 0.0f, 0.8f};
             float bone[12];
@@ -1253,7 +1259,13 @@ int main() {
         }
         const double each = moving ? micros / static_cast<double>(moving) : 0.0;
         CheckF(each < 25.0 && loose::Resting() == loose::kMost, "ten magazines let go of at once (%s): %.1f us a frame for each moving one, the slowest frame %.0f us; all %d at rest after 4 s",
-               set ? "with the AKS-74u's and the UMP-45's" : "the first ten guns'", each, slowest, loose::Resting());
+               set == 5   ? "with the G36C's and the P90's"
+               : set == 4 ? "with the SG 553's and the MP7's"
+               : set == 3 ? "with the AS Val's and the F2000's"
+               : set == 2 ? "with the AKS-74u's and the AS Val's"
+               : set      ? "with the AKS-74u's and the UMP-45's"
+                          : "the first ten guns'",
+               each, slowest, loose::Resting());
     }
 
     // ---- The launcher's case: a tube with a flange rolls on a 6 degree slope, stays on 3 ----
@@ -2126,7 +2138,7 @@ int main() {
         {
             std::vector<const loose::Spec*> specs;
             for (const char* name : {"m416", "m16a4", "m4a1", "kh2002", "an94", "aek971", "ak74", "rpk", "g3a3", "m240", "m9", "aks74u", "ump45", "mk11",
-                                     "m249", "saiga12k", "pkp", "12g", "m320", "556"})
+                                     "m249", "saiga12k", "pkp", "asval", "f2000", "sg553", "mp7", "g36c", "p90", "12g", "m320", "556"})
                 specs.push_back(loose::SpecFor(name));
             specs.push_back(&gunbody::kM416);
             specs.push_back(&gunbodies::kM249);
@@ -2158,7 +2170,7 @@ int main() {
                         std::strcat(std::strcat(missed, " "), sp->name);
                 }
             }
-            CheckF(n == 22 && through == n && on == n,
+            CheckF(n == 28 && through == n && on == n,
                    "s4 all %d let go of on the deck (every magazine and box, the M240's and the PKP's, the shell, the M320's case, a casing, the rifle, the "
                    "M249): with the old rule %d went through it, with the soldier's floor %d lie on it (at worst %.1f mm over it, %.1f mm into it)%s%s",
                    n, through, on, worstOver * 1000.0f, worstInto * 1000.0f, missed[0] ? "; not:" : "", missed);

@@ -7,12 +7,14 @@
 // tools/knifetest.cpp K15 measures them again from those dumps and checks every number here (SKIP without them). What only the game in play gives says
 // where it comes from: the draws as the game binds them, the knife's frame bone and its slash (measured in Uprising on 2026-12-02), the game's own hand
 // on its grip (measured from the second session's recording, 2026-12-02) and a swing's speed that is a stab (still UNMEASURED). Where it's kept on the
-// body is the owner's decision, made (2026-11-30: the left
-// hip or waist, knifehip.h). Missing() names the first row unmeasured. The knife in the hand (knifehand.h, weapon.txt "knifehand") is ON by default
+// body is the owner's decision, made (2026-11-30: the left hip or waist; moved by him on 2026-12-09, after Operation Guillotine, to the left rib
+// cage, knifehip.h). Missing() names the first row unmeasured. The knife in the hand (knifehand.h, weapon.txt "knifehand") is ON by default
 // since the owner looked at it in the headset (2026-12-02 ~17:30, Uprising's start, "knifehand test": "the placement looks good"): kHold below is
 // measured (its rest on the game's palm and its slash's path) and approved by that look (HoldReady), the one row input.cpp's line names the first time
 // the knife comes up; "knifehand 0" brings back the old way (the player's own empty hands, the knife not drawn: emptyhands.h). The swing (knifeswing.h)
-// still goes by the controller's own speed and place, its speed a seated guess, off by default till a recording fills the swing's row.
+// still goes by the controller's own speed and place, its speed a seated guess, off by default till a recording fills the swing's row. Dima's machete
+// (Comrades) has its own rows after the knife's (docs/research/knife.md section 9): measured 2026-12-09 in the game, its grip fitted on his own hand,
+// NOT approved yet: kMacheteApproval is the one switch that puts it in the hand for every player (weapon.txt "machetehand 1" films it before).
 
 namespace kniferows {
 
@@ -42,6 +44,12 @@ constexpr Mesh kMachete = {"weapons/machete/machete_1p_mesh", "machete", 3990, 0
 constexpr Mesh kClaymore = {"weapons/gadgets/claymore/claymore_1p_mesh", "claymore", 8124, 0, 2631, 8124, 8124, 1427,
                             {-0.1080f, -0.1154f, -0.0603f}, {0.1080f, 0.0807f, 0.0736f}, false, -1, 0.0f, {0.0f, 0.0f}, {0.0f, 0.0f}};
 constexpr const Mesh* kMeshes[] = {&kKnife, &kMachete, &kClaymore};
+// The machete's own points in its mesh (kMachete above; knifehand.h has the knife's): its tip, its pommel, its grip's middle (y -0.0594 to +0.0913) and
+// its guard's middle (y -0.0651 to -0.0594), all on its blade's line (x and z 0).
+inline constexpr float kMacheteTip[3] = {0.0f, -0.3257f, 0.0f};
+inline constexpr float kMachetePommel[3] = {0.0f, 0.0913f, 0.0f};
+inline constexpr float kMacheteGripMiddle[3] = {0.0f, 0.01595f, 0.0f};
+inline constexpr float kMacheteGuard[3] = {0.0f, -0.06225f, 0.0f};
 
 // The game's own hold on the knife: its frame on the game's right PALM (the gloves' bone 32, knifehand.h's kAnchor), the right palm's middle on it and
 // its tip in the hand, at rest, frame-paired (the knife's colour draw and the gloves' colour draw of the same frame: weapon.txt "knifehold N", whose
@@ -143,7 +151,10 @@ constexpr Owed kOwed[] = {
     {"a swing's speed that is a stab, not a hand moved about",
      "a recording of real swings in the headset (the controller's own speed: knifeswing.h's \"Knife: a move\" lines, docs/research/knife.md's runbook)",
      false},
-    {"where the knife is kept on the body", "the owner's decision, 2026-11-30: the left hip or waist (knifehip.h)", true},
+    {"where the knife is kept on the body",
+     "the owner's decision, 2026-12-09 (after Operation Guillotine's bathroom fight): the left rib cage (knifehip.h; the left hip or waist from "
+     "2026-11-30)",
+     true},
 };
 constexpr int kOwedCount = static_cast<int>(sizeof(kOwed) / sizeof(kOwed[0]));
 constexpr int kOwedHand = 2, kOwedSwing = 4, kOwedPlace = 5;  // (the game's hand on it; the swing's speed; the body's place)
@@ -212,6 +223,138 @@ constexpr bool GripHolds() {
     return true;
 }
 static_assert(GripHolds(), "kGrip: every finger's middle and last segments on the handle");
+
+// ---- The machete in the hand: Dima's, in Comrades (docs/research/knife.md section 9) ----
+// Comrades is played as Dima (his kit: slot 0 the AS Val, 1 the AKS-74u, 6 the M67, 7 the machete), and the machete is his knife there. The game's own
+// hold on it was recorded in the game on 2026-12-09 (og_Save_IntroStart: build\survey\Machete_idle_slash.bin, the machete up at rest, then a slash by
+// Fire) and its draws measured by a draw scan with it up (build\survey\Machete_draws.txt: its colour draw 3990 indices from 0, stride 48, stencil 32,
+// and its depth pass 3990 from 3990, stride 16, the machete's frame on palette bone 0 in both: knifehand.h kDraws). Every machete colour draw of the
+// recording paired offline with Dima's hands' row of its own frame (his gloves' draw made into the Marines' gloves' row as skin.cpp's DrawDimaArms
+// makes it, paired as DrawKnifePart pairs: the row read before the machete's colour draw in the same frame): 860 frames of 860, 306 of them idle
+// before the slash. What it shows: the game holds the machete with the knife's own animation. On the palm its rest is the knife's kHold within
+// 0.062 mm and 0.000 degrees, and its fingers kHoldHand's within 0.001 mm and 0.028 degrees (the wrist 37 and the cuff 44 differ 1-1.6 mm: the arm's,
+// not the hand on the handle). Its rows are its own all the same (tools/knifegrip.cpp --machete prints them: its rest, its slash, its hand), and its
+// grip is fitted on Dima's own hand and the machete's own handle, thicker than the knife's (kMacheteGrip below).
+//
+// THE ONE SWITCH: kMacheteApproval. Null: not approved (the owner hasn't seen it in the headset yet), and with no weapon.txt line the machete is the
+// game's own as before (Dima's own empty hands at the controllers with it up, its draws left out: skin.cpp's MacheteOnDima; the rib cage refuses it,
+// said). weapon.txt "machetehand 1" draws it in the hand that holds it for the films whatever this says; "machetehand 0" never. Once the owner has
+// looked at the pictures (docs/research/knife.md 9.4) his words go here (who, when, what he saw): the machete in the hand for every player, drawn,
+// taken and put back at the left rib cage as the knife.
+constexpr const char* kMacheteApproval = nullptr;
+// The game's own hold on the machete, as kHold's on the knife (its frame on the game's right palm, the palm's middle on it, its tip in the hand, the
+// farthest it went on the palm through the first slash): the recording's 306 idle frames' mean, on the palm within 0.077 mm and 0.028 degrees of it.
+constexpr Hold kMacheteHold = {true,
+                               true,
+                               kMacheteApproval != nullptr,
+                               {0.3871f, 0.5047f, 0.7717f, -0.5343f, 0.7370f, 0.3336f, -0.5878f, 1.0666f, -0.5541f, 0.7963f, -0.2428f, 0.2050f},
+                               {0.0879f, -0.0082f, -0.0007f},
+                               {-0.6987f, 0.9579f, -0.0543f},
+                               144.5f,
+                               26.96f,
+                               "Comrades, og_Save_IntroStart, 2026-12-09: build\\survey\\Machete_idle_slash.bin, frame-paired offline (Dima's hands' row as "
+                               "DrawDimaArms makes it: 860 machete frames of 860 paired, 306 idle)",
+                               kMacheteApproval};
+// The machete in the hand may be drawn for players with no weapon.txt line: its hold measured, its path recorded, approved (kMacheteApproval).
+constexpr bool MacheteHoldReady() {
+    return kMacheteHold.measured && kMacheteHold.path && kMacheteHold.approved;
+}
+// The game's own slash with the machete on its palm, frame by frame from the slash's first move (the press itself isn't in the recording's lines: its
+// first move at 4344 ms, frame 141241; 72 frames a second): its grip's middle and its tip moved from the rest (mm) and its turn (degrees), the first
+// slash till the machete is back at its rest (frame 101: within 0.2 mm and 0.05 degrees). The knife's slash again (kSlashPath): frames 0-1 the strike's
+// jump (10-14 cm off the palm, 8-11 degrees), 1-22 mm through the strike, frames 28-30 the recovery's jump (15 cm, 27 degrees), then the drift along the
+// palm turning up to 24 degrees (the tip 14 cm), back within 2 degrees by frame 79 (+1.1 s). Held still in the hand all the same (knifehand.h's Steady):
+// this is the record, as the knife's.
+inline constexpr PathPoint kMacheteSlashPath[] = {
+    {141.0f, 142.7f, 10.91f}, {108.2f, 101.0f, 7.88f}, {8.9f, 9.1f, 0.25f},     {13.0f, 13.3f, 0.34f},   {1.5f, 1.6f, 0.06f},     {22.0f, 23.2f, 0.84f},
+    {10.6f, 11.0f, 0.39f},   {13.9f, 13.7f, 0.26f},   {14.8f, 14.5f, 0.25f},   {8.2f, 8.2f, 0.12f},     {22.1f, 22.1f, 0.32f},   {4.8f, 4.8f, 0.07f},
+    {17.5f, 17.8f, 0.21f},   {12.2f, 12.5f, 0.16f},   {4.7f, 5.6f, 0.35f},     {7.0f, 8.6f, 0.53f},     {0.4f, 0.5f, 0.03f},     {4.7f, 5.5f, 0.20f},
+    {2.1f, 2.5f, 0.10f},     {1.6f, 1.9f, 0.08f},     {1.7f, 2.0f, 0.09f},     {0.5f, 0.6f, 0.03f},     {1.5f, 1.7f, 0.06f},     {0.3f, 0.3f, 0.00f},
+    {1.7f, 1.8f, 0.07f},     {1.3f, 1.4f, 0.05f},     {0.6f, 0.7f, 0.06f},     {0.9f, 1.1f, 0.10f},     {13.5f, 13.1f, 2.33f},   {147.2f, 157.8f, 26.96f},
+    {64.9f, 88.2f, 13.24f},  {71.6f, 72.4f, 1.83f},   {69.8f, 71.1f, 2.28f},   {67.8f, 70.0f, 2.83f},   {66.0f, 69.6f, 3.57f},   {64.1f, 69.2f, 4.23f},
+    {62.4f, 69.6f, 5.04f},   {60.5f, 70.3f, 5.81f},   {58.5f, 71.4f, 6.64f},   {56.8f, 73.0f, 7.48f},   {54.7f, 74.8f, 8.24f},   {53.0f, 77.1f, 9.15f},
+    {51.0f, 79.8f, 9.97f},   {49.1f, 82.6f, 10.83f},  {47.3f, 85.7f, 11.67f},  {45.3f, 88.9f, 12.47f},  {43.4f, 92.3f, 13.35f},  {41.4f, 96.1f, 14.14f},
+    {39.4f, 99.3f, 14.98f},  {37.6f, 103.0f, 15.76f}, {35.7f, 106.2f, 16.47f}, {33.9f, 109.4f, 17.19f}, {32.2f, 113.6f, 17.89f}, {30.4f, 115.7f, 18.53f},
+    {28.5f, 119.8f, 19.22f}, {27.0f, 122.5f, 19.81f}, {25.2f, 125.3f, 20.39f}, {23.4f, 128.9f, 20.96f}, {21.9f, 131.0f, 21.44f}, {19.8f, 134.2f, 21.98f},
+    {18.4f, 136.4f, 22.39f}, {16.7f, 138.4f, 22.78f}, {14.9f, 140.4f, 23.14f}, {13.3f, 141.9f, 23.44f}, {11.5f, 142.7f, 23.65f}, {9.9f, 143.7f, 23.87f},
+    {8.3f, 144.1f, 23.97f},  {6.9f, 141.9f, 23.70f},  {5.6f, 138.9f, 23.23f},  {4.7f, 134.1f, 22.42f},  {3.7f, 123.2f, 20.68f},  {3.0f, 112.6f, 18.86f},
+    {2.4f, 96.9f, 16.29f},   {1.7f, 80.1f, 13.53f},   {1.3f, 63.9f, 10.84f},   {1.0f, 46.2f, 7.94f},    {0.7f, 30.8f, 5.45f},    {0.5f, 19.3f, 3.60f},
+    {0.3f, 8.1f, 2.01f},     {0.2f, 2.7f, 1.46f},     {0.1f, 0.9f, 1.31f},     {0.1f, 2.9f, 1.31f},     {0.0f, 2.7f, 1.23f},     {0.0f, 2.6f, 1.14f},
+    {0.0f, 2.4f, 1.04f},     {0.1f, 2.1f, 0.95f},     {0.1f, 2.0f, 0.85f},     {0.2f, 1.8f, 0.75f},     {0.2f, 1.6f, 0.66f},     {0.2f, 1.4f, 0.57f},
+    {0.2f, 1.2f, 0.49f},     {0.2f, 1.1f, 0.43f},     {0.1f, 0.9f, 0.36f},     {0.1f, 0.8f, 0.33f},     {0.1f, 0.7f, 0.28f},     {0.1f, 0.6f, 0.23f},
+    {0.1f, 0.5f, 0.19f},     {0.1f, 0.4f, 0.16f},     {0.1f, 0.3f, 0.13f},     {0.1f, 0.3f, 0.08f},     {0.1f, 0.2f, 0.06f},     {0.1f, 0.2f, 0.03f},
+};
+constexpr int kMacheteSlashPathFrames = static_cast<int>(sizeof(kMacheteSlashPath) / sizeof(kMacheteSlashPath[0]));
+constexpr int kMacheteSlashFrame = 141241, kMacheteSlashMs = 4344;  // (where in the recording: its first slash's first move)
+// The game's own right hand on the machete at idle, on its palm, as kHoldHand on the knife (each of the gloves' bones 23-44 as inverse(bone 32) * bone,
+// the palm's own entry the identity; the left hand's this mirrored): the recording's 306 idle frames, frame-paired, their mean, each bone made rigid
+// again (tools/knifegrip.cpp --machete --rows). The knife's own hand within 0.001 mm and 0.028 degrees but for the wrist 37 and the cuff 44.
+inline constexpr float kMacheteHoldHand[22][12] = {
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 23
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 24
+    {0.712897f, -0.430883f, 0.553279f, 0.182317f, 0.652203f, 0.697308f, -0.297310f, 0.756625f, -0.257700f, 0.572801f, 0.778132f, -0.713002f},  // 25
+    {0.709981f, -0.459102f, 0.533996f, 0.216533f, 0.675418f, 0.658572f, -0.331804f, 0.817949f, -0.199343f, 0.596245f, 0.777660f, -0.705837f},  // 26
+    {0.684030f, -0.461427f, 0.564968f, 0.199956f, 0.676741f, 0.690500f, -0.255405f, 0.766677f, -0.272259f, 0.557042f, 0.784589f, -0.706694f},  // 27
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 28
+    {0.627733f, -0.489963f, 0.604886f, 0.198382f, 0.744241f, 0.605517f, -0.281877f, 0.897091f, -0.228159f, 0.627125f, 0.744754f, -0.751615f},  // 29
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 30
+    {-0.440767f, 0.141721f, 0.886363f, -1.161193f, 0.676408f, -0.596699f, 0.431767f, 1.939287f, 0.590082f, 0.789852f, 0.167144f, -0.301497f},  // 31
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 32
+    {-0.325490f, -0.005406f, 0.945530f, -0.939623f, 0.886438f, -0.349755f, 0.303149f, 1.844540f, 0.329065f, 0.936826f, 0.118634f, -0.608618f},  // 33
+    {0.246753f, -0.455245f, 0.855491f, -0.113681f, 0.962377f, 0.218756f, -0.161172f, 1.404191f, -0.113771f, 0.863075f, 0.492096f, -0.878468f},  // 34
+    {1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f, 0.000000f, 0.000000f, 0.000000f, 1.000000f, 0.000000f},  // 35
+    {0.987678f, 0.058576f, 0.145125f, -0.103518f, -0.077366f, 0.988827f, 0.127422f, -0.052814f, -0.136039f, -0.137079f, 0.981174f, 0.092182f},  // 36
+    {0.966419f, -0.252916f, -0.045481f, 0.273591f, 0.256620f, 0.959131f, 0.119221f, 0.157298f, 0.013469f, -0.126888f, 0.991826f, 0.150396f},  // 37
+    {-0.238657f, -0.177718f, 0.954704f, -0.729380f, 0.910208f, -0.383596f, 0.156128f, 1.928614f, 0.338473f, 0.906240f, 0.253309f, -0.592752f},  // 38
+    {0.965741f, 0.183324f, -0.183673f, -0.163302f, -0.246965f, 0.866630f, -0.433543f, 0.148736f, 0.079698f, 0.464052f, 0.882216f, -0.436437f},  // 39
+    {-0.463972f, 0.316486f, 0.827385f, -1.341920f, 0.668794f, -0.487329f, 0.561449f, 1.786370f, 0.580900f, 0.813847f, 0.014443f, -0.287891f},  // 40
+    {-0.226808f, -0.124147f, 0.965995f, -0.781403f, 0.951897f, -0.238080f, 0.192901f, 1.793012f, 0.206036f, 0.963278f, 0.172173f, -0.706398f},  // 41
+    {-0.281028f, -0.057823f, 0.957956f, -0.888667f, 0.889241f, -0.391097f, 0.237262f, 1.903148f, 0.360934f, 0.918531f, 0.161328f, -0.561693f},  // 42
+    {-0.442047f, 0.267747f, 0.856099f, -1.293203f, 0.642255f, -0.571789f, 0.510456f, 1.869031f, 0.626182f, 0.775480f, 0.080796f, -0.234386f},  // 43
+    {0.893607f, -0.393527f, -0.215877f, 0.421498f, 0.434309f, 0.879514f, 0.194503f, 0.324803f, 0.113325f, -0.267567f, 0.956852f, 0.364455f},  // 44
+};
+// The game's own hold on the machete made firmer, as kGrip on the knife: fitted by tools/knifegrip.cpp --machete on Dima's own right hand from the
+// game's files (characters/arms/arms1p_ru/arms1p_rus_mesh: his gloves' draw 9684 from 6759 and his bare fingers' 4890 from 16443, the hand drawn on his
+// levels, at its own width, the fingers whole), the machete's own mesh (weapons/machete/machete_1p_mesh) and the idle hold above. What the game's own
+// hold has (before): the handle, thicker than the knife's, through the base of the fingers, the palm 15.6 mm and the fingers' first segments 10-14 mm
+// into it (inside the fist, unseen: the knife's 10 and 7-10), the four fingers' middle and last segments from 5 mm into it to 6 mm off it, and the
+// thumb 11 mm through the pommel's end. Made firmer: the four fingers' middle and last segments on the handle within 1 mm, their first segments no
+// deeper than the game's own less 1 mm (the little finger's 0.14 mm deeper); the thumb's base turned 36 degrees (the knife's stays the game's; on the
+// machete the thumb can't reach the handle without it: bent at its other two joints alone it stood out of the fist) and its middle and last segments on
+// the handle within 1 mm, over the pommel's side; the palm no deeper (15.2 mm: the thumb's base turned moves the skin at its root half a millimetre
+// out). The guard (y -0.0651 to -0.0594) clear: the nearest skin 21.2 mm from it, no vertex of the hand inside it, before and after.
+// knifehandtest MA6 measures it again on the same meshes (SKIP without them).
+constexpr Grip kMacheteGrip = {
+    {{-36.00f, 13.75f, 26.25f}, {-7.50f, 3.50f, 1.25f}, {0.00f, 1.00f, 0.50f}, {1.25f, 8.50f, 0.00f}, {-6.25f, 10.00f, 23.75f}},
+    {{-5.4f, -11.0f, -3.4f}, {-14.1f, -4.6f, 1.5f}, {-10.4f, -0.5f, 0.6f}, {-9.6f, 3.1f, 4.5f}, {-13.8f, -2.5f, 5.6f}},
+    {{-4.5f, -0.9f, -0.0f}, {-11.9f, -0.9f, -0.0f}, {-10.4f, -0.9f, -0.0f}, {-10.1f, -0.6f, -0.0f}, {-13.9f, -0.9f, -0.0f}},
+    "tools/knifegrip.cpp --machete, 2026-12-09: Dima's right hand and the machete from the game's files, the Comrades recording's idle hold"};
+// Each finger of the machete's grip on its handle, as GripHolds: its middle and last segments within 1.5 mm off or into it, its first never deeper
+// than the game's own less 1 mm (the thumb's too, its base turned).
+constexpr bool MacheteGripHolds() {
+    for (int f = 0; f < 5; ++f) {
+        for (int s = 1; s < 3; ++s)
+            if (kMacheteGrip.after[f][s] > 1.5f || kMacheteGrip.after[f][s] < -1.5f)
+                return false;
+        if (kMacheteGrip.after[f][0] < kMacheteGrip.before[f][0] - 1.0f)
+            return false;
+    }
+    return true;
+}
+static_assert(MacheteGripHolds(), "kMacheteGrip: every finger's middle and last segments on the handle");
+static_assert(!kMacheteHold.approved || kMacheteHold.approval, "an approved hold says who approved it");
+static_assert(sizeof(kMacheteHoldHand) == sizeof(kHoldHand), "the machete's hand table is the knife's shape (the gloves' bones 23-44)");
+
+// Which blade's rows (knifehand.h draws either by them): the knife's (Uprising, Night Shift, Guillotine...) or Dima's machete (Comrades).
+constexpr const Hold& HoldOf(bool machete) {
+    return machete ? kMacheteHold : kHold;
+}
+constexpr const float (*HandOf(bool machete))[12] {
+    return machete ? kMacheteHoldHand : kHoldHand;
+}
+constexpr const Grip& GripOf(bool machete) {
+    return machete ? kMacheteGrip : kGrip;
+}
 
 // The first row still unmeasured, or null: every row measured.
 inline const Owed* Missing() {

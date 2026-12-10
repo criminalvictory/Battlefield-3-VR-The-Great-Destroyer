@@ -31,6 +31,7 @@
 #include <thread>
 #include <vector>
 
+#include "../src/leftlike.h"
 #include "meshdump.h"
 
 using namespace meshdump;
@@ -39,7 +40,11 @@ namespace {
 
 constexpr float kMiddle[3] = {0.537f, 1.098f, 0.207f};
 constexpr int8_t kDepth[handpose::kBones] = {0, 0, 3, 3, 0, 0, 0, 1, 0, 1, 3, 1, 0, 1, 0, 3, 2, 2, 1, 2, 2, 2, 3};
-constexpr float kWidth = 1.15f;     // the user's palm width (hands.cpp g_leftWidth)
+// The glove the hand is fitted on: the new hand, every glove's since the owner's word of 2026-12-09 ("Well this new hand has to be the default now"):
+// the glove's own width, its fingers whole (handpose's own unspecified slim). "oldhand" anywhere among the arguments: the old left glove the tables
+// before 2026-12-09 were fitted on, its palm 1.15 across (hands.cpp's g_leftWidth then) and its fingers at 0.88 (leftlike::kOldSlim, set as
+// handpose's unspecified slim), to make such a table again bit for bit. docs/research/left-hand-like-right.md sections 12 and 13.
+float g_width = 1.0f;
 constexpr float kAllowed = 0.0025f; // a glove's give: this far into the round at most, anywhere
 constexpr float kPi = 3.14159265f;
 constexpr float kSpreadApart[4] = {3.0f, 0.25f, -1.25f, -4.25f};  // the fingers' turn at their knuckles: Pose's spread 0.25
@@ -219,7 +224,7 @@ struct Round {
 void RoundTurn(const float* D, float* R) {
     // The pinch's, as drawn: the drawn palm (Pose's at this width) times the game's palm's inverse; its rows made square again (the palm's widening isn't a turn).
     float palm[handpose::kBones][12];
-    handpose::Pose(handpose::Fingers{}, kWidth, palm);
+    handpose::Pose(handpose::Fingers{}, g_width, palm);
     float inv[12], drawn[12];
     InvertRigid(kPinchPalm, inv);
     for (int i = 0; i < 3; ++i)
@@ -321,14 +326,14 @@ bool Close(const Target& t, handpose::JointPose& pose, float& angle, float low, 
         if (low > high)
             return false;
         angle = low;
-        handpose::PoseJoints(pose, kWidth, bones);
+        handpose::PoseJoints(pose, g_width, bones);
         if (GapOf(t, bones, part) >= -kAllowed)
             break;
     }
     float last = low;
     for (float a = low; a <= high; a += 2.0f) {
         angle = a;
-        handpose::PoseJoints(pose, kWidth, bones);
+        handpose::PoseJoints(pose, g_width, bones);
         if (GapOf(t, bones, part) < -kAllowed) {
             if (a <= low)
                 return false;
@@ -336,7 +341,7 @@ bool Close(const Target& t, handpose::JointPose& pose, float& angle, float low, 
             for (int i = 0; i < 5; ++i) {
                 const float m = (l + h) / 2;
                 angle = m;
-                handpose::PoseJoints(pose, kWidth, bones);
+                handpose::PoseJoints(pose, g_width, bones);
                 (GapOf(t, bones, part) < -kAllowed ? h : l) = m;
             }
             angle = l;
@@ -355,7 +360,7 @@ void TipDown(const Target& t, handpose::JointPose& pose, float& angle, float hig
     float keep = angle;
     for (float a = angle; a <= high; a += 1.0f) {
         angle = a;
-        handpose::PoseJoints(pose, kWidth, bones);
+        handpose::PoseJoints(pose, g_width, bones);
         if (GapOf(t, bones, g_moves[f][3]) < -std::min(g_padSink, kAllowed)) {
             angle = keep;
             return;
@@ -399,7 +404,7 @@ bool LayFinger(const Target& t, const float* palmWay, const float* fingersWay, i
             continue;
         }
         TipDown(t, p, p.finger[k][2], 85.0f, f);
-        handpose::PoseJoints(p, kWidth, bones);
+        handpose::PoseJoints(p, g_width, bones);
         float tip[3];
         JointAt(bones, f, 3, tip);
         const float v[3] = {tip[0] - t.round->O[0], tip[1] - t.round->O[1], tip[2] - t.round->O[2]};
@@ -443,7 +448,7 @@ bool LayThumb(const Target& t, const float* palmWay, const float* fingersWay, ha
         if (!Close(t, p, p.thumbLast, 5.0f, 85.0f, g_moves[0][3]))
             continue;
         TipDown(t, p, p.thumbLast, 85.0f, 0);
-        handpose::PoseJoints(p, kWidth, bones);
+        handpose::PoseJoints(p, g_width, bones);
         float j1[3], j2[3], tip[3];
         JointAt(bones, 0, 1, j1), JointAt(bones, 0, 2, j2), JointAt(bones, 0, 3, tip);
         const float v[3] = {tip[0] - t.round->O[0], tip[1] - t.round->O[1], tip[2] - t.round->O[2]};
@@ -514,7 +519,7 @@ float MostAlong(const Round& round, const float (*bones)[12], const std::vector<
 // Where the nose and the base stand out of the fist.
 void Ends(Result& r) {
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(r.pose, kWidth, bones);
+    handpose::PoseJoints(r.pose, g_width, bones);
     const float nose = r.round.NoseAlong();
     r.noseOutIndex = MostAlong(r.round, bones, g_finger[1], false) - nose;
     r.noseOutThumb = MostAlong(r.round, bones, g_finger[0], false) - nose;
@@ -539,7 +544,7 @@ bool FitAt(float turnDeg, float tiltDeg, float along, Result& r) {
     handpose::JointPose open;
     std::memcpy(open.fingerApart, g_apart, sizeof(g_apart));
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(open, kWidth, bones);
+    handpose::PoseJoints(open, g_width, bones);
     // The base first where the open hand's little finger ends, then where the closed one's does, until it's still.
     Round round;
     float O[3];
@@ -555,7 +560,7 @@ bool FitAt(float turnDeg, float tiltDeg, float along, Result& r) {
     for (int iteration = 0; iteration < 4; ++iteration) {
         // Brought up out of the palm until the palm meets it.
         pose = open;
-        handpose::PoseJoints(pose, kWidth, bones);
+        handpose::PoseJoints(pose, g_width, bones);
         float low = 0.01f, high = 0.10f;
         Target target;
         target.round = &round;
@@ -595,7 +600,7 @@ bool FitAt(float turnDeg, float tiltDeg, float along, Result& r) {
             }
             fingersScore += lay.score * 0.25f;
         }
-        handpose::PoseJoints(pose, kWidth, bones);
+        handpose::PoseJoints(pose, g_width, bones);
         const float wanted = MostAlong(round, bones, g_finger[4], true) + g_baseOut;
         if (g_why) {
             std::printf("pass %d: palm at %.4f, base at %.4f, wanted at %.4f; along the round from O towards the base (mm), each finger from .. to:", iteration, h, baseAlong, wanted);
@@ -634,7 +639,7 @@ bool FitAt(float turnDeg, float tiltDeg, float along, Result& r) {
         ++laid;
         // Not over the nose: the thumb no further out that way than the index finger, or the nose can't go in.
         float laidBones[handpose::kBones][12];
-        handpose::PoseJoints(p, kWidth, laidBones);
+        handpose::PoseJoints(p, g_width, laidBones);
         const float pastIndex = MostAlong(r.round, laidBones, g_finger[1], false) - MostAlong(r.round, laidBones, g_finger[0], false);
         const float score = fingersScore + lay.score - std::fabs(roll) * 0.08f - std::max(spread - 45.0f, 0.0f) * 0.4f - std::max(out - 55.0f, 0.0f) * 0.4f -
                             std::fabs(tiltDeg) * 1.0f - std::fabs(turnDeg - 15.0f) * 0.3f - std::max(pastIndex, 0.0f) * 1000.0f * g_thumbPast;
@@ -728,7 +733,7 @@ float FacesDistance(const std::vector<float>& at, const float* p) {
 Check Measure(const Result& r) {
     Check c;
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(r.pose, kWidth, bones);
+    handpose::PoseJoints(r.pose, g_width, bones);
     Target t;
     t.round = &r.round;
     std::vector<float> roundAt(g_round.pos.size());
@@ -790,7 +795,7 @@ void Draw(const std::vector<Result>& fits, const char* path) {
     for (int row = 0; row < static_cast<int>(fits.size()); ++row) {
         const Result& r = fits[row];
         float bones[handpose::kBones][12];
-        handpose::PoseJoints(r.pose, kWidth, bones);
+        handpose::PoseJoints(r.pose, g_width, bones);
         std::vector<float> placed(g_glove.size() * 3);
         for (size_t i = 0; i < g_glove.size(); ++i)
             PosePoint(bones, static_cast<int>(i), &placed[i * 3]);
@@ -894,7 +899,7 @@ void DrawBig(const Result& r, const char* path) {
     constexpr float kBody[3] = {0.55f, 0.56f, 0.6f}, kNose[3] = {0.42f, 0.48f, 0.22f}, kBase[3] = {0.8f, 0.62f, 0.3f};
     const float scale = kSide / 0.17f;
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(r.pose, kWidth, bones);
+    handpose::PoseJoints(r.pose, g_width, bones);
     std::vector<float> placed(g_glove.size() * 3);
     for (size_t i = 0; i < g_glove.size(); ++i)
         PosePoint(bones, static_cast<int>(i), &placed[i * 3]);
@@ -950,7 +955,7 @@ void DrawBig(const Result& r, const char* path) {
 // ---- The tables ----
 void WriteTables(const Result& r, const char* path, const std::string& command) {
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(r.pose, kWidth, bones);
+    handpose::PoseJoints(r.pose, g_width, bones);
     const Check c = Measure(r);
     // Where along the round each finger lies (its nearest part's place on the round's bone).
     float lieAt[5] = {};
@@ -1015,7 +1020,8 @@ void WriteTables(const Result& r, const char* path, const std::string& command) 
     std::fprintf(f, "// ring %.1f %.1f %.1f, little %.1f %.1f %.1f; their turn towards the thumb at the knuckles %g %g %g %g.\n", r.pose.finger[2][0], r.pose.finger[2][1],
                  r.pose.finger[2][2], r.pose.finger[3][0], r.pose.finger[3][1], r.pose.finger[3][2], r.pose.fingerApart[0], r.pose.fingerApart[1], r.pose.fingerApart[2],
                  r.pose.fingerApart[3]);
-    std::fprintf(f, "// Bone 1, the palm, is handpose::Pose's at width 1.15 (PoseJoints doesn't move it), so hands.cpp's re-anchoring on the palm leaves the round where it was fitted.\n");
+    std::fprintf(f, "// Bone 1, the palm, is handpose::Pose's at width %.2f (PoseJoints doesn't move it), so hands.cpp's re-anchoring on the palm leaves the round where it was fitted.\n",
+                 g_width);
     std::fprintf(f, "// Made again by, from the project's folder in an x86 developer prompt (no CMake target: the running game held the mod's DLL):\n");
     std::fprintf(f, "//   cl /nologo /EHsc /O2 /std:c++17 /DNOMINMAX /DWIN32_LEAN_AND_MEAN /I src /I tools /Febuild\\roundfit.exe /Fobuild\\ tools\\roundfit.cpp src\\handpose.cpp\n");
     std::fprintf(f, "//   %s\n\n", command.c_str());
@@ -1025,7 +1031,7 @@ void WriteTables(const Result& r, const char* path, const std::string& command) 
     std::fprintf(f, "constexpr float kRoundInGlove[12] = {");
     for (int k = 0; k < 12; ++k)
         std::fprintf(f, "%.6ff%s", r.round.place[k], k == 11 ? "};\n\n" : ", ");
-    std::fprintf(f, "// Each left glove bone (0-22) as handpose::PoseJoints gives it at width 1.15 (bind space -> glove space): the fitted carry grip.\n");
+    std::fprintf(f, "// Each left glove bone (0-22) as handpose::PoseJoints gives it at width %.2f (bind space -> glove space): the fitted carry grip.\n", g_width);
     std::fprintf(f, "constexpr float kFingers[23][12] = {\n");
     for (int b = 0; b < handpose::kBones; ++b) {
         std::fprintf(f, "    {");
@@ -1040,6 +1046,15 @@ void WriteTables(const Result& r, const char* path, const std::string& command) 
 }  // namespace
 
 int main(int argc, char** argv) {
+    // "oldhand": the old left glove (g_width above), the word taken out of the arguments wherever it is.
+    for (int i = 1; i < argc; ++i)
+        if (!std::strcmp(argv[i], "oldhand")) {
+            g_width = 1.15f;
+            handpose::Tune("slim", &leftlike::kOldSlim, 1);
+            for (int j = i; j + 1 < argc; ++j)
+                argv[j] = argv[j + 1];
+            --argc, --i;
+        }
     if (argc < 3) {
         std::fprintf(stderr, "usage: roundfit <build folder> <out.bmp> [pick turn tilt along out.h | why turn tilt along] [base=mm apart=i,m,r,l pad=mm palmin=mm thumbpast=n "
                              "turns=a:b:s tilts=a:b:s alongs=a:b:s]\n");
@@ -1127,7 +1142,7 @@ int main(int argc, char** argv) {
     {
         handpose::JointPose open;
         float bones[handpose::kBones][12];
-        handpose::PoseJoints(open, kWidth, bones);
+        handpose::PoseJoints(open, g_width, bones);
         for (int f = 1; f < 5; ++f)
             for (int d = 1; d <= 3; ++d) {
                 float a[3], b[3];

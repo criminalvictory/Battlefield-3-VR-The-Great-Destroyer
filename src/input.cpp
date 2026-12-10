@@ -43,6 +43,7 @@
 #include "qte.h"
 #include "qtefight.h"
 #include "qtewatch.h"
+#include "recoilguns.h"
 #include "reload.h"
 #include "skin.h"
 #include "slotkeys.h"
@@ -1263,7 +1264,13 @@ bool g_useTapByClick = false;
 bool g_useSwapped = false, g_toLauncher = true;
 WORD g_selectScan = 0;
 
+// When the mod last held the knife's key (6, as the player's bindings have it): B's, the rib's draw (knifehip's In::knifeKeyAt: a knife come up just
+// after it came by the mod's own key, never the game's own forced knife).
+std::atomic<ULONGLONG> g_knifeKeyAt{0};
+
 void HoldSelect(WORD scan) {
+    if (scan && scan == slotkeys::ScanOfKey(6))
+        g_knifeKeyAt.store(GetTickCount64(), std::memory_order_relaxed);
     if (g_selectScan && g_selectScan != scan)
         SendKey(g_selectScan, false);
     if (g_selectScan != scan)
@@ -1300,29 +1307,183 @@ void StowedWords(char* out, size_t size) {
     snprintf(out, size, "%s", where && where[0] ? where : "the gun put away");
 }
 
-// A pick of the user's (the D-pad, Touch's menu button, Y held: lead "Y held: "): recorded (LastPickAt), then its key held (HoldSelect). One that would
-// raise the gun put away at its place (hands::PickIsOwnSlot: the game's weapon already, and the game ignores its own weapon's key) sends no key: holsters
-// draw that gun into the right hand at the next hands::Update. Another slot's, with the gun put away, goes as ever: the game's switch, its gun into
-// the right hand (holster.h's Arrive goes by the pick's time).
-void Pick(int slot, const char* lead) {
+// A slot's gun in the picks' lines, as ammo read the slots this frame (nothing read of the game here): its name in the guns' table ("the Javelin"),
+// else its blueprint's last part ("the FGM148_SP"), else none (""): false.
+bool SlotGunName(int slot, char* out, size_t size) {
+    out[0] = 0;
+    if (slot < 0)
+        return false;
+    if (const recoilguns::Row* row = ammo::RowInSlot(slot)) {
+        snprintf(out, size, "the %s", row->name);
+        return true;
+    }
+    const char* name = ammo::NameInSlot(slot);
+    if (!name || !name[0])
+        return false;
+    const char* last = std::strrchr(name, '/');
+    snprintf(out, size, "the %s", last ? last + 1 : name);
+    return true;
+}
+
+// The launcher pick's slot (slotkeys::LauncherPickSlot: slot 5 where slot 5's gun is a launcher and slot 1's is known to be none, else slot 1 whenever it
+// holds a weapon, else slot 5), from this frame's state as ammo read it; why: the words of its reason for its line ("a launcher in slot 5, slot 1's 870
+// MCS not one").
+int LauncherSlot(char* why = nullptr, size_t whySize = 0) {
+    const bool carried1 = ammo::SecondaryCarried(), known1 = ammo::RowInSlot(1) != nullptr, launcher1 = ammo::LauncherInSlot(1),
+               launcher5 = ammo::LauncherInSlot(5);
+    const int slot = slotkeys::LauncherPickSlot(carried1, known1, launcher1, launcher5);
+    if (why && whySize) {
+        char one[96];
+        if (!SlotGunName(1, one, sizeof(one)))
+            snprintf(one, sizeof(one), "its gun");
+        if (!carried1)
+            snprintf(why, whySize, "%s", ammo::SlotCarried(5) ? "nothing in slot 1" : "nothing in slot 1 either");
+        else if (launcher1)
+            snprintf(why, whySize, "a launcher in slot 1");
+        else if (!known1)
+            snprintf(why, whySize, "slot 1's %s not known to the guns' table, slot 1 as before", one + (std::strncmp(one, "the ", 4) == 0 ? 4 : 0));
+        else if (!launcher5)
+            snprintf(why, whySize, "no launcher in slot 5, slot 1's gun as before");
+        else
+            snprintf(why, whySize, "a launcher in slot 5, slot 1's %s not one", one + (std::strncmp(one, "the ", 4) == 0 ? 4 : 0));
+    }
+    return slot;
+}
+
+// A pick of the user's (the D-pad, Touch's menu button, Y held: lead "Y held: "; what: "the launcher", "the rifle" or "the second gun"; why: its reason's
+// words, or null):
+// recorded (LastPickAt), then its key held (HoldSelect). Its line names the slot's gun ("the Javelin (slot 5, key 4)"), and says when the slot is the
+// game's weapon already. One that would raise the gun put away at its place (hands::PickIsOwnSlot: the game's weapon already, and the game ignores its own
+// weapon's key) sends no key: holsters draw that gun into the right hand at the next hands::Update. Another slot's, with the gun put away, goes as ever:
+// the game's switch, its gun into the right hand (holster.h's Arrive goes by the pick's time).
+void Pick(int slot, const char* lead, const char* what, const char* why) {
     NotePick(slot);
-    const char* name = slot == 1 ? "Stinger" : slot == 5 ? "launcher" : "rifle";
     const int key = KeyOfSlot(slot);
+    char gun[128], name[96];
+    if (SlotGunName(slot, name, sizeof(name)))
+        snprintf(gun, sizeof(gun), "%s (slot %d, key %d)", name, slot, key);
+    else
+        snprintf(gun, sizeof(gun), "slot %d (key %d), %s", slot, key, ammo::SlotCarried(slot) ? "its gun's name not read" : "empty");
+    const char* const already = ammo::GameSlot() == slot ? " (already the game's weapon)" : "";
+    const char* const colon = why && why[0] ? ": " : "";
+    why = why ? why : "";
     char where[128];
     if (hands::PickIsOwnSlot(slot)) {
         StowedWords(where, sizeof(where));
-        Log("Input: %sthe %s picked (key %d not sent: %s is the game's weapon already): holsters are to draw it from its place into the right hand", lead,
-            name, key, where);
+        Log("Input: %s%s picked: %s, the key not sent (%s is the game's weapon already): holsters are to draw it from its place into the right hand%s%s",
+            lead, what, gun, where, colon, why);
         return;
     }
     const bool stowed = hands::GunStowed();
     HoldSelect(ScanOfSlot(slot));
     if (stowed) {
         StowedWords(where, sizeof(where));
-        Log("Input: %sthe %s (key %d) picked with nothing in the hands (%s): the game's switch, into the right hand", lead, name, key, where);
+        Log("Input: %s%s picked: %s with nothing in the hands (%s): the game's switch, into the right hand%s%s%s", lead, what, gun, where, colon, why,
+            already);
     } else {
-        Log("Input: %sthe %s (key %d) picked", lead, name, key);
+        Log("Input: %s%s picked: %s%s%s%s", lead, what, gun, colon, why, already);
     }
+}
+
+// The picks the user asks for (the D-pad's or the trackpads' launcher and rifle picks, Touch's menu button between the two, Y held; weapon.txt pickpress
+// through the same, PickPressStep).
+enum class PickAsk : int { kNone = 0, kLauncher = 1, kRifle = 2, kSwap = 3, kY = 4 };
+
+// The rifle pick's last press with the rifle up in a hand that raised it (slotkeys::RifleUpPress; GetTickCount64, 0 none): a second within
+// slotkeys::kRifleTwiceMs raises slot 1 where three guns are carried (RiflePickSlot). Any other pick, or a press that raised slot 1, clears it.
+ULONGLONG g_rifleUpPressAt = 0;
+
+// A pick asked for, at its press (Y held at its hold): refused while the game's gun lies on the ground or flies into a hand (free hands draw it there only
+// while it's the game's weapon: no pick till a hand has it; put away at its place, holsters, it may be picked), said naming it. Otherwise its slot by
+// slotkeys.h's rules: the launcher pick's LauncherSlot; the rifle's RiflePickSlot (slot 0, or slot 1 pressed twice with the rifle up in a hand where three
+// guns are carried); Touch's button and Y held by SwapSlot (with three guns the three in turn, the rifle, the launcher, slot 1's gun; else toward the
+// launcher from slot 0, toward the rifle from the launcher pick's slot, otherwise the toggle as before), the toggle kept for the next. Its line (Pick)
+// says why.
+void PickAsked(PickAsk ask) {
+    const char* const lead = ask == PickAsk::kY ? "Y held: " : "";
+    const int gameSlot = ammo::GameSlot();
+    if (!hands::HoldsGun() && !hands::GunStowed()) {
+        g_rifleUpPressAt = 0;
+        char gun[96];
+        if (!SlotGunName(gameSlot, gun, sizeof(gun)))
+            snprintf(gun, sizeof(gun), "the gun");
+        Log("Input: %sno weapon picked: %s is on the ground", lead, gun);
+        return;
+    }
+    char why[256], launcherWhy[160];
+    const int launcherSlot = LauncherSlot(launcherWhy, sizeof(launcherWhy));
+    const bool carried1 = ammo::SecondaryCarried();
+    const bool three = slotkeys::ThreeGuns(launcherSlot, carried1);
+    const bool swap = ask == PickAsk::kSwap || ask == PickAsk::kY;
+    const ULONGLONG now = GetTickCount64();
+    // The rifle up in a hand: not put away at its place (its pick draws it there) nor lying (refused above).
+    const bool rifleInHand = hands::HoldsGun() && !hands::GunStowed();
+    const int slot = swap                         ? slotkeys::SwapSlot(gameSlot, launcherSlot, carried1, g_toLauncher)
+                     : ask == PickAsk::kLauncher ? launcherSlot
+                                                 : slotkeys::RiflePickSlot(launcherSlot, carried1, gameSlot, rifleInHand,
+                                                                           g_rifleUpPressAt ? now - g_rifleUpPressAt : ~0ull);
+    g_rifleUpPressAt = ask == PickAsk::kRifle && slotkeys::RifleUpPress(gameSlot, rifleInHand, slot) ? (now ? now : 1) : 0;
+    g_toLauncher = slot == 0;  // (as holsters' SelectSlot: the toggle's next from this gun)
+    char way[128] = "";
+    if (swap) {
+        const char* const next = slot == 5 ? "the launcher" : slot == 1 ? "slot 1's gun" : "the rifle";
+        if (three && (gameSlot == 0 || gameSlot == 5 || gameSlot == 1))
+            snprintf(way, sizeof(way), "the three in turn: the game's weapon in slot %d, %s next", gameSlot, next);
+        else if (gameSlot == 0)
+            snprintf(way, sizeof(way), "toward the launcher: the game's weapon in slot 0");
+        else if (gameSlot >= 0 && gameSlot == launcherSlot)
+            snprintf(way, sizeof(way), "toward the rifle: the game's weapon in slot %d, the launcher pick's", gameSlot);
+        else if (gameSlot >= 0)
+            snprintf(way, sizeof(way), "the toggle: the game's weapon in slot %d", gameSlot);
+        else
+            snprintf(way, sizeof(way), "the toggle: the game's weapon not read");
+    }
+    if (slot == launcherSlot) {  // (the launcher pick's slot is 1 or 5, never the rifle's; the rifle pick raises slot 1 only with three guns, slot 5 the launcher's)
+        snprintf(why, sizeof(why), "%s%s%s%s", launcherWhy, way[0] ? " (" : "", way, way[0] ? ")" : "");
+        Pick(launcherSlot, lead, "the launcher", why);
+        return;
+    }
+    if (slot == 1) {
+        char five[96];
+        if (!SlotGunName(5, five, sizeof(five)))
+            snprintf(five, sizeof(five), "slot 5's gun");
+        if (swap)
+            snprintf(why, sizeof(why), "%s (the launcher pick raises %s)", way, five);
+        else
+            snprintf(why, sizeof(why), "the rifle's pick pressed twice with the rifle up (the launcher pick raises %s)", five);
+        Pick(1, lead, "the second gun", why);
+        return;
+    }
+    snprintf(why, sizeof(why), "%s", way);
+    Pick(slot, lead, "the rifle", why);
+}
+
+// weapon.txt "pickpress launcher|rifle|swap|y" (StartPickPress, the reader's thread; Sync's either branch takes it, PickPressStep): one press of that
+// pick through PickAsked, as the buttons' (its refusals too: none in a gun's seat, none while the gun lies on the ground), for the in-game runbook with
+// nobody in the headset (docs/research/javelin.md): only with the stand-in on, neither controller tracked and the game in front (xhold's rules), refused
+// and said otherwise. Written once and taken out (a read with the line in it presses again).
+std::atomic<int> g_pickPress{0};
+
+void PickPressStep(bool leftTracked, bool rightTracked, bool seated) {
+    const int ask = g_pickPress.exchange(0, std::memory_order_relaxed);
+    if (!ask)
+        return;
+    const char* const name = ask == 1 ? "launcher" : ask == 2 ? "rifle" : ask == 3 ? "swap" : "y";
+    const char* const off = !g_standIn.load(std::memory_order_relaxed) ? "the stand-in is off (weapon.txt standin 1 first)"
+                            : leftTracked || rightTracked             ? "a controller is tracked (a player's own buttons pick)"
+                            : !GameHasFocus()                         ? "the game isn't in front"
+                                                                      : nullptr;
+    if (off) {
+        Log("Input: weapon.txt pickpress %s: no press: %s", name, off);
+        return;
+    }
+    Log("Input: a test's press of %s (weapon.txt pickpress %s)",
+        ask == 1 ? "the launcher pick" : ask == 2 ? "the rifle pick" : ask == 3 ? "the swap button (Touch's menu button)" : "Y held", name);
+    if (seated) {
+        Log("Input: no weapon picked: in a gun's seat the picks are quiet (as the buttons)");
+        return;
+    }
+    PickAsked(static_cast<PickAsk>(ask));
 }
 
 // The grenade launcher under the rifle, with a hand on its grip (hands::M320HeldBy, either hand): the rifle stays in the game's hand and the trigger of the hand on the
@@ -2046,7 +2207,9 @@ std::atomic<bool> g_qteOwnsNow[2] = {}, g_qteKeyInPlayNow{false}, g_qteFightNow{
 // prompt (KnifeStep) leaves the grips to it.
 bool g_qteAwaitedNow = false;
 // Any quick-time trigger live, a key awaited however long (in play or in a scripted moment), a fight's prompt or run, or a frame the fights couldn't be
-// read (QteAnyLive): the grip's tap of the use key waits (usepoint.h's TapBar::kQuickTime; the review of 01a5132, finding 7).
+// read (QteAnyLive): the grip's tap of the use key waits (usepoint.h's TapBar::kQuickTime; the review of 01a5132, finding 7), as B's pause (PauseStep)
+// and the right A as X (AAsX) do. But a fist fight's six left live in play with nothing else 10 s (a fight its level never stopped: Comrades' corridor,
+// Uprising's rat) count no more till anything else is live or a scripted moment comes (qte::LeftoverStep, QteOwnStep).
 std::atomic<bool> g_qteAnyLiveNow{false};
 bool g_qteFightOutsideSaid = false;  // (a fight run outside a scripted moment: said once a fight)
 // The keys QteKeys holds down, each bit's (E, F, Space, Z, Left Ctrl) as the mod's key it went down as (0 none) till it's let go: F and Z always,
@@ -2220,6 +2383,26 @@ void SayOwnerFreed(const qte::OwnerOut& f) {
     }
 }
 
+// A fist fight's six left live in play set aside from g_qteAnyLiveNow, or counted again (qte::LeftoverStep): said, 200 lines at most.
+void SayLeftover(const qte::LeftoverOut& l, int live) {
+    static int s_lines = 0;
+    if (l.setAside && s_lines < 200) {
+        ++s_lines;
+        Log("QTE: a fist fight's quick-time triggers left live: %.0f s of play with only them live (%d bus%s, each read as an attached fist fight; no "
+            "prompt, no key awaited, no fight's run, no scripted moment): a fight its level never stopped (Uprising's rat, Comrades' corridor, Kaffarov's "
+            "ending) or one left from before a load, set aside: B's pause, A as X and a free grip's click with no prompt no longer wait for them; a prompt, "
+            "a key awaited, a scripted moment, a frame not read or another fight's triggers count them again at once",
+            static_cast<double>(qte::kLeftoverMs) / 1000.0, live, live == 1 ? "" : "es");
+    }
+    if (l.back && s_lines < 200) {
+        ++s_lines;
+        Log("QTE: a fist fight's quick-time triggers left live count again after %.1f s set aside: %s (%d bus%s live, %d before): B's pause, A as X and a "
+            "free grip's click with no prompt wait for them again, till %.0f s more of play with only them live",
+            static_cast<double>(l.asideMs) / 1000.0, qte::LeftoverWord(l.why), live, live == 1 ? "" : "es", l.liveBefore,
+            static_cast<double>(qte::kLeftoverMs) / 1000.0);
+    }
+}
+
 // tracked: each controller tracked this frame (the test grip's as tracked), for weapon.txt "qtegrips 1"'s owner (qte::OwnerStepLost); with "qtegrips 0"
 // the owner as before (qte::OwnerStep), its lost clocks cleared.
 void QteOwnStep(const qte::In& in, const qte::Out& o, const qtewatch::Frame* awaited, const bool tracked[2]) {
@@ -2250,10 +2433,23 @@ void QteOwnStep(const qte::In& in, const qte::Out& o, const qtewatch::Frame* awa
     bool passed = false;
     const bool keepsGun = qte::KeyKeepsGun(g_qteKeyAge, keyInPlay, in.nowMs, &passed);
     if (passed)
-        Log("QTE: a quick-time key awaited in play %.0f s (a trigger left live in free play?): a let-go drops a gun again; a free grip still answers it",
+        Log("QTE: a quick-time key awaited in play %.0f s (a trigger left live in free play?): a let-go drops a gun again, the knife's holster "
+            "answers again; a free grip still answers it",
             static_cast<double>(qte::kKeyKeepsGunMost) / 1000.0);
     g_qteKeyInPlayNow.store(keepsGun, std::memory_order_relaxed);
     g_qteFightNow.store(fight, std::memory_order_relaxed);
+    // (A fist fight's six left live in play with nothing else 10 s, a fight its level never stopped (Comrades' corridor, Uprising's rat): counted no more,
+    // so B's pause, A as X and a free grip's click with no prompt don't wait on them; anything else live, a scripted moment or a frame not read counts
+    // them again at once. Nothing that answers a quick-time event reads the flag.)
+    static qte::Leftover s_leftover;
+    const int live = awaited ? awaited->live : 0;
+    const bool alone = awaited && qte::FightsAlone(in, live, awaited->fights, awaited->barred | awaited->ride, fight);
+    const qte::LeftoverOut leftover = qte::LeftoverStep(s_leftover, alone, live, awaited && !awaited->unknown, in.nowMs);
+    SayLeftover(leftover, live);
+    if (!leftover.counts) {
+        g_qteAnyLiveNow.store(false, std::memory_order_relaxed);
+        return;
+    }
     g_qteAnyLiveNow.store(fight || (awaited && (awaited->live > 0 || awaited->await || awaited->barred || awaited->prompt || awaited->unknown)),
                           std::memory_order_relaxed);
 }
@@ -2484,7 +2680,7 @@ void ZoomAlone() {
 // from 0.3 s on (a grip held as the prompt comes: taken as held, its tap 0.15 s on); "knifetest 60 swing": a test swing instead of the grip.
 // A swing of the knife's hand (knifeswing.h, KnifeSwingStep): weapon.txt "knifeswing 1" a stab swing answers those prompts as a fresh squeeze does,
 // "knifeswing 2" also presses the knife's own attack in play (its Fire, the same tap), "knifeswing 0" (the default) nothing; a second number its speed
-// (m/s). The knife's hand is hands.cpp's (knifehip.h: the hand that drew it at the hip, else the right).
+// (m/s). The knife's hand is hands.cpp's (knifehip.h: the hand that drew it at the rib cage, else the right).
 std::atomic<bool> g_knifeOn{true};
 knifeprompt::State g_knife;
 std::atomic<ULONGLONG> g_knifeTestFrom{0}, g_knifeTestUntil{0};
@@ -2641,8 +2837,8 @@ knifeswing::Out KnifeSwingStep(const knifeprompt::In& kin) {
     float neck[3], yaw = 0.0f;
     in.body = pouch::BodyFrame(neck, yaw) && std::isfinite(yaw);
     in.forward[0] = -std::sin(yaw), in.forward[1] = 0.0f, in.forward[2] = -std::cos(yaw);  // (pouch.h: forward is (-sin, 0, -cos))
-    // The knife's place at the hip (weapon.txt "knifehip 1"): its middle in the room (the body's axes: right (cos, 0, -sin), up, forward), so the reach
-    // that puts the knife back there is no swing.
+    // The knife's place at the rib cage (weapon.txt "knifehip", on by default): its middle in the room (the body's axes: right (cos, 0, -sin), up,
+    // forward), so the reach that puts the knife back there is no swing.
     float hipBody[3];
     if (in.body && hands::KnifeHipMiddle(hipBody)) {
         const float c = std::cos(yaw), s = std::sin(yaw);
@@ -2717,11 +2913,19 @@ void KnifeSay(const knifeprompt::Out& o, const knifeprompt::In& in) {
         const int mode = skin::KnifeHandMode();
         const kniferows::Owed& hold = kniferows::kOwed[kniferows::kOwedHand];
         const char* const name = knifeprompt::MeleeName(in.melee);
-        if (in.melee == knifeprompt::Melee::kMachete)
-            Log("Knife: %s up, drawn as the game draws it: its draws aren't measured in play yet (the knife in the hand is the knife's alone: "
-                "knifehand.h)",
-                name);
-        else if (mode == 2)  // (knifehand::Mode::kTest)
+        if (in.melee == knifeprompt::Melee::kMachete) {
+            // (Dima's machete, Comrades: its own rows and its own switch, kniferows.h kMacheteApproval and weapon.txt "machetehand": skin::MacheteInHand.
+            // hands.cpp's lines say each time it comes into a hand, and why not.)
+            if (skin::MacheteInHand())
+                Log("Knife: %s up: in the hand that holds it, the game's own hand on it by its own rows (kniferows.h kMacheteHold, kMacheteGrip)%s; your "
+                    "own empty hands meanwhile whenever it can't be (hands.cpp's \"Knife:\" lines say when and why). The trigger is the game's own attack",
+                    name, kniferows::MacheteHoldReady() ? "" : " (weapon.txt machetehand 1, for the films: not approved for players yet)");
+            else
+                Log("Knife: %s up, not in the hand (%s): the game's own ways with it, as before (your own empty hands while they're on)", name,
+                    mode == 0                      ? "weapon.txt knifehand 0"
+                    : skin::MacheteHandWord() == 0 ? "weapon.txt machetehand 0"
+                                                   : "not approved yet: kniferows.h kMacheteApproval; weapon.txt machetehand 1 films it");
+        } else if (mode == 2)  // (knifehand::Mode::kTest)
             Log("Knife: %s up, weapon.txt knifehand test: drawn in the hand that holds it for the measuring session (its hold %s; hands.cpp's lines say "
                 "when it's in the hand and why not)",
                 name, kniferows::HoldReady() ? "approved" : "not approved for players");
@@ -2933,8 +3137,8 @@ void HandAloneButtons() {
 
 // B (slotkeys.h), weapon.txt "slotkeys 1": tapped, the knife (slot 7, key 6); held 0.7 s, the claymore (slot 4, key 3); again with that one up, the gun
 // before. Each a key held as a pick's (HoldSelect), never one of the user's picks (NotePick: the holsters keep the hands as they were). "slotkeys 0"
-// (the default: B never tried in the game, and the owner's way to the knife is the left hip; the review of 1863003): B does nothing, as before. Sync's,
-// at B's mapping (the crouch's, whose own press the head's crouch has replaced), with bf3 in front.
+// (the default: B never tried in the game, and the owner's way to the knife is his holster, the left rib cage since 2026-12-09; the review of
+// 1863003): B does nothing, as before. Sync's, at B's mapping (the crouch's, whose own press the head's crouch has replaced), with bf3 in front.
 std::atomic<bool> g_slotKeysOn{false};
 slotkeys::State g_slotKeys;
 bool g_bHoldTook = false;  // this hold of B pressed slotkeys' hold key (the claymore): the pause menu's hold yields (pausemenu.h)
@@ -3278,6 +3482,9 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
         g_fireHandWas = fireHand;
         if (fireHand < 0)
             Log("Input: no trigger fires the rifle now: no hand on its pistol grip");
+        else if (hands::KnifeHand() >= 0)
+            Log("Input: the %s trigger attacks with the knife now (the knife in the %s hand)", fireHand == 0 ? "left" : "right",
+                hands::KnifeHand() == 0 ? "left" : "right");
         else
             Log("Input: the %s trigger fires the rifle now", fireHand == 0 ? "left" : "right");
     }
@@ -4489,6 +4696,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         HeadMoveAlone();
         QteAlone();  // (weapon.txt "qtetest": a quick-time event's press with nobody in the headset)
         KnifeAlone();  // (weapon.txt "knifetest": the knife's prompt's tap with nobody in the headset)
+        PickPressStep(false, false, mountseat::Seated());  // (weapon.txt "pickpress": a pick's press with nobody in the headset; ReleaseAll lets its key go)
         ZoomAlone();   // (weapon.txt "zoom 1" with nobody in the headset: the right mouse button held itself)
         if (fireAlone && filmPullBegins)
             FilmPullFresh();  // (a film's pull beginning: a fresh pull, whatever a film dropped before it left set)
@@ -4730,6 +4938,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
 
     if (!GameHasFocus()) {
         XHoldStep(g_handTracked[0], g_handTracked[1] || g_aimTracked);  // (a test's X held is cut short: ReleaseAll lets X go, nothing tapped)
+        PickPressStep(g_handTracked[0], g_handTracked[1] || g_aimTracked, false);  // (a test's pick refused, said: the game isn't in front)
         ReleaseAll();
         // The game reads its pad with its window behind another (pad::GlobalInputOn: its UseGlobalGamePadInput set): the left stick walks on through
         // the pad's stick. The buttons wait for the game's window (keys and clicks go to the window in front).
@@ -4880,24 +5089,12 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             down = ejectkey::JumpMappingDown(GetTickCount64() < g_stickJumpUntil, seated);  // (the right stick's short click, never in a seat; A never)
         if (m.action == &g_jump)
             g_jumpDownNow = down;  // (the stance's belief: a jump stands the soldier up, stance.h)
-        // Free hands: the rifle on the ground (or flying into a hand) is drawn only while it's the game's weapon, so no pick till a hand
-        // has it (the left's too: a pick then works as ever, and the rifle comes back to the right hand). Put away at its place (holsters:
-        // hands::GunStowed) it may be picked: a pick then goes into the right hand (Pick).
-        if ((m.action == &g_selectLauncher || m.action == &g_selectRifle || m.action == &g_selectSwap) && down && !m.down &&
-            !hands::HoldsGun() && !hands::GunStowed()) {
-            Log("Input: no weapon picked: the rifle is on the ground");
-            m.down = down;
-            continue;
-        }
-        // The weapon's pick: a press long enough to take, and the way back is known for Y and Touch's button.
+        // The weapon's pick, at its press (PickAsked: a press long enough to take, the way back known for Y and Touch's button; none while the gun lies
+        // on the ground or flies into a hand, the left's too: free hands draw it there only while it's the game's weapon, and put away at its place,
+        // holsters' hands::GunStowed, it may be picked: a pick then goes into the right hand, Pick). Its slot by slotkeys.h's rules (LauncherSlot).
         if (m.action == &g_selectLauncher || m.action == &g_selectRifle || m.action == &g_selectSwap) {
-            if (down && !m.down) {
-                const bool launcher = m.action == &g_selectSwap ? g_toLauncher : m.action == &g_selectLauncher;
-                g_toLauncher = !launcher;
-                // Once the Stinger is taken up (slot 1, key 2) it's that, the launcher's job being done by then.
-                const bool stinger = launcher && ammo::SecondaryCarried();
-                Pick(stinger ? 1 : launcher ? 5 : 0, "");
-            }
+            if (down && !m.down)
+                PickAsked(m.action == &g_selectLauncher ? PickAsk::kLauncher : m.action == &g_selectRifle ? PickAsk::kRifle : PickAsk::kSwap);
             m.down = down;
             continue;
         }
@@ -4910,15 +5107,9 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                 g_useSince = since;
             } else if (!g_useSwapped && since - g_useSince >= kHoldToSwap && seated) {
                 g_useSwapped = true;  // (once a hold: in a gun's seat Y held picks nothing, the keys would select the vehicle's weapons)
-            } else if (!g_useSwapped && since - g_useSince >= kHoldToSwap && !hands::HoldsGun() && !hands::GunStowed()) {
-                g_useSwapped = true;  // (once a hold: the rifle on the ground, as the picks above)
-                Log("Input: no weapon picked: the rifle is on the ground");
             } else if (!g_useSwapped && since - g_useSince >= kHoldToSwap) {
-                g_useSwapped = true;
-                const bool launcher = g_toLauncher;
-                g_toLauncher = !launcher;
-                const bool stinger = launcher && ammo::SecondaryCarried();
-                Pick(stinger ? 1 : launcher ? 5 : 0, "Y held: ");
+                g_useSwapped = true;  // (once a hold; the gun on the ground refused there, as the picks above)
+                PickAsked(PickAsk::kY);
             }
         }
         // (A hand's use of a prompt on the interact key where the game's own use isn't as read: the use button's own E held a moment, the player's key
@@ -4948,6 +5139,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             g_headCrouchDown = m.down && !clutchKey;  // (the head's crouch-and-hold down: the stick's change waits for it to be let go, stance.h; not the
                                                       // stick's own, which stance.h keeps itself)
     }
+    // weapon.txt "pickpress": a test's pick through the buttons' own (PickAsked), only with neither controller tracked (this frame's own read).
+    PickPressStep(g_handTracked[0], g_handTracked[1] || g_aimTracked, seated);
 
     if (g_selectScan && GetTickCount64() >= g_selectUntil) {
         SendKey(g_selectScan, false);
@@ -5190,21 +5383,27 @@ void SetKnifeSwing(int mode, float metresPerSecond) {
             mode);
 }
 
-bool KnifeKey(int key, int slot, bool toKnife) {
+bool KnifeKey(int key, int slot, bool toKnife, const char* what) {
     const WORD scan = slotkeys::ScanOfKey(key);
     const char* why = !scan                              ? "no key for it"
                       : !GameHasFocus()                  ? "bf3 isn't in front"
                       : g_m320Shot != M320Shot::kIdle    ? "the grenade launcher's shot is under way"
                                                          : nullptr;
+    if (!what)
+        what = toKnife ? "the knife at its holster" : "the knife's put-back";
     if (why) {
-        Log("Input: the knife's key %d (slot %d) not sent: %s", key, slot, why);
+        Log("Input: key %d for %s (slot %d) not sent: %s", key, what, slot, why);
         return false;
     }
     HoldSelect(scan);
     if (!toKnife)
         g_toLauncher = slot == 0;  // (as holsters' SelectSlot: Y held's next toggle from this gun)
-    Log("Input: key %d held for the knife at the hip (slot %d: %s, the game's own switch)", key, slot, toKnife ? "the knife" : "the gun it came out from");
+    Log("Input: key %d held for %s (slot %d: %s, the game's own switch)", key, what, slot, toKnife ? "the knife" : "the gun");
     return true;
+}
+
+unsigned long long KnifeKeyAt() {
+    return g_knifeKeyAt.load(std::memory_order_relaxed);
 }
 
 bool KnifePromptLive() {
@@ -5683,6 +5882,21 @@ void StartXHold(float seconds) {
             static_cast<double>(ms) / 1000.0);
     else if (s == inputrules::XHoldStart::kStopped)
         Log("Input: the test's X hold stopped (weapon.txt xhold 0): let go at the next frame, nothing tapped");
+}
+
+void StartPickPress(const char* word) {
+    while (word && (*word == ' ' || *word == '\t'))
+        ++word;
+    const auto is = [word](const char* name) {
+        const size_t n = std::strlen(name);
+        return word && _strnicmp(word, name, n) == 0 && (word[n] == 0 || word[n] == ' ' || word[n] == '\t' || word[n] == '\r' || word[n] == '\n');
+    };
+    const int ask = is("launcher") ? 1 : is("rifle") ? 2 : is("swap") ? 3 : is("y") ? 4 : 0;
+    if (!ask) {
+        Log("Input: weapon.txt pickpress: no press: not one of launcher, rifle, swap or y");
+        return;
+    }
+    g_pickPress.store(ask, std::memory_order_relaxed);
 }
 
 int StanceIndex() {

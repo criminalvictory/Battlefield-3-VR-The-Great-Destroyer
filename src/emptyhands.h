@@ -29,9 +29,10 @@
 // hands would have been the player's at the controllers while the game still drew that gun at the view with no hand on it (the review of 2026-12-02).
 // By the knife's own draws they are the player's only once the knife is up, and stay so as it goes down, never past its last draw.
 // Not on (as before): a gun in hand or drawn lately (free hands' profile, a switch's bridge included; a gun the mod stamps drawn in the last kGunFrames
-// frames); the knife drawn in a hand ("knifehand" on: its own path); the machete (its draws aren't measured in play) but on Dima's levels, where it's
-// his knife (Comrades, Kaffarov's start: hands.cpp takes it for the knife while his arms are drawn, skin::DimaArmsLately, its draws from its files
-// noted and left out as the knife's); a cutscene, a scripted turn or a
+// frames); the knife drawn in a hand ("knifehand" on: its own path; Dima's machete too with its own switch on, "machetehand": knifehand.h); the
+// machete otherwise (its switch off till the owner approves it: kniferows.h kMacheteApproval) but on Dima's levels, where it's his knife (Comrades,
+// Kaffarov's start: hands.cpp takes it for the knife while his arms are drawn, skin::DimaArmsLately, its draws noted and left out as the knife's); a
+// cutscene, a scripted turn or a
 // fist fight (the stab's own scene is the game's arms: the owner's rule for scenes), and the calm after one (skin.cpp's bare hands' gate: 0.5 s after a
 // cutscene, 3 s after a scripted turn); a bare-armed level (DrawBareArms has its own hands there); a level whose arms the mod can't draw (Dima's with
 // weapon.txt "dimaarms 0": his own arm keeps its knife, never an empty fist of the game's at the view; with it on, the default, his arms are drawn by

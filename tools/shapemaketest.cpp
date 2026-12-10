@@ -1,7 +1,9 @@
 // The guns' collision shapes made on the player's PC (src/shapemake.cpp, src/shaperecipes.h), without the game:
 //   T  the recipe table: every row a gunshape command that tools/gunshape.cpp's own argument reading takes back as the row says; names unique
-//      and plain; draws whole triangles inside their index buffers; the frame bone never left out; no two rows waiting for the same draw;
-//      a recipe for every shape skin.cpp's held guns and hands.cpp name (their sources read from ..\src beside this program's folder);
+//      and plain; draws whole triangles inside their index buffers; the frame bone never left out (a mesh of one bone, the Javelin's, leaves
+//      nothing out); each row's cell 3 mm, a launcher's up to 6 mm (the Javelin's 5), and its making within 32 million voxels; no two rows
+//      waiting for the same draw; a recipe for every shape skin.cpp's held guns and hands.cpp name (their sources read from ..\src beside this
+//      program's folder), and the Javelin's (javelin.h);
 //   R  each row's bones at rest against the dump its shape was first made from (the bones its kept corners name, where each is on the frame
 //      bone, none turned), and shaperecipes::Apart: a kept bone 2 cm back or turned 2 degrees is not the gun at rest, half a millimetre is;
 //   M  the making, from a mesh dump as a capture (mesh_<count>_<start>_*.bin in the dump folder; the M416's gun_*.bin): the dump written to
@@ -37,6 +39,7 @@
 #include <vector>
 
 #include "../src/gunshape.h"
+#include "../src/javelin.h"
 #include "../src/shapemake.h"
 #include "../src/shaperecipes.h"
 
@@ -342,7 +345,11 @@ void TestTable(const std::wstring& source) {
         for (const char* p = r.name; plain && *p; ++p)
             plain = std::islower(static_cast<unsigned char>(*p)) || std::isdigit(static_cast<unsigned char>(*p)) || *p == '_';
         bool ok = plain && names.insert(r.name).second && shaperecipes::Find(r.name) == &r;
-        ok = ok && r.drawCount >= 1 && r.drawCount <= shaperecipes::kMostDraws && r.frameBone >= 0 && r.frameBone < 85 && r.leaveOut && *r.leaveOut;
+        // A mesh of one bone (the Javelin's: its palette one bone, nothing kept at rest) leaves nothing out; every other names what it leaves out.
+        const bool oneBone = r.drawCount == 1 && r.draws[0].bones == 1 && r.draws[0].restCount == 0 && r.frameBone == 0;
+        ok = ok && r.drawCount >= 1 && r.drawCount <= shaperecipes::kMostDraws && r.frameBone >= 0 && r.frameBone < 85 && r.leaveOut &&
+             (*r.leaveOut || oneBone);
+        ok = ok && (r.cell == shaperecipes::kCell || (r.cell > shaperecipes::kCell && r.cell <= 0.006f));  // (3 mm; a launcher's up to 6 mm)
         for (int k = 0; ok && k < 3; ++k)
             ok = r.cells[k] > 8 && r.cells[k] < 2000;
         for (int d = 0; ok && d < r.drawCount; ++d) {
@@ -354,7 +361,7 @@ void TestTable(const std::wstring& source) {
         const std::string arguments = ok ? shaperecipes::Arguments(r) : "";
         Parsed p;
         ok = ok && Parse(arguments, p) && p.count == static_cast<int>(r.draws[0].count) && p.start == static_cast<int>(r.draws[0].start) &&
-             p.frame == r.frameBone && !p.leaveOut.empty() && static_cast<int>(p.parts.size()) == r.drawCount - 1 && p.indices == 0;
+             p.frame == r.frameBone && (!p.leaveOut.empty() || oneBone) && static_cast<int>(p.parts.size()) == r.drawCount - 1 && p.indices == 0;
         std::set<int> out;
         std::string again;
         for (size_t i = 0; ok && i < p.leaveOut.size(); ++i) {
@@ -367,9 +374,30 @@ void TestTable(const std::wstring& source) {
             ok = part.count == static_cast<int>(r.draws[d].count) && part.start == static_cast<int>(r.draws[d].start) && part.ownBone == r.draws[d].ownBone &&
                  part.firstBone == r.draws[d].firstBone;
         }
-        Check(ok, "%-7s gunshape <dump> <out> 0.003 %s", r.name ? r.name : "(null)", arguments.c_str());
+        Check(ok, "%-7s gunshape <dump> <out> %s %s", r.name ? r.name : "(null)", shaperecipes::CellArgument(r).c_str(), arguments.c_str());
     }
+    // What gunshape.exe builds a shape from: a solid of 2 mm voxels (under a coarser cell 0.6 of it) over its grid. Each row's within 32 million
+    // voxels, about 750 MB in that 32-bit tool, which stopped at about 1.3 GB (the Javelin's at 3 mm cells: 75 million): the Stinger's 26.1 million
+    // the most of a 3 mm row, the Javelin's 22.6 million at its 5 mm.
+    double mostVoxels = 0.0;
+    const char* mostName = "";
+    for (const Recipe& r : shaperecipes::kRecipes) {
+        const double fine = r.cell > 0.0035f ? 0.6 * r.cell : 0.002;
+        const double voxels = r.cells[0] * (r.cell / fine) * r.cells[1] * (r.cell / fine) * r.cells[2] * (r.cell / fine);
+        if (voxels > mostVoxels)
+            mostVoxels = voxels, mostName = r.name;
+    }
+    Check(mostVoxels <= 32.0e6, "every row's making within 32 million voxels (the most %.1f million, %s's)", mostVoxels / 1.0e6, mostName);
     Check(!shaperecipes::Find("nosuchgun") && !shaperecipes::Find(nullptr) && !shaperecipes::Find("smaw_a"), "no recipe for a name not in the table");
+    // The Javelin's held row names its shape by javelin::kShape (no quoted name for the table's reading below): its recipe the mesh javelin.h has, read
+    // back as its draw is (its colour pass 72 in, after its two lenses), at 5 mm.
+    {
+        const Recipe* j = shaperecipes::Find(javelin::kShape);
+        Check(j && j->drawCount == 1 && j->draws[0].count == javelin::kBody && j->draws[0].start == javelin::kBodyStart && j->frameBone == javelin::kFrameBone &&
+                  j->draws[0].bones == 1 && j->draws[0].restCount == 0 && !*j->leaveOut && j->cell == 0.005f,
+              "a recipe for the Javelin's \"%s\" (javelin.h): its draw %u@%u, frame bone %d, one bone, nothing left out, 5 mm cells", javelin::kShape,
+              javelin::kBody, javelin::kBodyStart, javelin::kFrameBone);
+    }
     // The names the mod asks for: skin.cpp's held guns' shapes, and hands.cpp's for the launcher and the M416.
     const std::string skin = ReadText(source + L"skin.cpp"), hands = ReadText(source + L"hands.cpp");
     if (skin.empty() || hands.empty()) {

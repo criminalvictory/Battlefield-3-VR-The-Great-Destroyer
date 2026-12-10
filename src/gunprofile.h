@@ -40,6 +40,9 @@ struct Profile {
     Sound sound = Sound::kMetal;
     int slot = 0;         // the game's weapon slot it's in (0 the M416 and the held rifles, 1 the Stinger, 5 the SMAW): the pickups' lying slot
     int attachments = 0;  // of its body's hull points, how many are its attachments' (the profile's log line)
+    // Held by two handgrips side by side (In::handgrips, the Javelin's): anchor[0] and support[1] each hand's own grip as the game holds it, either
+    // grip alone a full hold (grasp::Frame::handgrips), the left glove as the trigger hand and the right as the support the game's own on its own side.
+    bool handgrips = false;
 };
 
 // What hands.cpp knows of the gun in hand this frame, from skin.cpp's reads.
@@ -88,7 +91,11 @@ inline constexpr const char* kNames[][2] = {{"an94", "AN-94"}, {"rpk", "RPK-74M"
                                             {"saiga12k", "Saiga 12K"}, {"pkp", "PKP"},  // (after the AT4's: its row stays 15)
                                             {"r870", "870 MCS"}, {"scarh", "SCAR-H"},
                                             {"javelin", "Javelin"}, {"m320alone", "M320"},  // (Operation Guillotine's: javelin.h, m320alone.h)
-                                            {"m98b", "M98B"}};  // (Guillotine's bank too, after the launchers': m98brows.h, its row 22)
+                                            {"m98b", "M98B"},  // (Guillotine's bank too, after the launchers': m98brows.h, its row 22)
+                                            {"asval", "AS Val"},  // (Comrades', Dima's own: asvalrows.h, its row 23)
+                                            {"f2000", "F2000"},  // (Comrades' street guns, the lane's: f2000rows.h, its row 24)
+                                            {"sg553", "SG 553"}, {"mp7", "MP7"},  // (the street guns' next: sg553rows.h, mp7rows.h, rows 25 and 26)
+                                            {"g36c", "G36C"}, {"p90", "P90"}};  // (the street guns' last: g36crows.h, p90rows.h, rows 27 and 28)
 constexpr int kStingerRow = 9;  // the Stinger's row: held by its front grip, in slot 1
 constexpr int kAt4Row = 15;     // the AT4's (Operation Swordbreaker's, given by the scene in the M4A1's slot 0): held by its folding front grip, its slot
                                 // found by its name (hands.cpp's SlotOfProfile goes by name for every launcher)
@@ -157,8 +164,10 @@ inline Profile Make(const In& in) {
         p.right = in.held ? in.launcherRight : 0.0f;
     }
     MirrorPoint(p.anchor[1], p.anchor[0]);
-    if (in.held && in.handgrips && p.pose == Pose::kLauncher)
+    if (in.held && in.handgrips && p.pose == Pose::kLauncher) {
         std::memcpy(p.anchor[0], in.launcherFront, sizeof(p.anchor[0]));  // (the left's grip: the game's own left palm on its own grip)
+        p.handgrips = true;
+    }
     p.body = in.body;
     std::memcpy(p.boxMin, in.bodyMin, sizeof(p.boxMin));
     std::memcpy(p.boxMax, in.bodyMax, sizeof(p.boxMax));

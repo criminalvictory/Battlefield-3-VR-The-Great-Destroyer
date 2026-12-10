@@ -151,6 +151,24 @@ const GunRow kGuns[] = {
     {"at4", 15987, 0, 0, -1, {-0.091f, 0.023f, 0.409f}, {0.037f, -0.047f, 0.883f}, 15987, 0, -1, true},
     // Operation Swordbreaker's Saiga 12K (2026-11-18): its magazine is a mesh of its own (no bone of its body), its depth pass the same bones 14970 in.
     {"saiga12k", 14970, 0, 2, -1, {-0.032f, -0.080f, 0.193f}, {-0.006f, -0.034f, 0.589f}, 14970, 0, -1},
+    // Comrades' AS Val (2026-12-09, src/asvalrows.h): its frame bone 1 (its bolt handle 0, trigger 2, magazine 3), nothing parked, its depth pass the
+    // same bones 15450 in (bone 4 its rounds).
+    {"asval", 15012, 0, 1, -1, {-0.0316f, -0.0795f, 0.1909f}, {0.0027f, -0.0349f, 0.5175f}, 15450, 0, -1},
+    // Comrades' F2000 (2026-12-09, src/f2000rows.h; the street guns' lane): its frame bone 4 (its trigger 0, handle 1, magazine 2, Wep_Physic2 3),
+    // nothing parked, its depth pass the same bones 19032 in (bone 5 its rounds). Its dumps from the game's own files, posed at its recordings' rest.
+    {"f2000", 18720, 0, 4, -1, {-0.0242f, -0.0693f, 0.2944f}, {0.0053f, -0.0799f, 0.4885f}, 19032, 0, -1},
+    // Comrades' SG 553 (2026-12-09, src/sg553rows.h; the street guns' lane): its frame bone 3 (its handle 0, magazine 1, trigger 2), nothing parked,
+    // its depth pass the same bones 18249 in (bone 4 its rounds); its irons a draw of their own (5616/0, 18/5616: not its body's).
+    {"sg553", 17937, 0, 3, -1, {-0.0553f, -0.1062f, 0.2591f}, {0.0060f, -0.0483f, 0.6109f}, 18249, 0, -1},
+    // Comrades' MP7 (2026-12-09, src/mp7rows.h): its frame bone 3 (its T handle 0, its stock 1 folded, turned 90 degrees, its trigger 2), nothing
+    // parked, its depth pass the same bones 24294 in; its magazines sockets of their own (not its body's).
+    {"mp7", 24186, 0, 3, -1, {-0.0463f, -0.0852f, 0.2509f}, {0.0452f, -0.0627f, 0.4783f}, 24294, 0, -1},
+    // Comrades' G36C (2026-12-09, src/g36crows.h; the street guns' lane): its frame bone 0 (its trigger 1, handle 2, carrier 3, magazine 4), nothing
+    // parked, its depth pass the same bones 21525 in (bone 5 its rounds); its sight's dots a draw of their own after its body (108/21105).
+    {"g36c", 21105, 0, 0, -1, {-0.0331f, -0.0791f, 0.2139f}, {0.0054f, -0.0299f, 0.5380f}, 21525, 0, -1},
+    // Comrades' P90 (2026-12-09, src/p90rows.h): its frame bone 3 (its magazine 0, knobs 1, trigger 2), nothing parked, its depth pass the same bones
+    // 16398 in; its irons the shared sights' draws (not its body's).
+    {"p90", 16398, 0, 3, -1, {-0.0512f, -0.0925f, 0.2905f}, {0.0097f, -0.0706f, 0.4683f}, 16398, 0, -1},
 };
 constexpr uint32_t kPaletteBones = 60;  // skin.cpp's: what a draw's palette is passed with
 

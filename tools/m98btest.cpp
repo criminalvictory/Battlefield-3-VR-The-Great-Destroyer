@@ -415,7 +415,9 @@ void S1(const std::string& src) {
     // (Its opt-in value after the launchers' since their merge: main's kOptInJavelin 3 and kOptInM320Alone 4, the M98B's 5; one row each of the five.)
     const bool counted = Has(skin, "return pump == 1 && scarh == 1 && javelin == 1 && m320 == 1 && m98b == 1;") &&
                          Has(skin, "constexpr int kOptInPump = 1, kOptInScarh = 2, kOptInJavelin = 3, kOptInM320Alone = 4;\nconstexpr int kOptInM98b = 5;");
-    const bool spread = Has(skin, "m98brows::kSpeed},  // the M98B (m98brows::kSpreadRow)") && Has(skin, "std::size(kGuns) == m98brows::kSpreadRow + 1") &&
+    const bool spread = Has(skin, "m98brows::kSpeed},  // the M98B (m98brows::kSpreadRow)") &&
+                        (Has(skin, "std::size(kGuns) == m98brows::kSpreadRow + 1") ||
+                         Has(skin, "m98brows::kSpreadRow + 1 == asvalrows::kSpreadRow")) &&  // (the AS Val's row after it since 2026-12-09)
                         Has(skin, "scarhrows::kSpreadRow + 1 == m98brows::kSpreadRow");
     const bool sight = Has(skin, "m98brows::kScopeRadius, m98brows::kScopePower, nullptr, {}, {}, false, BallisticMarksOn, BallisticWhyNot, m98brows::kBody},") &&
                        Has(skin, "\"ballistic scope\"};") && Has(skin, "constexpr const scopemarks::Marks* BallisticMarksOn(unsigned) {\n    return nullptr;");

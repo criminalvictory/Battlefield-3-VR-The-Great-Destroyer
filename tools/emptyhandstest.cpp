@@ -311,9 +311,10 @@ void RowsGate() {
                early.hideKnife, bridged.on, bridged.hideKnife, notFree.hideKnife, gunUp.hideKnife, inScene.hideKnife);
     }
     {
-        // The finished missions with their kits, as played in VR by default (the knife's own keys off: B "slotkeys 0", the hip "knifehip 0"; S1 reads them):
-        // the game's weapon is a gun (slotkeys' "other") or the level's arms are bare. Semper Fidelis and The Great Destroyer: bare arms (their knife fight
-        // and interrogation scripted besides); Operation Swordbreaker: the M4A1; Rock and a Hard Place: the M416, the SMAW, the Stinger.
+        // The finished missions with their kits, as played in VR by default (B "slotkeys 0"; the knife's holster at the rib cage only by a hand's squeeze
+        // there, none in these kits' play; S4 reads them): the game's weapon is a gun (slotkeys' "other") or the level's arms are bare. Semper Fidelis and
+        // The Great Destroyer: bare arms (their knife fight and interrogation scripted besides); Operation Swordbreaker: the M4A1; Rock and a Hard Place:
+        // the M416, the SMAW, the Stinger.
         struct Kit {
             const char* level;
             const char* weapon;
@@ -1050,7 +1051,9 @@ void RowsSource() {
                           Has(arms, "const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands;") &&
                           Has(arms, "case skin::kRightHidden:\n                    Collapse(bone, fold[1]);");
         const std::string part = BodyOf(skin, "bool DrawKnifePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {");
-        const bool hidden = Before(part, "if (!draw.measured)\n        return MacheteOnDima(ctx, draw);", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
+        // (Dima's machete's draws: as before, MacheteOnDima, unless its own switch puts it in the hand on his levels: skin::MacheteInHand.)
+        const bool hidden = Before(part, "if (draw.machete && !(skin::MacheteInHand() && skin::DimaArmsLately()))\n        return MacheteOnDima(ctx, draw);",
+                                   "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
                             Before(part, "if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
                             Before(part, "if (stencil != kFirstPersonStencil)", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
                             Before(part, "knifehand::Take(k.keep, frame, r, h.palm, h.bones);", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
@@ -1062,7 +1065,7 @@ void RowsSource() {
         const std::string drawn = BodyOf(skin, "int KnifeDrawnFramesAgo() {");
         const std::string drawIndexed = BodyOf(skin, "void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
         const bool knifeSeen = Before(part, "g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);", "if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {") &&
-                               Has(note, "if (!draw.frame || (!draw.measured && !skin::DimaArmsLately()) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))") &&
+                               Has(note, "if (!draw.frame || (draw.machete && !skin::DimaArmsLately()) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))") &&
                                Has(note, "if (stencil != kFirstPersonStencil)") && Has(note, "g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);") &&
                                Has(drawIndexed, "} else if (const int kd = knifehand::DrawOf(count, start, base); kd >= 0) {\n            NoteKnifeDrawn(ctx, kd);") &&
                                Has(drawn, "const uint32_t at = g_knifeSeenFrame.load(std::memory_order_relaxed);");
@@ -1180,12 +1183,14 @@ void RowsSource() {
                           Before(say, "else if (mode == 1 && kniferows::HoldReady())", "else if (skin::EmptyHandsMode())") &&
                           Has(say, "your own empty hands meanwhile whenever it can't be") &&
                           Has(say, "const int mode = skin::KnifeHandMode();") && Has(say, "kniferows::kOwed[kniferows::kOwedHand]");
-        // The knife's own keys off by default (B "slotkeys", the hip "knifehip"): in the finished missions the knife comes up in VR only by a script.
+        // B's key off by default ("slotkeys"): the finished missions' knife comes up by a script or by the player's own hand at its holster, the left
+        // rib cage ("knifehip", on by default since the owner's 2026-12-09: a hand's squeeze there, never by itself).
         const std::string readSel = BodyOf(skin, "void ReadWeaponSelection() {");
-        const bool keysOff = Has(readSel, "if (!sawSlotKeys)\n        input::SetSlotKeys(false);") && Has(readSel, "if (!sawKnifeHip)\n        hands::SetKnifeHip(false);");
+        const bool keysOff = Has(readSel, "if (!sawSlotKeys)\n        input::SetSlotKeys(false);") &&
+                             Has(readSel, "if (!sawKnifeHip)\n        hands::SetKnifeHip(true);");
         Report("S4", "input.cpp's line as the knife first comes up says the knife in the hand (the default), your own empty hands meanwhile, and with "
-                     "knifehand 0 your own hands and the knife not drawn; B and the hip off by default (the finished missions' knife only by a script)",
-               line && keysOff, "the line %d, the keys off %d", line, keysOff);
+                     "knifehand 0 your own hands and the knife not drawn; B off by default, the knife's holster at the rib cage on (by a hand only)",
+               line && keysOff, "the line %d, B off and the rib cage on %d", line, keysOff);
     }
     {
         // S5: carried gear's wiring (2026-12-02 night). Against sources from before it: skipped.

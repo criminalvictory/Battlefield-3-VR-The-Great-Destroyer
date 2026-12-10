@@ -3,9 +3,11 @@
 // them are skipped, and the command named, where they aren't made), its data's identities and the rules of its lock, and the places in the mod's
 // sources that take it. Each check prints PASS or FAIL (or SKIP), then the totals; the exit code is the number failed.
 //   j1  the mesh: one bone (every vertex on palette 0, its weights whole); the two lenses (their rings' middles and radii); the CLU's line from them
-//       (kUp, kRight, kSights on it at the muzzle's z); the tube's axis (rings across it within 1 mm of the line, 14.8 degrees above z, 14.1 above the
-//       CLU's line); its front opening and rear end cap (their rings' middles); the handgrips' middles (vertices round each); the stand-in palms 2 cm
-//       behind them, on no part of it (2 to 6 cm from its surface); the grips mirrored across kGripsMiddleX, not across x = 0
+//       (kCluUp, kCluRight, kCluSights on it at the muzzle's z); the tube's line from its axis (kTubeUp, kTubeRight, kTubeSights its front opening's
+//       middle); the held Javelin's aim line the tube's while no CLU picture is drawn (kUp, kRight, kSights: the review of 2026-12-09), the two lines
+//       14.27 degrees apart (past the lock's 5-degree cone); the tube's axis (rings across it within 1 mm of the line, 14.9 degrees above z, 14.27
+//       above the CLU's line); its front opening and rear end cap (their rings' middles); the handgrips' middles (vertices round each); the stand-in
+//       palms 2 cm behind them, on no part of it (2 to 6 cm from its surface); the grips mirrored across kGripsMiddleX, not across x = 0
 //   j2  its shot: the data's start, direction and speed its own (ShotOurs), a start last written its own, its FiringFunctionData by the class's vtable,
 //       RateOfFire 60 and ReloadTime 3.0 to the bit (FiringOurs), never the Stinger's shot nor the AT4's, another rate or reload, another class; the
 //       start's bound (StartFits)
@@ -17,18 +19,36 @@
 //       its data looked for (SeekNext): once a stretch, waiting for another scan; never again in a stretch after a look that kept nothing (a refused
 //       lock); again once all it kept has gone, at most once in 15 s; afresh (forgotten, looked for again) after 15 s out of the hands or in a new life;
 //       wanted for the start's writer while held with javelinlock 0 (the lock not); the review's sequence: given, put back, a load, the stale array
-//       let go of, a look again, the new array given
+//       let go of, a look again, the new array given. The lock by the tube (TubeNow, TubeNext; 2026-12-09): withheld at once with no hand on it or
+//       past the aim's limit (27 of 30; given back only within 25: the band), one put-back; given again after 250 ms of the tube's line; a 181 ms
+//       gap in the look's writes and a 3-frame loss of the controller's tracking withhold nothing, 400 ms of either does; nothing known of the aim:
+//       as it is; the seek's want ((on and in the hands) or held) the old one bit for bit while the tube withholds nothing, and a withhold no new
+//       stretch; the words
+//   j8  its launches and the trigger's presses (ShotsNext): a drop of the count 1 -> 0 in one life with no write of the mod's one launch, said with
+//       the time since the last press; a load, a refill, the mod's write none; a press of Fire with a round in it said once while held; no launch
+//       within 2 s of a press said once
+//   j9  the lock watch's guarded reads (HeapPage, TypeNameOf, LockDataAt, HolderOf, WatchBytes) on a made-up image and heap: a type named only
+//       through the image's code and data, never a write-combined, no-cache, guard, mapped or image page read as heap, never a vtable outside the
+//       image or a getType outside its code; the decoder says nothing while unmeasured; the lock's events (LockNext): locking, locked, lost, a new
+//       target lost then locking; Route 1 alone (RouteHolder: the player's holder from his Javelin's weapon object a step or two on, never three,
+//       never on a write-combined page, never past kHolderBack or behind a nearer typed object)
+//   j10 telling the player its lock (the review of 2026-12-09): the tones' waves and clips, ToneNext (tracking at once and each 141 ms on by its
+//       due times at any frame rate, locked once a lock), the mod's tones off till M1 and M2 are measured, then made by gamesounds.exe's rows
 //   j5  the profile (gunprofile.h, In::handgrips): each hand on its own handgrip (the left's grip the game's left palm, the right's front the game's
-//       right palm), the rest as any launcher-pose gun; without handgrips bit for bit as before (the mirror across x = 0); its row, its slot 5
+//       right palm), the rest as any launcher-pose gun; without handgrips bit for bit as before (the mirror across x = 0); its row, its slot 5; its
+//       loose body (gunbodies.h, a launcher's own hull of up to 64 points) and with it the handgrips profile, free hands awake for it
 //   j6  its holster by the launchers' rule (holster.h): the left shoulder, behind the neck while a slot-1 gun has that shoulder; a launcher by its kind
 //   j7  the sources take it so: skin.cpp (the row opt-in on "javelinbyhand", the lenses drawn with it, its scan and its writer of the start, its frame's
-//       want and put-back, the words read where they stand alone, the launchers' sway scan for it, no rifle path; the start put back 36 frames after its
+//       want by the tube and put-back with its reasons, the tube's facts from xr_runtime.cpp's note of the aim's source, the launches' lines, the lock
+//       watch only with its word, the words read where they stand alone ("javelinlockwatch" and "pickpress" too), the launchers' sway scan for it, no
+//       rifle path; the start put back 36 frames after its
 //       last write whatever the words, a never-written start never put back, the look's rules and the give's bookkeeping wired as j3 and j4 have them),
 //       hands.cpp (the handgrips into the profile, no steer by the other grip, its slot by ammo's names, its shot from its loaded count, its front grip's
 //       buzz), ammo.cpp (the launchers' own count path, the loaded count alone, the life serial), recoilguns.h (its row's body and shape), gunbodies.h
 //       (no body yet: free hands asleep for it)
 // Usage: javelintest [build folder]   (from the project folder or the worktree: it reads src\*.cpp there)
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -41,6 +61,7 @@
 #include <vector>
 
 #include "../src/at4shot.h"
+#include "../src/bodyfit.h"
 #include "../src/gunbodies.h"
 #include "../src/gunprofile.h"
 #include "../src/holster.h"
@@ -198,7 +219,41 @@ float PointTriangle(const float* p, const float* a, const float* b, const float*
     return at(vb * denom, vc * denom);
 }
 
-// ---- j1: the mesh ----
+// ---- j1: its lines (javelin.h's numbers alone) and the mesh ----
+void J1Lines() {
+    char what[512];
+    constexpr float kDeg = 180.0f / 3.14159265f;
+    // The CLU's line from the lenses: its angles and the sights' point.
+    const float d[3] = {javelin::kObjective[0] - javelin::kEyepiece[0], javelin::kObjective[1] - javelin::kEyepiece[1],
+                        javelin::kObjective[2] - javelin::kEyepiece[2]};
+    const float up = -std::atan2(d[1], d[2]) * kDeg, right = std::atan2(-d[0], d[2]) * kDeg;
+    float onLine[3];
+    javelin::SightLineAt(javelin::kMuzzle[2], onLine);
+    std::snprintf(what, sizeof(what), "j1 the CLU's line from its lenses: %.3f degrees below z (kCluUp %.2f), %.3f right (kCluRight %.2f); kCluSights on it at "
+                  "the muzzle's z, %.2f mm off", up, javelin::kCluUp, right, javelin::kCluRight, Dist(onLine, javelin::kCluSights) * 1000.0f);
+    Check(std::fabs(up - javelin::kCluUp) < 0.01f && std::fabs(right - javelin::kCluRight) < 0.01f && Dist(onLine, javelin::kCluSights) < 0.0002f, what);
+    // The tube's line from its axis: its angles, its sights' point its front opening's middle (the axis's point), and how far above the CLU's line.
+    const float* a = javelin::kTubeAxis;
+    const float tubeUp = -std::atan2(a[1], a[2]) * kDeg, tubeRight = std::atan2(-a[0], a[2]) * kDeg;
+    std::snprintf(what, sizeof(what), "j1 the tube's line from its axis: %.3f degrees below z (kTubeUp %.2f), %.3f right (kTubeRight %.3f); kTubeSights its "
+                  "front opening's middle (%.2f mm off, %.2f off the axis's point); %.2f degrees above the CLU's line (kTubeAboveSights %.2f)",
+                  tubeUp, javelin::kTubeUp, tubeRight, javelin::kTubeRight, Dist(javelin::kTubeSights, javelin::kMuzzle) * 1000.0f,
+                  Dist(javelin::kTubeSights, javelin::kTubeAxisPoint) * 1000.0f, javelin::kCluUp - javelin::kTubeUp, javelin::kTubeAboveSights);
+    Check(std::fabs(tubeUp - javelin::kTubeUp) < 0.01f && std::fabs(tubeRight - javelin::kTubeRight) < 0.01f &&
+              Dist(javelin::kTubeSights, javelin::kMuzzle) < 1e-4f && Dist(javelin::kTubeSights, javelin::kTubeAxisPoint) < 1e-4f &&
+              std::fabs(javelin::kCluUp - javelin::kTubeUp - javelin::kTubeAboveSights) < 0.02f,
+          what);
+    // The choice (the review of 2026-12-09): the tube's line while no CLU picture is drawn, the CLU's once one is; the two far apart for the lock's cone.
+    const bool tube = javelin::kUp == javelin::kTubeUp && javelin::kRight == javelin::kTubeRight &&
+                      std::memcmp(javelin::kSights, javelin::kTubeSights, sizeof(javelin::kSights)) == 0;
+    const bool clu = javelin::kUp == javelin::kCluUp && javelin::kRight == javelin::kCluRight &&
+                     std::memcmp(javelin::kSights, javelin::kCluSights, sizeof(javelin::kSights)) == 0;
+    std::snprintf(what, sizeof(what), "j1 the held Javelin's aim line (kUp %.2f, kRight %.3f) the %s while %s CLU picture is drawn; the two lines %.2f degrees "
+                  "apart, past the lock's 5-degree cone (a VR player points the tube he sees)", javelin::kUp, javelin::kRight,
+                  javelin::kCluPicture ? "CLU's" : "tube's", javelin::kCluPicture ? "a" : "no", javelin::kTubeAboveSights);
+    Check((javelin::kCluPicture ? clu : tube) && javelin::kTubeAboveSights > 5.0f, what);
+}
+
 void J1(const std::string& dir) {
     std::vector<Vertex> body, glass;
     std::vector<std::array<int, 3>> tris, glassTris;
@@ -236,15 +291,7 @@ void J1(const std::string& dir) {
         Skip("j1 its lenses (no build\\gamemesh\\fgm148_sp_1p_mesh\\mesh_72_0_*: gamesounds --mesh weapons/fgm148/fgm148_sp_1p_mesh --out "
              "build\\gamemesh\\fgm148_sp_1p_mesh)");
     }
-    // The CLU's line from the lenses: its angles and the sights' point.
-    const float d[3] = {javelin::kObjective[0] - javelin::kEyepiece[0], javelin::kObjective[1] - javelin::kEyepiece[1],
-                        javelin::kObjective[2] - javelin::kEyepiece[2]};
-    const float up = -std::atan2(d[1], d[2]) * 180.0f / 3.14159265f, right = std::atan2(-d[0], d[2]) * 180.0f / 3.14159265f;
-    float onLine[3];
-    javelin::SightLineAt(javelin::kMuzzle[2], onLine);
-    std::snprintf(what, sizeof(what), "j1 the CLU's line from its lenses: %.3f degrees below z (kUp %.2f), %.3f right (kRight %.2f); kSights on it at the "
-                  "muzzle's z, %.2f mm off", up, javelin::kUp, right, javelin::kRight, Dist(onLine, javelin::kSights) * 1000.0f);
-    Check(std::fabs(up - javelin::kUp) < 0.01f && std::fabs(right - javelin::kRight) < 0.01f && Dist(onLine, javelin::kSights) < 0.0002f, what);
+    // (The CLU's line, the tube's and the aim line's choice: J1Lines, the mesh not needed.)
     // The tube: its clean rings across its axis (slabs 8 mm thick every centimetre along it, points within 13 cm of it: a least-squares circle round
     // to 0.5 mm, 6 to 13 cm round), each one's middle within 3 mm of the axis.
     const float* a = javelin::kTubeAxis;
@@ -296,9 +343,9 @@ void J1(const std::string& dir) {
     }
     const float tubeUp = std::atan2(a[1], a[2]) * 180.0f / 3.14159265f;
     std::snprintf(what, sizeof(what), "j1 the tube's axis %.2f degrees above z (%.2f above the CLU's line, kTubeAboveSights %.2f): %d of %d clean rings across "
-                  "it with their middles within 3 mm of it (the worst %.1f mm)", tubeUp, tubeUp + javelin::kUp, javelin::kTubeAboveSights, onAxis, rings,
+                  "it with their middles within 3 mm of it (the worst %.1f mm)", tubeUp, tubeUp + javelin::kCluUp, javelin::kTubeAboveSights, onAxis, rings,
                   worst * 1000.0);
-    Check(rings >= 5 && onAxis == rings && std::fabs(tubeUp + javelin::kUp - javelin::kTubeAboveSights) < 0.02f, what);
+    Check(rings >= 5 && onAxis == rings && std::fabs(tubeUp + javelin::kCluUp - javelin::kTubeAboveSights) < 0.02f, what);
     // Its two ends: the front opening and the rear end cap, each the middle of its flat ring (the vertices within 4 mm of its end along the axis).
     float tmin = 1e9f, tmax = -1e9f;
     for (const Vertex& v : body)
@@ -518,6 +565,473 @@ void J4() {
     }
 }
 
+// ---- j4: the lock by the tube (TubeNow, TubeNext, as JavelinFrame steps them: its want javelin::Next's with on && byTube) ----
+// One frame of JavelinFrame's tube and want: in the hands with its lock the mod's, this frame's facts; the Step Next gives.
+struct TubeRun {
+    javelin::Tube t;
+    javelin::When w;
+    int putBacks = 0, wants = 0;
+    javelin::Step Frame(javelin::TubeIn in, unsigned long long ms) {
+        in.wasPast = t.off == javelin::TubeOff::kPastLimit;
+        const bool byTube = javelin::TubeNext(t, javelin::TubeNow(in), ms);
+        const javelin::Step s = javelin::Next(w, byTube, true, ms);
+        putBacks += s == javelin::Step::kPutBack;
+        wants += s == javelin::Step::kWant;
+        return s;
+    }
+};
+javelin::TubeIn Aim(float rightDeg = 0.0f, float upDeg = 0.0f) {
+    javelin::TubeIn in;
+    in.known = true;
+    in.rightDeg = rightDeg, in.upDeg = upDeg, in.limitDeg = 30.0f;
+    return in;
+}
+void J4Tube() {
+    using javelin::Step;
+    using javelin::TubeOff;
+    char what[512];
+    {
+        // No hand on it (it lies on the ground, or it's put away): withheld at once, one put-back, nothing more while it lasts; given again 250 ms after.
+        TubeRun r;
+        bool ok = r.Frame(Aim(), 1000) == Step::kWant;
+        javelin::TubeIn lying = Aim();
+        lying.held = false;
+        ok = ok && r.Frame(lying, 1014) == Step::kPutBack && r.t.off == TubeOff::kNotHeld;
+        for (unsigned long long t = 1028; t < 3000; t += 14)
+            ok = ok && r.Frame(lying, t) == Step::kNothing;
+        unsigned long long back = 0;
+        for (unsigned long long t = 3000; t < 3600 && !back; t += 14)
+            if (r.Frame(Aim(), t) == Step::kWant)
+                back = t;
+        std::snprintf(what, sizeof(what), "j4 no hand holds it: the lock withheld at once (one put-back, %d), given again %llu ms after the tube's line is back "
+                      "(250)", r.putBacks, back ? back - 3000 : 0);
+        Check(ok && r.putBacks == 1 && back >= 3250 && back < 3264 && r.t.givenAt == back && r.t.withheldAt == 1014, what);
+    }
+    {
+        // Past the aim's limit: withheld past 27 of 30 (either axis), given back only within 25 (the band), so 26 keeps it withheld.
+        TubeRun r;
+        bool ok = r.Frame(Aim(26.9f, 0.0f), 1000) == Step::kWant && r.Frame(Aim(0.0f, -26.9f), 1014) == Step::kWant;
+        ok = ok && r.Frame(Aim(27.2f, 0.0f), 1028) == Step::kPutBack && r.t.off == TubeOff::kPastLimit;
+        for (unsigned long long t = 1042; t < 2000; t += 14)
+            ok = ok && r.Frame(Aim(26.0f, 0.0f), t) == Step::kNothing && r.t.off == TubeOff::kPastLimit;
+        for (unsigned long long t = 2000; t < 2240; t += 14)
+            ok = ok && r.Frame(Aim(24.5f, 0.0f), t) == Step::kNothing;
+        unsigned long long back = 0;
+        for (unsigned long long t = 2240; t < 2400 && !back; t += 14)
+            if (r.Frame(Aim(24.5f, 0.0f), t) == Step::kWant)
+                back = t;
+        // Up past it too (the pitch), and the band again from there.
+        ok = ok && r.Frame(Aim(0.0f, 28.0f), 3000) == Step::kPutBack && r.Frame(Aim(0.0f, 25.5f), 3014) == Step::kNothing;
+        Check(ok && back >= 2250 && back < 2264 && r.putBacks == 2,
+              "j4 past the aim's limit (30): withheld past 27, either axis; given back only within 25 (26 keeps it withheld: no flicker at the edge), 250 "
+              "ms on");
+    }
+    {
+        // The slow reasons: a 181 ms gap in the look's writes (the owner's tank fight) and three frames of the controller's tracking lost withhold
+        // nothing; 400 ms of either (the two as one stretch) does.
+        TubeRun r;
+        bool ok = r.Frame(Aim(), 1000) == Step::kWant;
+        javelin::TubeIn gap = Aim(), head = Aim();
+        gap.written = false;
+        head.handAim = false;
+        for (unsigned long long t = 1014; t <= 1195; t += 14)
+            ok = ok && r.Frame(gap, t) == Step::kWant;
+        ok = ok && r.Frame(Aim(), 1209) == Step::kWant;
+        for (unsigned long long t = 1223; t < 1265; t += 14)
+            ok = ok && r.Frame(head, t) == Step::kWant;
+        ok = ok && r.Frame(Aim(), 1265) == Step::kWant && r.putBacks == 0;
+        // 200 ms of the head's aim then 200 of no write: one stretch of 400 ms.
+        unsigned long long withheld = 0;
+        for (unsigned long long t = 2000; t < 2200; t += 10)
+            ok = ok && r.Frame(head, t) == Step::kWant;
+        for (unsigned long long t = 2200; t < 2600 && !withheld; t += 10)
+            if (r.Frame(gap, t) == Step::kPutBack)
+                withheld = t;
+        std::snprintf(what, sizeof(what), "j4 a 181 ms gap in the look's writes and 3 frames of the head's aim withhold nothing; 400 ms of the two as one "
+                      "stretch does (withheld after %llu ms)", withheld ? withheld - 2000 : 0);
+        Check(ok && withheld == 2400 && r.t.off == TubeOff::kNotWritten, what);
+    }
+    {
+        // Nothing known of the aim (no note within 200 ms: head tracking off): the lock as it is. Withheld already, the reason as it is now (the words).
+        TubeRun r;
+        javelin::TubeIn unknown;  // (known false)
+        unknown.held = false;
+        bool ok = r.Frame(unknown, 1000) == Step::kWant && javelin::TubeNow(unknown) == TubeOff::kNone;
+        javelin::TubeIn lying = Aim();
+        lying.held = false;
+        ok = ok && r.Frame(lying, 1014) == Step::kPutBack;
+        javelin::TubeIn head = Aim();
+        head.handAim = false;
+        ok = ok && r.Frame(head, 1028) == Step::kNothing && r.t.off == TubeOff::kHeadAim;
+        Check(ok, "j4 nothing known of the aim: the lock as it is; withheld already, its reason as it is now (no hand, then the head's aim)");
+    }
+    {
+        // The seek's want: JavelinFrame's (on && inHands) || held is the old (step == kWant) || held bit for bit while the tube withholds nothing; a
+        // tube's withhold ends no stretch (the old want would start a new one, a whole-memory look again).
+        bool same = true;
+        unsigned seed = 12345;
+        javelin::When w;
+        javelin::Seek oldSeek, newSeek;
+        for (unsigned long long t = 1000; t < 200000; t += 14) {
+            seed = seed * 1103515245u + 12345u;
+            const bool on = (seed >> 16) % 7 != 0, inHands = (seed >> 20) % 5 != 0, held = inHands && (seed >> 24) % 3 == 0;
+            const Step s = javelin::Next(w, on, inHands, t);
+            const unsigned life = 1 + static_cast<unsigned>(t / 60000);
+            const javelin::SeekStep a = javelin::SeekNext(oldSeek, s == Step::kWant || held, life, t, (seed >> 8) % 2 == 0, (seed >> 9) % 2 == 0, false);
+            const javelin::SeekStep b = javelin::SeekNext(newSeek, (on && inHands) || held, life, t, (seed >> 8) % 2 == 0, (seed >> 9) % 2 == 0, false);
+            same = same && a.forget == b.forget && a.look == b.look;
+        }
+        javelin::Seek withhold;
+        bool kept = javelin::SeekNext(withhold, true, 1, 1000, false, false, false).look;
+        for (unsigned long long t = 1014; t < 40000; t += 14)  // (withheld by the tube from 2 s to 30 s: the want stays, nothing afresh)
+            kept = kept && !javelin::SeekNext(withhold, true, 1, t, true, true, false).forget;
+        Check(same && kept, "j4 the seek's want with the tube's rule: the old one bit for bit over 14000 frames of every want and hold while the tube "
+                            "withholds nothing; a withhold of 28 s starts no new stretch");
+    }
+    {
+        char line[256];
+        javelin::TubeLine(TubeOff::kPastLimit, -34.2f, 5.0f, 30.0f, line, sizeof(line));
+        char up[256];
+        javelin::TubeLine(TubeOff::kPastLimit, 3.0f, -29.0f, 30.0f, up, sizeof(up));
+        char lying[256];
+        javelin::TubeLine(TubeOff::kNotHeld, 0.0f, 0.0f, 30.0f, lying, sizeof(lying));
+        std::snprintf(what, sizeof(what), "j4 the withholds' words: \"%s\"; \"%s\"; \"%s\"", line, up, lying);
+        Check(std::strcmp(line, "the tube 34 degrees left of where the head looks, past the aim's limit (27 of 30): the game would aim at the limit's edge") == 0 &&
+                  std::strstr(up, "the tube 29 degrees below where the head looks") == up && std::strcmp(lying, javelin::TubeWords(TubeOff::kNotHeld)) == 0 &&
+                  std::strcmp(javelin::TubeWords(TubeOff::kNone), "nothing") == 0,
+              what);
+    }
+}
+
+// ---- j8: its launches and the trigger's presses (ShotsNext) ----
+void J8() {
+    using javelin::ShotsNext;
+    char what[512];
+    {
+        // A press with a round in it, the launch 1.3 s on (the count 1 -> 0), the reload's 0 -> 1 3 s after: one press, one launch, nothing else.
+        javelin::Shots s;
+        int pressed = 0, launched = 0, noLaunch = 0;
+        unsigned long long since = 0;
+        for (unsigned long long t = 1000; t < 8000; t += 14) {
+            const bool fire = t >= 2000 && t < 2300;
+            const int loaded = t < 3300 ? 1 : t < 6300 ? 0 : 1;
+            const javelin::ShotsOut o = ShotsNext(s, true, loaded, 1, 7, true, fire, t);
+            pressed += o.pressed, launched += o.launched, noLaunch += o.noLaunch;
+            if (o.launched)
+                since = o.sincePress;
+        }
+        std::snprintf(what, sizeof(what), "j8 a press of Fire held 0.3 s with a round in it, its launch 1.3 s on, the reload: %d press, %d launch %llu ms after it, "
+                      "%d without", pressed, launched, since, noLaunch);
+        Check(pressed == 1 && launched == 1 && since >= 1290 && since <= 1310 && noLaunch == 0, what);
+    }
+    {
+        // A load (a new life: 1 -> 0 with the serial moved), the mod's own write (its writes counted), a refill: no launch.
+        javelin::Shots s;
+        bool none = !ShotsNext(s, true, 1, 1, 7, true, false, 1000).launched;
+        none = none && !ShotsNext(s, true, 0, 2, 7, true, false, 1014).launched;  // (a new life)
+        none = none && !ShotsNext(s, true, 1, 2, 7, true, false, 1028).launched;  // (refilled)
+        none = none && !ShotsNext(s, true, 0, 2, 8, true, false, 1042).launched;  // (the mod's write)
+        none = none && !ShotsNext(s, false, 0, 2, 8, true, false, 1056).launched;  // (not read)
+        none = none && !ShotsNext(s, true, 1, 2, 8, true, false, 1070).launched && !ShotsNext(s, false, 0, 2, 8, true, false, 1084).launched &&
+               !ShotsNext(s, true, 0, 2, 8, true, false, 1098).launched;  // (a frame unread between: not a drop seen)
+        const bool one = ShotsNext(s, true, 1, 2, 8, true, false, 1112).launched == false && ShotsNext(s, true, 0, 2, 8, true, false, 1126).launched;
+        Check(none && one, "j8 a load, a refill, the mod's own write, a count unread: no launch; the next drop 1 -> 0 in one life one launch");
+    }
+    {
+        // Presses: none with no round, none with the Fire unread, one per press however long held; no launch within 2 s said once.
+        javelin::Shots s;
+        int pressed = 0, noLaunch = 0;
+        unsigned long long noLaunchAt = 0;
+        for (unsigned long long t = 1000; t < 9000; t += 14) {
+            const bool fire = (t >= 1100 && t < 1200) || (t >= 1500 && t < 1600) || (t >= 2000 && t < 2500);
+            const int loaded = t < 1400 ? 0 : 1;
+            const bool fireRead = !(t >= 1500 && t < 1600);
+            const javelin::ShotsOut o = ShotsNext(s, true, loaded, 1, 7, fireRead, fire, t);
+            pressed += o.pressed;
+            noLaunch += o.noLaunch;
+            if (o.noLaunch)
+                noLaunchAt = t;
+        }
+        std::snprintf(what, sizeof(what), "j8 presses: none with no round in it, none with Fire unread, one for a press held 0.5 s; no launch within 2 s of it "
+                      "said once (%d said, %llu ms after it)", noLaunch, noLaunchAt ? noLaunchAt - 2002 : 0);
+        Check(pressed == 1 && noLaunch == 1 && noLaunchAt >= 4002 && noLaunchAt < 4016, what);
+    }
+}
+
+// ---- j9: the lock watch's guarded reads (a made-up image and heap) ----
+struct FakeMemory {
+    struct Region {
+        uint32_t begin, end;
+        unsigned long state, type, protect;
+        std::vector<uint8_t> bytes;
+    };
+    std::vector<Region> regions;
+    javelin::Image image;
+    mutable int heapReads = 0, imageReads = 0;
+    Region* At(uint32_t at) {
+        for (Region& r : regions)
+            if (at >= r.begin && at < r.end)
+                return &r;
+        return nullptr;
+    }
+    const Region* At(uint32_t at) const {
+        for (const Region& r : regions)
+            if (at >= r.begin && at < r.end)
+                return &r;
+        return nullptr;
+    }
+    void Add(uint32_t begin, uint32_t size, unsigned long state, unsigned long type, unsigned long protect) {
+        regions.push_back({begin, begin + size, state, type, protect, std::vector<uint8_t>(size)});
+    }
+    void Put(uint32_t at, const void* from, size_t n) {
+        Region* r = At(at);
+        if (r && at + n <= r->end)
+            std::memcpy(r->bytes.data() + (at - r->begin), from, n);
+    }
+    void Word(uint32_t at, uint32_t v) { Put(at, &v, 4); }
+    bool Copy(uint32_t at, void* out, size_t n) const {
+        for (size_t i = 0; i < n; ++i) {
+            const Region* r = At(at + static_cast<uint32_t>(i));
+            if (!r)
+                return false;
+            static_cast<uint8_t*>(out)[i] = r->bytes[at + i - r->begin];
+        }
+        return true;
+    }
+    // The reader as skin.cpp's JavelinReader: heap only where every page passes HeapPage, the image only inside it.
+    bool Heap(uint32_t at, void* out, size_t n) const {
+        for (uint32_t page = at >> 12; n && page <= (at + static_cast<uint32_t>(n) - 1) >> 12; ++page) {
+            const Region* r = At(page << 12 > at ? page << 12 : at);
+            if (!r || !javelin::HeapPage(r->state, r->type, r->protect))
+                return false;
+        }
+        ++heapReads;
+        return n && Copy(at, out, n);
+    }
+    bool Image(uint32_t at, void* out, size_t n) const {
+        if (!image.Holds(at, static_cast<uint32_t>(n)))
+            return false;
+        ++imageReads;
+        return Copy(at, out, n);
+    }
+};
+// bf3.exe's made-up image: 0x400000 to 0x2000000, its code 0x401000 to 0x1000000; a heap of 64 KB private read-write pages at 0x10000000, one
+// write-combined at 0x20000000, one mapped at 0x30000000. Classes by name: each a vtable in the image's data, its getType "mov eax, ClassInfo; ret" in its
+// code, the ClassInfo's data and the name's text in the image.
+struct FakeGame : FakeMemory {
+    uint32_t nextCode = 0x500000, nextData = 0x1500000;
+    FakeGame() {
+        image.begin = 0x400000, image.end = 0x2000000;
+        image.code[0][0] = 0x401000, image.code[0][1] = 0x1000000;
+        image.codeCount = 1;
+        Add(0x400000, 0x1C00000, 0x1000, 0x1000000, 0x02);   // (the image: MEM_IMAGE, read-only)
+        Add(0x10000000, 0x10000, 0x1000, 0x20000, 0x04);     // private, read-write
+        Add(0x20000000, 0x1000, 0x1000, 0x20000, 0x404);     // ... write-combined
+        Add(0x21000000, 0x1000, 0x1000, 0x20000, 0x204);     // ... no-cache
+        Add(0x22000000, 0x1000, 0x1000, 0x20000, 0x104);     // ... a guard page
+        Add(0x30000000, 0x1000, 0x1000, 0x40000, 0x04);      // mapped
+    }
+    // A class: its vtable's address.
+    uint32_t Class(const char* name, bool getTypeInCode = true) {
+        const uint32_t vtable = nextData, info = nextData + 0x40, data = nextData + 0x80, text = nextData + 0xC0;
+        nextData += 0x100;
+        const uint32_t getType = getTypeInCode ? nextCode : nextData + 0x20;
+        nextCode += 0x10;
+        const uint8_t code[6] = {0xB8, static_cast<uint8_t>(info), static_cast<uint8_t>(info >> 8), static_cast<uint8_t>(info >> 16),
+                                 static_cast<uint8_t>(info >> 24), 0xC3};
+        Word(vtable, getType);
+        Put(getType, code, sizeof(code));
+        Word(info, data);
+        Word(data, text);
+        Put(text, name, std::strlen(name) + 1);
+        return vtable;
+    }
+};
+void J9() {
+    char what[512];
+    // The page rule.
+    Check(javelin::HeapPage(0x1000, 0x20000, 0x04) && !javelin::HeapPage(0x1000, 0x20000, 0x404) && !javelin::HeapPage(0x1000, 0x20000, 0x204) &&
+              !javelin::HeapPage(0x1000, 0x20000, 0x104) && !javelin::HeapPage(0x1000, 0x40000, 0x04) && !javelin::HeapPage(0x1000, 0x1000000, 0x04) &&
+              !javelin::HeapPage(0x2000, 0x20000, 0x04) && !javelin::HeapPage(0x1000, 0x20000, 0x02),
+          "j9 a heap page read only committed, private and exactly read-write: never write-combined, no-cache, a guard page, mapped, the image, "
+          "reserved or read-only (the AMD rule: never what the game mapped for the graphics card)");
+    FakeGame g;
+    const uint32_t lockData = g.Class("LockingControllerData"), holder = g.Class("ClientWeaponLockController"), badName = g.Class("Locking Data"),
+                   noCode = g.Class("LockingControllerData", false);
+    // D in the heap: its vtable, 0x10 bytes of header, the ZoomLevelLock pointer, its seven floats.
+    const uint32_t d = 0x10000100;
+    g.Word(d, lockData);
+    const float floats[7] = {2.5f, 4.0f, 1.0f, 0.06f, 10.0f, 500.0f, 5.0f};
+    g.Word(d + 0x10, 0x10000800);
+    g.Put(d + 0x14, floats, sizeof(floats));
+    char name[64] = "";
+    const bool named = javelin::TypeNameOf(g, g.image, d, name, sizeof(name)) && std::strcmp(name, "LockingControllerData") == 0;
+    // The same object on a write-combined page, a no-cache one, a mapped one: never read.
+    g.Word(0x20000100, lockData);
+    g.Word(0x21000100, lockData);
+    g.Word(0x30000100, lockData);
+    const int heapBefore = g.heapReads;
+    const bool refused = !javelin::TypeNameOf(g, g.image, 0x20000100, name, sizeof(name)) && !javelin::TypeNameOf(g, g.image, 0x21000100, name, sizeof(name)) &&
+                         !javelin::TypeNameOf(g, g.image, 0x30000100, name, sizeof(name));
+    const int refusedReads = g.heapReads - heapBefore;  // (none: each refused before its read)
+    // A vtable outside the image (on the heap), a getType outside the code, a name not a type's: none named.
+    g.Word(0x10000200, 0x10000300);
+    g.Word(0x10000300, 0x500000);
+    g.Word(0x10000400, noCode);
+    g.Word(0x10000500, badName);
+    const bool outside = !javelin::TypeNameOf(g, g.image, 0x10000200, name, sizeof(name)) && !javelin::TypeNameOf(g, g.image, 0x10000400, name, sizeof(name)) &&
+                         !javelin::TypeNameOf(g, g.image, 0x10000500, name, sizeof(name));
+    // A name too long for out: refused, never cut.
+    char small[8];
+    const bool tooLong = !javelin::TypeNameOf(g, g.image, d, small, sizeof(small));
+    std::snprintf(what, sizeof(what), "j9 TypeNameOf: \"%s\" named through the image's code and data; refused on a write-combined, no-cache or mapped page "
+                  "(heap reads made: %d), with a vtable outside the image, a getType outside its code, a name not a type's, a name longer than room for it",
+                  named ? "LockingControllerData" : "-", refusedReads);
+    Check(named && refused && refusedReads == 0 && outside && tooLong, what);
+    // LockDataAt from the word before the floats (FindJavelin's keptPlace - 4: D + 0x10): D, 0x10 back; from 0x24 back none (kDataBack 0x20).
+    const uint32_t at = javelin::LockDataAt(g, g.image, d + 0x10);
+    g.Word(0x10001000, lockData);
+    const uint32_t far = javelin::LockDataAt(g, g.image, 0x10001024);
+    // A holder of D: an object 0x48 bytes before the word equal to D; one 0x104 bytes before none (kHolderBack 0x100).
+    const uint32_t h = 0x10002000;
+    g.Word(h, holder);
+    g.Word(h + 0x48, d);
+    char type[48] = "";
+    const uint32_t found = javelin::HolderOf(g, g.image, h + 0x48, type, sizeof(type));
+    g.Word(0x10003000, holder);
+    char none[48] = "";
+    const uint32_t tooFar = javelin::HolderOf(g, g.image, 0x10003104, none, sizeof(none));
+    std::snprintf(what, sizeof(what), "j9 LockDataAt: D %s from its floats' pointer (0x10 back), none 0x24 back; HolderOf: a %s 0x48 before D's word, none "
+                  "0x104 before", at == d ? "found" : "not found", found == h ? type : "-");
+    Check(at == d && !far && found == h && std::strcmp(type, "ClientWeaponLockController") == 0 && !tooFar, what);
+    Check(javelin::WatchBytes(h, h + 0x48) == 0x100 && javelin::WatchBytes(h, h + 0x150) == 0x190 && javelin::WatchBytes(h, h + 0x1F0) == 0x200 &&
+              javelin::WatchBytes(h, h - 4) == 0x100,
+          "j9 the watch's window: to D's word and 0x40 past it, at least 0x100, at most 0x200");
+    // The decoder while unmeasured, and the lock's events.
+    uint8_t window[0x200];
+    std::memset(window, 0x3F, sizeof(window));
+    const javelin::LockSeen unmeasured = javelin::Decode(window, sizeof(window));
+    using javelin::LockEvent;
+    using javelin::LockState;
+    javelin::LockTrack t;
+    javelin::LockSeen locking, locked, other, nothing;
+    locking.state = LockState::kLocking, locking.target = 0x10004000, locking.progress = 0.4f;
+    locked = locking;
+    locked.state = LockState::kLocked, locked.progress = 1.0f;
+    other = locking;
+    other.target = 0x10005000;
+    bool events = javelin::LockNext(t, nothing, 1000) == LockEvent::kNothing && javelin::LockNext(t, locking, 1014) == LockEvent::kLocking &&
+                  javelin::LockNext(t, locking, 1028) == LockEvent::kNothing && javelin::LockNext(t, locked, 3500) == LockEvent::kLocked &&
+                  javelin::LockNext(t, locked, 3514) == LockEvent::kNothing && javelin::LockNext(t, nothing, 4000) == LockEvent::kLost &&
+                  t.target == 0x10004000 && t.since == 1014 && javelin::LockNext(t, nothing, 4014) == LockEvent::kNothing;
+    events = events && javelin::LockNext(t, locking, 5000) == LockEvent::kLocking && javelin::LockNext(t, other, 5014) == LockEvent::kLost &&
+             javelin::LockNext(t, other, 5028) == LockEvent::kLocking && t.target == 0x10005000;
+    Check(!javelin::kLockFieldsMeasured && unmeasured.state == LockState::kNone && events,
+          "j9 its lock's fields unmeasured: the decoder says nothing of any window; the events: locking, locked, lost (its target and start kept for the "
+          "line), a new target lost then locking");
+    // Route 1 alone (RouteHolder, once measured without the word: the review of 2026-12-09): the player's holder found from his Javelin's weapon object
+    // where the walk's rule calls it "the player's" (a word of the weapon's first 0x400 bytes, or of the first 0x100 of an object one points to), never
+    // a step deeper, never another's holder, never one whose D word has a typed object nearer it (HolderOf's), never a write-combined page read.
+    const uint32_t weapon1 = 0x10006000, holder1 = 0x10007000;  // depth 1: the weapon's word at +0x3FC (its last) points to the holder
+    g.Word(weapon1, holder), g.Word(weapon1 + 0x3FC, holder1);
+    g.Word(holder1, holder), g.Word(holder1 + 0x48, d);
+    const uint32_t weapon2 = 0x10008000, inner2 = 0x10009000, holder2 = 0x1000A000;  // depth 2: weapon -> an object -> the holder, D 0x100 into it
+    g.Word(weapon2 + 0x20, inner2), g.Word(inner2 + 0xFC, holder2);
+    g.Word(holder2, holder), g.Word(holder2 + 0x100, d);
+    const uint32_t weapon3 = 0x1000B000, a3 = 0x1000B800, b3 = 0x1000C000, holder3 = 0x1000C800;  // depth 3: too deep (the walk calls it another's)
+    g.Word(weapon3 + 0x10, a3), g.Word(a3 + 0x10, b3), g.Word(b3 + 0x10, holder3);
+    g.Word(holder3, holder), g.Word(holder3 + 0x40, d);
+    const uint32_t weapon4 = 0x1000D000;  // a word to a write-combined page holding a holder and D: never read
+    g.Word(weapon4 + 0x40, 0x20000200);
+    g.Word(0x20000200, holder), g.Word(0x20000210, d);
+    const uint32_t weapon5 = 0x1000E000, holder5 = 0x1000E800;  // a typed object nearer D's word than the one pointed to: HolderOf's, not it
+    g.Word(weapon5 + 0x40, holder5);
+    g.Word(holder5, holder), g.Word(holder5 + 0x20, lockData), g.Word(holder5 + 0x48, d);
+    const uint32_t weapon6 = 0x1000F000, holder6 = 0x1000F800;  // D's word 0x104 into the object: past kHolderBack
+    g.Word(weapon6 + 0x40, holder6);
+    g.Word(holder6, holder), g.Word(holder6 + 0x104, d);
+    uint32_t w1 = 0, w2 = 0, w3 = 1, w4 = 1, w5 = 1, w6 = 1, wNone = 1, wZero = 1;
+    char t1[48] = "", t2[48] = "", t3[48] = "", tN[48] = "";
+    const uint32_t r1 = javelin::RouteHolder(g, g.image, weapon1, d, w1, t1, sizeof(t1)), r2 = javelin::RouteHolder(g, g.image, weapon2, d, w2, t2, sizeof(t2)),
+                   r3 = javelin::RouteHolder(g, g.image, weapon3, d, w3, t3, sizeof(t3)), r4 = javelin::RouteHolder(g, g.image, weapon4, d, w4, tN, sizeof(tN)),
+                   r5 = javelin::RouteHolder(g, g.image, weapon5, d, w5, tN, sizeof(tN)), r6 = javelin::RouteHolder(g, g.image, weapon6, d, w6, tN, sizeof(tN)),
+                   rNone = javelin::RouteHolder(g, g.image, 0, d, wNone, tN, sizeof(tN)), rZero = javelin::RouteHolder(g, g.image, weapon1, 0, wZero, tN, sizeof(tN)),
+                   rOff = javelin::RouteHolder(g, g.image, 0x20000000, d, wZero, tN, sizeof(tN));
+    std::snprintf(what, sizeof(what), "j9 RouteHolder (Route 1 alone, once measured: no walk of memory): a %s from the weapon's word at +0x3FC (D at +0x48), "
+                  "a %s a step on (D at +0x100, its kHolderBack); none two steps on, none on a write-combined page, none with a typed object nearer "
+                  "D's word, none 0x104 in, none with no weapon, no D or a weapon on a page it may not read",
+                  r1 == holder1 ? t1 : "-", r2 == holder2 ? t2 : "-");
+    Check(r1 == holder1 && w1 == holder1 + 0x48 && std::strcmp(t1, "ClientWeaponLockController") == 0 && r2 == holder2 && w2 == holder2 + 0x100 &&
+              std::strcmp(t2, "ClientWeaponLockController") == 0 && !r3 && !w3 && !t3[0] && !r4 && !w4 && !r5 && !w5 && !r6 && !w6 && !rNone && !wNone &&
+              !rZero && !wZero && !rOff,
+          what);
+}
+
+// ---- j10: telling the player its lock: the tones (javelin.md 8.5; the review of 2026-12-09) ----
+// Frames every frameMs from 0 to ms with the state locking: how many tracking plays, and the gaps between them (most and least).
+int TrackingPlays(double frameMs, double ms, unsigned long long* most = nullptr, unsigned long long* least = nullptr) {
+    javelin::Tones t;
+    int plays = 0;
+    unsigned long long last = 0, hi = 0, lo = ~0ull;
+    for (double at = 0.0; at < ms; at += frameMs) {
+        const auto now = static_cast<unsigned long long>(at) + 100000ull;
+        if (javelin::ToneNext(t, javelin::LockState::kLocking, now) == javelin::Tone::kTracking) {
+            if (plays)
+                hi = std::max(hi, now - last), lo = std::min(lo, now - last);
+            last = now;
+            ++plays;
+        }
+    }
+    if (most)
+        *most = hi;
+    if (least)
+        *least = lo;
+    return plays;
+}
+void J10() {
+    using javelin::LockState;
+    using javelin::Tone;
+    char what[512];
+    // The measured waves: the tracking wave's length the repeat's period.
+    Check(javelin::kToneTrackingMs == 141 && javelin::kTrackingSamples == 6734 && javelin::kLockedSamples == 1622 && javelin::kToneRate == 48000 &&
+              std::strcmp(javelin::kToneTrackingClip, "tracking_fgm148") == 0 && std::strcmp(javelin::kToneLockedClip, "locked_fgm148") == 0 &&
+              std::strcmp(javelin::kToneTrackingWave, "sound/weapons/shared_content/targeting/missile_tracking_handheld_wave") == 0 &&
+              std::strcmp(javelin::kToneLockedWave, "sound/weapons/shared_content/targeting/missile_locked_handheld_wave") == 0,
+          "j10 its tones: the game's own two waves (their chunks' headers: 6734 and 1622 samples at 48000 Hz), the tracking one again each 141 ms, its "
+          "length; the clips <part>_<shape> as gamesounds.exe names them (tracking_fgm148, locked_fgm148)");
+    // ToneNext: tracking at once as locking begins, then each due time on from the last (not from the frame), a gap afresh; locked once at the lock,
+    // again only after a loss or a new locking; nothing with no lock.
+    javelin::Tones t;
+    const bool sequence = javelin::ToneNext(t, LockState::kNone, 1000) == Tone::kNone && javelin::ToneNext(t, LockState::kLocking, 1000) == Tone::kTracking &&
+                          javelin::ToneNext(t, LockState::kLocking, 1014) == Tone::kNone && javelin::ToneNext(t, LockState::kLocking, 1140) == Tone::kNone &&
+                          javelin::ToneNext(t, LockState::kLocking, 1141) == Tone::kTracking && t.due == 1282 &&
+                          javelin::ToneNext(t, LockState::kLocking, 1290) == Tone::kTracking && t.due == 1423 &&
+                          javelin::ToneNext(t, LockState::kLocking, 2000) == Tone::kTracking && t.due == 2141 &&
+                          javelin::ToneNext(t, LockState::kLocked, 2050) == Tone::kLocked && t.due == 0 &&
+                          javelin::ToneNext(t, LockState::kLocked, 2064) == Tone::kNone && javelin::ToneNext(t, LockState::kLocked, 6000) == Tone::kNone &&
+                          javelin::ToneNext(t, LockState::kNone, 6100) == Tone::kNone && javelin::ToneNext(t, LockState::kLocked, 6200) == Tone::kLocked &&
+                          javelin::ToneNext(t, LockState::kLocking, 6300) == Tone::kTracking && javelin::ToneNext(t, LockState::kLocked, 6400) == Tone::kLocked &&
+                          javelin::ToneNext(t, LockState::kNone, 6500) == Tone::kNone && t.due == 0 && !t.lockedPlayed;
+    // A whole lock's tracking (its LockTime 2.5 s; 3 s here) at 72, 60, 90 and 120 frames a second: the same count (one each 141 ms from the first),
+    // never two closer than a frame short of 141 ms, never further than a frame past it.
+    unsigned long long most72 = 0, least72 = 0;
+    const int p72 = TrackingPlays(1000.0 / 72, 3000.0, &most72, &least72), p60 = TrackingPlays(1000.0 / 60, 3000.0), p90 = TrackingPlays(1000.0 / 90, 3000.0),
+              p120 = TrackingPlays(1000.0 / 120, 3000.0);
+    std::snprintf(what, sizeof(what), "j10 ToneNext: tracking at once as locking begins and each 141 ms on (the due times, not the frames: %d, %d, %d, %d plays "
+                  "in 3 s at 72, 60, 90, 120 fps; at 72 the gaps %llu-%llu ms), a long gap afresh; locked once at the lock, again only after a loss or a "
+                  "new locking; nothing without a lock",
+                  p72, p60, p90, p120, least72, most72);
+    Check(sequence && p72 == 22 && p60 == 22 && p90 == 22 && p120 == 22 && most72 <= 141 + 14 && least72 >= 141 - 14, what);
+    // The mod's tones only with the lock decoded (M1) and the game measured silent with no zoom (M2): off today; once on, gamesounds.exe makes both clips
+    // (two rows of its g_cuts, the waves whole), or they'd never be there to play.
+    const std::string gamesounds = ReadText("tools\\gamesounds.cpp");
+    const bool rows = gamesounds.find("{\"tracking\", \"fgm148\",") != std::string::npos && gamesounds.find("{\"locked\", \"fgm148\",") != std::string::npos;
+    Check(javelin::kModTones == (javelin::kLockFieldsMeasured && javelin::kGameTones.measured && !javelin::kGameTones.gamePlays) && !javelin::kModTones &&
+              !javelin::kGameTones.measured,
+          "j10 the mod's tones off till M1 (the lock's fields) and M2 (the game silent with no zoom) are measured");
+    Check(!javelin::kModTones || rows, "j10 the mod's tones on only with gamesounds.exe's two rows that make their clips (tracking_fgm148, locked_fgm148)");
+}
+
 // ---- j5: the profile ----
 gunprofile::In JavelinIn(bool handgrips) {
     gunprofile::In in;
@@ -565,13 +1079,32 @@ void J5() {
     Check(row && row == recoilguns::ByShape(javelin::kShape) && row->kind == recoil::Kind::kMissile && row->rate == 60.0f && row->speed == 16.0f &&
               recoilguns::SameName("Weapons/FGM148/FGM148_SP", row->blueprint),
           "j5 recoilguns.h: its row by its body 22698 and its shape, a missile, 60 a minute at 16 m/s, its blueprint FGM148_SP");
-    // No loose body yet (a gun's 22 hull points leave its mesh 4 to 6 cm past them: tools/gunbodyfit.cpp): so its profile is none and free hands sleep
-    // for it (the right hand holds it, it never drops, no holster by hand), the safe way, till a launcher's own hull is made.
+    // Its loose body (gunbodyfit's launcher row, 2026-12-09: its own hull of up to 64 points, bodyfit::kMostHullLauncher; a gun's 22 left its mesh 4 to
+    // 6 cm past them): with it free hands know the Javelin (with "javelinbyhand 1": hands.cpp's ProfileIdOfRow asks skin::HeldBodyOn too), its profile
+    // the handgrips one, its box the hull's, either grip alone a full hold (Profile::handgrips, grasp.h Frame::handgrips).
     const gunbodies::Body* body = gunbodies::For(javelin::kShape);
-    gunprofile::In none = JavelinIn(true);
-    none.body = body ? body->spec : nullptr;
-    Check(!body && gunprofile::Make(none).pose == gunprofile::Pose::kNone,
-          "j5 gunbodies.h: no loose body for it yet: its profile none, free hands asleep for it (held by the right hand, never dropped)");
+    gunprofile::In with = JavelinIn(true);
+    if (body) {
+        with.body = body->spec;
+        std::memcpy(with.bodyMin, body->hullMin, sizeof(with.bodyMin)), std::memcpy(with.bodyMax, body->hullMax, sizeof(with.bodyMax));
+        with.bodySound = body->sound;
+    }
+    const gunprofile::Profile b = gunprofile::Make(with);
+    const loose::Spec* spec = body ? body->spec : nullptr;
+    bool awake = spec && spec->keep && spec->hull && spec->hullPoints > bodyfit::kMostHull && spec->hullPoints <= bodyfit::kMostHullLauncher &&
+                 spec->trueRest && spec->capacity == 1 && b.pose == gunprofile::Pose::kLauncher && b.handgrips &&
+                 b.body == spec && b.sound == gunprofile::Sound::kHeavy && std::strcmp(b.front, "other handgrip") == 0;
+    for (int k = 0; awake && k < 3; ++k)
+        awake = b.boxMin[k] == body->hullMin[k] && b.boxMax[k] == body->hullMax[k] && body->hullMin[k] < javelin::kRightGrip[k] &&
+                body->hullMax[k] > javelin::kRightGrip[k] && body->hullMin[k] < javelin::kLeftGrip[k] && body->hullMax[k] > javelin::kLeftGrip[k];
+    char said[320];
+    std::snprintf(said, sizeof(said), "j5 gunbodies.h: its loose body (%d hull points, kept, resting only as the physics have it), its "
+                  "profile the handgrips one with free hands awake (either grip alone a full hold), its box the hull's with both grips inside, a heavy knock",
+                  spec ? spec->hullPoints : 0);
+    Check(awake, said);
+    // Every other held gun's profile keeps handgrips false (the AT4's above), and a body of a gun's 22 points stays so (the attachments' merge only
+    // for those: hands.cpp).
+    Check(!a.handgrips && !q.handgrips, "j5 without handgrips (the AT4, the Javelin's row without the word): Profile::handgrips false, bit for bit as before");
 }
 
 // ---- j6: its holster ----
@@ -606,7 +1139,8 @@ void J7() {
     }
     Check(Has(skin, "javelin::kBodyStart, -1, 0, javelin::kRight, !javelin::kPalmsMeasured, !javelin::kEyeMeasured, kOptInJavelin},") &&
               Has(skin, "    case kOptInJavelin:\n        return g_javelinByHand.load(std::memory_order_relaxed);"),
-          "j7 skin.cpp: its row opt-in on \"javelinbyhand\" (kOptInJavelin, KindOn), its palms learned, no zoomed eye, the CLU's right");
+          "j7 skin.cpp: its row opt-in on \"javelinbyhand\" (kOptInJavelin, KindOn), its palms learned, no zoomed eye, javelin.h's aim line's right (the "
+          "tube's while no CLU picture is drawn)");
     Check(Has(skin, "{javelin::kBody, javelin::kGlassCount, javelin::kGlassStart},"), "j7 skin.cpp: its two lenses drawn with it from its first draw (kHeldParts)");
     Check(Has(skin, "weaponwords::WordAt(line, \"javelinbyhand\")") && Has(skin, "weaponwords::WordAt(line, \"javelinlock\")") &&
               weaponwords::WordAt("javelinlock 0", "javelinlock") && !weaponwords::WordAt("javelinlocks 1", "javelinlock") &&
@@ -616,9 +1150,46 @@ void J7() {
               Has(skin, "if (!JavelinShotThere(place, g_javelinShotLast[n])) {"),
           "j7 skin.cpp: its missile's start written from the tube's front opening while a hand holds it, over its own data as read again each time");
     Check(Has(skin, "    JavelinFrame();  // (the Javelin in the hands: its lock with no zoom, its data looked for; half a second out, both put back)") &&
-              Has(skin, "const javelin::Step step = javelin::Next(g_javelinWhen, on, inHands, now);") &&
-              Has(skin, "    if (step == javelin::Step::kPutBack)\n        RestoreJavelinLock(!on);"),
-          "j7 skin.cpp: each frame its lock's want and its putting back (Update's JavelinFrame), at once when the word goes off");
+              Has(skin, "const javelin::Step step = javelin::Next(g_javelinWhen, on && byTube, inHands, now);") &&
+              Has(skin, "    if (step == javelin::Step::kPutBack) {\n        if (!on || !inHands) {\n"
+                        "            if (RestoreJavelinLock(!on ? \"its lock the game's own again\" : \"out of the hands\"))") &&
+              Has(skin, "            if (RestoreJavelinLock(why, say, tail)) {") &&
+              Has(skin, "            std::snprintf(why, sizeof(why), \"the lock withheld: %s\", words);"),
+          "j7 skin.cpp: each frame its lock's want by the tube and its putting back (Update's JavelinFrame), at once when the word goes off or the tube's "
+          "rule withholds it, each with its reason (\"out of the hands\", \"its lock the game's own again\", \"the lock withheld: \")");
+    // The tube's facts: xr_runtime.cpp's aim block notes its source each frame (aim::NoteSource), JavelinFrame steps the rule on them while the lock is
+    // the mod's and it's in the hands, and forgets it otherwise.
+    {
+        const std::string runtime = ReadText("src\\xr_runtime.cpp"), aim = ReadText("src\\aim.cpp");
+        Check(Has(runtime, "        aim::NoteSource(!useHand    ? aim::Source::kHead\n") &&
+                  Has(runtime, "                        aimRightDeg, aimUpDeg, config::Get().maxAimOffsetDeg, aimClamped, !(g_cutscene || seated));") &&
+                  Has(aim, "Sourced LastSource() {") &&
+                  Has(skin, "    if (on && inHands) {\n        tube = JavelinTubeIn(g_javelinTube.off == javelin::TubeOff::kPastLimit, now);\n"
+                            "        byTube = javelin::TubeNext(g_javelinTube, javelin::TubeNow(tube), now);\n    } else {\n        g_javelinTube = javelin::Tube{};") &&
+                  Has(skin, "    in.known = s.at && now >= s.at && now - s.at <= javelin::kTubeStaleMs;") && Has(skin, "    in.held = hands::HoldsGun();"),
+              "j7 xr_runtime.cpp and skin.cpp: the aim's source noted each frame (its offset before the limit, the limit, whether the look is written), the "
+              "tube's rule stepped on it while the lock is the mod's and it's in the hands, forgotten otherwise");
+    }
+    Check(Has(skin, "const javelin::ShotsOut o = javelin::ShotsNext(g_javelinShots, read, loaded, ammo::LifeSerial(), ammo::CountWrites(), fireRead, fire, now);") &&
+              Has(skin, "Log(\"Javelin: launched (the game's own Javelin, slot %d: its count 1 -> 0%s; %s)\", slot, after, lock);") &&
+              Has(skin, "    if (g_javelinLockWatch.load(std::memory_order_relaxed) || javelin::kLockFieldsMeasured)\n        JavelinWatchFrame(current, slot, now);") &&
+              Has(skin, "if (keptPlace && (g_javelinLockWatch.load(std::memory_order_relaxed) || javelin::kLockFieldsMeasured)) {"),
+          "j7 skin.cpp: its launches and presses said while it's the game's weapon (ShotsNext on ammo's count and qtewatch's Fire); the lock watch only "
+          "with its word (or once its fields are measured)");
+    Check(Has(skin, "        if (StartScan(watch ? FindJavelinHolders : FindJavelinRoute, nullptr) && watch)") &&
+              Has(skin, "    h.at = javelin::RouteHolder(reader, image, weapon, d, h.dWord, h.type, sizeof(h.type));") &&
+              Has(skin, "        if (watch && w.have) {") && Has(skin, "                JavelinLockSeen(reader, javelin::Decode(now8, w.h.bytes), nullptr, now);") &&
+              Has(skin, "        JavelinLockSeen(reader, javelin::LockSeen{}, !current ? \"out of the hands\" : \"its lock's data forgotten\", now);") &&
+              Has(skin, "        if (e != javelin::LockEvent::kNothing && JavelinLockLine()) {") && Has(skin, "        if constexpr (javelin::kModTones) {") &&
+              Has(skin, "javelin::ToneNext(g_javelinTones, skin::JavelinHeld() ? seen.state : javelin::LockState::kNone, now);") &&
+              Has(skin, "                    sounds::Play(clip, 0.0f);"),
+          "j7 skin.cpp: once its lock's fields are measured, every player's: its holder by Route 1 alone without the word (no walk of memory), the "
+          "watch's lines of changed words only with it, its lock made and lost said on a budget of its own (lost too as it leaves the hands), its "
+          "tones only with kModTones and while the mod holds it");
+    Check(Has(skin, "weaponwords::WordAt(line, \"javelinlockwatch\")") && Has(skin, "weaponwords::WordAt(line, \"pickpress\")") &&
+              !weaponwords::WordAt("javelinlockwatch 1", "javelinlock") && weaponwords::WordAt("javelinlockwatch 1", "javelinlockwatch") &&
+              !weaponwords::WordAt("javelinlock 1", "javelinlockwatch") && weaponwords::WordAt("pickpress launcher", "pickpress"),
+          "j7 skin.cpp: \"javelinlockwatch\" and \"pickpress\" read where they stand alone (\"javelinlockwatch 1\" never \"javelinlock\")");
     // The review of 2026-12-02: the start put back by its own writes' frames (whatever the words), never a start never written; the look's rules and the
     // give's bookkeeping wired as j3 and j4 have them.
     {
@@ -633,7 +1204,7 @@ void J7() {
     Check(Has(skin, "            std::memcmp(g_javelinShotLast[n], kJavelinNever, sizeof(kJavelinNever)) == 0)\n            continue;  // (as its data has it, or never written)") &&
               Has(skin, "                std::memcpy(g_javelinShotLast[n], kJavelinNever, sizeof(kJavelinNever));\n                g_javelinShot[n].store(place, std::memory_order_relaxed);"),
           "j7 skin.cpp: a place a look adds never written (its last 0), and a start never written never put back nor said (the review)");
-    Check(Has(skin, "const javelin::SeekStep seek = javelin::SeekNext(g_javelinSeek, step == javelin::Step::kWant || held, ammo::LifeSerial(), now, known || anyLock,") &&
+    Check(Has(skin, "const javelin::SeekStep seek = javelin::SeekNext(g_javelinSeek, (on && inHands) || held, ammo::LifeSerial(), now, known || anyLock,") &&
               Has(skin, "    if (seek.forget) {\n        ForgetJavelin();") && Has(skin, "    if (seek.look) {\n        g_javelinFound = false;\n        StartScan(FindJavelin, nullptr);") &&
               Has(skin, "    g_javelinFound = known > 0 || kept > 0;"),
           "j7 skin.cpp: its data looked for by SeekNext (for the lock's want or held, the life, what's known, the last look's find), forgotten afresh");
@@ -648,6 +1219,16 @@ void J7() {
     Check(Has(hands, "    in.handgrips = in.held && skin::HeldHandgrips();") &&
               Has(hands, "const bool steering = on && skin::LauncherSteer() && !g_holdOutOfReachBy[side] && steer && !skin::HeldHandgrips();"),
           "j7 hands.cpp: each hand on its own handgrip (the profile), no steer by the other handgrip");
+    Check(Has(hands, "    f.handgrips = p.handgrips;") &&
+              Has(hands, "    if (g_profile.handgrips && g_profile.pose == gunprofile::Pose::kLauncher && skin::HeldHandgrips())\n"
+                         "        return g_haveHandGun[0] && skin::LauncherLeftGrip(game, true);") &&
+              Has(hands, "const bool haveGame = !gunAsleep && (pistolGrip ? LeftOnPistol(game)") &&
+              Has(hands, "const bool ownRightGrip = lp && g_profile.handgrips && skin::HeldHandgrips();") &&
+              Has(hands, "s_shapeLoaded = gunshape::UseSoon(shape, s_shapeReading, heldGun && skin::HeldHandgrips());") &&
+              Has(hands, "const int n = in.held && b->spec->hullPoints <= bodyfit::kMostHull ? skin::AttachmentsOnGun("),
+          "j7 hands.cpp: either grip alone a full hold (the grasp's handgrips), the left glove as the trigger hand and the right as the support the "
+          "game's own on their own grips (never mirrored across x = 0), its shape read on a thread of its own at its first hold, no attachments merged "
+          "into its 64-point hull");
     Check(Has(hands, "javelin || m320Alone ? g_ownLauncherSlot :") && Has(hands, "((javelin || m320Alone) && ownLauncherShot ? 1 : 0);") &&
               Has(hands, "launcherHands ? smawDrawn || stinger || at4 || javelin || m320Alone : g_onM320By[1]"),
           "j7 hands.cpp: recoil's slot by its name, its shot from its own count, its other grip's buzz as a front grip's");
@@ -676,13 +1257,18 @@ void J7() {
 
 int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "build";
+    J1Lines();
     J1(dir);
     J2();
     J3();
     J4();
+    J4Tube();
     J5();
     J6();
     J7();
+    J8();
+    J9();
+    J10();
     std::printf("javelintest: %d of %d passed, %d skipped\n", g_counted - g_failed, g_counted, g_skipped);
     return g_failed;
 }

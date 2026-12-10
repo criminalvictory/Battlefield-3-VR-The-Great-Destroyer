@@ -6,7 +6,10 @@
 //   s2  skin.cpp's four scans (the review of d32a39b, finding 6; run from the project's folder: src\skin.cpp): each one's walk of the game's memory
 //       followed at once by Foreground, so nothing after it (its lines logged, the spread's and the hands' locks, its places added, the rows written)
 //       runs in background mode; nothing of that inside a walk (the launcher's rocket starts said after its walk); before a walk, a line logged only
-//       after Foreground (the rifle's table refused); ScanThread the header's, and these five the only scans with one (FindJavelin's the fifth)
+//       after Foreground (the rifle's table refused); ScanThread the header's, and these seven the only scans with one (FindJavelin's the fifth,
+//       FindJavelinHolders' the sixth: the Javelin's lock watch, 2026-12-09; FindJavelinRoute the seventh, a scan with no walk: the Javelin's lock
+//       holder by Route 1 alone once its fields are measured, its guarded reads before Foreground and nothing logged, locked or written before it,
+//       the review of 2026-12-09)
 // Usage: scantest (from the project's folder)
 
 #include <cstdio>
@@ -110,6 +113,33 @@ Scan Look(const std::string& skin, const std::string& head) {
     return s;
 }
 
+// A scan with no walk of the game's memory (FindJavelinRoute: Route 1's guarded reads alone): its first line the guard, no walk (no VirtualQuery of
+// its own), its reads followed by Foreground, and nothing logged, locked, added or written before it.
+struct Reads {
+    bool found = false, guardFirst = false, noWalk = false, foreground = false, readsClean = false;
+};
+Reads LookReads(const std::string& skin, const std::string& head) {
+    Reads r;
+    const size_t at = skin.find(head);
+    const size_t end = at == std::string::npos ? std::string::npos : skin.find("\n}\n", at);
+    if (end == std::string::npos)
+        return r;
+    r.found = true;
+    const std::string body = skin.substr(at, end + 3 - at);
+    const std::string guard = "\n    ScanThread scanning(g_scansRunning);";
+    r.guardFirst = body.compare(head.size(), guard.size(), guard) == 0;
+    r.noWalk = body.find("VirtualQuery(") == std::string::npos;
+    const size_t foreground = body.find("\n    scanning.Foreground();");
+    r.foreground = foreground != std::string::npos && foreground > head.size();
+    if (!r.guardFirst || !r.foreground)
+        return r;
+    const std::string reads = body.substr(head.size() + guard.size(), foreground - head.size() - guard.size());
+    r.readsClean = true;
+    for (const char* word : kForegroundOnly)
+        r.readsClean = r.readsClean && reads.find(word) == std::string::npos;
+    return r;
+}
+
 size_t Count(const std::string& text, const std::string& what) {
     size_t n = 0;
     for (size_t p = text.find(what); p != std::string::npos; p = text.find(what, p + 1))
@@ -165,7 +195,8 @@ int main() {
                                         {"DWORD WINAPI FindStinger(LPVOID) {", "FindStinger (the Stinger's start and lock)"},
                                         {"DWORD WINAPI ClearLauncherSpread(LPVOID) {", "ClearLauncherSpread (the SMAW's start and the launchers' spread)"},
                                         {"DWORD WINAPI FindAt4(LPVOID) {", "FindAt4 (the AT4's start and scatter)"},
-                                        {"DWORD WINAPI FindJavelin(LPVOID) {", "FindJavelin (the Javelin's start and lock)"}};
+                                        {"DWORD WINAPI FindJavelin(LPVOID) {", "FindJavelin (the Javelin's start and lock)"},
+                                        {"DWORD WINAPI FindJavelinHolders(LPVOID) {", "FindJavelinHolders (the Javelin's lock watch)"}};
         for (const auto& h : heads) {
             const Scan s = Look(skin, h[0]);
             char what[640];
@@ -175,14 +206,23 @@ int main() {
                           h[1], s.found, s.guardFirst, s.oneWalk, s.foregroundAfter, s.walkClean, s.beforeClean);
             Check(s.found && s.guardFirst && s.oneWalk && s.foregroundAfter && s.walkClean && s.beforeClean, what);
         }
+        const char* const readHeads[][2] = {{"DWORD WINAPI FindJavelinRoute(LPVOID) {", "FindJavelinRoute (the Javelin's lock by Route 1 alone)"}};
+        for (const auto& h : readHeads) {
+            const Reads r = LookReads(skin, h[0]);
+            char what[640];
+            std::snprintf(what, sizeof(what), "s2 %s, a scan with no walk: found %d; its first line the guard %d; no walk of the game's memory %d; its reads "
+                                              "followed by Foreground %d; nothing logged, locked, added or written before it %d",
+                          h[1], r.found, r.guardFirst, r.noWalk, r.foreground, r.readsClean);
+            Check(r.found && r.guardFirst && r.noWalk && r.foreground && r.readsClean, what);
+        }
         const size_t guards = Count(skin, "ScanThread scanning(");
         const bool header = skin.find("#include \"scanthread.h\"") != std::string::npos && skin.find("struct ScanThread {") == std::string::npos &&
                             skin.find("const ScanThread scanning;") == std::string::npos;
         char what[320];
         std::snprintf(what, sizeof(what), "s2 skin.cpp's ScanThread the header's (scanthread.h, no struct of its own, no guard without its count) %d; %zu scans with one, "
-                                          "these five",
+                                          "these seven",
                       header, guards);
-        Check(header && guards == std::size(heads), what);
+        Check(header && guards == std::size(heads) + std::size(readHeads), what);
     }
     std::printf("%d checks, %d failed\n", g_counted, g_failed);
     return g_failed;

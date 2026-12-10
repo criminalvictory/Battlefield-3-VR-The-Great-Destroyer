@@ -93,6 +93,54 @@ void Clear();
 // weapon.txt "lyinghostexact 1": a colour draw that tests EQUAL against its own depth draw drawn so (hostrules::Relaxed); 0, the default: LESS_EQUAL.
 void SetExact(bool exact);
 
+// ---- The grenade in the hand (grenadedraw.h, docs/research/grenade-hand.md): the game's own M67 draw kept as the game drew it, drawn at the mod's bones
+// Keeps the draw on ctx now as the game drew it (its whole state as End keeps one; its mesh copied on the card): one sub-draw, the game's own (count,
+// start, base, its rasterizer state), no noted draws of the mod's; block: the game's per-draw block for it as uploaded (the mod's own copy: never a
+// mapped pointer), its bones replaced at each host, the rest kept. Kept again every kRefreshMs while the game draws it. A state the mod made for the kind
+// (Adopt) is replaced by it. Its kind is counted as any other's for the cap unless pinned (Pin).
+void KeepAsDrawn(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, UINT count, UINT start, INT base, ID3D11Resource* paletteBuffer, const void* block,
+                 UINT size, unsigned long long now);
+// Every kept draw of kind of the pass ctx is in, drawn with these bones (n of them, in the draw's space; every other of the 60 zero; the rest of the block
+// as kept), its own state; noNearCut: drawn with its rasterizer state's near cut off (a thing in a hand, nearer the eye than the 6 cm near plane). eye and
+// frame as Host's (its depth draws only after its colour draws in that eye). A kept draw of the mod's making (Adopt) takes the first pass of its kind
+// (colour or depth) it's hosted in.
+HostOut HostBones(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const float* bonesInDraw, int n, bool noNearCut, unsigned long long now, int eye,
+                  uint32_t frame);
+// Kept for the run: never let go by Sweep's idle rule nor by the cap on kinds (hostrules::Pins); let go only by Clear (lyinghost 0) or a device's change.
+void Pin(uint32_t kind);
+bool Pinned(uint32_t kind);
+// Whether a draw of kind is kept as the game drew it (KeepAsDrawn), and whether only by the mod's making (Adopt).
+bool KeptAsDrawn(uint32_t kind, bool* madeOnly = nullptr);
+// A draw's state made by the mod from the game's own pieces (m67kit: Layer 2), referenced here. Its per-draw block is the mod's palette buffer (palette
+// slots), its views each pass's own (view slots); every other constant buffer as given.
+struct MadeDraw {
+    UINT count = 0, start = 0;
+    INT base = 0;
+    bool colour = true;  // drawn in the colour pass (the G-buffer), else the depth pass
+    ID3D11InputLayout* layout = nullptr;
+    D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+    ID3D11Buffer* ib = nullptr;
+    DXGI_FORMAT ibFormat = DXGI_FORMAT_R16_UINT;
+    ID3D11Buffer* vb = nullptr;
+    UINT stride = 0;
+    ID3D11VertexShader* vs = nullptr;
+    ID3D11PixelShader* ps = nullptr;
+    static constexpr int kSlots = 14;
+    ID3D11Buffer* vsCb[kSlots] = {};
+    ID3D11Buffer* psCb[kSlots] = {};
+    UINT vsCbSize[kSlots] = {}, psCbSize[kSlots] = {};
+    unsigned vsView = 0, psView = 0, vsPalette = 0, psPalette = 0;  // bit i: slot i is a view's, the per-draw block's
+    ID3D11ShaderResourceView* psSrv[8] = {};
+    ID3D11SamplerState* psSampler[8] = {};
+    ID3D11BlendState* blend = nullptr;
+    ID3D11DepthStencilState* depth = nullptr;
+    UINT stencilRef = 0;
+    ID3D11RasterizerState* rs = nullptr;
+    uint8_t tail[hostrules::kPaletteBytes - hostrules::kBones * 48] = {};  // the per-draw block past the bones (the record's)
+};
+// Adopted for kind (pinned with it) while the game's own state isn't kept for it (hostrules::AdoptTakes); false: kept already, or nothing to adopt.
+bool Adopt(uint32_t kind, const MadeDraw* draws, int n, unsigned long long now);
+
 // What happened since the last ask, for the once-a-second line.
 struct Stats {
     uint32_t keptStates = 0;     // draws' states kept (anew or again)

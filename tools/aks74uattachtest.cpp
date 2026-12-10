@@ -527,8 +527,10 @@ int main(int argc, char** argv) {
                   shot == 2 && hull == 1,
               what);
         // Its tube in the hull by HullWith, never among the attachments' points (so never the box's): skin.cpp hands its row over, hands.cpp makes the hull.
+        // (Asked for a body of a gun's 22 points at most, as every gun's is: the Javelin's own 64-point hull, bodyfit::kMostHullLauncher, is never merged.)
         const int given = Count(skin, "*tube = s;"), noCorners = Count(skin, "suppressors::Corners(*s, corners);"),
-                  asked = Count(hands, "const int n = in.held ? skin::AttachmentsOnGun(points, static_cast<int>(std::size(points)), set, &tube) : 0;"),
+                  asked = Count(hands, "const int n = in.held && b->spec->hullPoints <= bodyfit::kMostHull ? skin::AttachmentsOnGun(points, "
+                                       "static_cast<int>(std::size(points)), set, &tube) : 0;"),
                   alone = Count(hands, "if ((n > 0 || tube) && n <= static_cast<int>(std::size(points)) && gunprofile::FiniteAll(&points[0][0], n * 3)) {"),
                   made = Count(hands, ": tube ? suppressors::HullWith(*tube, b->spec->hull, b->spec->hullPoints, restFrom, points, n, g_attachedHull)"),
                   box = Count(hands, "for (int j = 0; j < n; ++j)  // (the sights' points: a suppressor's tube is never the box's, above)");

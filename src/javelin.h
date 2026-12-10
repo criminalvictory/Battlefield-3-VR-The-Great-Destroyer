@@ -40,6 +40,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 #include "at4shot.h"
@@ -81,12 +82,26 @@ constexpr float kStandInLeftPalm[3] = {0.2196f, -0.2190f, 0.6065f};
 constexpr bool kPalmsMeasured = false;  // UNMEASURED: learned in play (HeldKind::palmsLearned)
 constexpr bool kEyeMeasured = false;    // UNMEASURED: no zoomed eye (HeldKind::eyeUnmeasured)
 
-// The CLU's line as a held gun's sights: its angles (degrees: below z, right of z toward -x; HeldKind::up and ::right, gunprofile::SightsTurn) and
-// that line at the muzzle's z (HeldKind::sights). Worked out from the two lenses, javelintest j2 holds them to the lenses.
-constexpr float kUp = -0.66f;    // the line lies 0.66 degrees ABOVE z
-constexpr float kRight = 0.50f;  // ... and 0.50 degrees right of it
-constexpr float kSights[3] = {0.1306f, -0.1027f, 0.8653f};
+// The CLU's line: its angles (degrees: below z, right of z toward -x, as HeldKind::up and ::right, gunprofile::SightsTurn have them) and that line at
+// the muzzle's z. Worked out from the two lenses, javelintest j1 holds them to the lenses.
+constexpr float kCluUp = -0.66f;    // the line lies 0.66 degrees ABOVE z
+constexpr float kCluRight = 0.50f;  // ... and 0.50 degrees right of it
+constexpr float kCluSights[3] = {0.1306f, -0.1027f, 0.8653f};
 constexpr float kTubeAboveSights = 14.27f;  // degrees the tube points above the CLU's line (14.93 + -0.66)
+// The tube's axis as a line of sights: 14.93 degrees above z, 0.02 right of it, through its front opening's middle (javelintest j1 holds them to
+// kTubeAxis).
+constexpr float kTubeUp = -14.93f;
+constexpr float kTubeRight = 0.025f;
+constexpr float kTubeSights[3] = {-0.0038f, 0.1259f, 0.8653f};
+// The held Javelin's aim line (HeldKind::up, ::right, ::sights: what the game aims, and so locks, along), a choice (the review of 2026-12-09): the
+// tube's axis while the mod draws no CLU picture, since a VR player can only point the tube he sees (along the CLU's line the aim would sit 14.3
+// degrees below the tube, far outside the lock's 5-degree cone); the CLU's line once a CLU picture lands (kCluPicture: the scope-glare lane's follow-up,
+// docs/research/javelin.md section 8).
+constexpr bool kCluPicture = false;
+constexpr float kUp = kCluPicture ? kCluUp : kTubeUp;
+constexpr float kRight = kCluPicture ? kCluRight : kTubeRight;
+constexpr float kSights[3] = {kCluPicture ? kCluSights[0] : kTubeSights[0], kCluPicture ? kCluSights[1] : kTubeSights[1],
+                              kCluPicture ? kCluSights[2] : kTubeSights[2]};
 
 // The point the left hand's places are mirrored across (gunprofile.h's handgrips): the CLU's middle between its grips.
 constexpr float kGripsMiddleX = 0.1375f;
@@ -259,6 +274,412 @@ inline SeekStep SeekNext(Seek& s, bool wanted, unsigned life, unsigned long long
         out.look = true;
     }
     return out;
+}
+
+// ---- The lock by the tube (the owner, 2026-12-09, at Guillotine's plaza; docs/research/javelin.md section 8) ----
+// The game locks along its weapon camera: the look the mod writes (xr_runtime.cpp's aim block: free hands' gun, the right controller alone or steered
+// by both hands, or the head). So the no-zoom lock the mod gives (Next's kWant) is wanted only while that look is the tube's line, and the game never
+// locks on anything the player isn't pointing the tube at. It isn't while:
+//   kNotHeld    no hand holds it (free hands' own: it lies on the ground, or it's put away; their aim then eases to the head);
+//   kHeadAim    the look is the head's (the right controller not tracked, or controller aim off), not a hand's;
+//   kPastLimit  the tube lies past the aim's limit of where the head faces (max_aim_offset, 30): the game aims at the limit's edge, not along it;
+//   kNotWritten no look written (a cutscene, a gun's seat, the look angles not found or lost): the game aims by its own facing.
+// kNotHeld and kPastLimit withhold the lock at once (kPastLimit past kPastMargin inside the limit, 27 of 30, either axis; given back only within
+// kBackMargin inside it, 25: a band, no flicker at its edge); kHeadAim and kNotWritten only once they have lasted kTubeSlowMs (a 181 ms frame in the
+// owner's tank fight leaves the last write more than 100 ms old, and a controller's tracking drops a few frames now and then: neither withholds, since
+// each withhold may start the game's 2.5 s over: the review of 2026-12-09). Given back after kTubeBackMs with none. Nothing known of the aim (no note
+// within kTubeStaleMs: head tracking off): the lock as it is.
+enum class TubeOff : int { kNone = 0, kNotHeld = 1, kHeadAim = 2, kPastLimit = 3, kNotWritten = 4 };
+struct TubeIn {
+    bool known = false;    // the aim's source noted lately (aim::LastSource within kTubeStaleMs)
+    bool held = true;      // a hand holds it (hands::HoldsGun: true whenever free hands are dormant, so the game's own Javelin at the right controller)
+    bool handAim = true;   // the look is a hand's aim on it (free hands', the right controller's alone or steered by both hands), not the head's
+    bool written = true;   // the look is meant to be written (no cutscene, no gun's seat) and was lately (aim::LastWritten)
+    bool wasPast = false;  // withheld for kPastLimit now (the band)
+    float rightDeg = 0.0f, upDeg = 0.0f;  // the hand's aim off where the aim's limit faces, before the limit (aim::Sourced)
+    float limitDeg = 30.0f;               // that limit
+};
+constexpr float kPastMargin = 3.0f, kBackMargin = 5.0f;
+constexpr unsigned kTubeBackMs = 250, kTubeSlowMs = 400, kTubeStaleMs = 200;
+inline TubeOff TubeNow(const TubeIn& in) {
+    if (!in.known)
+        return TubeOff::kNone;
+    if (!in.held)
+        return TubeOff::kNotHeld;
+    if (!in.written)
+        return TubeOff::kNotWritten;
+    if (!in.handAim)
+        return TubeOff::kHeadAim;
+    const float edge = in.limitDeg - (in.wasPast ? kBackMargin : kPastMargin);
+    return std::fabs(in.rightDeg) > edge || std::fabs(in.upDeg) > edge ? TubeOff::kPastLimit : TubeOff::kNone;
+}
+inline bool TubeSlow(TubeOff off) {
+    return off == TubeOff::kHeadAim || off == TubeOff::kNotWritten;
+}
+struct Tube {
+    TubeOff off = TubeOff::kNone;       // why it's withheld now (kNone: given)
+    TubeOff seen = TubeOff::kNone;      // the last frame's reason
+    unsigned long long seenSince = 0;   // ... seen since (ms; the slow ones as one: kHeadAim then kNotWritten one stretch)
+    unsigned long long clearSince = 0;  // none seen since (ms) while withheld; 0 none
+    unsigned long long withheldAt = 0;  // when it was last withheld (ms; 0 never)
+    unsigned long long givenAt = 0;     // when it was last given back (ms; 0 never: given since the stretch began)
+};
+// This frame's step, now: this frame's TubeNow. True while the lock is given by the tube.
+inline bool TubeNext(Tube& t, TubeOff now, unsigned long long ms) {
+    if (now != TubeOff::kNone) {
+        if (now != t.seen && !(TubeSlow(now) && TubeSlow(t.seen)))
+            t.seenSince = ms;
+        t.seen = now;
+        t.clearSince = 0;
+        if (t.off != TubeOff::kNone) {
+            t.off = now;  // (withheld already: its reason as it is now)
+        } else if (!TubeSlow(now) || ms - t.seenSince >= kTubeSlowMs) {
+            t.off = now;
+            t.withheldAt = ms ? ms : 1;
+        }
+        return t.off == TubeOff::kNone;
+    }
+    t.seen = TubeOff::kNone;
+    if (t.off == TubeOff::kNone)
+        return true;
+    if (!t.clearSince)
+        t.clearSince = ms ? ms : 1;
+    if (ms - t.clearSince < kTubeBackMs)
+        return false;
+    t.off = TubeOff::kNone;
+    t.clearSince = 0;
+    t.givenAt = ms ? ms : 1;
+    return true;
+}
+inline const char* TubeWords(TubeOff off) {
+    switch (off) {
+    case TubeOff::kNotHeld: return "no hand holds it (it lies on the ground, or it's put away)";
+    case TubeOff::kHeadAim: return "the aim is the head's (no hand's aim: the right controller not tracked, or controller aim off)";
+    case TubeOff::kPastLimit: return "the tube past the aim's limit of where the head looks: the game would aim at the limit's edge";
+    case TubeOff::kNotWritten:
+        return "no look written (a scripted turn, a cutscene, a gun's seat, or the look angles not found): the game aims by its own facing";
+    default: return "nothing";
+    }
+}
+// Its words with kPastLimit's numbers, the axis further out ("the tube 34 degrees right of where the head looks, past the aim's limit (27 of 30): the
+// game would aim at the limit's edge").
+inline void TubeLine(TubeOff off, float rightDeg, float upDeg, float limitDeg, char* out, size_t size) {
+    if (!out || !size)
+        return;
+    if (off != TubeOff::kPastLimit) {
+        std::snprintf(out, size, "%s", TubeWords(off));
+        return;
+    }
+    const bool side = std::fabs(rightDeg) >= std::fabs(upDeg);
+    const float v = side ? rightDeg : upDeg;
+    std::snprintf(out, size, "the tube %.0f degrees %s where the head looks, past the aim's limit (%.0f of %.0f): the game would aim at the limit's edge",
+                  std::fabs(v), side ? (v >= 0.0f ? "right of" : "left of") : (v >= 0.0f ? "above" : "below"), limitDeg - kPastMargin, limitDeg);
+}
+
+// ---- Its launches and the trigger's presses (log lines only: skin.cpp's JavelinFrame) ----
+// The game's own count of the slot it's in (ammo::LoadedInSlot) dropping from 1 to 0 within one life (ammo::LifeSerial) and with no count the mod wrote
+// meanwhile (ammo::CountWrites) is one launch: its AlwaysAutoReload fills it again, so each drop is one. A load, a refill (0 to 1) or the mod's own
+// write is none. A press of the game's Fire (qtewatch::FireDown rising) with a round in it is said; so is no launch within kNoLaunchMs of the last press.
+// The game's own time from a press to its launch is unmeasured (the review of 2026-12-09: its Fire await ended 1.2 to 1.5 s after the presses it took),
+// so presses and launches are said apart, unpaired, and the window is the runbook's to set (docs/research/javelin.md). Never a shot of the mod's.
+constexpr unsigned kNoLaunchMs = 2000;
+struct Shots {
+    int loaded = -1;                 // the count last frame (-1 none read)
+    unsigned life = 0, writes = 0;   // ammo::LifeSerial, ammo::CountWrites last frame
+    bool fire = false;               // the game's Fire down last frame
+    unsigned long long pressAt = 0;  // the last press with a round in it, no launch yet (ms; 0 none)
+};
+struct ShotsOut {
+    bool launched = false;          // a launch this frame
+    unsigned long long sincePress = 0;  // ... that long after the last press (ms; 0 none awaited)
+    bool pressed = false;           // a press of Fire with a round in it this frame
+    bool noLaunch = false;          // no launch within kNoLaunchMs of the last press (said once)
+};
+inline ShotsOut ShotsNext(Shots& s, bool read, int loaded, unsigned life, unsigned writes, bool fireRead, bool fire, unsigned long long now) {
+    ShotsOut out;
+    if (life != s.life)
+        s.pressAt = 0;  // (a new life: nothing awaited)
+    if (read && s.loaded == 1 && loaded == 0 && life == s.life && writes == s.writes) {
+        out.launched = true;
+        out.sincePress = s.pressAt ? now - s.pressAt : 0;
+        s.pressAt = 0;
+    }
+    const bool down = fireRead && fire;
+    if (down && !s.fire && read && loaded >= 1) {
+        out.pressed = true;
+        s.pressAt = now ? now : 1;
+    } else if (s.pressAt && now - s.pressAt >= kNoLaunchMs) {
+        out.noLaunch = true;
+        s.pressAt = 0;
+    }
+    s.fire = down;
+    s.loaded = read ? loaded : -1;
+    s.life = life;
+    s.writes = writes;
+    return out;
+}
+
+// ---- The game's objects named by their type, guarded (the lock watch: the AMD rule) ----
+// A heap page is read only if VirtualQuery shows it committed (MEM_COMMIT 0x1000), private (MEM_PRIVATE 0x20000) and exactly read-write
+// (PAGE_READWRITE 0x04: no write-combine, no-cache or guard flag with it), so never what the game mapped for the graphics card (AMD's slow reads: the
+// FOV scan was 1400 times slower on an RX 7900 XT). A vtable, its getType's code and its ClassInfo only inside bf3.exe's image (the code inside its
+// executable sections); its ClassInfoData and the name's text in the image or on a page HeapPage passes (the review of 2026-12-09).
+constexpr bool HeapPage(unsigned long state, unsigned long type, unsigned long protect) {
+    return state == 0x1000 && type == 0x20000 && protect == 0x04;
+}
+struct Image {
+    uint32_t begin = 0, end = 0;   // bf3.exe's image [begin, end)
+    uint32_t code[8][2] = {};      // its executable sections [begin, end)
+    int codeCount = 0;
+    bool Holds(uint32_t at, uint32_t n) const {
+        return n && at >= begin && at < end && n <= end - at;
+    }
+    bool Code(uint32_t at, uint32_t n) const {
+        for (int i = 0; i < codeCount && i < 8; ++i)
+            if (n && at >= code[i][0] && at < code[i][1] && n <= code[i][1] - at)
+                return true;
+        return false;
+    }
+};
+// reader.Heap(at, out, n): heap memory, read only where every page it touches passes HeapPage (the reader's own cache of VirtualQuery); reader.Image(at,
+// out, n): memory inside the image (asked only after Holds here). The type's name poseread::TypeNamed's chain gives (vtable, getType's "mov eax,
+// <ClassInfo>; ret", the ClassInfo's data, its name), into out (letters, digits and '_', at most size - 1); false if any step fails.
+template <class Reader>
+bool TypeNameOf(const Reader& r, const Image& image, uint32_t object, char* out, size_t size) {
+    if (!out || size < 2)
+        return false;
+    out[0] = 0;
+    uint32_t vtable = 0, getType = 0, info = 0, data = 0, text = 0;
+    uint8_t code[6] = {};
+    if (!r.Heap(object, &vtable, 4) || !image.Holds(vtable, 4) || !r.Image(vtable, &getType, 4) || !image.Code(getType, 6) || !r.Image(getType, code, 6) ||
+        code[0] != 0xB8 || code[5] != 0xC3)
+        return false;
+    std::memcpy(&info, code + 1, 4);
+    if (!image.Holds(info, 4) || !r.Image(info, &data, 4))
+        return false;
+    const auto any = [&](uint32_t at, void* to, uint32_t n) { return image.Holds(at, n) ? r.Image(at, to, n) : r.Heap(at, to, n); };
+    if (!any(data, &text, 4))
+        return false;
+    char got[64] = {};
+    const uint32_t most = static_cast<uint32_t>((size < sizeof(got) ? size : sizeof(got)) - 1);  // its letters at most; its end after them
+    const uint32_t toPage = 0x1000u - (text & 0xFFFu), first = most + 1 < toPage ? most + 1 : toPage;  // (never across a page it may not read)
+    if (!any(text, got, first))
+        return false;
+    if (first < most + 1 && !std::memchr(got, 0, first) && !any(text + first, got + first, most + 1 - first))
+        return false;
+    uint32_t len = 0;
+    while (len <= most && got[len])
+        ++len;
+    if (!len || len > most)
+        return false;
+    for (uint32_t i = 0; i < len; ++i) {
+        const char c = got[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || (i && c >= '0' && c <= '9')))
+            return false;
+    }
+    std::memcpy(out, got, len);
+    out[len] = 0;
+    return true;
+}
+// Its lock data's own object (D) from the word before its seven floats (skin.cpp's FindJavelin: the ZoomLevelLock pointer's place): the nearest word at
+// or below it, within kDataBack bytes, that TypeNameOf names "LockingControllerData" (the object's header size is unmeasured). 0 none.
+constexpr uint32_t kDataBack = 0x20;
+template <class Reader>
+uint32_t LockDataAt(const Reader& r, const Image& image, uint32_t before) {
+    char name[64];
+    for (uint32_t back = 0; back <= kDataBack && back <= before; back += 4)
+        if (TypeNameOf(r, image, before - back, name, sizeof(name)) && std::strcmp(name, "LockingControllerData") == 0)
+            return before - back;
+    return 0;
+}
+// A word equal to D found at hit (the holders' walk): the object that holds it, the nearest word at or below hit, within kHolderBack bytes, that
+// TypeNameOf names (any type), its name into out. 0 none.
+constexpr uint32_t kHolderBack = 0x100;
+template <class Reader>
+uint32_t HolderOf(const Reader& r, const Image& image, uint32_t hit, char* out, size_t size) {
+    for (uint32_t back = 0; back <= kHolderBack && back <= hit; back += 4)
+        if (TypeNameOf(r, image, hit - back, out, size))
+            return hit - back;
+    return 0;
+}
+// The watch's window of a holder (bytes from its start): to D's word and 0x40 past it, at least 0x100, at most 0x200 (the review of 2026-12-09: D's word
+// can lie past the first 0x80 bytes).
+inline uint32_t WatchBytes(uint32_t holder, uint32_t dWord) {
+    const uint32_t to = dWord >= holder ? dWord - holder + 0x40 : 0;
+    return to < 0x100 ? 0x100 : to > 0x200 ? 0x200 : to;
+}
+
+// ---- Its lock gained and lost: the live controller's fields (M1 measures them in play: docs/research/javelin.md section 8) ----
+// UNMEASURED: nothing is decoded while kLockFieldsMeasured is false (Decode says none). M1's watch (weapon.txt "javelinlockwatch 1") fills them: the
+// holder type that is the player's live lock (kLockerType, reached from the player's own slot-5 weapon), its lock's progress (a float at kLockProgressAt,
+// full at kLockProgressFull), its target (a pointer at kLockTargetAt) and the place it locked on (three floats at kLockPlaceAt; -1: "how far not
+// measured"). Set true only with M1's lines showing that holder "the player's" (Route 1's reach: every player's watch then finds it by Route 1 alone,
+// RouteHolder, never the walk); its lines and tones are every player's from then (javelin.md 8.9, the flip's preconditions M1 and M2).
+constexpr bool kLockFieldsMeasured = false;
+constexpr const char* kLockerType = "";    // UNMEASURED
+constexpr int kLockProgressAt = -1;        // UNMEASURED
+constexpr float kLockProgressFull = 0.0f;  // UNMEASURED
+constexpr int kLockTargetAt = -1;          // UNMEASURED
+constexpr int kLockPlaceAt = -1;           // UNMEASURED
+enum class LockState : int { kNone = 0, kLocking = 1, kLocked = 2 };
+struct LockSeen {
+    LockState state = LockState::kNone;
+    uint32_t target = 0;
+    float progress = 0.0f;
+    bool havePlace = false;
+    float place[3] = {};
+};
+// A holder's window (its bytes from its start, n of them) read as its lock: none, locking (progress above 0 with a target) or locked (progress at full
+// with one). None while kLockFieldsMeasured is false, or with a field outside the window.
+inline LockSeen Decode(const uint8_t* window, size_t n) {
+    LockSeen s;
+    if constexpr (!kLockFieldsMeasured || kLockProgressAt < 0 || kLockTargetAt < 0) {
+        (void)window, (void)n;
+        return s;
+    } else {
+        if (!window || static_cast<size_t>(kLockProgressAt) + 4 > n || static_cast<size_t>(kLockTargetAt) + 4 > n)
+            return s;
+        std::memcpy(&s.progress, window + kLockProgressAt, 4);
+        std::memcpy(&s.target, window + kLockTargetAt, 4);
+        if (kLockPlaceAt >= 0 && static_cast<size_t>(kLockPlaceAt) + 12 <= n) {
+            std::memcpy(s.place, window + kLockPlaceAt, 12);
+            s.havePlace = std::isfinite(s.place[0]) && std::isfinite(s.place[1]) && std::isfinite(s.place[2]);
+        }
+        if (!(s.progress > 0.0f) || !std::isfinite(s.progress) || !s.target)
+            return LockSeen{};
+        s.state = s.progress >= kLockProgressFull ? LockState::kLocked : LockState::kLocking;
+        return s;
+    }
+}
+// Its lines' events from one frame's LockSeen: locking (a new target, or none before), locked, lost (a target gone, or none now). (skin.cpp says them
+// once measured on by default, with a budget of their own whatever the watch says: at most four a second, 600 a stretch; lost too as the Javelin leaves
+// the hands mid-lock.)
+enum class LockEvent : int { kNothing = 0, kLocking = 1, kLocked = 2, kLost = 3 };
+struct LockTrack {
+    LockState state = LockState::kNone;
+    uint32_t target = 0;
+    unsigned long long since = 0;  // its locking began (ms)
+};
+inline LockEvent LockNext(LockTrack& t, const LockSeen& s, unsigned long long now) {
+    if (t.state != LockState::kNone && (s.state == LockState::kNone || s.target != t.target)) {
+        t.state = LockState::kNone;  // (its target and since kept for the lost line; a new target's locking said at the next frame)
+        return LockEvent::kLost;
+    }
+    if (s.state == LockState::kNone)
+        return LockEvent::kNothing;
+    if (t.state == LockState::kNone) {
+        t.state = s.state;
+        t.target = s.target;
+        t.since = now ? now : 1;
+        return s.state == LockState::kLocked ? LockEvent::kLocked : LockEvent::kLocking;
+    }
+    if (s.state == LockState::kLocked && t.state != LockState::kLocked) {
+        t.state = LockState::kLocked;
+        return LockEvent::kLocked;
+    }
+    return LockEvent::kNothing;
+}
+
+// ---- The player's own lock holder by Route 1 alone (once kLockFieldsMeasured, without "javelinlockwatch 1") ----
+// The watch's walk of all the game's memory isn't for every player (a core's second once a stretch). Once the fields are measured the player's own live
+// lock is looked for only where Route 1 reaches it (the walk's own rule for "the player's"): an object a word of his Javelin's weapon object points to
+// (its first kRouteWeaponBytes), or one a word of such an object points to (its first kRouteInnerBytes), holding D's word within kHolderBack of its start
+// with HolderOf naming that object (no typed object nearer the word). M1's lines say whether the player's holder is Route 1's ("the player's"); one
+// that isn't needs a deeper route before kLockFieldsMeasured. Every read through the guarded reader (the AMD rule). Its holder's start (0 none), D's
+// word in it and its type's name.
+constexpr uint32_t kRouteWeaponBytes = 0x400, kRouteInnerBytes = 0x100;
+template <class Reader>
+uint32_t RouteHolder(const Reader& r, const Image& image, uint32_t weapon, uint32_t d, uint32_t& dWord, char* type, size_t size) {
+    dWord = 0;
+    if (type && size)
+        type[0] = 0;
+    uint32_t words[kRouteWeaponBytes / 4];
+    if (!weapon || !d || !r.Heap(weapon, words, sizeof(words)))
+        return 0;
+    const auto pointer = [](uint32_t w) { return w >= 0x10000 && !(w & 3); };
+    const auto holds = [&](uint32_t p) {
+        uint32_t window[(kHolderBack + 4) / 4];
+        if (!pointer(p) || !r.Heap(p, window, sizeof(window)))
+            return false;
+        for (uint32_t i = 0; i < (kHolderBack + 4) / 4; ++i) {
+            char name[48];
+            if (window[i] == d && HolderOf(r, image, p + i * 4, name, sizeof(name)) == p) {
+                dWord = p + i * 4;
+                if (type && size)
+                    std::snprintf(type, size, "%s", name);
+                return true;
+            }
+        }
+        return false;
+    };
+    for (const uint32_t w : words)
+        if (holds(w))
+            return w;
+    for (const uint32_t w : words) {
+        uint32_t inner[kRouteInnerBytes / 4];
+        if (!pointer(w) || !r.Heap(w, inner, sizeof(inner)))
+            continue;
+        for (const uint32_t v : inner)
+            if (holds(v))
+                return v;
+    }
+    return 0;
+}
+
+// ---- Telling the player: its lock tones (job 4; docs/research/javelin.md 8.5) ----
+// The game's own (its sound graph, weapon_at_fgm148): missile_tracking_handheld_wave looped (LtForward) while LockAmount is above 0, then
+// missile_locked_handheld_wave looped till released (LtRelease) once it's 1; both to its "Targeting System" output, loud only first person, no zoom gate
+// in the sound data. Whether the game's code sends LockAmount with no zoom is unmeasured: M2 (javelin.md 8.7) records the game's sound through an
+// unzoomed lock. Until then the mod plays none, as the game's own may play; measured silent, the mod plays the game's two waves at the lock's state
+// (ToneNext) once M1's fields decode it (kLockFieldsMeasured): the flip of "javelinbyhand" waits for both (javelin.md 8.9).
+struct ToneRow {
+    const char* what;
+    const char* from;
+    bool measured;
+    bool gamePlays;  // ... and the game plays its tones with no zoom (the mod's then never)
+};
+constexpr ToneRow kGameTones = {
+    "whether the game plays its tracking and locked tones while javelinlock's lock locks the Javelin with no zoom",
+    "M2: capture.exe recording the game's output through an unzoomed lock on a T-90 (javelin.md 8.8 R-4), cross-correlated with the two waves and "
+    "aligned to the lock's lines; or the owner's word at a pause (\"did you hear beeping before it fired?\")",
+    false, false};
+// The mod's own tones: only with the lock decoded (M1) and the game measured silent with no zoom (M2).
+constexpr bool kModTones = kLockFieldsMeasured && kGameTones.measured && !kGameTones.gamePlays;
+// The waves as their chunks' headers give them (build\gamesounds\raw\sound_weapons_shared_content_targeting_missile_*_handheld_wave.sps, EA's stream
+// header: XAS1, 48000 Hz, one channel, the sample count in the second word's low 29 bits): the tracking wave 6734 samples (140.3 ms: the game's loop,
+// about 7 a second), the locked wave 1622 (33.8 ms, looped to a steady tone in the game). Read, not decoded or heard. The mod's clips (build\sounds\
+// <name>.wav, made from the game's files by gamesounds.exe: two rows of its g_cuts, the waves whole, added with kModTones; javelintest j10 holds that).
+constexpr const char* kToneTrackingClip = "tracking_fgm148";
+constexpr const char* kToneLockedClip = "locked_fgm148";
+constexpr const char* kToneTrackingWave = "sound/weapons/shared_content/targeting/missile_tracking_handheld_wave";
+constexpr const char* kToneLockedWave = "sound/weapons/shared_content/targeting/missile_locked_handheld_wave";
+constexpr unsigned kToneRate = 48000, kTrackingSamples = 6734, kLockedSamples = 1622;
+constexpr unsigned kToneTrackingMs = (kTrackingSamples * 1000u + kToneRate - 1) / kToneRate;  // 141: the tracking clip again each time it ends
+// What to play this frame: the tracking clip at once as locking begins and again every kToneTrackingMs while it lasts (each due time kToneTrackingMs on
+// from the last, so the cadence holds whatever the frames: a play on the first frame at or past it; a gap longer than that starts afresh), the locked
+// clip once as the lock is made (again only after it's lost or another target's locking began), nothing otherwise.
+enum class Tone : int { kNone = 0, kTracking = 1, kLocked = 2 };
+struct Tones {
+    unsigned long long due = 0;  // the tracking clip's next play (ms; 0 none: not locking)
+    bool lockedPlayed = false;   // the locked clip played for this lock
+};
+inline Tone ToneNext(Tones& t, LockState state, unsigned long long now) {
+    if (state == LockState::kLocking) {
+        t.lockedPlayed = false;
+        if (t.due && now < t.due)
+            return Tone::kNone;
+        t.due = t.due && now - t.due < kToneTrackingMs ? t.due + kToneTrackingMs : now + kToneTrackingMs;
+        return Tone::kTracking;
+    }
+    t.due = 0;
+    if (state != LockState::kLocked) {
+        t.lockedPlayed = false;
+        return Tone::kNone;
+    }
+    if (t.lockedPlayed)
+        return Tone::kNone;
+    t.lockedPlayed = true;
+    return Tone::kLocked;
 }
 
 }  // namespace javelin

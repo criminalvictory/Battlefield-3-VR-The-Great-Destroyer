@@ -91,9 +91,13 @@ void StartKnifeTest(float seconds, bool heldThroughout = false, bool bySwing = f
 // a grip's squeeze does (1), or also presses the knife's own attack in play (2); its speed (m/s, 1.2-5.0; 2.0 by default). Each move of the knife's hand
 // is said as it ends while it isn't 0 (the measuring session's numbers).
 void SetKnifeSwing(int mode, float metresPerSecond);
-// The knife at the hip (hands.cpp, knifehip.h): its key held as a pick's (slotkeys.h's keys: 6 the knife, 1, 2 or 4 the gun it came out from), never one
-// of the user's picks; false: no key (bf3 not in front, the grenade launcher's shot under way, no key for it). Render thread.
-bool KnifeKey(int key, int slot, bool toKnife);
+// The knife at the rib cage (hands.cpp, knifehip.h): its key held as a pick's (slotkeys.h's keys: 6 the knife, 1, 2 or 4 the gun it came out from or the
+// one drawn at its shoulder with the knife up), never one of the user's picks; what: the line's words for it ("the knife at its holster", "the knife's
+// put-back", "a gun drawn at its shoulder with the knife up"). False: no key (bf3 not in front, the grenade launcher's shot under way, no key for it).
+// Render thread.
+bool KnifeKey(int key, int slot, bool toKnife, const char* what = nullptr);
+// When the mod last held key 6 (the knife's: B, the rib's draw; GetTickCount64 ms, 0 never): knifehip's "came by a key of the mod's". Any thread.
+unsigned long long KnifeKeyAt();
 // The knife's prompt on Fire may be answered now (knifeprompt.h's live: the game targets it, the knife up, nothing barring the grips), as Sync last
 // stepped it. Render thread.
 bool KnifePromptLive();
@@ -112,9 +116,9 @@ void SetPauseButton(bool on);
 
 // The right controller's aim pose from the last Sync, if it's being tracked.
 bool AimPose(XrPosef& out);
-// The left controller's aim pose from the last Sync while the knife is the left hand's (hands::KnifeHand 0: drawn or taken there at the hip, weapon.txt
-// "knifehip 1") and that aim is tracked (its own aim pose, else from its grip by the right's learned aim-to-grip, mirrored): the game aims with it then,
-// so the knife's own attack goes where the hand that has it points. False otherwise (the right controller's, as ever).
+// The left controller's aim pose from the last Sync while the knife is the left hand's (hands::KnifeHand 0: drawn or taken there at the rib cage,
+// weapon.txt "knifehip", on by default) and that aim is tracked (its own aim pose, else from its grip by the right's learned aim-to-grip, mirrored):
+// the game aims with it then, so the knife's own attack goes where the hand that has it points. False otherwise (the right controller's, as ever).
 bool KnifeAimPose(XrPosef& out);
 
 // A hand's grip pose (0 left, 1 right) from the last Sync, in the same space, if it's tracked.
@@ -223,6 +227,10 @@ void StartFilmPull(float seconds, int hand, int pulls);
 // the reload key used, the game's reload; its let-go), only with the stand-in on, neither controller tracked and the game in front
 // (inputrules::StepXHold); cut short otherwise, let go with nothing tapped. "xhold 0" stops it; a read while it holds leaves its end as it was.
 void StartXHold(float seconds);
+// weapon.txt "pickpress launcher|rifle|swap|y" (word: what follows the word): one press of that pick at the next frame through the buttons' own
+// handler, its refusals too (none in a gun's seat, none while the gun lies on the ground), only with the stand-in on, neither controller tracked and the
+// game in front (xhold's rules), refused and said otherwise. A test of the in-game runbook (docs/research/javelin.md): written once and taken out.
+void StartPickPress(const char* word);
 void StandIn(const XrPosef& head);
 bool StandingIn();
 // The stand-in's left hand this frame (the left controller asleep too): a pose like HandPose(0)'s,

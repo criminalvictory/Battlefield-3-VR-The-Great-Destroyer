@@ -69,7 +69,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.32f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // MP7: physics, a placeholder: 1.5 sqrt(0.5) = 1.1 cm, 1.8 sqrt(0.5 / 1.2) = 1.2 deg
-    {"MP7", "weapons/mp7/mp7", nullptr, recoil::Kind::kSmg, 0, 950.0f, 390.0f, 21, 1,
+    {"MP7", "weapons/mp7/mp7", "mp7", recoil::Kind::kSmg, 24186, 950.0f, 390.0f, 21, 1,
      {0.12f, -0.45f, 0.45f, 20.0f, 2.2f, 0.1f, 250.0f, 0.35f},
      {{0.12f, 0.12f}, {0.12f, 0.12f}, {0.12f, 0.12f}}, {{-0.45f, -0.45f}, {-0.45f, -0.45f}, {-0.45f, -0.45f}},
      {{0.45f, 0.45f}, {0.45f, 0.45f}, {0.45f, 0.45f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},
@@ -77,14 +77,14 @@ inline constexpr Row kRows[] = {
      {.back = {0.011f, 0.03f, 0.75f}, .rise = {1.2f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
-    // P90: physics, a placeholder: 1.5 sqrt(0.5) = 1.1 cm, 1.8 sqrt(0.5 / 1.2) = 1.2 deg
-    {"P90", "weapons/p90/p90", nullptr, recoil::Kind::kSmg, 0, 900.0f, 420.0f, 51, 1,
+    // P90: recorded: 1.81 cm; 1.78 deg (at 47 ms) drawn with the drift's 0.1 where they peak, 1.69; held fire 2.36 cm over 1.81, 1.3
+    {"P90", "weapons/p90/p90", "p90", recoil::Kind::kSmg, 16398, 900.0f, 420.0f, 51, 1,
      {0.18f, -0.4f, 0.4f, 20.0f, 2.0f, 0.1f, 250.0f, 0.35f},
      {{0.18f, 0.18f}, {0.18f, 0.18f}, {0.18f, 0.18f}}, {{-0.4f, -0.4f}, {-0.4f, -0.4f}, {-0.4f, -0.4f}},
      {{0.4f, 0.4f}, {0.4f, 0.4f}, {0.4f, 0.4f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},
      10.0f, 10.0f, {0.2f, 1.0f, 0.07f},
-     {.back = {0.011f, 0.03f, 0.75f}, .rise = {1.2f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
-      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
+     {.back = {0.0181f, 0.03f, 0.75f}, .rise = {1.69f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.3f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // PP-2000: physics, a placeholder: 1.5 sqrt(1.0) = 1.5 cm, 1.8 sqrt(1.1 / 1.2) = 1.7 deg
     {"PP-2000", "weapons/pp2000/pp2000", nullptr, recoil::Kind::kSmg, 0, 650.0f, 360.0f, 21, 1,
@@ -105,7 +105,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // AS Val: physics, a placeholder: 1.5 sqrt(1.0) = 1.5 cm, 1.8 sqrt(1.4 / 1.2) = 1.9 deg
-    {"AS Val", "weapons/asval/asval", nullptr, recoil::Kind::kSmg, 0, 900.0f, 333.0f, 21, 1,
+    {"AS Val", "weapons/asval/asval", "asval", recoil::Kind::kSmg, 15012, 900.0f, 333.0f, 21, 1,
      {0.4f, -0.3f, 0.2f, 18.0f, 0.5f, 0.1f, 250.0f, 0.35f},
      {{0.4f, 0.4f}, {0.4f, 0.4f}, {0.4f, 0.4f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
@@ -140,23 +140,23 @@ inline constexpr Row kRows[] = {
      {.back = {0.022f, 0.03f, 0.75f}, .rise = {2.6f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
-    // G36C: physics, a placeholder: 1.5 sqrt(1.1) = 1.6 cm, 1.8 sqrt(1.2 / 1.2) = 1.8 deg
-    {"G36C", "weapons/g36c/g36c", nullptr, recoil::Kind::kRifle, 0, 750.0f, 500.0f, 31, 1,
+    // G36C: recorded: 1.78 cm; 1.88 deg (at 62 ms) drawn with the drift's 0.14 where they peak, 1.75; held fire 2.58 cm over 1.78, 1.45
+    {"G36C", "weapons/g36c/g36c", "g36c", recoil::Kind::kRifle, 21105, 750.0f, 500.0f, 31, 1,
      {0.28f, -0.3f, 0.3f, 18.0f, 1.8f, 0.1f, 250.0f, 0.35f},
      {{0.28f, 0.28f}, {0.28f, 0.28f}, {0.28f, 0.28f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
      10.0f, 10.0f, {0.2f, 1.0f, 0.12f},
-     {.back = {0.016f, 0.03f, 0.75f}, .rise = {1.8f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
-      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
+     {.back = {0.0178f, 0.03f, 0.75f}, .rise = {1.75f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.45f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
-    // SG 553: physics, a placeholder: 1.5 sqrt(1.1) = 1.6 cm, 1.8 sqrt(1.2 / 1.2) = 1.8 deg
-    {"SG 553", "weapons/sg553lb/sg553lb", nullptr, recoil::Kind::kRifle, 0, 700.0f, 430.0f, 31, 1,
+    // SG 553: recorded: 1.73 cm; 1.82 deg (at 62 ms) drawn with the drift's 0.16 where they peak, 1.68; held fire 3.02 cm over 1.73, 1.75
+    {"SG 553", "weapons/sg553lb/sg553lb", "sg553", recoil::Kind::kRifle, 17937, 700.0f, 430.0f, 31, 1,
      {0.25f, -0.4f, 0.2f, 18.0f, 2.2f, 0.5f, 250.0f, 0.35f},
      {{0.25f, 0.25f}, {0.25f, 0.25f}, {0.25f, 0.25f}}, {{-0.4f, -0.4f}, {-0.4f, -0.4f}, {-0.4f, -0.4f}},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
      10.0f, 10.0f, {0.2f, 1.0f, 0.12f},
-     {.back = {0.016f, 0.03f, 0.75f}, .rise = {1.8f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
-      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
+     {.back = {0.0173f, 0.03f, 0.75f}, .rise = {1.68f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.75f},
      0.0f, {1.0f, 1.0f, 0.75f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // M416: the anchor: 1.5 cm, 1.8 deg
     {"M416", "weapons/m416/m416", nullptr, recoil::Kind::kRifle, 12768, 750.0f, 600.0f, 31, 1,
@@ -212,14 +212,14 @@ inline constexpr Row kRows[] = {
      {.back = {0.0169f, 0.03f, 0.75f}, .rise = {2.19f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.56f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
-    // F2000: physics, a placeholder: 1.5 sqrt(1.2) = 1.6 cm, 1.8 sqrt(1.4 / 1.2) = 1.9 deg
-    {"F2000", "weapons/f2000/f2000", nullptr, recoil::Kind::kRifle, 0, 850.0f, 600.0f, 31, 1,
+    // F2000: recorded: 1.85 cm; 1.88 deg (at 47 ms) drawn with the drift's 0.26 where they peak, 1.66; held fire 2.39 cm over 1.85, 1.29
+    {"F2000", "weapons/f2000/f2000", "f2000", recoil::Kind::kRifle, 18720, 850.0f, 600.0f, 31, 1,
      {0.26f, -0.4f, 0.5f, 18.0f, 3.0f, 0.1f, 250.0f, 0.35f},
      {{0.26f, 0.26f}, {0.26f, 0.26f}, {0.26f, 0.26f}}, {{-0.4f, -0.4f}, {-0.4f, -0.4f}, {-0.4f, -0.4f}},
      {{0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
      10.0f, 10.0f, {1.0f, 0.4f, 0.12f},
-     {.back = {0.016f, 0.03f, 0.75f}, .rise = {1.9f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
-      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
+     {.back = {0.0185f, 0.03f, 0.75f}, .rise = {1.66f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.29f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // M16A4: given, a placeholder: 1.73 cm, 1.88 deg; held fire 2.97 cm over 1.73, 1.72
     {"M16A4", "weapons/m16a4/m16a4", "m16a4", recoil::Kind::kRifle, 17013, 800.0f, 650.0f, 31, 1,

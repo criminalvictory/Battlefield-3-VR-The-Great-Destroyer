@@ -278,7 +278,7 @@ std::string Refused(const std::wstring& file, const Recipe& recipe) {
                           recipe.cells[0], recipe.cells[1], recipe.cells[2]);
             return text;
         }
-    if (!(std::fabs(cell - shaperecipes::kCell) < 1e-6f) || size != 36 + 2ll * n[0] * n[1] * n[2])
+    if (!(std::fabs(cell - recipe.cell) < 1e-6f) || size != 36 + 2ll * n[0] * n[1] * n[2])
         return "what gunshape.exe wrote isn't whole";
     for (float o : origin)
         if (!(std::fabs(o) < 5.0f))
@@ -325,8 +325,10 @@ Result Make(const Recipe& recipe, const Capture& capture, const std::wstring& gu
             !WriteAll(prefix + L"vb0.bin", d.vb.data(), d.vb.size()) || !WriteAll(prefix + L"bones.bin", d.bones.data(), d.bones.size()))
             return fail("its mesh couldn't be written to guns\\make (the disk full?)");
     }
-    // gunshape.exe from the dump's own folder, its paths relative: a folder name outside the PC's code page never reaches its narrow arguments.
-    std::wstring command = L"\"" + exe + L"\" . \"..\\..\\" + name + L".bin.tmp\" 0.003 " + Wide(shaperecipes::Arguments(recipe));
+    // gunshape.exe from the dump's own folder, its paths relative: a folder name outside the PC's code page never reaches its narrow arguments. Its
+    // cell the recipe's (3 mm; the Javelin's 5 mm).
+    std::wstring command = L"\"" + exe + L"\" . \"..\\..\\" + name + L".bin.tmp\" " + Wide(shaperecipes::CellArgument(recipe)) + L" " +
+                           Wide(shaperecipes::Arguments(recipe));
     // Its words go to guns\gunshape.log; only that file is handed to it, none of the game's own handles (as sounds.cpp starts gamesounds.exe).
     SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
     HANDLE log = CreateFileW((gunsFolder + L"gunshape.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

@@ -17,8 +17,10 @@ bool Use(const char* name);
 // would hold the picture a good part of a second; Uprising's run, 2026-12-02: a gun's first moments in the hands must never freeze it). A shape not
 // loaded yet is read on a thread of its own, asked for by the first call; till it's there the gun has none (false, pending true: nothing's kept out,
 // and nobody should make it: shapemake.h), and the first call after it's read has it, as Use would (pending false; false and not pending: it has
-// none, its file isn't there). No thread to be had: read here, as Use. Only with SetSoon on; off (the default) it is Use itself.
-bool UseSoon(const char* name, bool& pending);
+// none, its file isn't there). No thread to be had: read here, as Use. Only with SetSoon on; off (the default) it is Use itself, but with always:
+// read on a thread of its own whatever SetSoon says (the held Javelin's, hands.cpp: its 9.8 MB shape at its first hold, in the middle of the tank fight,
+// never on the drawing thread; the review of 2026-12-09). Every other gun's as before.
+bool UseSoon(const char* name, bool& pending, bool always = false);
 // weapon.txt "firsthold 1" turns it on (off without the line, and with "firsthold 0": UseSoon reads on the caller's thread, as Use, pending never
 // true, as hands.cpp did before 2026-12-02). Never run in the game yet: docs/research/missions/uprising.md section 7.1.
 void SetSoon(bool on);

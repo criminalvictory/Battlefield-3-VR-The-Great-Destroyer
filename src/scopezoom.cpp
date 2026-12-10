@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <d3dcompiler.h>
+#include <share.h>
 
 #include <algorithm>
 #include <atomic>
@@ -14,6 +15,7 @@
 
 #include "gunshaders.h"
 #include "log.h"
+#include "scopeglare.h"
 #include "scopeview.h"
 #include "shadercache.h"
 #include "shaders.h"
@@ -163,8 +165,251 @@ struct Kept {
     ID3D11BlendState* blend = nullptr;
     FLOAT factor[4] = {};
     UINT mask = 0;
+    // The glass's depth-stencil state and reference, while its lens is marked (MarkLens): End puts them back.
+    ID3D11DepthStencilState* dss = nullptr;
+    UINT stencilRef = 0;
+    bool marked = false;
 };
 thread_local Kept t_kept;
+
+// ---- The glares kept off a magnified lens (scopeglare.h) ----
+std::atomic<int> g_glareMode{scopeglare::kBuiltIn};
+// The context a lens's mark is open on (compared only): the Draw hooks' first test, without the lock.
+std::atomic<ID3D11DeviceContext*> g_markCtx{nullptr};
+std::mutex g_markMutex;
+scopeglare::Mark g_mark;                // under g_markMutex
+ID3D11Resource* g_markDepth = nullptr;  // the marked depth view's texture, held while the mark is open (under g_markMutex)
+
+// Depth-stencil states made from the game's: each holds the game's state it was made from (a pointer handed out again can't stand for another).
+struct Variant {
+    ID3D11DepthStencilState* from = nullptr;
+    UINT8 bit = 0;
+    ID3D11DepthStencilState* made = nullptr;
+};
+constexpr int kVariants = 8;
+Variant g_markStates[kVariants], g_keptOffStates[kVariants];  // under g_markMutex
+
+// For the once-a-second line and the logs.
+std::atomic<uint32_t> g_marked[2], g_keptOff[2], g_endedByDepth{0}, g_endedAtFrame{0}, g_ownGlares{0};
+std::atomic<bool> g_markSaid[2], g_variantsFullSaid{false};
+std::atomic<uint32_t> g_notMarkedSaid{0}, g_leftAsGameSaid{0};  // each reason once (bits)
+ID3D11PixelShader* g_glareShadersSaid[8] = {};  // the glare quads' pixel shaders named in the log so far (compared only; under g_markMutex)
+
+int EyeSlot(int eye) { return eye == 1 ? 1 : 0; }
+
+// A reason the lens isn't marked, or a glare quad left as the game draws it: once each (reason's bit), into the log.
+void SayOnce(std::atomic<uint32_t>& said, uint32_t bit, const char* what, const char* why) {
+    if (!(said.fetch_or(bit, std::memory_order_relaxed) & bit))
+        Log("Scope glare: %s: %s", what, why);
+}
+
+// The state made from the game's (null: D3D11's default) for this bit, from the list or made now; nullptr when it can't be (then nothing is changed).
+ID3D11DepthStencilState* VariantFor(Variant (&list)[kVariants], ID3D11DeviceContext* c, ID3D11DepthStencilState* game, UINT8 bit,
+                                    const D3D11_DEPTH_STENCIL_DESC& desc, uint32_t sayBit, std::atomic<uint32_t>& said, const char* what) {
+    std::lock_guard lock(g_markMutex);
+    for (const Variant& v : list)
+        if (v.made && v.from == game && v.bit == bit)
+            return v.made;
+    Variant* room = nullptr;
+    for (Variant& v : list)
+        if (!v.made) {
+            room = &v;
+            break;
+        }
+    if (!room) {
+        if (!g_variantsFullSaid.exchange(true, std::memory_order_relaxed))
+            Log("Scope glare: %s: eight of the game's states already varied (no more are made)", what);
+        return nullptr;
+    }
+    ID3D11Device* device = nullptr;
+    c->GetDevice(&device);
+    ID3D11DepthStencilState* made = nullptr;
+    const HRESULT hr = device ? device->CreateDepthStencilState(&desc, &made) : E_FAIL;
+    if (device)
+        device->Release();
+    if (FAILED(hr) || !made) {
+        char why[64];
+        std::snprintf(why, sizeof(why), "its state could not be made (%08X)", static_cast<unsigned>(hr));
+        SayOnce(said, sayBit, what, why);
+        return nullptr;
+    }
+    if (game)
+        game->AddRef();
+    room->from = game;
+    room->bit = bit;
+    room->made = made;
+    return made;
+}
+
+// The game's depth-stencil state as bound, its description (none bound: D3D11's default).
+D3D11_DEPTH_STENCIL_DESC DescOf(ID3D11DepthStencilState* state) {
+    if (!state)
+        return scopeglare::DefaultDesc();
+    D3D11_DEPTH_STENCIL_DESC d{};
+    state->GetDesc(&d);
+    return d;
+}
+
+// The mark closed (the lock held): its depth texture let go.
+void CloseMarkLocked() {
+    g_mark.open = false;
+    g_markCtx.store(nullptr, std::memory_order_relaxed);
+    if (g_markDepth)
+        g_markDepth->Release();
+    g_markDepth = nullptr;
+}
+
+// The lens's glass marked in the stencil as it's drawn (scopeglare.h MarkVariant), between Begin and End: the glass's own state kept, the variant
+// bound with its reference, the mark opened for the glare quads after it. Nothing changed when the mode is off, the sight is a reflex sight, the
+// second renderer is drawing, or the glass's state can't be kept bit for bit (said once a reason).
+void MarkLens(ID3D11DeviceContext* c, ID3D11DepthStencilView* dsv, const scopezoom::Lens& lens, Kept& kept) {
+    kept.marked = false;
+    if (!scopeglare::MarkWanted(g_glareMode.load(std::memory_order_relaxed), lens.power, scopeview::Drawing()) || !dsv)
+        return;
+    const char* const what = "the lens not marked";
+    D3D11_DEPTH_STENCIL_VIEW_DESC vd{};
+    dsv->GetDesc(&vd);
+    if (!scopeglare::DepthCanMark(vd.Format, vd.Flags)) {
+        char why[80];
+        if (vd.Flags & D3D11_DSV_READ_ONLY_STENCIL)
+            std::snprintf(why, sizeof(why), "its stencil is read-only");
+        else
+            std::snprintf(why, sizeof(why), "its depth view has no stencil (format %d)", static_cast<int>(vd.Format));
+        SayOnce(g_notMarkedSaid, vd.Flags & D3D11_DSV_READ_ONLY_STENCIL ? 1u : 2u, what, why);
+        return;
+    }
+    ID3D11DepthStencilState* game = nullptr;
+    UINT ref = 0;
+    c->OMGetDepthStencilState(&game, &ref);
+    const D3D11_DEPTH_STENCIL_DESC g = DescOf(game);
+    const UINT8 bit = scopeglare::EyeBit(lens.eyeIndex);
+    D3D11_DEPTH_STENCIL_DESC m{};
+    UINT mref = 0;
+    const char* why = nullptr;
+    if (!scopeglare::MarkVariant(g, ref, bit, m, mref, why)) {
+        char line[160];
+        std::snprintf(line, sizeof(line), "%s (ops %d/%d/%d, func %d, reference %u)", why, static_cast<int>(g.FrontFace.StencilFailOp),
+                      static_cast<int>(g.FrontFace.StencilDepthFailOp), static_cast<int>(g.FrontFace.StencilPassOp), static_cast<int>(g.FrontFace.StencilFunc), ref);
+        SayOnce(g_notMarkedSaid, 4u, what, line);
+        if (game)
+            game->Release();
+        return;
+    }
+    ID3D11DepthStencilState* variant = VariantFor(g_markStates, c, game, bit, m, 8u, g_notMarkedSaid, what);
+    if (!variant) {
+        if (game)
+            game->Release();
+        return;
+    }
+    c->OMSetDepthStencilState(variant, mref);
+    kept.dss = game;  // (held till End)
+    kept.stencilRef = ref;
+    kept.marked = true;
+    ID3D11Resource* depth = nullptr;
+    dsv->GetResource(&depth);
+    {
+        std::lock_guard lock(g_markMutex);
+        CloseMarkLocked();
+        g_markDepth = depth;  // (held while open)
+        g_mark = scopeglare::Mark{c, depth, bit, lens.eyeIndex, true};
+        g_markCtx.store(c, std::memory_order_relaxed);
+    }
+    const int slot = EyeSlot(lens.eyeIndex);
+    g_marked[slot].fetch_add(1, std::memory_order_relaxed);
+    if (!g_markSaid[slot].exchange(true, std::memory_order_relaxed)) {
+        D3D11_TEXTURE2D_DESC td{};
+        ID3D11Texture2D* texture = nullptr;
+        if (depth && SUCCEEDED(depth->QueryInterface(IID_PPV_ARGS(&texture)))) {
+            texture->GetDesc(&td);
+            texture->Release();
+        }
+        Log("Scope glare: the lens marked in the stencil (bit %02X, eye %d) on depth view %ux%u format %d; the glass's state: stencil %s, read %02X write %02X, "
+            "func %d, pass %d, fail %d, depth-fail %d, ref %u -> write %02X ref %u",
+            bit, lens.eyeIndex, td.Width, td.Height, static_cast<int>(vd.Format), g.StencilEnable ? "on" : "off", g.StencilReadMask, g.StencilWriteMask,
+            static_cast<int>(g.FrontFace.StencilFunc), static_cast<int>(g.FrontFace.StencilPassOp), static_cast<int>(g.FrontFace.StencilFailOp),
+            static_cast<int>(g.FrontFace.StencilDepthFailOp), ref, m.StencilWriteMask, mref);
+    }
+}
+
+// The once-a-second line, and the mode read from weapon.txt when it changes (OnFrame).
+ULONGLONG g_glareLine = 0, g_glareRead = 0;
+FILETIME g_glareWritten{};
+bool g_glareFileSeen = false;
+
+const char* ModeWords(int mode) {
+    switch (mode) {
+    case 0: return "the eyes' glares over a magnified lens as before; the scope's picture without glares";
+    case 1: return "the eyes' glares kept off a magnified lens; the scope's picture without glares";
+    default: return "the eyes' glares kept off a magnified lens; the scope's picture draws its own";
+    }
+}
+
+// weapon.txt beside the DLL, every 300 ms when its time written changes: its first 1023 characters as skin.cpp's ReadWeaponSelection reads them
+// (text mode, the same file). No file, or its line gone: the built-in (nothing sticks).
+void ReadGlareWord(ULONGLONG now) {
+    if (now - g_glareRead < 300)
+        return;
+    g_glareRead = now;
+    wchar_t path[MAX_PATH] = {};
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&ReadGlareWord), &self);
+    if (!GetModuleFileNameW(self, path, MAX_PATH))
+        return;
+    if (wchar_t* slash = wcsrchr(path, L'\\'))
+        wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"weapon.txt");
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    int word = -1;
+    if (GetFileAttributesExW(path, GetFileExInfoStandard, &info)) {
+        if (g_glareFileSeen && CompareFileTime(&info.ftLastWriteTime, &g_glareWritten) == 0)
+            return;
+        FILE* f = _wfsopen(path, L"r", _SH_DENYNO);
+        if (!f)
+            return;  // (being written: tried again in 300 ms)
+        char text[1024] = {};
+        fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+        g_glareFileSeen = true;
+        g_glareWritten = info.ftLastWriteTime;
+        word = scopeglare::WordIn(text);
+    } else {
+        g_glareFileSeen = false;  // (back with the same time written: read again)
+    }
+    static int s_lastWord = -2;
+    if (word == s_lastWord)
+        return;
+    s_lastWord = word;
+    const int mode = scopeglare::ModeOf(word);
+    g_glareMode.store(mode, std::memory_order_relaxed);
+    if (word < 0)
+        Log("Scope glare: no scopeglare line: %d, the built-in (%s)", mode, ModeWords(mode));
+    else
+        Log("Scope glare: scopeglare %d (%s)", mode, ModeWords(mode));
+}
+
+// Once a frame (OnFrame, at the frame's end): a mark still open closed (no glare of the next frame is kept off by this one's lens), the word read
+// when weapon.txt changes, and once a second what was done.
+void GlareFrame() {
+    {
+        std::lock_guard lock(g_markMutex);
+        if (g_mark.open) {
+            CloseMarkLocked();
+            g_endedAtFrame.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+    const ULONGLONG now = GetTickCount64();
+    ReadGlareWord(now);
+    if (now - g_glareLine < 1000)
+        return;
+    g_glareLine = now;
+    const uint32_t markedLeft = g_marked[0].exchange(0, std::memory_order_relaxed), markedRight = g_marked[1].exchange(0, std::memory_order_relaxed);
+    const uint32_t keptLeft = g_keptOff[0].exchange(0, std::memory_order_relaxed), keptRight = g_keptOff[1].exchange(0, std::memory_order_relaxed);
+    const uint32_t byDepth = g_endedByDepth.exchange(0, std::memory_order_relaxed), atFrame = g_endedAtFrame.exchange(0, std::memory_order_relaxed);
+    const uint32_t own = g_ownGlares.exchange(0, std::memory_order_relaxed);
+    if (markedLeft | markedRight | keptLeft | keptRight | byDepth | atFrame | own)
+        Log("Scope glare: the last second: lens marked %u + %u times (left + right), the eyes' glare quads kept off it %u + %u, %u marks ended by the next "
+            "depth view, %u at the frame's end; the scope's own glare quads %u",
+            markedLeft, markedRight, keptLeft, keptRight, byDepth, atFrame, own);
+}
 
 // weapon.txt "glassdump": textures waiting for the frame's own thread to read them.
 struct Pending {
@@ -476,6 +721,8 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
                 c->PSSetConstantBuffers(0, 1, &g.constants);
                 const FLOAT none[4] = {};
                 c->OMSetBlendState(g.blend, none, 0xFFFFFFFF);
+                // weapon.txt "scopeglare": the lens's own pixels marked in the stencil as it's drawn, for the eye's glare quads after it (scopeglare.h).
+                MarkLens(c, dsv, lens, kept);
                 begun = true;
             }
         }
@@ -495,6 +742,9 @@ void End(ID3D11DeviceContext* c) {
     c->PSSetSamplers(0, 2, kept.sampler);
     c->PSSetConstantBuffers(0, 1, &kept.cb);
     c->OMSetBlendState(kept.blend, kept.factor, kept.mask);
+    if (kept.marked)  // (the glass's own depth-stencil state and reference: MarkLens)
+        c->OMSetDepthStencilState(kept.dss, kept.stencilRef);
+    kept.marked = false;
     SafeRelease(kept.ps);
     SafeRelease(kept.srv[0]);
     SafeRelease(kept.srv[1]);
@@ -502,6 +752,115 @@ void End(ID3D11DeviceContext* c) {
     SafeRelease(kept.sampler[1]);
     SafeRelease(kept.cb);
     SafeRelease(kept.blend);
+    SafeRelease(kept.dss);
+}
+
+int GlareMode() {
+    return g_glareMode.load(std::memory_order_relaxed);
+}
+
+GlareGuard::GlareGuard(ID3D11DeviceContext* c, UINT count) {
+    if (count != 6)
+        return;
+    const int mode = g_glareMode.load(std::memory_order_relaxed);
+    if (mode < 1)
+        return;
+    if (scopeview::Drawing()) {
+        // The scope's own picture: its glare quads only counted ("scopeglare 2": the engine's own, for its own camera).
+        if (mode >= 2) {
+            ID3D11DepthStencilState* state = nullptr;
+            UINT ref = 0;
+            c->OMGetDepthStencilState(&state, &ref);
+            if (scopeglare::GlareLike(count, DescOf(state)))
+                g_ownGlares.fetch_add(1, std::memory_order_relaxed);
+            SafeRelease(state);
+        }
+        return;
+    }
+    if (g_markCtx.load(std::memory_order_relaxed) != c)
+        return;
+    ID3D11RenderTargetView* rtv = nullptr;
+    ID3D11DepthStencilView* dsv = nullptr;
+    c->OMGetRenderTargets(1, &rtv, &dsv);
+    ID3D11Resource* depth = nullptr;
+    if (dsv)
+        dsv->GetResource(&depth);
+    bool hdr = false;
+    if (rtv) {
+        D3D11_RENDER_TARGET_VIEW_DESC rd{};
+        rtv->GetDesc(&rd);
+        hdr = rd.Format == DXGI_FORMAT_R16G16B16A16_FLOAT;
+    }
+    ID3D11DepthStencilState* game = nullptr;
+    UINT ref = 0;
+    c->OMGetDepthStencilState(&game, &ref);
+    const D3D11_DEPTH_STENCIL_DESC g = DescOf(game);
+    const bool glareLike = scopeglare::GlareLike(count, g);
+    UINT8 bit = 0;
+    int eye = -1;
+    scopeglare::Verdict verdict;
+    {
+        std::lock_guard lock(g_markMutex);
+        verdict = scopeglare::OnDraw(g_mark, c, depth, glareLike, hdr, false);
+        bit = g_mark.bit;
+        eye = g_mark.eye;
+        if (verdict == scopeglare::kClosed) {
+            CloseMarkLocked();
+            g_endedByDepth.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+    SafeRelease(depth);
+    SafeRelease(dsv);
+    SafeRelease(rtv);
+    if (verdict != scopeglare::kKeptOff) {
+        // A 6-vertex draw on the marked context and depth that tests the stencil itself is a glare left as the game draws it (said once).
+        if (verdict == scopeglare::kAsTheGame && hdr && g.StencilEnable && g.DepthEnable && g.DepthWriteMask == D3D11_DEPTH_WRITE_MASK_ZERO) {
+            char why[64];
+            std::snprintf(why, sizeof(why), "its state tests the stencil already (func %d)", static_cast<int>(g.FrontFace.StencilFunc));
+            SayOnce(g_leftAsGameSaid, 1u, "a glare quad left as the game draws it", why);
+        }
+        SafeRelease(game);
+        return;
+    }
+    ID3D11DepthStencilState* variant = VariantFor(g_keptOffStates, c, game, bit, scopeglare::KeptOff(g, bit), 2u, g_leftAsGameSaid, "a glare quad left as the game draws it");
+    if (!variant) {
+        SafeRelease(game);
+        return;
+    }
+    c->OMSetDepthStencilState(variant, bit);
+    ctx_ = c;
+    game_ = game;  // (held till the destructor puts it back)
+    ref_ = ref;
+    set_ = true;
+    g_keptOff[EyeSlot(eye)].fetch_add(1, std::memory_order_relaxed);
+    // Which glare quads were kept off: each pixel shader named once (eight at most).
+    ID3D11PixelShader* ps = nullptr;
+    c->PSGetShader(&ps, nullptr, nullptr);
+    if (ps) {
+        bool name = false;
+        {
+            std::lock_guard lock(g_markMutex);
+            for (ID3D11PixelShader*& said : g_glareShadersSaid) {
+                if (said == ps)
+                    break;
+                if (!said) {
+                    said = ps;
+                    name = true;
+                    break;
+                }
+            }
+        }
+        if (name)
+            Log("Scope glare: a glare quad kept off the lens (eye %d): pixel shader %016llx", eye, static_cast<unsigned long long>(shaders::ChecksumOf(ps)));
+        ps->Release();
+    }
+}
+
+GlareGuard::~GlareGuard() {
+    if (!set_)
+        return;
+    ctx_->OMSetDepthStencilState(game_, ref_);
+    SafeRelease(game_);
 }
 
 void NoteMaterial(ID3D11DeviceContext* c, const char* name) {
@@ -605,6 +964,7 @@ void NoteMaterial(ID3D11DeviceContext* c, const char* name) {
 }
 
 void OnFrame() {
+    GlareFrame();  // (weapon.txt "scopeglare": scopeglare.h)
     // A sight's markings wanted for the first time.
     const scopemarks::Marks* wanted = nullptr;
     {

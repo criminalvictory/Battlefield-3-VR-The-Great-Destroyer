@@ -69,6 +69,7 @@ inline constexpr handmag::Gun kMag{.top = {-0.002f, 0.029f, 0.445f}, .grab = {-0
                                    .fingers = magposes::kSaiga12kFingers, .button = false, .noKnock = false,
                                    .back = {{-0.006f, 0.4073f}, {-0.069f, 0.4204f}, {-0.125f, 0.4331f}}, .leverHold = magposes::kSaiga12kLeverHold,
                                    .leverFingers = magposes::kSaiga12kLeverFingers, .leverUnderHold = magposes::kSaiga12kLeverUnderHold,
-                                   .leverUnderFingers = magposes::kSaiga12kLeverUnderFingers};
+                                   .leverUnderFingers = magposes::kSaiga12kLeverUnderFingers, .baseHold = magposes::kSaiga12kBaseHold,
+                                   .baseFingers = magposes::kSaiga12kBaseFingers, .basePlate = magposes::kSaiga12kBasePlate};
 
 }  // namespace saiga12krows

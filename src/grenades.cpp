@@ -16,9 +16,13 @@
 #include "ammo.h"
 #include "camera.h"
 #include "grenade.h"
+#include "grenadedraw.h"
+#include "grenaderows.h"
 #include "grenadewalk.h"
+#include "ground.h"
 #include "input.h"
 #include "log.h"
+#include "m67rows.h"
 #include "recoilguns.h"
 #include "scanthread.h"
 #include "skin.h"
@@ -68,6 +72,7 @@ struct Grenades {
     uintptr_t state = 0;   // its firing state
     int loaded = -1, spare = -1;
     uintptr_t firing = 0;  // its FiringFunctionData (its vtable checked), 0 not found
+    uintptr_t weaponData = 0;  // its WeaponFiringData (the firing state's +0x94: DeployTime at +0x0C, "deploy 0"), 0 not found
     int count() const { return slot < 0 ? (soldier ? 0 : -1) : loaded < 0 || spare < 0 ? -1 : loaded + spare; }
 };
 Grenades FindGrenades() {
@@ -87,8 +92,10 @@ Grenades FindGrenades() {
             g.loaded = loaded, g.spare = spare;
         const uintptr_t weaponData = g.state ? ReadPointer(g.state + gd::kStateData) : 0;
         const uintptr_t firing = weaponData ? ReadPointer(weaponData + gd::kPrimaryFire) : 0;
-        if (firing && ReadPointer(firing) == gd::kFiringVtable)
+        if (firing && ReadPointer(firing) == gd::kFiringVtable) {
             g.firing = firing;
+            g.weaponData = weaponData;
+        }
         break;
     }
     return g;
@@ -131,14 +138,36 @@ struct Written {
     grenade::Flight flight;
     float flown = 0.0f;              // s the copy had flown at the key (the let-go's frames)
     int rewrites = 0, refusedWrites = 0;
+    // The instant copy's two more at the key (grenades.txt "visual copy", "deploy 0"; grenade-hand.md section 4), put back with the rest: the shot's
+    // SpawnVisualAtWeaponBone (a byte, written 0), the firing data's DeployTime (written 0, only on the M67's own: its next three floats its fingerprint).
+    bool visual = false;
+    uint8_t visualWas = 0;
+    bool deploy = false;
+    uintptr_t weaponData = 0;
+    float deployWas = 0.0f;
 };
 Written g_written;
 
-// The place still the grenade's FiringFunctionData, holding what was last written there.
+// The M67's WeaponFiringData at weaponData: its DeployTime's next three floats the M67's own (0.0, 0.25, 2.0): nothing written on anything else.
+bool DeployPrint(uintptr_t weaponData) {
+    float print[3];
+    return weaponData && Read(weaponData + gd::kDeployPrint, print, sizeof(print)) && print[0] == gd::kDeployPrintWant[0] &&
+           print[1] == gd::kDeployPrintWant[1] && print[2] == gd::kDeployPrintWant[2];
+}
+
+// The place still the grenade's FiringFunctionData, holding what was last written there (and the two more, written at the key, as left).
 bool StillOurs(const Written& w) {
     float shot[11];
-    return w.firing && ReadPointer(w.firing) == gd::kFiringVtable && Read(w.firing + gd::kStart, shot, sizeof(shot)) &&
-           std::memcmp(shot, w.start, sizeof(w.start)) == 0 && std::memcmp(shot + 8, w.speed, sizeof(w.speed)) == 0;
+    if (!(w.firing && ReadPointer(w.firing) == gd::kFiringVtable && Read(w.firing + gd::kStart, shot, sizeof(shot)) &&
+          std::memcmp(shot, w.start, sizeof(w.start)) == 0 && std::memcmp(shot + 8, w.speed, sizeof(w.speed)) == 0))
+        return false;
+    uint8_t visual = 1;
+    if (w.visual && !(Read(w.firing + gd::kVisualAtBone, &visual, 1) && visual == 0))
+        return false;
+    float deploy = 1.0f;
+    if (w.deploy && !(DeployPrint(w.weaponData) && Read(w.weaponData + gd::kDeployTime, &deploy, 4) && deploy == 0.0f))
+        return false;
+    return true;
 }
 
 // force: a write of the throw's own just failed (the place was read a moment ago as the grenade's): every field back from what was read, the
@@ -158,8 +187,12 @@ void PutBack(const char* when, bool force = false) {
         ok = Write(w.firing + gd::kSpawnDelay, w.before.bytes + gd::kSpawnDelay, 4) && Write(w.firing + gd::kHoldDelay, w.before.bytes + gd::kHoldDelay, 4) && ok;
     if (w.camera)
         ok = Write(w.firing + gd::kToCamera, w.before.bytes + gd::kToCamera, 1) && ok;
-    Log("Grenade: the game's data put back %s%s (%d frames of the flying copy written%s)", when, ok ? "" : ": a write failed", w.rewrites,
-        w.refusedWrites ? ", some refused" : "");
+    if (w.visual)
+        ok = Write(w.firing + gd::kVisualAtBone, &w.visualWas, 1) && ok;
+    if (w.deploy)
+        ok = (force ? DeployPrint(w.weaponData) : true) && Write(w.weaponData + gd::kDeployTime, &w.deployWas, 4) && ok;
+    Log("Grenade: the game's data put back %s%s (%d frames of the flying copy written%s)%s%s", when, ok ? "" : ": a write failed", w.rewrites,
+        w.refusedWrites ? ", some refused" : "", w.visual ? ", its visual at the weapon's bone again" : "", w.deploy ? ", its deploy time again" : "");
 }
 
 // The test's dud put back (its projectile's DetonateOnTimeout as it was), only where the M67's data still is: the M67's FiringFunctionData found by
@@ -206,7 +239,12 @@ std::atomic<bool> g_trigger[2] = {};
 std::atomic<bool> g_underway{false}, g_bridge{false};
 std::atomic<bool> g_viewHold{false};  // the hands' view held through the throw (grenade::ViewHeld: from the key till it's over and the gun's drawn again)
 std::atomic<unsigned> g_bridgeMs{2000};
-std::atomic<bool> g_throwHands{false};  // grenades.txt "throwview" (g_set's, for skin.cpp's threads)
+std::atomic<bool> g_throwHands{false};  // grenades.txt "throwview hands" (g_set's, for skin.cpp's threads)
+// This throw's view by its own copy (grenade::ThrowHands with its copy drawn, set at its key; cleared there and once the view's hold ends): only a throw
+// whose copy left the hand drawn forces the hands' view. A throw with none (the hold owed, the run's first take before the game drew its M67, a hand not
+// drawn, a copy that couldn't start, a test's flown unseen) keeps "throwview" as said, so the game's throw arm and its grenade show as before.
+std::atomic<bool> g_copyView{false};
+std::atomic<bool> g_showsHold{false};   // grenades on, "show 1" and the hold measured (ShowsHold: skin.cpp's threads)
 bool g_haveWorld = false;
 float g_roomToArms[12] = {};
 int g_origin[3] = {};
@@ -250,8 +288,11 @@ void ReadTuning() {
     g_set = grenade::Parse(f ? text : nullptr, length, &report);
     const grenade::Settings& s = g_set;
     g_on = s.on;
+    g_showsHold = grenade::ShowOn(s) && grenaderows::HoldReady();  // (skin.cpp: the M67 drawn in the hand, kept as the game drew it)
     g_bridgeMs = static_cast<unsigned>(grenade::HideMost(s) * 1000.0f);  // (the bridge's longest: BridgeSwitch ends it by the key's own release)
-    g_throwHands = s.throwHands;
+    g_throwHands = s.throwHands;  // ("throwview hands" alone: the instant copy forces the view only for a throw whose copy is drawn, g_copyView)
+    if (grenade::InstantRefused(s))
+        Log("Grenade: grenades.txt \"instant 1\" refused with steer 0: the game's own throw starts from its eye (instant needs steer 1)");
     if (exists)
         Log("Grenade: grenades.txt read (%d lines, %d words, %d refused): grenades by hand %s, the game's throw %s%s%s%s; a throw from %.1f m/s, its "
             "strength %.2f over %.2f, at most %.2f m/s; the pin %.0f cm near, %.0f cm pulled; the teeth %s; the key held %.2f-%.2f s, given up %.1f s "
@@ -264,6 +305,25 @@ void ReadTuning() {
             s.hideFor, s.throwHands ? "the hands as they hold the gun (throwview hands)" : "the game's own throw arm (throwview game)");
     else
         Log("Grenade: no grenades.txt: grenades by hand off (every hand as before; \"grenades 1\" turns them on, \"steer 1\" steers the game's throw)");
+    if (exists && s.on) {
+        const grenaderows::Owed* owed = grenaderows::Missing();
+        Log("Grenade: the grenade in the hand: %s; the instant copy %s; walls %s, converge %s, the ring %s; late %.2f s, lead %.0f ms; at the key: visual %s, "
+            "deploy %s",
+            !s.show ? "off (show 0)" : grenaderows::HoldReady() ? "drawn in the holding hand, its pin and ring" : "not drawn yet (its hold not measured)",
+            grenade::InstantOn(s) ? (grenaderows::HoldReady() ? "on (it leaves the hand at the let-go)"
+                                                              : "on once the hold is drawn (not measured yet: each throw as before)")
+                                  : s.steer ? "off (instant 0)" : "off (steer 0)",
+            s.walls ? "on" : "off", s.converge ? "on" : "off", s.ring ? "falls" : "vanishes", grenade::LateFor(s),
+            grenade::LeadFor(s, m67rows::kLeadMeasured, m67rows::kLead) * 1000.0f,
+            grenade::VisualCopyOn(s, m67rows::kVisualCopy) ? "copy (0 written)" : "the game's", grenade::DeployZeroOn(s, m67rows::kDeployZero) ? "0" : "the game's");
+        if (owed && s.show)
+            Log("Grenade: the hold's rows owed (grenaderows.h): %s, by %s", owed->what, owed->from);
+        if (grenaderows::InvertedRefused(s.leftHold))
+            Log("Grenade: %s: the left hand's grenade mirrored across its fuze-and-spoon plane (Z1) as before: the fingers have no fit for it turned "
+                "over (the one fit closes round the body as Z1 places it; the right's grip, that fit mirrored, would no longer match the right's own "
+                "body: grenaderows.h kInvertedFitted)",
+                s.leftHold == 1 ? "grenades.txt \"lefthold inverted\" refused" : "the fitter's inverted hold (grenaderows.h kLeftInverted) not taken");
+    }
     for (int k = 0; k < report.refused && k < 4; ++k)
         Log("Grenade: grenades.txt %s (refused: that word as it was)", report.why[k]);
 }
@@ -628,6 +688,468 @@ void StepWatch() {
     w.on = false;
 }
 
+// ---- The grenade in the hand and the instant throw (grenadedraw.h, grenaderows.h, m67rows.h, docs/research/grenade-hand.md) ----
+// The copy that leaves the hand at the let-go (grenades.txt "instant", on with steer 1): flown here, on the render thread at Present (its clock, its
+// bounces off what its path's sweeps hit, the floor), its state a lead ahead written as the game's start and speed each frame till the game's grenade
+// is out (WriteAhead: the start never further out than the eye's own sweep proved clear), drawn by skin.cpp from the state latched once a frame (Latch)
+// till the game's own grenade takes over (seen drawn near it, else its count's drop and a frame), the late cut-off with no grenade out, or the hands
+// stale. It flies on unseen past the late cut-off while the data stays written (a late out continues its path) and ends when the data's put back.
+// A player's own throw starts it only from the body drawn in the hand (the hold measured, its hand's glove drawn): else the throw as before. Only a
+// test's (weapon.txt "grenadehand") flies with nothing drawn, for the record. Nothing of it with grenades off: g_copy never starts and the latched
+// state stays empty.
+namespace gdraw = grenadedraw;
+
+uint32_t g_frame = 0;                      // OnFrame's count (the render thread): the hide rules' frames
+std::atomic<uint32_t> g_frameNow{0};       // ... for the other threads
+std::mutex g_drawMutex;                    // g_draw and g_bodySeen
+gdraw::Latched g_draw;                   // the latched state skin.cpp draws (DrawNow)
+struct BodySeen {
+    uint32_t frame = 0;                    // g_frameNow when skin.cpp drew it
+    bool have = false;
+    float arms[12] = {};                   // its mesh into the arms' space
+    int origin[3] = {};
+};
+BodySeen g_bodySeen[2];
+std::atomic<bool> g_handedOver{false};     // the game's grenade seen drawn near the copy: the copy drawn no more ...
+std::atomic<float> g_handoverApart{-1.0f}; // ... this far from it (m) then
+std::mutex g_printMutex;                   // g_printPlaces
+gdraw::PrintPlaces g_printPlaces;          // where the game's grenades were drawn this throw (one lying there before isn't this throw's)
+std::atomic<bool> g_watchWorld{false};     // skin.cpp's watch of the world's draws wanted (WatchingWorld)
+std::atomic<float> g_copyAt[3];            // the copy's place now (the game's world) and in the arms' space, for the watch
+std::atomic<float> g_copyArms[3];
+std::atomic<bool> g_copyFlying{false};
+std::atomic<float> g_gripShare[2], g_hookShare[2];
+
+// The pin and its ring through the throw (RingPose's modes): in with the body, hooked and sliding out, on the pin hand's index, gone. On the finger and
+// falling only with the ring's rows measured (grenaderows::RingReady); till then it's gone at the out (and the loose ring isn't built: grenade-hand.md).
+struct RingLife {
+    gdraw::Ring mode = gdraw::Ring::kIn;
+    int hand = -1;            // the pin hand (hooked, on the finger)
+    float slide = 0.0f;       // hooked: how far out
+    int frames = 0;           // on the finger: frames since the out
+    float sinceOut = 0.0f;
+};
+RingLife g_ring;
+
+// weapon.txt "grenadehold": a still hold for pictures (the stand-in on): its hand, till when (GetTickCount64), the pin out.
+struct TestHoldReq {
+    int side = -1;
+    ULONGLONG until = 0;
+    bool pinOut = false;
+};
+TestHoldReq g_testHold;
+std::string g_testHoldAsk;  // under g_requestMutex
+
+// One sweep asked of the game (ground::Sweep) for the copy: the path's (a stretch of its flight a couple of frames ahead) or the eye's (the game's eye
+// to the copy a lead and a couple of frames ahead).
+struct Ask {
+    uint32_t serial = 0;       // 0: none
+    float at = 0.0f;           // the copy's clock when asked
+    float t0 = 0.0f, t1 = 0.0f;  // the path's: the stretch of the copy's clock it covers
+    int bounces = 0;           // the path's: the copy's bounces when asked (an answer after another bounce is stale)
+    float from[3] = {}, to[3] = {};
+};
+constexpr int kAsks = 6;
+constexpr uint32_t kPathFlags = 0xB5;   // ground.h's rays' own (the terrain, buildings, crates, cars)
+constexpr uint32_t kEyeFlags = 0x95;    // knifestrike::kFlags: the soldiers stop it too
+constexpr float kFrameS = 1.0f / 72.0f;
+struct CopyRun {
+    bool on = false;            // flying: its clock runs and its state is written while the throw's data is
+    gdraw::Copy copy;
+    float t = 0.0f;             // s since the let-go
+    float lead = gdraw::kLeadDefault;
+    bool drawable = false;      // its turn and middle known (the body drawn in the hand at the let-go): skin.cpp draws it; else it flies unseen
+    float bounce = gdraw::kBounce, restBelow = gdraw::kRestBelow;  // the game's own (GrenadeEntityData), read at the let-go
+    Ask path[kAsks], eye[kAsks];
+    gdraw::EyeLine line;        // the newest eye sweep answered ...
+    float lineAt = -1.0f;       // ... asked at this clock
+    bool sweeps = false;        // any sweep taken (ground on)
+    int pathHits = 0, lost = 0, proven = 0, unproven = 0, guarded = 0;
+    bool countDropped = false;
+    uint32_t countFrame = 0;
+    bool gameDrawn = false;
+    uint32_t gameDrawnFrame = 0;
+    float gameApart = -1.0f;
+    bool hidden = false;        // hidden for good (HideEnds): drawn no more, flown on for the writes
+    gdraw::Hide hide = gdraw::Hide::kNoCopy;
+    float hiddenAt = 0.0f;
+    bool blocked = false;       // this frame's line from the eye answered blocked: not drawn this frame
+    float sweptTo = 0.0f;       // its path asked to this clock (0 at the let-go: its first ask from the hand; a bounce's time after it): PathStretches
+    bool pending = false;       // a path's hit still ahead of the copy's clock: bounced when the clock gets there
+    float pendingAt = 0.0f;
+    int pendingBounces = 0;
+    float pendingPoint[3] = {}, pendingNormal[3] = {};
+    float written[3] = {};      // the last start written (the world)
+    bool haveWritten = false, writtenProven = false;
+    int side = -1;
+};
+CopyRun g_copy;
+
+// A wide string's path beside the DLL (grenades.txt's way).
+void BesideDll(const wchar_t* name, wchar_t* out, size_t size) {
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&BesideDll), &self);
+    out[0] = 0;
+    if (!GetModuleFileNameW(self, out, static_cast<DWORD>(size)))
+        return;
+    if (wchar_t* slash = wcsrchr(out, L'\\'))
+        wcscpy_s(slash + 1, size - static_cast<size_t>(slash + 1 - out), name);
+}
+
+// ---- The record (grenadeprobe 3): its lines kept in memory on whichever thread takes them, appended to build\m67\record.txt at the throw's summary
+// (never a file opened by a draw's thread mid-frame) ----
+std::mutex g_recordMutex;
+std::string g_record;
+constexpr size_t kRecordMost = 2u << 20;  // bytes kept unwritten at most (a throw's hold frames are about 0.3 MB)
+uint32_t g_recordFrame = 0;               // the last frame a hold was recorded in (once a frame)
+std::atomic<int> g_recordHolds{0};        // hold frames recorded (taken on the draws' threads)
+std::atomic<int> g_recordDraws{0};        // world draws recorded near this throw's copy (from 0 at each copy's start)
+constexpr int kRecordDrawsMost = 4000;    // ... at most: the throw's whole watch (from the key till the out and 0.5 s), each place once a frame
+// The world's draws recorded in this frame: the same draw at the same place again (the other eye, another pass of it) adds nothing to the path the
+// fingerprint is found by, so it's recorded once a frame (and the player's own draws near the copy as it leaves the hand don't fill the record before
+// the game's grenade is out). Under g_recordMutex.
+struct RecordedDraw {
+    unsigned count = 0, start = 0;
+    int base = 0;
+    float at[3] = {};
+};
+constexpr int kRecordedKept = 64;
+RecordedDraw g_recordedNow[kRecordedKept];
+int g_recordedCount = 0;
+uint32_t g_recordedFrame = 0;
+void RecordLine(const char* line) {
+    std::lock_guard lock(g_recordMutex);
+    if (g_record.size() + std::strlen(line) + 2 > kRecordMost)
+        return;
+    g_record += line;
+    g_record += "\r\n";
+}
+void RecordFlush() {
+    std::string out;
+    {
+        std::lock_guard lock(g_recordMutex);
+        out.swap(g_record);
+    }
+    if (out.empty())
+        return;
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    BesideDll(L"m67", dir, MAX_PATH);
+    CreateDirectoryW(dir, nullptr);
+    BesideDll(L"m67\\record.txt", path, MAX_PATH);
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, path, L"ab") != 0 || !f) {
+        Log("Grenade record: build\\m67\\record.txt not written (%u bytes)", static_cast<unsigned>(out.size()));
+        return;
+    }
+    std::fwrite(out.data(), 1, out.size(), f);
+    std::fclose(f);
+    Log("Grenade record: %u bytes added to m67\\record.txt beside the DLL (%d hold frames so far, %d world draws near the last throw's copy%s)",
+        static_cast<unsigned>(out.size()), g_recordHolds.load(), g_recordDraws.load(), g_recordDraws.load() >= kRecordDrawsMost ? ": its most, more left out" : "");
+}
+
+// The body as skin.cpp drew it in that hand within the last 3 frames, into the world (the game's): false otherwise (the hold not drawn: owed, a hand
+// not drawn, "show 0").
+bool BodyWorld(int side, float* world) {
+    if (side != 0 && side != 1)
+        return false;
+    std::lock_guard lock(g_drawMutex);
+    const BodySeen& b = g_bodySeen[side];
+    if (!b.have || g_frame - b.frame > 3u)
+        return false;
+    std::memcpy(world, b.arms, 12 * sizeof(float));
+    for (int i = 0; i < 3; ++i)
+        world[i * 4 + 3] += static_cast<float>(b.origin[i]);
+    return gdraw::IsRigid(world, 5e-3f);
+}
+
+// The copy's sweeps: the answers taken (a path's hit bounces it; the eye's newest kept as the clear line), and the next asked: each frame one from the
+// eye and the path's next stretch (one sweep; two or three where its frame has more to cover: its first from the hand, a hitch, a bounce answered late).
+// A sweep's hit on the player's own body (the copy leaves from inside his capsule; the eye's line starts in it), or on a soldier's while his own isn't
+// known: passed by, as the knife's casts pass his own by (knifestrike.h).
+bool SelfHit(const ground::SweepHit& hit) {
+    if (!hit.hit || hit.what != ground::kCharacter)
+        return false;
+    const uint32_t self = input::PlayerPhysics();
+    return !self || hit.entity == self;
+}
+// The copy bounced at a hit (a path's sweep's, or the floor's: its clock at the hit's time or later): every path sweep asked before it is stale, and its
+// new path is swept from the hit on (sweptTo: the stretch from the bounce to the next ask's start is never left unswept).
+void BounceAt(float t, const float point[3], const float normal[3]) {
+    CopyRun& c = g_copy;
+    const float at = std::max(t, c.copy.flight.since);
+    if (gdraw::Bounce(c.copy, at, point, normal, c.bounce, c.restBelow)) {
+        ++c.pathHits;
+        for (Ask& stale : c.path)
+            stale.serial = 0;  // (asked along the path before this bounce)
+        c.sweptTo = at;
+    }
+}
+void TakeSweeps() {
+    CopyRun& c = g_copy;
+    for (Ask& a : c.path) {
+        if (!a.serial)
+            continue;
+        ground::SweepHit hit;
+        const int back = ground::SweepBack(a.serial, hit);
+        if (back == 0 && c.t - a.at <= gdraw::kSweepLost)
+            continue;
+        a.serial = 0;
+        if (back <= 0) {
+            ++c.lost;
+        } else if (hit.hit && !SelfHit(hit) && a.bounces == c.copy.flight.bounces && !c.copy.flight.resting) {
+            const float th = a.t0 + (a.t1 - a.t0) * std::clamp(hit.along, 0.0f, 1.0f);
+            if (th > c.t) {
+                // (Still ahead: bounced when the clock gets there, the nearer of two kept.)
+                if (!c.pending || th < c.pendingAt) {
+                    c.pending = true;
+                    c.pendingAt = th;
+                    c.pendingBounces = a.bounces;
+                    std::memcpy(c.pendingPoint, hit.point, sizeof(c.pendingPoint));
+                    std::memcpy(c.pendingNormal, hit.normal, sizeof(c.pendingNormal));
+                }
+            } else {
+                c.pending = false;
+                BounceAt(th, hit.point, hit.normal);
+                break;
+            }
+        }
+    }
+    if (c.pending && (c.pendingBounces != c.copy.flight.bounces || c.copy.flight.resting))
+        c.pending = false;  // (another bounce came first: its path is another)
+    if (c.pending && c.t >= c.pendingAt) {
+        c.pending = false;
+        BounceAt(c.pendingAt, c.pendingPoint, c.pendingNormal);
+    }
+    for (Ask& a : c.eye) {
+        if (!a.serial)
+            continue;
+        ground::SweepHit hit;
+        const int back = ground::SweepBack(a.serial, hit);
+        if (back == 0 && c.t - a.at <= gdraw::kSweepLost)
+            continue;
+        if (back <= 0) {
+            ++c.lost;
+        } else if (a.at >= c.lineAt && !SelfHit(hit)) {
+            const float d[3] = {a.to[0] - a.from[0], a.to[1] - a.from[1], a.to[2] - a.from[2]};
+            const float length = Length3(d);
+            if (length > 1e-4f) {
+                c.line.have = true;
+                c.line.hit = hit.hit;
+                c.line.metres = hit.hit ? length * std::clamp(hit.along, 0.0f, 1.0f) : length;
+                for (int i = 0; i < 3; ++i)
+                    c.line.dir[i] = d[i] / length;
+                c.lineAt = a.at;
+            }
+        }
+        a.serial = 0;
+    }
+    if (c.line.have && c.t - c.lineAt > gdraw::kSweepLost)
+        c.line = gdraw::EyeLine{};  // (too old to stand for the line now)
+}
+void AskSweeps(const float eye[3], bool haveEye) {
+    CopyRun& c = g_copy;
+    if (!g_set.walls || c.copy.flight.resting)
+        return;
+    const auto freeSlot = [](Ask* asks) -> Ask* {
+        for (int k = 0; k < kAsks; ++k)
+            if (!asks[k].serial)
+                return &asks[k];
+        return nullptr;
+    };
+    // The path: from where the last ask left off to a couple of frames past the copy's clock (grenadedraw.h PathStretches), so the stretches tile its
+    // flight whatever the frame's time: the first frame's from the hand (sweptTo 0: this runs from the Present after the let-go's), a 60 Hz frame's or a
+    // hitch's whole, a bounce's from its hit (BounceAt). Answered a frame or two late: a hit still ahead bounces it when its clock gets there, one passed
+    // bounces it from where it met. A stretch not asked (no ask free, a place not finite, or refused: the queue full, the ground off) is counted lost: the
+    // floor check takes over (OnFrame), never a stretch left unswept with nothing said.
+    int open = 0;
+    for (const Ask& a : c.path)
+        open += a.serial == 0;
+    float at[gdraw::kSweepPieces + 1];
+    const int n = gdraw::PathStretches(c.sweptTo, c.t, open, at);
+    if (n == 0 && open == 0 && c.t + gdraw::kSweepAhead > c.sweptTo) {
+        ++c.lost;  // (every ask still out: this stretch given up to the floor check)
+        c.sweptTo = c.t + gdraw::kSweepAhead;
+    }
+    for (int k = 0; k < n; ++k) {
+        Ask* a = freeSlot(c.path);
+        float p0[3], p1[3];
+        gdraw::CopyAt(c.copy, at[k], nullptr, p0, nullptr);
+        gdraw::CopyAt(c.copy, at[k + 1], nullptr, p1, nullptr);
+        const uint32_t serial = a && Finite3(p0) && Finite3(p1) ? ground::Sweep(p0, p1, kPathFlags) : 0;
+        if (!serial) {
+            ++c.lost;
+            continue;
+        }
+        a->serial = serial;
+        a->t0 = at[k], a->t1 = at[k + 1];
+        a->at = c.t;
+        a->bounces = c.copy.flight.bounces;
+        std::memcpy(a->from, p0, sizeof(p0));
+        std::memcpy(a->to, p1, sizeof(p1));
+        c.sweeps = true;
+    }
+    if (n > 0)
+        c.sweptTo = at[n];
+    if (!haveEye)
+        return;
+    if (Ask* a = freeSlot(c.eye)) {
+        float p[3];
+        gdraw::CopyAt(c.copy, c.t + c.lead + 2.0f * kFrameS, nullptr, p, nullptr);
+        if (Finite3(p)) {
+            a->serial = ground::Sweep(eye, p, kEyeFlags);
+            a->at = c.t;
+            std::memcpy(a->from, eye, 12);
+            std::memcpy(a->to, p, sizeof(p));
+            c.sweeps = c.sweeps || a->serial != 0;
+        }
+    }
+}
+// The floor under the copy where no sweep answers for it (walls 0, ground off, the answers lost): the game's ground under its place, a bounce off it.
+void FloorCheck() {
+    CopyRun& c = g_copy;
+    if (c.copy.flight.resting)
+        return;
+    float p[3], v[3];
+    gdraw::CopyAt(c.copy, c.t, nullptr, p, v);
+    if (!Finite3(p) || v[1] >= 0.0f)
+        return;
+    const float from[3] = {p[0], p[1] + 0.5f, p[2]};
+    ground::Hit h;
+    if (!ground::Down(from, 6.0f, h) || h.source == ground::kNone || h.source == ground::kNothing)
+        return;
+    const float above = (p[0] - h.point[0]) * h.normal[0] + (p[1] - h.point[1]) * h.normal[1] + (p[2] - h.point[2]) * h.normal[2];
+    if (above > c.copy.radius)
+        return;
+    float onPlane[3];
+    for (int i = 0; i < 3; ++i)
+        onPlane[i] = p[i] - h.normal[i] * above;
+    BounceAt(c.t, onPlane, h.normal);  // (as a path's hit: the asks along the old path stale, the new one swept from here)
+}
+
+// The copy's end for good in the drawing (flown on unseen while the data stays written), said once.
+void HideCopy(gdraw::Hide why) {
+    CopyRun& c = g_copy;
+    if (c.hidden)
+        return;
+    c.hidden = true;
+    c.hide = why;
+    c.hiddenAt = c.t;
+    float p[3];
+    gdraw::CopyAt(c.copy, c.t, nullptr, p, nullptr);
+    char line[480];
+    std::snprintf(line, sizeof(line),
+                  "Grenade: the copy hidden %.3f s after the let-go (%s)%s; at (%.2f %.2f %.2f); %d bounces, %d sweeps lost, writes %d proven clear, %d "
+                  "within the launch's reach, %d past the guard",
+                  c.t, gdraw::HideName(why), c.drawable ? "" : " (flown unseen: the hold isn't drawn yet)", p[0], p[1], p[2], c.copy.flight.bounces, c.lost,
+                  c.proven, c.unproven, c.guarded);
+    Log("%s", line);
+    if (g_probe.load() >= 3) {
+        char rec[640];
+        std::snprintf(rec, sizeof(rec),
+                      "handover %.3f %s copy %.3f %.3f %.3f written %.3f %.3f %.3f %s game %.3f",
+                      c.t, gdraw::HideName(why), p[0], p[1], p[2], c.written[0], c.written[1], c.written[2],
+                      !c.haveWritten ? "none" : c.writtenProven ? "proven" : "unproven", c.gameApart);
+        RecordLine(rec);
+    }
+}
+void EndCopy(const char* why) {
+    CopyRun& c = g_copy;
+    if (!c.on)
+        return;
+    if (!c.hidden)
+        HideCopy(gdraw::Hide::kStale);
+    for (Ask& a : c.path)
+        a.serial = 0;
+    for (Ask& a : c.eye)
+        a.serial = 0;
+    c.on = false;
+    g_copyFlying = false;
+    g_watchWorld = false;
+    Log("Grenade: the copy's flight over (%s): %.2f s", why, c.t);
+}
+
+// The pin and ring through a frame of the hands (Hands): in, hooked and sliding, out onto the finger (with its rows) or gone, falling.
+void StepRing(const grenade::Result& r, const grenades::HandsIn& in) {
+    RingLife& g = g_ring;
+    if (r.event == Event::kTaken)
+        g = RingLife{};
+    if (r.holding && !r.armed && r.event != Event::kPinPulled) {
+        g.mode = r.hooked ? gdraw::Ring::kHooked : gdraw::Ring::kIn;
+        g.hand = r.hooked ? r.pinSide : -1;
+        g.slide = r.hooked && g_set.pinPull > 0.0f ? std::clamp((r.apart - g_state.hookApart) / g_set.pinPull, 0.0f, 1.0f) : 0.0f;
+        return;
+    }
+    if (r.event == Event::kPinPulled) {
+        const bool finger = !r.byTeeth && grenaderows::RingReady() && (r.pinSide == 0 || r.pinSide == 1);
+        g.mode = finger ? gdraw::Ring::kOnFinger : gdraw::Ring::kGone;  // (the teeth's pin falls from the mouth: the loose ring isn't built, so gone)
+        g.hand = finger ? r.pinSide : -1;
+        g.frames = 0;
+        g.sinceOut = 0.0f;
+        return;
+    }
+    if (g.mode == gdraw::Ring::kOnFinger && (g.hand == 0 || g.hand == 1)) {
+        ++g.frames;
+        g.sinceOut += std::isfinite(in.dt) ? std::clamp(in.dt, 0.0f, 0.1f) : 0.0f;
+        const grenades::HandIn& p = in.hand[g.hand];
+        if (!p.tracked || gdraw::RingFalls(p.trigger, p.squeeze >= grenade::kTake, g.sinceOut))
+            g.mode = gdraw::Ring::kGone;  // (falling and lying: the loose ring, its own lane: grenade-hand.md "not built")
+        return;
+    }
+    if (!r.holding && (g.mode == gdraw::Ring::kIn || g.mode == gdraw::Ring::kHooked))
+        g = RingLife{};  // (put back, or thrown with the pin in: no ring of its own)
+}
+
+// The state skin.cpp draws, latched (OnFrame, and Hands after a let-go, both at Present): the hand holding the M67, its pin and ring, the copy. Empty
+// unless grenades by hand are on with "show 1" and the hold is measured (grenaderows::HoldReady).
+void Latch() {
+    gdraw::Latched d;
+    d.frame = g_frame;
+    const bool show = grenade::ShowOn(g_set) && grenaderows::HoldReady();
+    if (show) {
+        const int holding = g_holding.load(std::memory_order_relaxed);
+        if (holding == 0 || holding == 1) {
+            d.hand = holding;
+            d.pinIn = !g_state.armed;
+        } else if (g_testHold.side >= 0 && GetTickCount64() < g_testHold.until) {
+            d.hand = g_testHold.side;
+            d.pinIn = !g_testHold.pinOut;
+        }
+        // (Z2 only with a finger fit for it: grenaderows.h kInvertedFitted; asked for without one, Z1 and the log says why as grenades.txt is read.)
+        d.leftInverted = grenaderows::LeftInverted(g_set.leftHold);
+        d.ring = d.hand >= 0 && d.pinIn ? (g_ring.mode == gdraw::Ring::kHooked ? gdraw::Ring::kHooked : gdraw::Ring::kIn) : g_ring.mode;
+        if (d.hand >= 0 && !d.pinIn && d.ring == gdraw::Ring::kIn)
+            d.ring = gdraw::Ring::kGone;  // (a test's pin out)
+        d.ringHand = g_ring.hand;
+        d.ringSlide = g_ring.slide;
+        d.ringBlend = gdraw::RingBlend(g_ring.frames);
+        const CopyRun& c = g_copy;
+        if (c.on && c.drawable && !c.hidden && !c.blocked && !g_handedOver.load(std::memory_order_relaxed)) {
+            float world[12];
+            gdraw::CopyAt(c.copy, c.t, world, nullptr, nullptr);
+            if (gdraw::Finite(world, 12)) {
+                d.copy = true;
+                std::memcpy(d.copyWorld, world, sizeof(world));
+                for (int i = 0; i < 3; ++i) {
+                    d.copyOrigin[i] = g_origin[i];
+                    d.copyWorld[i * 4 + 3] -= static_cast<float>(g_origin[i]);
+                }
+            }
+        }
+        d.copyHide = c.on ? (c.hidden ? c.hide : c.blocked ? gdraw::Hide::kBlocked : gdraw::Hide::kShown) : gdraw::Hide::kNoCopy;
+    }
+    d.any = d.hand >= 0 || d.copy || d.ringLoose || d.ring == gdraw::Ring::kOnFinger;
+    // The hands' shares for hands.cpp: the fitted grip while it's drawn in a hand (GripReady), the hook while that hand holds the ring.
+    for (int k = 0; k < 2; ++k) {
+        const float grip = grenaderows::GripReady() && d.hand == k ? 1.0f : 0.0f;
+        const float hook = show && (d.ring == gdraw::Ring::kHooked || d.ring == gdraw::Ring::kOnFinger) && d.ringHand == k ? 1.0f : 0.0f;
+        const float g0 = g_gripShare[k].load(std::memory_order_relaxed), h0 = g_hookShare[k].load(std::memory_order_relaxed);
+        g_gripShare[k].store(g0 + (grip - g0) * 0.35f, std::memory_order_relaxed);
+        g_hookShare[k].store(h0 + (hook - h0) * 0.35f, std::memory_order_relaxed);
+    }
+    std::lock_guard lock(g_drawMutex);
+    g_draw = d;
+}
+
 // ---- A throw ----
 struct Plan {
     const char* by = "";            // the lines' words: "the left hand", "a test"
@@ -642,6 +1164,16 @@ struct Plan {
     float flown = 0.0f;             // s the copy has flown at the key
     bool haveWorld = false;         // start and speed in the world for the probe's comparison
     float worldStart[3] = {}, worldSpeed[3] = {};
+    // The instant copy (grenades.txt "instant"): started at the let-go from the body as drawn, flown here once the key is pressed (BeginThrow).
+    bool instant = false;
+    gdraw::Copy copy;
+    bool drawable = false;          // its turn and middle known (the body drawn in the hand): skin.cpp draws it
+    float lead = gdraw::kLeadDefault;
+    float bounce = gdraw::kBounce, restBelow = gdraw::kRestBelow;
+    int side = -1;
+    bool visual = false;            // the shot's SpawnVisualAtWeaponBone 0 at the key ("visual copy", a test's "visual")
+    bool deploy = false;            // the firing data's DeployTime 0 at the key ("deploy 0", a test's "deploy0")
+    bool noKey = false;             // a test's "nokey": the key not pressed (a refused key)
 };
 
 // The throw begins: the launch written (steer), the key pressed, the driver started. False, nothing left changed, when it can't (said).
@@ -702,11 +1234,30 @@ bool BeginThrow(const Plan& p) {
                 w.camera = true;
                 ok = Write(w.firing + gd::kToCamera, &off, 1);
             }
+            // (The two more the instant copy may ask: each only as its word says, each put back with the rest.)
+            if (ok && p.visual) {
+                w.visualWas = d.bytes[gd::kVisualAtBone];
+                w.visual = true;
+                ok = Write(w.firing + gd::kVisualAtBone, &off, 1);
+            }
+            if (ok && p.deploy) {
+                if (DeployPrint(gr.weaponData) && Read(gr.weaponData + gd::kDeployTime, &w.deployWas, 4) && std::isfinite(w.deployWas)) {
+                    w.weaponData = gr.weaponData;
+                    w.deploy = true;
+                    ok = Write(w.weaponData + gd::kDeployTime, &zero, 4);
+                } else {
+                    Log("Grenade: %s: its deploy time not written (the firing data isn't the M67's as measured: its next three numbers not 0, 0.25, 2)", p.by);
+                }
+            }
             std::memcpy(w.start, p.start, sizeof(w.start));
             std::memcpy(w.speed, p.speed, sizeof(w.speed));
             w.on = true;
             if (!ok) {
                 w.delays = w.camera = true;  // (each field back as it was read, whichever write failed)
+                if (p.visual && !w.visual) {
+                    w.visualWas = d.bytes[gd::kVisualAtBone];
+                    w.visual = true;
+                }
                 PutBack("at once (a write failed)", true);
                 PutBackDud();
                 Log("Grenade: %s's throw not made: its launch couldn't be written", p.by);
@@ -717,10 +1268,11 @@ bool BeginThrow(const Plan& p) {
             w.flown = p.flown;
         }
     }
-    if (!input::GrenadeKey(true, p.by)) {
+    if (p.noKey || !input::GrenadeKey(true, p.by)) {
         PutBack("at once (the key not pressed)");
         PutBackDud();
-        Log("Grenade: %s's throw not made: the game's grenade key not pressed (bf3 not in front, or no key for \"throw a grenade\" in its controls)", p.by);
+        Log("Grenade: %s's throw not made: the game's grenade key not pressed (%s)", p.by,
+            p.noKey ? "the test's nokey: a refused key, nothing thrown, no copy" : "bf3 not in front, or no key for \"throw a grenade\" in its controls");
         return false;
     }
     // (Steered with the game's delays kept: its data stays the SpawnDelay and 0.1 s more after the count goes down, whichever of the two the count marks.)
@@ -730,6 +1282,7 @@ bool BeginThrow(const Plan& p) {
     g_throwSlot = gr.slot;
     // (Hidden from the holsters for the longest the key may make it: HideMost, the key let go by keyMost; the hands' bridge and view by its release.)
     ammo::HideGameSlot(gr.slot, static_cast<unsigned>(grenade::HideMost(g_set) * 1000.0f));
+    g_copyView = false;  // (this throw's own: forced below only by a copy that leaves the hand drawn)
     g_underway = true;
     g_viewHold = true;
     if (g_probe.load() >= 1) {
@@ -755,6 +1308,46 @@ bool BeginThrow(const Plan& p) {
             w.camera ? ", not forced to its camera" : "", w.fly ? ", flown on each frame till it's out" : "", w.dud ? ", a dud" : "");
     else
         Log("Grenade: %s: the game's own throw asked (from its eye, along its aim, at its own speed)%s", p.by, w.dud ? ", a dud" : "");
+    // The instant copy (only steered: its state is what's written): flying from now, the key pressed.
+    if (p.instant && w.on && w.fly) {
+        EndCopy("a new throw");
+        CopyRun& c = g_copy;
+        c = CopyRun{};
+        c.on = true;
+        c.copy = p.copy;
+        c.drawable = p.drawable;
+        c.lead = p.lead;
+        c.bounce = p.bounce, c.restBelow = p.restBelow;
+        c.side = p.side;
+        c.haveWritten = true;
+        std::memcpy(c.written, p.worldStart, sizeof(c.written));
+        // Its place for the world's watch from its first frame (the next frame's draws come before OnFrame's next store): its start, never the last
+        // copy's place (a grenade of the last throw lying there would be taken for this one's and hide it at once) nor the arms' origin (0 0 0 before any).
+        float p0[3];
+        gdraw::CopyAt(c.copy, 0.0f, nullptr, p0, nullptr);
+        for (int i = 0; i < 3; ++i) {
+            g_copyAt[i].store(p0[i], std::memory_order_relaxed);
+            g_copyArms[i].store(p0[i] - static_cast<float>(g_origin[i]), std::memory_order_relaxed);
+        }
+        g_handedOver = false;
+        g_handoverApart = -1.0f;
+        {
+            std::lock_guard lock(g_printMutex);
+            g_printPlaces.Reset(g_frame);  // (the game's grenades drawn from here on: those already lying in the world learnt in its first frames)
+        }
+        g_recordDraws = 0;  // (grenadeprobe 3: each throw's own world draws near its copy, up to kRecordDrawsMost)
+        g_copyFlying = true;
+        g_watchWorld = m67rows::kProjectileCount > 0 || g_probe.load() >= 3;
+        // The hands' view through this throw (grenade::ThrowHands): forced by its copy drawn (the game's throw arm and its grenade never shown with it,
+        // so never a second grenade), till the view's hold ends (OnFrame); a throw with no copy drawn keeps grenades.txt's view (g_throwHands alone: the
+        // game's throw arm and its grenade as before, never a throw with no grenade seen).
+        g_copyView = grenade::ThrowHands(g_set, p.drawable);
+        Log("Grenade: %s: the copy leaves the hand at once (%s), at %.2f m/s, spinning %.1f rad/s; written a lead of %.0f ms ahead each frame till the "
+            "game's grenade is out%s",
+            p.by, p.drawable ? "from the body as drawn in the hand" : "from the hand's grenade point: a test's, flown unseen (the hold isn't drawn)",
+            Length3(p.copy.flight.velocity), Length3(p.copy.flight.spin), p.lead * 1000.0f,
+            g_set.walls ? ", its start no further out than the eye's sweep proves clear" : " (walls 0: its start within the launch's reach)");
+    }
     return true;
 }
 
@@ -762,8 +1355,10 @@ bool BeginThrow(const Plan& p) {
 // steered (as slow as the hand): the game's own throw from its eye at its own speed is no drop, so without it the grenade goes back, nothing thrown.
 // Never mid-way through a sequence of the game's that its switch to the grenade would break (the grenade launcher's shot or its own reload, the gun's
 // own reload: the holsters' draws wait for the same, hands.cpp's hf.m320 and hf.gameReload): back in the chest. Whatever isn't thrown is back in the
-// chest with the vest's rustle. dud: a test's (its going off put back after).
-void ThrowFromHand(const grenade::Result& r, bool thrown, bool dud = false) {
+// chest with the vest's rustle. dud: a test's (its going off put back after). test: weapon.txt "grenadehand"'s (its copy flies unseen while the hold
+// isn't drawn: the record's world draws near it).
+void ThrowFromHand(const grenade::Result& r, bool thrown, bool dud = false, const float* spinRoom = nullptr, bool noKey = false, bool visual = false,
+                   bool deploy = false, bool test = false) {
     char by[24];
     std::snprintf(by, sizeof(by), "the %s hand", kHand[r.side == 1 ? 1 : 0]);
     const char* busy = input::M320ShotUnderway()          ? "the grenade launcher's shot is under way"
@@ -785,23 +1380,38 @@ void ThrowFromHand(const grenade::Result& r, bool thrown, bool dud = false) {
     p.cameraOff = !g_set.camera;
     p.fly = g_set.fly;
     p.flown = r.sinceOpen;
+    p.noKey = noKey;
+    p.side = r.side;
     if (g_haveWorld) {
         const float* m = g_roomToArms;
         grenade::LaunchIn in;
+        float nowWorld[3], spinWorld[3] = {};
         for (int i = 0; i < 3; ++i) {
             in.point[i] = m[4 * i] * r.point[0] + m[4 * i + 1] * r.point[1] + m[4 * i + 2] * r.point[2] + m[4 * i + 3] + static_cast<float>(g_origin[i]);
             in.velocity[i] = m[4 * i] * r.velocity[0] + m[4 * i + 1] * r.velocity[1] + m[4 * i + 2] * r.velocity[2];
+            nowWorld[i] = m[4 * i] * r.pointNow[0] + m[4 * i + 1] * r.pointNow[1] + m[4 * i + 2] * r.pointNow[2] + m[4 * i + 3] + static_cast<float>(g_origin[i]);
+            if (spinRoom && Finite3(spinRoom))
+                spinWorld[i] = m[4 * i] * spinRoom[0] + m[4 * i + 1] * spinRoom[1] + m[4 * i + 2] * spinRoom[2];
         }
         in.thrown = thrown;
-        // The grenade's data as it is (no throw is with the game: its own): its own start's reach ("start game") and its gravity (the flying copy's).
+        // The grenade's data as it is (no throw is with the game: its own): its own start's reach ("start game") and its gravity (the flying copy's), its
+        // bounce and the speed below which it rests (the instant copy's).
         Data d;
         const bool data = ReadData(g_grenades.firing, d);
-        float gravity = grenade::kGravity;
+        float gravity = grenade::kGravity, bounce = gdraw::kBounce, restBelow = gdraw::kRestBelow;
         if (data) {
             in.gameStart = Length3(d.f(gd::kStart));
             uint8_t proj[gd::kProjectileBytes];
-            if (Read(d.projectile(), proj, sizeof(proj)))
+            if (Read(d.projectile(), proj, sizeof(proj))) {
                 std::memcpy(&gravity, proj + gd::kGravityAt, 4);
+                float k = 0.0f, rest = 0.0f;
+                std::memcpy(&k, proj + gd::kBounceAt, 4);
+                std::memcpy(&rest, proj + gd::kRestBelowAt, 4);
+                if (std::isfinite(k) && k > 0.0f && k <= 1.0f)
+                    bounce = k;
+                if (std::isfinite(rest) && rest >= 0.0f && rest <= 5.0f)
+                    restBelow = rest;
+            }
         }
         const bool eye = skin::GameShotEye(in.eye), aim = camera::GameWeaponAngles(in.yaw, in.pitch);
         const grenade::Launch l = eye && aim ? grenade::MakeLaunch(g_set, in) : grenade::Launch{};
@@ -815,6 +1425,50 @@ void ThrowFromHand(const grenade::Result& r, bool thrown, bool dud = false) {
             p.haveWorld = true;
             std::memcpy(p.worldStart, l.startWorld, sizeof(p.worldStart));
             std::memcpy(p.worldSpeed, l.speedWorld, sizeof(p.worldSpeed));
+            // The instant copy (grenade-hand.md section 4: the fix of the copy's start): it leaves from where the body is drawn in the hand now, at the
+            // launch's speed, under the game's gravity, turning at the hand's spin; its clock from this frame (nothing flown before it: no jump from the
+            // hand). What's written is its state a lead ahead (WriteAhead), from the key. A player's own throw makes it only from a body drawn in the hand:
+            // while the hold isn't drawn (owed, a hand not drawn, "show 0") the throw is as before (its start pulled in, the old flying copy), never a
+            // copy flown unseen that would put the game's grenade out where nothing was seen. A test's (grenadehand) flies unseen from the hand's grenade
+            // point in this frame: the record's world draws near it, the handover's line.
+            p.visual = visual;
+            p.deploy = deploy;
+            if (grenade::InstantOn(g_set) && p.steer) {
+                float body[12];
+                const bool drawn = BodyWorld(r.side, body);
+                if (drawn || test) {
+                    if (!drawn) {
+                        gdraw::Identity(body);
+                        body[3] = nowWorld[0], body[7] = nowWorld[1], body[11] = nowWorld[2];
+                    }
+                    const float zero[3] = {};
+                    const float lead = grenade::LeadFor(g_set, m67rows::kLeadMeasured, m67rows::kLead);
+                    if (gdraw::StartCopy(p.copy, body, drawn ? grenaderows::kMesh.centre : zero, grenaderows::kMesh.radius, l.speedWorld, spinWorld,
+                                         p.flight.gravity, l.reach)) {
+                        const gdraw::Ahead a = gdraw::WriteAhead(g_set, p.copy, 0.0f, lead, in.eye, in.yaw, in.pitch, gdraw::EyeLine{}, g_set.walls);
+                        if (a.ok) {
+                            p.instant = true;
+                            p.drawable = drawn;
+                            p.lead = lead;
+                            p.bounce = bounce, p.restBelow = restBelow;
+                            p.fly = true;
+                            p.flight = p.copy.flight;
+                            p.flown = 0.0f;
+                            std::memcpy(p.start, a.start, sizeof(p.start));
+                            std::memcpy(p.speed, a.speed, sizeof(p.speed));
+                            std::memcpy(p.worldStart, a.startWorld, sizeof(p.worldStart));
+                            std::memcpy(p.worldSpeed, a.speedWorld, sizeof(p.worldSpeed));
+                            p.visual = visual || grenade::VisualCopyOn(g_set, m67rows::kVisualCopy);
+                            p.deploy = deploy || grenade::DeployZeroOn(g_set, m67rows::kDeployZero);
+                        } else {
+                            Log("Grenade: %s's copy not started: %s (thrown as before, from the start pulled in)", by, a.why);
+                        }
+                    } else {
+                        Log("Grenade: %s's copy not started: its numbers not finite or its body not a turn and a place (thrown as before, from the start "
+                            "pulled in)", by);
+                    }
+                }
+            }
             Log("Grenade: %s let go %s at %.2f m/s (%s; its fastest 80 ms ended %.3f s before the fingers opened): %.2f m/s asked, %.2f %s, from %.2f m of "
                 "the game's eye%s",
                 by, thrown ? "throwing" : "slowly (a drop: it goes off where it falls)", r.speed, r.sensedVelocity ? "the controller's own speed" : "by its steps",
@@ -878,6 +1532,9 @@ void RunTestThrow(const std::string& args) {
     p.steer = true;
     p.zeroDelays = args.find("zero") != std::string::npos;
     p.cameraOff = args.find("nocamera") != std::string::npos;
+    p.visual = args.find("visual") != std::string::npos;    // (step D: the shot's SpawnVisualAtWeaponBone 0)
+    p.deploy = args.find("deploy0") != std::string::npos;   // (step DT: the firing data's DeployTime 0)
+    p.noKey = args.find("nokey") != std::string::npos;
     // Its start and speed in the world for the probe's comparison: the shot frame turned back by the game's aim now.
     float eye[3], ay = 0.0f, ap = 0.0f;
     grenade::Basis b;
@@ -908,13 +1565,15 @@ void RunTestHand(const std::string& args) {
     r.point[0] = grip.position.x, r.point[1] = grip.position.y, r.point[2] = grip.position.z;
     r.speed = Length3(r.velocity);
     // As a let-go of the hand's, written and flown on whatever grenades.txt says of steering: the test's own ask (the hand's own start, up to startmost).
+    std::memcpy(r.pointNow, r.point, sizeof(r.point));  // (the hand's place now: the copy's start, as a let-go's)
     const grenade::Settings kept = g_set;
     g_set.steer = true;
     g_set.zeroDelay = args.find("zero") != std::string::npos;
     g_set.camera = args.find("nocamera") == std::string::npos;
     g_set.fly = true;
     g_set.startHand = true;
-    ThrowFromHand(r, true, args.find("live") == std::string::npos);
+    ThrowFromHand(r, true, args.find("live") == std::string::npos, nullptr, args.find("nokey") != std::string::npos, args.find("visual") != std::string::npos,
+                  args.find("deploy0") != std::string::npos, true);
     g_set = kept;
 }
 
@@ -1021,21 +1680,49 @@ void Hands(const HandsIn& in, HandsOut& out) {
                 r.apart * 100.0f, r.triggerTaken[r.pinSide == 1 ? 1 : 0] ? "the ring's" : "its own");
         }
     }
-    if (r.event == Event::kNone)
-        return;
-    SayEvent(r);
-    if (r.event == Event::kThrown || r.event == Event::kDropped)
-        ThrowFromHand(r, r.event == Event::kThrown);
+    StepRing(r, in);
+    if (r.event != Event::kNone) {
+        SayEvent(r);
+        if (r.event == Event::kThrown || r.event == Event::kDropped) {
+            const HandIn& h = in.hand[r.side == 1 ? 1 : 0];
+            ThrowFromHand(r, r.event == Event::kThrown, false, h.sensed ? h.spin : nullptr);
+        }
+    }
+    Latch();  // (again after the hands: a let-go's copy, a take, the pin, drawn from the next frame on)
 }
 
 void OnFrame() {
+    ++g_frame;
+    g_frameNow.store(g_frame, std::memory_order_relaxed);
     ReadTuning();
     // The game's grenades looked at only while something wants them (grenades on, a throw under way, a test asked, the probe, a test's dud waiting to
     // be put back): nothing read otherwise.
     bool asked = false;
+    std::string holdAsk;
     {
         std::lock_guard lock(g_requestMutex);
         asked = !g_testThrow.empty() || !g_testHand.empty();
+        holdAsk.swap(g_testHoldAsk);
+    }
+    // weapon.txt "grenadehold <left|right> [s] [out]": a still hold for pictures (the stand-in on), drawn while the hold is measured.
+    if (!holdAsk.empty()) {
+        if (!input::StandInOn()) {
+            Log("Grenade probe: \"grenadehold\" refused: only with the stand-in on (weapon.txt \"standin 1\")");
+        } else {
+            char side[16] = "";
+            float seconds = 3.0f;
+            const int n = std::sscanf(holdAsk.c_str(), "%15s %f", side, &seconds);
+            const int k = n >= 1 && _stricmp(side, "left") == 0 ? 0 : n >= 1 && _stricmp(side, "right") == 0 ? 1 : -1;
+            if (k < 0 || !std::isfinite(seconds) || seconds <= 0.0f || seconds > 60.0f) {
+                Log("Grenade probe: \"grenadehold %s\" not understood: grenadehold <left|right> [seconds, up to 60] [out]", holdAsk.c_str());
+            } else {
+                g_testHold.side = k;
+                g_testHold.until = GetTickCount64() + static_cast<ULONGLONG>(seconds * 1000.0f);
+                g_testHold.pinOut = holdAsk.find("out") != std::string::npos;
+                Log("Grenade probe: the M67 held in the %s hand for %.1f s, its pin %s%s", kHand[k], seconds, g_testHold.pinOut ? "out" : "in",
+                    grenaderows::HoldReady() ? "" : " (NOT drawn: the hold isn't measured yet, grenaderows.h kOwed)");
+            }
+        }
     }
     g_grenades = g_set.on || g_driver.phase != Phase::kIdle || asked || g_probe.load() > 0 || g_watch.on || g_written.dud ? FindGrenades() : Grenades{};
     if (g_framesWithoutHands < 1000)
@@ -1071,7 +1758,46 @@ void OnFrame() {
     if (o.keyUp && wasKey && g_line.on)
         g_line.keyUpAt = SinceKey();
     Written& w = g_written;
-    if (o.rewrite && w.on && w.fly) {
+    // The instant copy: its clock, the game's count down (the out), the sweeps' answers (its bounces, the eye's clear line), the floor, the next sweeps.
+    CopyRun& c = g_copy;
+    float copyEye[3] = {};
+    const bool haveCopyEye = c.on && skin::GameShotEye(copyEye);
+    if (c.on) {
+        c.t += dt;
+        if (o.spawnedNow && !c.countDropped) {
+            c.countDropped = true;
+            c.countFrame = g_frame;
+        }
+        TakeSweeps();
+        if (!c.sweeps || !g_set.walls || c.lost > 0)
+            FloorCheck();
+        if (!c.hidden)
+            AskSweeps(copyEye, haveCopyEye);
+    }
+    if (o.rewrite && w.on && w.fly && c.on) {
+        // (The copy a lead ahead written as the game's start and speed: its start no further out than the eye's sweep proved clear: grenadedraw.h's
+        // WriteAhead.)
+        float yaw = 0.0f, pitch = 0.0f;
+        if (haveCopyEye && camera::GameWeaponAngles(yaw, pitch)) {
+            const gdraw::Ahead a = gdraw::WriteAhead(g_set, c.copy, c.t, c.lead, copyEye, yaw, pitch, c.line, g_set.walls);
+            if (!a.ok) {
+                ++c.guarded;  // (past the guard: the last written stays)
+            } else if (StillOurs(w) && Write(w.firing + gd::kStart, a.start, 12) && Write(w.firing + gd::kSpeed, a.speed, 12)) {
+                std::memcpy(w.start, a.start, sizeof(w.start));
+                std::memcpy(w.speed, a.speed, sizeof(w.speed));
+                ++w.rewrites;
+                ++(a.proven ? c.proven : c.unproven);
+                std::memcpy(c.written, a.startWorld, sizeof(c.written));
+                c.writtenProven = a.proven;
+                if (g_watch.haveWritten) {
+                    std::memcpy(g_watch.written, a.startWorld, sizeof(g_watch.written));
+                    std::memcpy(g_watch.writtenSpeed, a.speedWorld, sizeof(g_watch.writtenSpeed));
+                }
+            } else {
+                ++w.refusedWrites;
+            }
+        }
+    } else if (o.rewrite && w.on && w.fly) {
         // (Its start kept within the launch's reach of the eye, the copy flying on: grenade.h's Rewrite.)
         float eye[3], yaw = 0.0f, pitch = 0.0f, start[3], speed[3], metres = 0.0f, startWorld[3], speedWorld[3];
         if (skin::GameShotEye(eye) && camera::GameWeaponAngles(yaw, pitch) &&
@@ -1143,6 +1869,54 @@ void OnFrame() {
             grenade::PutBack(g_state, dropped, Why::kAsleep);
         g_holding = -1;
         g_trigger[0] = g_trigger[1] = false;
+        g_ring = RingLife{};
+    }
+    // The copy's hiding (grenadedraw.h HideNow): handed over (the game's own drawn near it), the game's count down a frame on, no grenade out by the late
+    // cut-off, the hands stale or no soldier (a death, a load); this frame only: its line from the eye answered blocked. Flown on unseen while the data's
+    // written; over once it's put back.
+    if (c.on) {
+        const bool stale = (g_handsAt && g_framesWithoutHands >= kHandsStaleFrames && GetTickCount64() - g_handsAt > kHandsStaleMs) || !g_grenades.soldier;
+        if (g_handedOver.load(std::memory_order_relaxed) && !c.gameDrawn) {
+            c.gameDrawn = true;
+            c.gameDrawnFrame = g_frame;
+            c.gameApart = g_handoverApart.load(std::memory_order_relaxed);
+            Log("Grenade: handover: the game's grenade %.1f cm from ours at its first drawn frame, %.3f s after the let-go", c.gameApart * 100.0f, c.t);
+        }
+        float p[3];
+        gdraw::CopyAt(c.copy, c.t, nullptr, p, nullptr);
+        c.blocked = false;
+        if (c.line.have && c.line.hit && haveCopyEye) {
+            const float d[3] = {p[0] - copyEye[0], p[1] - copyEye[1], p[2] - copyEye[2]};
+            const float m = Length3(d);
+            const float along = m > 1e-4f ? (d[0] * c.line.dir[0] + d[1] * c.line.dir[1] + d[2] * c.line.dir[2]) / m : 0.0f;
+            c.blocked = along > std::cos(gdraw::kClearCone * 3.0f * 3.14159265f / 180.0f) && m > c.line.metres + c.copy.radius;
+        }
+        gdraw::HideIn hi;
+        hi.copy = true;
+        hi.frame = g_frame;
+        hi.gameDrawn = c.gameDrawn;
+        hi.gameDrawnFrame = c.gameDrawnFrame;
+        hi.worldFirst = true;  // (skin.cpp's M67PartsNow asks CopyHandedOver before it draws: a draw after the game's in the same frame is left out)
+        hi.countDropped = c.countDropped;
+        hi.countFrame = c.countFrame;
+        hi.keySent = true;
+        hi.sinceKey = g_driver.phase != Phase::kIdle ? g_driver.since : c.t;
+        hi.late = grenade::LateFor(g_set);
+        hi.stale = stale;
+        hi.blocked = c.blocked;
+        const gdraw::Hide h = gdraw::HideNow(hi);
+        if (gdraw::HideEnds(h))
+            HideCopy(h);
+        for (int i = 0; i < 3; ++i) {
+            g_copyAt[i].store(p[i], std::memory_order_relaxed);
+            g_copyArms[i].store(p[i] - static_cast<float>(g_origin[i]), std::memory_order_relaxed);
+        }
+        // Over: the throw's data put back (or never written), the throw over, or stale.
+        if (!w.on || g_driver.phase == Phase::kIdle || stale)
+            EndCopy(stale ? "a death, a load or the hands stale" : !w.on ? "the game's data put back" : "the throw over");
+        // The world's draws watched from the key till the out and half a second (the fingerprint, or grenadeprobe 3's search).
+        g_watchWorld = c.on && (m67rows::kProjectileCount > 0 || g_probe.load() >= 3) &&
+                       (!c.countDropped || (g_driver.spawnAt >= 0.0f && g_driver.since - g_driver.spawnAt <= 0.5f));
     }
     // The probe's timeline: each change for kProbeSeconds from the key, then the summary.
     if (g_line.on) {
@@ -1177,6 +1951,8 @@ void OnFrame() {
         }
         if (t.at >= kProbeSeconds) {
             t.on = false;
+            if (g_probe.load() >= 3)
+                RecordFlush();  // (the record's lines of this throw: build\m67\record.txt)
             // (Past the probe's own window, kProbeSeconds, its unit after it: the review of 2026-12-02 found the words of its first 3 s left here.)
             char past[32];
             std::snprintf(past, sizeof(past), "past %.0f", static_cast<double>(kProbeSeconds));
@@ -1195,7 +1971,12 @@ void OnFrame() {
     const int gunAgo = skin::GunDrawnFramesAgo();
     g_viewHold = grenade::ViewHeld(g_viewHold.load(std::memory_order_relaxed), g_underway.load(std::memory_order_relaxed), gunAgo >= 0 && gunAgo <= 2,
                                    SinceKey(), hideFor);
+    // (A copy's forcing of the view ends with the view's hold, not with the copy: after its flight, till the gun's drawn again, the game's throw arm
+    // would show its follow-through at the view instead of the hands.)
+    if (!g_viewHold.load(std::memory_order_relaxed))
+        g_copyView = false;
     g_lastFrameSinceKey = g_driver.phase != Phase::kIdle ? SinceKey() : -1.0f;
+    Latch();  // (what skin.cpp draws of the M67 in the next frame: the hands' Hands latches it again after a let-go)
 }
 
 bool On() {
@@ -1223,7 +2004,10 @@ unsigned BridgeMs() {
 }
 
 bool ThrowViewHands() {
-    return g_on.load(std::memory_order_relaxed) && g_throwHands.load(std::memory_order_relaxed) && g_viewHold.load(std::memory_order_relaxed);
+    // ("throwview hands", or this throw's copy drawn (g_copyView: the game's throw arm and its grenade never shown with it, so never a second grenade);
+    // a throw with no copy drawn: as grenades.txt says.)
+    return g_on.load(std::memory_order_relaxed) && (g_throwHands.load(std::memory_order_relaxed) || g_copyView.load(std::memory_order_relaxed)) &&
+           g_viewHold.load(std::memory_order_relaxed);
 }
 
 int ProbeLevel() {
@@ -1231,9 +2015,152 @@ int ProbeLevel() {
 }
 
 void SetProbe(int level) {
-    level = level < 0 ? 0 : level > 2 ? 2 : level;
+    level = level < 0 ? 0 : level > 3 ? 3 : level;
     if (g_probe.exchange(level) != level)
-        Log("Grenade probe: %s", level == 0 ? "off" : level == 1 ? "each throw's lines (weapon.txt grenadeprobe 1)" : "each throw's lines and its grenade's flight looked for in the game's memory (grenadeprobe 2)");
+        Log("Grenade probe: %s", level == 0   ? "off"
+                                 : level == 1 ? "each throw's lines (weapon.txt grenadeprobe 1)"
+                                 : level == 2 ? "each throw's lines and its grenade's flight looked for in the game's memory (grenadeprobe 2)"
+                                              : "each throw's lines, its flight looked for, and the record for the grenade in the hand (grenadeprobe 3: m67\\record.txt "
+                                                "beside the DLL: the game's own hold frame by frame, the world's draws near the copy, the handover)");
+}
+
+void DrawNow(grenadedraw::Latched& out) {
+    std::lock_guard lock(g_drawMutex);
+    out = g_draw;
+}
+
+void NoteBodyDrawn(int side, const float* bodyArms, const int* origin) {
+    if ((side != 0 && side != 1) || !bodyArms || !origin || !g_on.load(std::memory_order_relaxed) || !grenadedraw::Finite(bodyArms, 12))
+        return;
+    std::lock_guard lock(g_drawMutex);
+    BodySeen& b = g_bodySeen[side];
+    b.frame = g_frameNow.load(std::memory_order_relaxed);
+    b.have = true;
+    std::memcpy(b.arms, bodyArms, sizeof(b.arms));
+    std::memcpy(b.origin, origin, sizeof(b.origin));
+}
+
+bool ShowsHold() {
+    return g_showsHold.load(std::memory_order_relaxed);
+}
+
+bool WatchingWorld() {
+    return g_watchWorld.load(std::memory_order_relaxed);
+}
+
+void NoteGameGrenadeDrawn(const float* world) {
+    if (!world || !g_copyFlying.load(std::memory_order_relaxed) || g_handedOver.load(std::memory_order_relaxed))
+        return;
+    {
+        // (Only a grenade new to the world: one drawn there before, an earlier throw's lying at the feet or by a wall, is never this throw's.)
+        std::lock_guard lock(g_printMutex);
+        if (!g_printPlaces.Note(g_frameNow.load(std::memory_order_relaxed), world))
+            return;
+    }
+    float copy[3];
+    for (int i = 0; i < 3; ++i)
+        copy[i] = g_copyAt[i].load(std::memory_order_relaxed);
+    if (grenadedraw::NearCopy(world, copy)) {
+        const float d[3] = {world[0] - copy[0], world[1] - copy[1], world[2] - copy[2]};
+        g_handoverApart.store(grenadedraw::Length3(d), std::memory_order_relaxed);
+        g_handedOver.store(true, std::memory_order_relaxed);  // (the game's own drawn near it: ours drawn no more, from this draw on)
+    }
+}
+
+bool CopyHandedOver() {
+    return g_handedOver.load(std::memory_order_relaxed);
+}
+
+bool CopyPlace(float* world, float* arms) {
+    if (!g_copyFlying.load(std::memory_order_relaxed))
+        return false;
+    for (int i = 0; i < 3; ++i) {
+        if (world)
+            world[i] = g_copyAt[i].load(std::memory_order_relaxed);
+        if (arms)
+            arms[i] = g_copyArms[i].load(std::memory_order_relaxed);
+    }
+    return true;
+}
+
+float GripShare(int side) {
+    return side == 0 || side == 1 ? g_gripShare[side].load(std::memory_order_relaxed) : 0.0f;
+}
+
+float HookShare(int side) {
+    return side == 0 || side == 1 ? g_hookShare[side].load(std::memory_order_relaxed) : 0.0f;
+}
+
+void RecordHold(uint32_t frame, const float* m67, const float* palm, const float (*hand)[12]) {
+    if (g_probe.load(std::memory_order_relaxed) < 3 || !m67 || !palm || !hand)
+        return;
+    {
+        std::lock_guard lock(g_recordMutex);
+        if (frame == g_recordFrame)
+            return;  // (once a frame: both eyes' colour draws have the same bones)
+        g_recordFrame = frame;
+    }
+    float inverse[12], rel[12], pin[12], m0inv[12];
+    if (!grenadedraw::Invert(palm, inverse) || !grenadedraw::Invert(m67, m0inv))
+        return;
+    grenadedraw::Compose(inverse, m67, rel);       // the M67's bone 0 on the game's right palm (bone 32): H's sample
+    grenadedraw::Compose(m0inv, m67 + 12, pin);    // its bone 1 (the pin and ring) on its bone 0
+    std::string line;
+    char head[96];
+    std::snprintf(head, sizeof(head), "hold %.4f %u rigid %d", g_keyTime.QuadPart ? SinceKey() : -1.0f, frame, grenadedraw::IsRigid(rel, 0.02f) ? 1 : 0);
+    line += head;
+    const auto add = [&](const char* name, const float* m) {
+        char part[360];
+        int n = std::snprintf(part, sizeof(part), " %s", name);
+        for (int k = 0; k < 12 && n > 0 && n < static_cast<int>(sizeof(part)); ++k)
+            n += std::snprintf(part + n, sizeof(part) - static_cast<size_t>(n), " %.6g", m[k]);
+        line += part;
+    };
+    add("H", rel);
+    add("pin", pin);
+    for (int b = 0; b < 22; ++b) {
+        float onPalm[12];
+        grenadedraw::Compose(inverse, hand[b], onPalm);  // (the game's right hand on its palm: "grip game", the fitter's start)
+        char name[8];
+        std::snprintf(name, sizeof(name), "b%d", 23 + b);
+        add(name, onPalm);
+    }
+    RecordLine(line.c_str());
+    ++g_recordHolds;
+}
+
+void RecordWorldDraw(unsigned count, unsigned start, int base, const float* world, float apart) {
+    if (g_probe.load(std::memory_order_relaxed) < 3 || !world || g_recordDraws.load(std::memory_order_relaxed) >= kRecordDrawsMost)
+        return;
+    {
+        std::lock_guard lock(g_recordMutex);
+        const uint32_t frame = g_frameNow.load(std::memory_order_relaxed);
+        if (frame != g_recordedFrame) {
+            g_recordedFrame = frame;
+            g_recordedCount = 0;
+        }
+        for (int k = 0; k < g_recordedCount; ++k) {
+            const RecordedDraw& r = g_recordedNow[k];
+            if (r.count == count && r.start == start && r.base == base && std::fabs(r.at[0] - world[0]) < 1e-3f && std::fabs(r.at[1] - world[1]) < 1e-3f &&
+                std::fabs(r.at[2] - world[2]) < 1e-3f)
+                return;  // (drawn there already this frame: the other eye, another pass)
+        }
+        if (g_recordedCount < kRecordedKept) {
+            RecordedDraw& r = g_recordedNow[g_recordedCount++];
+            r.count = count, r.start = start, r.base = base;
+            std::memcpy(r.at, world, sizeof(r.at));
+        }
+    }
+    char line[200];
+    std::snprintf(line, sizeof(line), "world %.4f %u %u %u %d at %.3f %.3f %.3f apart %.3f", g_keyTime.QuadPart ? SinceKey() : -1.0f,
+                  g_frameNow.load(std::memory_order_relaxed), count, start, base, world[0], world[1], world[2], apart);
+    RecordLine(line);
+    ++g_recordDraws;
+}
+
+void TestHold(const char* args) {
+    std::lock_guard lock(g_requestMutex);
+    g_testHoldAsk = args && *args ? args : "left";
 }
 
 void TestThrow(const char* args) {

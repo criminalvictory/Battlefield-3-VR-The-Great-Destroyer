@@ -2,7 +2,10 @@
 // measure it again): the right glove's vertices (the gloves' colour draw dumped in the game, build\mesh_13755_15051_*, bones 23-44), the knife's
 // (gamesounds --mesh weapons/knife/knife_1p_mesh, build\knife\mesh_4380_0_*), the game's own idle hold on the knife (the second session's recording,
 // build\survey\s2_knife_allrec14.bin: its 185 idle frames, the hand and the knife on the right palm, frame-paired) and how far each finger's skin is
-// from the knife's surface. Header only; each tool includes it once. Nothing here runs in the game: the DLL draws the hold with kniferows.h's numbers.
+// from the knife's surface. The machete likewise (docs/research/knife.md section 9): Dima's own right hand from the game's files (gamesounds --mesh
+// characters/arms/arms1p_ru/arms1p_rus_mesh, build\gamemesh\arms1p_rus_mesh: his gloves' and his fingers' draws), the machete's mesh (build\machete)
+// and the game's own hold on it in Comrades (build\survey\Machete_idle_slash.bin, 2026-12-09: his draws made into the Marines' gloves' row as skin.cpp's
+// DrawDimaArms makes it). Header only; each tool includes it once. Nothing here runs in the game: the DLL draws the hold with kniferows.h's numbers.
 
 #pragma once
 
@@ -11,9 +14,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
+#include "../src/dimaarms.h"
 #include "../src/handpose.h"
 #include "../src/knifehand.h"
 #include "../src/kniferows.h"
@@ -199,12 +205,20 @@ struct Knife {
     std::vector<float> normal;  // each triangle's, unit, outward (as drawn)
     float lo[3] = {}, hi[3] = {};
 };
-inline bool LoadKnife(const std::string& dir, Knife& k) {
+// The knife's colour section (or another blade's: kniferows.h's kMachete), in its own space; with yLo < yHi only its triangles whose middle lies within
+// that span along the blade (y): its guard alone, say.
+inline bool LoadKnife(const std::string& dir, Knife& k, const kniferows::Mesh& mesh = kniferows::kKnife, float yLo = 0.0f, float yHi = 0.0f) {
     meshdump::Mesh m;
-    if (!meshdump::LoadDraw(dir, kniferows::kKnife.colourCount, 0, {}, m, -1, 0, kniferows::kKnife.colourStart))
+    if (!meshdump::LoadDraw(dir, mesh.colourCount, 0, {}, m, -1, 0, mesh.colourStart))
         return false;
     k.pos = m.pos;
-    k.tris = m.tris;
+    k.tris.clear();
+    for (size_t t = 0; t + 2 < m.tris.size(); t += 3) {
+        const float y = (m.pos[m.tris[t] * 3 + 1] + m.pos[m.tris[t + 1] * 3 + 1] + m.pos[m.tris[t + 2] * 3 + 1]) / 3.0f;
+        if (yLo < yHi && (y < yLo || y > yHi))
+            continue;
+        k.tris.insert(k.tris.end(), m.tris.begin() + static_cast<std::ptrdiff_t>(t), m.tris.begin() + static_cast<std::ptrdiff_t>(t) + 3);
+    }
     k.normal.assign(k.tris.size(), 0.0f);
     for (int a = 0; a < 3; ++a)
         k.lo[a] = 1e9f, k.hi[a] = -1e9f;
@@ -343,6 +357,229 @@ inline void Bent(const float (*table)[12], const float bend[kFingers][3], float 
         handpose::BendRightJoints(palette, f, bend[f]);
     for (int b = 0; b < handpose::kRightBones; ++b)
         std::memcpy(out[b], palette[handpose::kRightFirst + b], sizeof(palette[0]));
+}
+
+// ---- The machete (Dima's: Comrades, his kit's slot 7) ----
+// The recording of 2026-12-09 08:08 (build\survey\Machete_idle_slash.bin: the reload recorder's records, as the knife's) has the machete's colour draw
+// (3990 from 0, its bone 0 its frame) and Dima's own arms' draws (dimaarms.h), never the Marines' gloves: the game's right hand is read as skin.cpp's
+// DrawDimaArms reads it for NoteKnifeGameHand, the Marines' gloves' row made from his bones (dimaarms::Note on each of his draws as it comes,
+// RowPalette at his gloves' draw), taken only when every bone of the row is this frame's (fresh). Each frame's first machete colour draw pairs with the
+// row of its own frame, as DrawKnifePart pairs it (the gloves' row of the frame read, the same frame's number).
+struct MachetePair {
+    uint32_t frame = 0;
+    int ms = 0;
+    float rel[12] = {};                       // the machete's frame on the right palm (the row's bone 32)
+    float hand[knifehand::kBones][12] = {};   // the right hand's table on the palm (the row's 23-44)
+    float machete[12] = {};                   // its frame in the arms' space (its own move from frame to frame)
+};
+struct MacheteRead {
+    int records = 0;
+    int rowsFresh = 0;      // his gloves' draws whose row was every bone this frame's (NoteKnifeGameHand would be called)
+    int rowsStale = 0;      // ... with a bone of the frame before (the first view's, before his fingers' draw)
+    int macheteFrames = 0;  // frames with a machete colour draw
+    int paired = 0;         // ... paired with a fresh row of their own frame
+};
+inline bool LoadMachetePairs(const char* path, std::vector<MachetePair>& out, MacheteRead& read) {
+    out.clear();
+    read = MacheteRead{};
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "rb") || !f)
+        return false;
+    std::vector<dimaarms::Cache> cacheHolder(1);  // (8 KB: off the stack)
+    dimaarms::Cache& cache = cacheHolder[0];
+    std::vector<uint8_t> body;
+    std::vector<float> row(static_cast<size_t>(dimaarms::kMarineRows[dimaarms::kGlovesRow].count) * 12);
+    int32_t head[8];
+    uint32_t rowFrame = 0, lastMachete = 0xffffffffu;
+    bool haveRow = false;
+    while (std::fread(head, sizeof(head), 1, f) == 1) {
+        const int32_t kind = head[0], pass = head[3], ms = head[6], bones = head[7];
+        const uint32_t frame = static_cast<uint32_t>(head[1]);
+        if (bones < 0 || bones > 256)
+            break;
+        body.resize(static_cast<size_t>(bones) * 48);
+        if (bones && std::fread(body.data(), body.size(), 1, f) != 1)
+            break;
+        ++read.records;
+        const auto* palette = reinterpret_cast<const float*>(body.data());
+        const int d = kind > 0 && pass >= 0 ? dimaarms::DrawOf(static_cast<uint32_t>(kind), static_cast<uint32_t>(pass), 0) : -1;
+        if (d >= 0 && bones >= dimaarms::kDraws[d].boneCount) {
+            dimaarms::Note(cache, dimaarms::kDraws[d], palette, frame);
+            if (d == dimaarms::kGloves) {
+                bool fresh = false;
+                if (dimaarms::RowPalette(cache, dimaarms::kGlovesRow, dimaarms::kDraws[d], palette, row.data(), frame, &fresh) && fresh) {
+                    rowFrame = frame;
+                    haveRow = true;
+                    ++read.rowsFresh;
+                } else {
+                    ++read.rowsStale;
+                }
+            }
+        } else if (kind == kniferows::kMachete.colourCount && pass == kniferows::kMachete.colourStart && bones >= 1 && frame != lastMachete) {
+            lastMachete = frame;
+            ++read.macheteFrames;
+            if (!haveRow || rowFrame != frame)
+                continue;
+            MachetePair p;
+            p.frame = frame, p.ms = ms;
+            if (!knifehand::IsRigid(palette) || !knifehand::Rel(row.data() + knifehand::kAnchor * 12, palette, p.rel) || !knifehand::IsRigid(p.rel) ||
+                !knifehand::HandTable(row.data(), p.hand))
+                continue;
+            std::memcpy(p.machete, palette, sizeof(p.machete));
+            out.push_back(p);
+            ++read.paired;
+        }
+    }
+    std::fclose(f);
+    return !out.empty();
+}
+// The slash's first frame: the first pair whose machete moved more than 5 mm in the arms' space since the pair before (knifehand::Note's slash), -1
+// none. Idle is every pair before it less kIdleMarginMs.
+constexpr int kIdleMarginMs = 100;
+inline int SlashStart(const std::vector<MachetePair>& pairs) {
+    for (size_t i = 1; i < pairs.size(); ++i) {
+        const float* a = pairs[i - 1].machete;
+        const float* b = pairs[i].machete;
+        const float d = std::sqrt((a[3] - b[3]) * (a[3] - b[3]) + (a[7] - b[7]) * (a[7] - b[7]) + (a[11] - b[11]) * (a[11] - b[11]));
+        if (d > 0.005f)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+// The idle hold: the mean of the pairs before the slash (less kIdleMarginMs), each made rigid again, as LoadIdle's for the knife.
+inline bool MacheteIdle(const std::vector<MachetePair>& pairs, int beforeMs, Idle& out) {
+    std::vector<std::vector<float>> rels, hands[knifehand::kBones];
+    for (const MachetePair& p : pairs) {
+        if (p.ms >= beforeMs - kIdleMarginMs)
+            continue;
+        rels.emplace_back(p.rel, p.rel + 12);
+        for (int b = 0; b < knifehand::kBones; ++b)
+            hands[b].emplace_back(p.hand[b], p.hand[b] + 12);
+    }
+    if (rels.empty())
+        return false;
+    out.frames = static_cast<int>(rels.size());
+    MeanRigid(rels, out.rel);
+    for (int b = 0; b < knifehand::kBones; ++b)
+        MeanRigid(hands[b], out.hand[b]);
+    return true;
+}
+
+// Dima's own right hand from the game's files (build\gamemesh\arms1p_rus_mesh: gamesounds --mesh with its "skeleton" lines): his gloves' draw (9684 from
+// 6759) and his fingers' (4890 from 16443), the hand drawn on his levels. Each vertex's bones are its draw's palette entries; through the skeleton's
+// bone (dimaarms.h's lists, the dump's own "skeleton" line checked against them) each is the Marines' gloves' entry of the same bone (dimaarms::
+// kMarineGloves: 23-44 the right hand), so a vertex is posed by the same hand table the Marines' glove is (his bind space is theirs: dimaarmstest d8).
+// Only the triangles whose every weighted bone is of the right hand (23-44) are kept: the hand, never the cuff's forearm.
+inline bool LoadDimaRightHand(const std::string& dir, std::vector<Vertex>& verts, std::vector<int>& tris) {
+    verts.clear(), tris.clear();
+    for (const int d : {dimaarms::kGloves, 2}) {
+        const dimaarms::Draw& draw = dimaarms::kDraws[d];
+        const std::string name = dir + "\\mesh_" + std::to_string(draw.count) + "_" + std::to_string(draw.start) + "_";
+        const auto vb = meshdump::ReadAll(name + "vb0.bin"), ib = meshdump::ReadAll(name + "ib.bin");
+        std::ifstream text(name + "dump.txt");
+        std::string line;
+        size_t offset = 0, stride = 0;
+        std::vector<int> skeleton;
+        while (std::getline(text, line)) {
+            std::istringstream in(line);
+            std::string word;
+            in >> word;
+            if (word == "vb") {
+                int slot = -1;
+                std::string a, b;
+                in >> slot >> a >> stride >> b >> offset;
+            } else if (word == "skeleton") {
+                int n = 0;
+                in >> n;
+                for (int bone; n-- > 0 && in >> bone;)
+                    skeleton.push_back(bone);
+            }
+        }
+        if (vb.empty() || ib.size() < (static_cast<size_t>(draw.start) + draw.count) * 2 || stride < 16 ||
+            skeleton.size() != static_cast<size_t>(draw.boneCount) || !std::equal(skeleton.begin(), skeleton.end(), draw.bones))
+            return false;
+        std::vector<int> index(65536, -1);
+        for (uint32_t j = draw.start; j + 2 < draw.start + draw.count; j += 3) {
+            int corner[3];
+            bool right = true;
+            for (int c = 0; c < 3; ++c) {
+                uint16_t v;
+                std::memcpy(&v, &ib[2 * (j + c)], 2);
+                if (offset + (v + 1u) * stride > vb.size()) {
+                    right = false;
+                    break;
+                }
+                const uint8_t* o = &vb[offset + v * stride];
+                if (index[v] < 0) {
+                    Vertex x{};
+                    uint16_t h[3];
+                    std::memcpy(h, o, 6);
+                    for (int k = 0; k < 3; ++k)
+                        x.pos[k] = meshdump::Half(h[k]);
+                    int best = 0;
+                    for (int s = 0; s < 4; ++s) {
+                        const int entry = o[8 + s];
+                        const int bone = entry < draw.boneCount ? draw.bones[entry] : -1;
+                        x.bone[s] = bone >= 0 ? dimaarms::IndexIn(dimaarms::kMarineGloves, static_cast<int>(sizeof(dimaarms::kMarineGloves)), bone) : -1;
+                        x.weight[s] = o[12 + s] / 255.0f;
+                        if (x.weight[s] > x.weight[best])
+                            best = s;
+                    }
+                    x.main = x.bone[best];
+                    const int r = x.main - handpose::kRightFirst;
+                    x.finger = r >= 0 && r < handpose::kRightBones ? handpose::kRightFinger[r] : -2;
+                    x.depth = r >= 0 && r < handpose::kRightBones ? handpose::kRightDepth[r] : -1;
+                    index[v] = static_cast<int>(verts.size());
+                    verts.push_back(x);
+                }
+                const Vertex& x = verts[index[v]];
+                for (int s = 0; s < 4; ++s)
+                    if (x.weight[s] > 0 && (x.bone[s] < handpose::kRightFirst || x.bone[s] >= handpose::kRightFirst + handpose::kRightBones))
+                        right = false;
+                corner[c] = index[v];
+            }
+            if (right)
+                tris.insert(tris.end(), corner, corner + 3);
+        }
+    }
+    return !tris.empty();
+}
+
+// The nearest the hand's skin comes to a part of a blade (its guard: part, the blade's triangles within its span along y), unsigned (m), and the hand's
+// vertices inside the whole blade (whole) within that span (yLo to yHi along y): a finger in the guard. Each vertex posed by table (on the palm) and put on
+// the blade by the hold rel. at: the nearest vertex's place on the blade (its own space, m).
+struct Near {
+    float metres = 1e9f;
+    int inside = 0;
+    float at[3] = {};
+};
+inline Near NearPart(const std::vector<Vertex>& hand, const float (*table)[12], const float* rel, const Knife& part, const Knife& whole, float yLo, float yHi) {
+    Near n;
+    float inverse[12];
+    if (!knifehand::Invert(rel, inverse))
+        return n;
+    for (const Vertex& v : hand) {
+        float posed[3], on[3];
+        Posed(v, table, posed);
+        knifehand::Transform(inverse, posed, on);
+        const float d = std::fabs(Signed(part, on, 0.2f));
+        if (d < n.metres)
+            n.metres = d, std::memcpy(n.at, on, sizeof(n.at));
+        if (on[1] >= yLo && on[1] <= yHi && Signed(whole, on) < 0.0f)
+            ++n.inside;
+    }
+    return n;
+}
+
+// The machete's slash on the palm against its rest (each pair from the slash's first frame): its grip's middle and its tip moved (mm) and its turn
+// (degrees), as kniferows.h's kSlashPath is the knife's.
+inline void MacheteApart(const float* rel, const float* rest, float* gripMm, float* tipMm, float* deg) {
+    float ga[3], gb[3], ta[3], tb[3], metres = 0.0f;
+    knifehand::Transform(rel, kniferows::kMacheteGripMiddle, ga), knifehand::Transform(rest, kniferows::kMacheteGripMiddle, gb);
+    knifehand::Transform(rel, kniferows::kMacheteTip, ta), knifehand::Transform(rest, kniferows::kMacheteTip, tb);
+    *gripMm = std::sqrt((ga[0] - gb[0]) * (ga[0] - gb[0]) + (ga[1] - gb[1]) * (ga[1] - gb[1]) + (ga[2] - gb[2]) * (ga[2] - gb[2])) * 1000.0f;
+    *tipMm = std::sqrt((ta[0] - tb[0]) * (ta[0] - tb[0]) + (ta[1] - tb[1]) * (ta[1] - tb[1]) + (ta[2] - tb[2]) * (ta[2] - tb[2])) * 1000.0f;
+    knifehand::Apart(rel, rest, &metres, deg);
 }
 
 }  // namespace knifegrip

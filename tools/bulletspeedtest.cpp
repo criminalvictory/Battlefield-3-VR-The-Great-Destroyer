@@ -16,9 +16,13 @@
 //       the mod's mark reads as one (whole numbers, halves, quarters of speeds the table hasn't, a NaN, the infinities, the far too fast)
 //   b6  the step on made-up memory as ammo.cpp runs it (each gun's FiringFunctionData, its shot at +0x60, its speed at +0x88): written once, the
 //       second look writes nothing; its start rewritten by the bullets' start meanwhile still a bullet's; a factor of 2, then of 1
+//   b7  the bullets' start's places by the gun in hand (shotplace.h, skin.cpp's two writes): 430 and 390 on the list, never 420; 420 written only with
+//       the P90's row in hand, kept unwritten with any other gun, dropped with the SCAR-H's as on main (given back to the game first if the P90's
+//       wrote it); P90, another gun, P90 again still writes
 //   And what a player feels at the default: each gun's speed, the time to 100 m, the drop there against the game's.
 // Usage: bulletspeedtest (no arguments; reads nothing). The exit code is the number of failed checks.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -27,6 +31,7 @@
 #include <limits>
 
 #include "../src/bulletspeed.h"
+#include "../src/shotplace.h"
 #include "../src/recoilguns.h"
 
 namespace {
@@ -54,6 +59,15 @@ void Shot(float* s, float speed) {
     std::memset(s, 0, sizeof(float) * bulletspeed::kShotFloats);
     s[6] = 1.0f;
     s[bulletspeed::kSpeedFloat] = speed;
+}
+
+// skin.cpp's IsBulletSpeed's speeds, copied (b5, b7): every gun's before the street guns' lane, then that lane's (430 the SG 553's and 390 the MP7's:
+// tools/f2000test.cpp pins them in skin.cpp). Never 420: the SCAR-H's, and the P90's only with its row in hand (shotplace.h: b7).
+constexpr float kSkinSpeeds[] = {600, 580, 650, 500, 610, 440, 320, 300, 450, 550, 620, 560, 333};  // (333 the AS Val's: asvalrows.h)
+constexpr float kStreetSpeeds[] = {430, 390};
+bool Listed(float v) {
+    return std::find(std::begin(kSkinSpeeds), std::end(kSkinSpeeds), v) != std::end(kSkinSpeeds) ||
+           std::find(std::begin(kStreetSpeeds), std::end(kStreetSpeeds), v) != std::end(kStreetSpeeds);
 }
 
 bool SameBits(float a, float b) {
@@ -241,11 +255,18 @@ int main() {
                 lost += recoilguns::BySignature(r.rate, bulletspeed::Game(to), r.magazine, r.pellets, r.sig) != before;
             }
         }
-        // skin.cpp's IsBulletSpeed's speeds (copied) and swayown.h's Mk11 550 m/s: every gun at them, made faster at every factor, read back as them.
-        const float kSkinSpeeds[] = {600, 580, 650, 500, 610, 440, 320, 300, 450, 550, 620, 560};
+        // skin.cpp's IsBulletSpeed's speeds (kSkinSpeeds and kStreetSpeeds, copied) and swayown.h's Mk11 550 m/s: every gun at them, made faster at
+        // every factor, read back as them.
         int skinLost = 0, skinCases = 0;
         for (const bulletspeed::Round& e : bulletspeed::kRounds)
             for (const float s : kSkinSpeeds)
+                if (e.game == s)
+                    for (const float f : kFactors) {
+                        ++skinCases;
+                        skinLost += bulletspeed::Game(bulletspeed::Wanted(e.game, e.real, f)) != s;
+                    }
+        for (const bulletspeed::Round& e : bulletspeed::kRounds)
+            for (const float s : kStreetSpeeds)
                 if (e.game == s)
                     for (const float f : kFactors) {
                         ++skinCases;
@@ -338,6 +359,107 @@ int main() {
                                           "game's to the bit %d, then %d; nothing else in the data, the launchers', the handcuffs' or the M9's speed touched: %d",
                       first, second, fast, withStart, two, twice, back, exact, third, untouched());
         Check(first == 4 && second == 0 && fast && withStart == 0 && two == 2 && twice && back == 4 && exact && third == 0 && untouched() == 0, what);
+    }
+
+    // ---- b7: the bullets' start's places by the gun in hand (shotplace.h, as skin.cpp's two writes run it) ----
+    {
+        // The rule alone: a place's speed on IsBulletSpeed's list (the copy above, 430 and 390 in) written whatever gun is in hand; 420 (the P90's and
+        // the SCAR-H's) never on it: written only with the P90's row in hand; with the SCAR-H's, dropped as on main (its start none: never written) or, one
+        // the P90's row wrote, given back to the game first; with any other gun kept unwritten; a place not as it was left, or at a speed no gun's here,
+        // dropped.
+        using shotplace::Take;
+        const bool on420 = !Listed(420.0f) && shotplace::kP90Speed == 420.0f;
+        const bool on430 = Listed(430.0f) && Listed(390.0f);
+        const bool rule = shotplace::TakeOf(true, true, true, 600.0f, false, false) == Take::kWrite && shotplace::TakeOf(true, false, true, 430.0f, false, true) == Take::kWrite &&
+                          shotplace::TakeOf(false, true, true, 600.0f, true, false) == Take::kDrop && shotplace::TakeOf(true, true, false, 700.0f, true, false) == Take::kDrop &&
+                          shotplace::TakeOf(true, true, false, 420.0f, true, false) == Take::kWrite && shotplace::TakeOf(true, false, false, 420.0f, true, false) == Take::kWrite &&
+                          shotplace::TakeOf(true, true, false, 420.0f, false, true) == Take::kDrop && shotplace::TakeOf(true, false, false, 420.0f, false, true) == Take::kRestore &&
+                          shotplace::TakeOf(true, true, false, 420.0f, false, false) == Take::kKeep && shotplace::TakeOf(true, false, false, 420.0f, false, false) == Take::kKeep &&
+                          shotplace::TakeOf(false, true, false, 420.0f, true, false) == Take::kDrop;
+        std::snprintf(what, sizeof(what), "b7 the rule: 430 (the SG 553's) and 390 (the MP7's) on the list, 420 not %d %d; a listed speed written with any gun, 420 "
+                                          "written only with the P90 in hand, dropped with the SCAR-H (given back first if written), kept with any other; a place "
+                                          "not as it was left or at no gun's speed dropped %d",
+                      on420, on430, rule);
+        Check(on420 && on430 && rule, what);
+
+        // The step on made-up memory, as DrawHeldPart's loop runs it each frame: two shots of 420 (the P90's and the SCAR-H's own data, both found by the
+        // P90's scan), one of 600 (the M416's); the gun in hand changed between frames.
+        enum Hand { kP90, kScarh, kM416, kF2000 };
+        struct Place {
+            float data[11];
+            float last[3];
+            bool known;
+        };
+        Place places[3] = {};
+        const float speeds[3] = {420.0f, 420.0f, 600.0f};
+        for (int i = 0; i < 3; ++i) {
+            places[i].data[6] = 1.0f, places[i].data[10] = speeds[i];
+            places[i].known = true;
+        }
+        const float bullet[3] = {0.03f, -0.06f, 0.71f};
+        int written = 0, dropped = 0, kept = 0, givenBack = 0;
+        auto frame = [&](Hand hand) {
+            written = dropped = kept = givenBack = 0;
+            for (Place& p : places) {
+                if (!p.known)
+                    continue;
+                const float* there = p.data;
+                const bool startNone = there[0] == 0.0f && there[1] == 0.0f && there[2] == 0.0f;
+                const bool shaped = there[4] == 0.0f && there[5] == 0.0f && there[6] == 1.0f && there[8] == 0.0f && there[9] == 0.0f &&
+                                    (startNone || std::memcmp(there, p.last, sizeof(p.last)) == 0);
+                const float game = bulletspeed::Game(there[10]);
+                const bool listed = Listed(game);
+                const Take take = shotplace::TakeOf(shaped, startNone, shaped && listed, shaped ? game : 0.0f, hand == kP90, hand == kScarh);
+                if (take == Take::kKeep) {
+                    ++kept;
+                    continue;
+                }
+                if (take == Take::kRestore) {
+                    std::memset(p.data, 0, sizeof(float) * 3);
+                    std::memset(p.last, 0, sizeof(p.last));
+                    p.known = false;
+                    ++givenBack;
+                    continue;
+                }
+                if (take == Take::kDrop) {
+                    p.known = false;
+                    ++dropped;
+                    continue;
+                }
+                std::memcpy(p.data, bullet, sizeof(bullet));
+                std::memcpy(p.last, bullet, sizeof(bullet));
+                ++written;
+            }
+        };
+        // P90 in hand: all three written (420 twice, 600 once).
+        frame(kP90);
+        const bool p90 = written == 3 && dropped == 0 && places[0].data[2] == bullet[2] && places[1].data[2] == bullet[2];
+        // The F2000 (or the M416) in hand: the 600 written, the two 420s kept as the P90 left them, unwritten.
+        frame(kF2000);
+        const bool other = written == 1 && kept == 2 && places[0].known && places[1].known;
+        frame(kM416);
+        const bool other2 = written == 1 && kept == 2;
+        // The P90 back in hand: both 420s written again (never lost on the way).
+        frame(kP90);
+        const bool p90Again = written == 3 && kept == 0 && dropped == 0;
+        // The SCAR-H in hand: the 420s the P90 wrote given back to the game (start none again) and dropped, the 600 written; its bullets start where the
+        // game starts them, as on main.
+        frame(kScarh);
+        const bool scarh = givenBack == 2 && written == 1 && !places[0].known && !places[1].known && places[0].data[0] == 0.0f && places[0].data[1] == 0.0f &&
+                           places[0].data[2] == 0.0f && places[1].data[2] == 0.0f;
+        // As on main: a scan finds the SCAR-H's own data again (start none) and the SCAR-H in hand drops it at its first write, never writing it.
+        places[1].known = true;
+        frame(kScarh);
+        const bool asOnMain = dropped == 1 && written == 1 && !places[1].known && places[1].data[2] == 0.0f;
+        // ... and the P90's again (start none) found by its scan, the P90 in hand: written.
+        places[0].known = true;
+        frame(kP90);
+        const bool p90Found = written == 2 && places[0].data[2] == bullet[2];
+        std::snprintf(what, sizeof(what), "b7 the step: the P90 in hand writes both 420s %d; the F2000 and the M416 keep them unwritten %d %d; the P90 back writes them again "
+                                          "%d; the SCAR-H in hand gives them back to the game and drops them %d, a 420 of its own (start none) dropped at the first "
+                                          "write, never written, as on main %d; the P90's found again, written %d",
+                      p90, other, other2, p90Again, scarh, asOnMain, p90Found);
+        Check(p90 && other && other2 && p90Again && scarh && asOnMain && p90Found, what);
     }
 
     // ---- What a player feels at the default ----

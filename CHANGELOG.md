@@ -4,6 +4,101 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-09: BF3 VR 0.1.21-prealpha, a click by your gun opens the door, the knife at your left rib cage, your left glove like your right, Operation Guillotine up to its Javelin fight (stage: pre-alpha, experimental)
+
+The first download since 0.1.20. Asked for after the owner's runs on the Steam Frame on 2026-12-09: Operation Guillotine up to its
+Javelin fight, then the start of Comrades. The door click (four of Operation Guillotine's prompts, two of them right by the gun) and the new left
+glove (an evening of Operation Guillotine) were tried in the headset before this upload; the knife's new place, the Javelin's picks and
+the quick-time change were checked outside the game. If something's off, double-click `Make a report.bat` and send the report.
+
+Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR. Operation Guillotine has been
+played in VR up to its Javelin fight, where the held Javelin (`javelinbyhand 1`, below) locked on and hit, but not yet all the way
+through. **Comrades isn't playable in VR yet:** Dima's AS Val and the guns you pick up in its streets are still being tried, so they're
+off unless you turn them on (below), and without them they're the game's own, drawn flat at your view. Dima's own hands (0.1.19) were
+tried in the headset there.
+
+**New**
+
+- **A click by your gun opens the door.** At every scripted prompt for **E** or **R** (a door, a breach, a wire, a climb, Operation
+  Guillotine's mortar, on every level), a quick click of the grip of the hand that isn't on your gun's pistol grip uses it, wherever that
+  hand is, right by your gun too. Your rifle in the right hand: click the left grip by its handguard. Your rifle in the left hand by its
+  handguard: click the right grip, even on the pistol grip (the gun goes back to your left hand as it was, then the door opens, about a
+  twentieth of a second after you let go). A click is a squeeze under half a second, the hand kept in place. Held half a second or more,
+  a squeeze by your gun is your gun's as ever (a regrip, the handguard), and a reload's magazine, a draw from a shoulder, a grenade or the
+  knife never open the door. A click that takes hold of your gun's magazine or lever and lets go again, nothing pulled out or loaded, opens
+  it too; pulling the magazine out or drawing the lever far enough to load a round never does. The hand on your rifle's front, let go and
+  squeezed again, opens it as you let go even if it doesn't take the front again (the front grip under an underbarrel launcher too). On
+  Operation Guillotine's mortar a click of either hand sets it up, the right hand carrying the mortar too (a click never drops it).
+  Tried in the headset: the mortar set up, a wall climbed, a breach and the prompt after it, each by a click, the climb and the breach
+  right by the gun. With no prompt the mod sees (a vehicle's "press E"), nothing changed. `build\bf3vr.log` says more about a squeeze
+  at a prompt that did nothing (its `Use grips:` lines).
+- **The knife at your left rib cage, for everyone, in either hand.** With your gun on a shoulder, squeeze either grip at your left side,
+  just under your chest, to draw the knife (your right hand reaches across your body); bring it back there and let go to put it away, and
+  your gun is back, on its shoulder where you left it (in your hand, if the game put the knife there while you held the gun). With the
+  knife in one hand, the other hand's squeeze there takes it over, and a squeeze at a gun's shoulder with either hand draws that gun (the
+  knife goes back by itself). In your left hand you aim it with the left controller and the left trigger attacks with it. After a scene
+  that puts the knife in your hand (Operation Guillotine's bathroom fight) it stays there until you put it back. It was at your left hip,
+  off unless you turned it on; now it's on for everyone, and `knifehip 0` on a line of its own in `build\weapon.txt` takes it away. Not
+  yet tried in the headset.
+- **Your left glove like your right.** Since the first weeks the left glove was drawn widened, its fingers slimmed; now it's posed as the
+  right one is, at the glove's own width with its fingers their whole width, and the holds of its fingers on magazines, handles and levers
+  were fitted again for it, so they don't sink into what they hold. Worn in the headset through an evening of Operation Guillotine.
+  `leftlikeright 0` on a line of its own in `build\weapon.txt` brings back the old left glove.
+- **The log tells Operation Guillotine's Javelin:** its lock given, withheld (with why) and given again, each press of the trigger with a
+  round in it, each launch, and each weapon pick, naming the gun and why. A test word, `javelinlockwatch 1`, logs the game's own lock
+  data while it locks, to measure it (log lines only).
+- **`START HERE.txt` names one thing worth trying:** Operation Swordbreaker's van knock-back (stand beside the van, facing it, when the
+  RPG hits it).
+
+**Fixed**
+
+- **The launcher pick brings the launcher you carry; with none, your second gun.** On Operation Guillotine's plaza (the M4A1, the 870 and
+  the Javelin) the launcher pick (the D-pad, the trackpad, Y held) raised the 870, and nothing brought the Javelin back. Now it raises the
+  Javelin, and the rifle's pick pressed twice quickly (within half a second) with the M4A1 in your hand brings the 870; pressed again a
+  second later it keeps the M4A1, and with the M4A1 put away on your shoulder it draws it there into your hand. Holding Y goes round the
+  three on the plaza: the M4A1, the Javelin, the 870 (on the Quest holding Y is the only switch, so it reaches the 870 too). Every other
+  mission picks as before. A pick refused while your gun is on the ground names that gun (it said "the rifle" whatever it was). Checked
+  outside the game.
+- **A fist fight the game leaves running no longer holds your buttons.** Comrades' corridor fight, Uprising's rat and Kaffarov's ending
+  leave their quick-time keys live after the fight; after 10 s of play with only those left, B's pause menu, the right A as the magazine
+  button and a free hand's click with no prompt work again, until a prompt, a key the game waits for or a scripted moment. Every
+  quick-time event is answered as before. Checked outside the game.
+
+**Being tried (off unless you add its line to `build\weapon.txt`)**
+
+- `magbase 1`: **a fresh magazine held by its base.** On the AK-74M, AEK-971, AN-94, RPK-74M, AKS-74u, G3A3, KH2002, M16A4, M4A1,
+  UMP-45, Mk11 and Saiga 12K the magazine from your belly sits in your fist by its base, its floor plate in your palm, the thumb up one
+  side and the fingers up the other; the seated one, taken out by hand, is held by its base when your hand closes on its bottom (not on
+  the KH2002, the Mk11 and the Saiga 12K, whose old grip is round the bottom already). Tried in the headset on 2026-12-09 (the M4A1,
+  Comrades' AS Val): it held the magazine wrong, so it's being fitted again. Without the line, magazines are held by their middle, as in
+  0.1.20.
+- `asval 1`: **Comrades' AS Val in Dima's hands**, his starting gun, with its magazine and its bolt handle by hand, the AK family's way.
+  Tried briefly in the headset on 2026-12-09: its magazine was held wrong, not fixed yet.
+- `f2000 1`, `sg553 1`, `mp7 1`, `g36c 1`, `p90 1`: **Comrades' street guns in your hands:** the F2000 and the MP7 the PLR carry from
+  the parking deck on, the G36C, the SG 553 and the P90 the police and the GIGN drop in the street fight (the MP7, the F2000 and the SG
+  553 come back in later missions too), each with its own hold and sights and its magazine and handle by hand (the MP7's reload stays the
+  game's own for now). Built from recordings of the game; nobody has held them in the headset yet.
+- `javelinbyhand 1`: **Operation Guillotine's Javelin in your own hands**, by its two handgrips, and its own body when it lies on the
+  ground. Held and fired in the headset on 2026-12-09 (two rounds, locked along the tube); not ready for everyone yet.
+- `javelinlock 1`: **the Javelin's lock with no zoom, along the tube.** Point the tube at a tank, your head toward it too, and hold it
+  there 2.5 s before you fire. It's given only while the game aims along the Javelin in your hand: not while the tube points past the
+  aim's limit beside your head, nor in scripted turns and cutscenes; a quarter of a second after, it's given again. With
+  `javelinbyhand 1` it's on without its line. In the headset on 2026-12-09 the game's own tones told the lock: its tracking tone, then its locked tone.
+- `scopeglare 1`: **the glares of lights kept off a magnified scope's lens**, where they showed at the wrong size and place for the
+  magnification (outside the lens every glare is the game's own); `scopeglare 2` also gives the scope's own picture the game's lens
+  flares, placed for its own view. Not yet tried in the headset.
+- `streamsteady 2` (or `stream_steady=2` under `[stereo]` in `build\bf3vr.ini`): **the stream view smoothed** (the monitor, OBS and
+  Discord): it follows your head's whole turn with its tilt kept, smoothed. The default is still the steadied view, the horizon kept
+  level. Not yet tried with a stream.
+- In `build\grenades.txt`, the test of **grenades by hand** (`grenades 1`, DanInDev's method): **the pin pulled with your teeth** is on
+  now: hold the grenade at your mouth a moment, then pull it away (the other hand's trigger at the ring still works). `teeth 0` on a line
+  of its own in that file turns it off. The grenade isn't drawn in your hand yet: that waits for its hold to be measured in the game.
+
+**Known**
+
+- The frame drop in the first tank fight on Operation Guillotine's plaza isn't the Javelin's lock (it began 16 s after the lock was given
+  and outlasted it; the mod's own drawing stayed flat): most likely the scene itself.
+
 ## 2026-12-04: the README lists the missions that play from start to end in VR (no new download: 0.1.20 is the latest)
 
 Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR (played through in the

@@ -28,6 +28,10 @@
 namespace bodyfit {
 
 constexpr int kMostHull = 22, kMostBones = 64;
+// A launcher's own cap (Options::most): the Javelin's tube, CLU and grips leave its mesh up to 50 mm past 22 points whatever the fit's trials, 7.2 mm
+// past 64 (1.6 mm at its rests; docs\research\javelin.md section 2). kMostHull stays every other gun's: gunlearn.h, suppressors.h and the attachments'
+// arrays (hands.cpp) go by it, and WithExtra merges only into a hull of that many.
+constexpr int kMostHullLauncher = 64;
 constexpr int kWays = 1024;  // the ways over the sphere it's held against its mesh
 constexpr int kMostRests = 24;
 // gunLength > 0: refuse a gun whose kept mesh is shorter along z (a knife, a grenade); keelWide: how much wider than the core's own width a
@@ -39,7 +43,8 @@ constexpr int kMostRests = 24;
 // points those faces get at most (a wide bottom's).
 struct Options { float parkedBeyond = 0.30f, keelBand = 0.25f, keelOffset = 0.006f, keelNear = 0.004f, merge = 0.015f, gunLength = 0.0f, keelWide = 0.005f;
                  bool band = false; float gapStop = 0.002f, restGap = 0.01f, keelRaise = 0.005f, standWidth = 0.04f, restWeight = 2.0f,
-                 restCone = 25.0f, restFace = 0.003f; int restFacePoints = 6; };
+                 restCone = 25.0f, restFace = 0.003f; int restFacePoints = 6;
+                 int most = kMostHull; };  // most: the hull's points at most (kMostHull; a launcher's up to kMostHullLauncher)
 // What each hull point is, for the reports and the pictures (Result::what).
 enum What : int { kKeelBack, kKeelMiddle, kKeelFront, kEndBack, kEndFront, kBottomWide, kSideBand, kTop, kGap, kGuard, kExtra, kFace };
 inline const char* WhatName(int what) {
@@ -56,10 +61,10 @@ struct Result {
     float boxMin[3] = {}, boxMax[3] = {}; // the core's size about the middle (loose::Spec's box: its com is the middle)
     float keelX = 0.0f;
     int hullPoints = 0;
-    float hull[kMostHull][3] = {};
+    float hull[kMostHullLauncher][3] = {};
     int leftOut[kMostBones] = {}, leftOutCount = 0;
     int restFrom = 0;                     // hull[restFrom..] is "the rest": the points an attachment's go before (WithExtra)
-    int what[kMostHull] = {};             // each hull point's What
+    int what[kMostHullLauncher] = {};     // each hull point's What
     float footprint = 0.0f;               // the kept vertices within 1 cm of the lowest: how wide they are in x (under standWidth: it never stands)
     float gap = 0.0f;                     // how far its mesh still reaches past its hull, the worst way (as the keel and its guards have it; m)
     int rests = 0;                        // the ways it comes to rest on (down, in its own axes)
@@ -100,8 +105,8 @@ inline float OutsideBox(const float* lo, const float* hi, const float* p) {
     return std::sqrt(s);
 }
 // Adds p unless one already in within merge (that one stays: the earlier kept), while there's room. Whether it was added.
-inline bool Add(float (*out)[3], int* what, int& n, const float* p, int kind, float merge) {
-    if (n >= kMostHull)
+inline bool Add(float (*out)[3], int* what, int& n, const float* p, int kind, float merge, int most = kMostHull) {
+    if (n >= most)
         return false;
     for (int i = 0; i < n; ++i)
         if (Distance2(out[i], p) <= merge * merge)
@@ -332,15 +337,16 @@ inline Result Fit(const float* points, const int* bone, int vertices, const int*
     //    its box's corners: the gap points choose them all.) With band, the side band and the top's back, middle and front. Then the gap points:
     //    while its mesh reaches more than gapStop past the hull any way, the vertex furthest the worst way (on the keel, or its guard with its
     //    point on the keel under it). Those that only made up less than restGap are "the rest": an attachment's points go before them (WithExtra).
-    float hullOut[kMostHull][3];
-    int whatOut[kMostHull];
+    float hullOut[kMostHullLauncher][3];
+    int whatOut[kMostHullLauncher];
     int n = 0;
+    const int most = std::clamp(o.most, 4, kMostHullLauncher);
     auto put = [&](int v, int kind, bool fromBelow) {
         if (v < 0)
             return;
         float q[3];
         place(v, fromBelow, q);
-        detail::Add(hullOut, whatOut, n, q, kind, o.merge);
+        detail::Add(hullOut, whatOut, n, q, kind, o.merge, most);
     };
     if (narrow) {
         put(best[way(0, -1, -1)], kKeelBack, true);
@@ -353,7 +359,7 @@ inline Result Fit(const float* points, const int* bone, int vertices, const int*
                 const int v = best[way(dx, -1, dz)];
                 float q[3];
                 if (v >= 0 && !place(v, true, q))
-                    detail::Add(hullOut, whatOut, n, q, kBottomWide, o.merge);
+                    detail::Add(hullOut, whatOut, n, q, kBottomWide, o.merge, most);
             }
     }
     if (o.band) {
@@ -460,7 +466,7 @@ inline Result Fit(const float* points, const int* bone, int vertices, const int*
         }
         std::sort(order, order + rests, [&](int a, int b) { return lyingOf[a] < lyingOf[b]; });
         int added = 0;
-        for (int step = 0; step < rests && n < kMostHull && added < o.restFacePoints; ++step) {
+        for (int step = 0; step < rests && n < most && added < o.restFacePoints; ++step) {
             const float* d = order[step] < r.rests ? r.rest[order[step]] : kDown;
             float lowest = -1e30f;
             for (int p = 0; p < vertices; ++p)
@@ -479,7 +485,7 @@ inline Result Fit(const float* points, const int* bone, int vertices, const int*
             for (float& c : u)
                 c /= size;
             const float v[3] = {d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]};
-            int most[4] = {-1, -1, -1, -1};
+            int mostAt[4] = {-1, -1, -1, -1};
             float mostAlong[4] = {-1e30f, -1e30f, -1e30f, -1e30f};
             for (int p = 0; p < vertices; ++p) {
                 if (!kept[p] || !onFace(points + p * 3))
@@ -492,17 +498,17 @@ inline Result Fit(const float* points, const int* bone, int vertices, const int*
                                         q[0] * v[0] + q[1] * v[1] + q[2] * v[2], -(q[0] * v[0] + q[1] * v[1] + q[2] * v[2])};
                 for (int e = 0; e < 4; ++e)
                     if (along[e] > mostAlong[e])
-                        mostAlong[e] = along[e], most[e] = p;
+                        mostAlong[e] = along[e], mostAt[e] = p;
             }
-            for (int e = 0; e < 4 && have < 3 && n < kMostHull && added < o.restFacePoints; ++e)
-                if (most[e] >= 0 && detail::Add(hullOut, whatOut, n, points + most[e] * 3, kFace, o.merge)) {
-                    reachOf(points + most[e] * 3);
+            for (int e = 0; e < 4 && have < 3 && n < most && added < o.restFacePoints; ++e)
+                if (mostAt[e] >= 0 && detail::Add(hullOut, whatOut, n, points + mostAt[e] * 3, kFace, o.merge, most)) {
+                    reachOf(points + mostAt[e] * 3);
                     ++have, ++added;
                 }
         }
     }
     r.restFrom = -1;
-    while (n < kMostHull) {
+    while (n < most) {
         int worst = -1;
         float gap = o.gapStop, worstWeighed = 0.0f;
         for (int i = 0; i < kWays; ++i)
@@ -513,18 +519,18 @@ inline Result Fit(const float* points, const int* bone, int vertices, const int*
         const float* q = &make[static_cast<size_t>(worst) * 3];
         const float* keel = &under[static_cast<size_t>(worst) * 3];
         const bool withKeel = makeKind[worst] == kGuard && !merged(keel);
-        if (merged(q) || (withKeel && n + 2 > kMostHull)) {
+        if (merged(q) || (withKeel && n + 2 > most)) {
             done[worst] = 1;  // (one kept within merge of it: as near as it gets; or no room for a guard and its keel)
             continue;
         }
         if (gap < o.restGap && r.restFrom < 0)
             r.restFrom = n;
         if (withKeel) {
-            detail::Add(hullOut, whatOut, n, keel, kGap, o.merge);
+            detail::Add(hullOut, whatOut, n, keel, kGap, o.merge, most);
             reachOf(keel);
         }
         // A guard within merge of its own keel point, just put in, isn't: that point is as near as it gets that way, and the reach stays its own.
-        if (detail::Add(hullOut, whatOut, n, q, makeKind[worst], o.merge))
+        if (detail::Add(hullOut, whatOut, n, q, makeKind[worst], o.merge, most))
             reachOf(q);
         else
             done[worst] = 1;

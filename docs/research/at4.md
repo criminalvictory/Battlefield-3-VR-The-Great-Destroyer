@@ -135,6 +135,9 @@ reads 350, 0.8 and 4.2 there, its Venice-EBX numbers.
   one of the body's places, a holster's draw or put-away; within 25 cm of a gun in a hand: its front, its magazine, its handle, a regrip; within the
   grasp's own reach of a gun lying); a use's squeeze that takes something else first (a magazine, a grenade, the gun's front) is given up. The squeeze
   begun in reach is the use's till let go (the grasp is told the hand is busy).
+  (Since 2026-12-09, held anywhere, the default: a click of a hand by the gun in the other hand opens a door, a breach or a climb as it's let go, the
+  gun's own hold it took let go again first; a hold there stays the gun's: [door-click.md](door-click.md). The AT4's prompt gives a gun, so with a gun
+  in a hand it's as above, never by such a click.)
 - `hands.cpp`: the decision each frame before the grasp, the request (one at a time), its outcome; the prompt's own key (R for the reload's action,
   held 300 ms with no gun in either hand) only where the game's use isn't as read, never after a refusal or a fault; a prompt on the reload key gives a
   gun: the first change of gun within 3 s of its use (the kit's: 0.7 s, measured), never one a pick of the player's or a draw from a place made, comes

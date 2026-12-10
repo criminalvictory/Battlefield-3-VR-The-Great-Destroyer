@@ -41,7 +41,9 @@
 #include <thread>
 #include <vector>
 
+#include "../src/leftlike.h"
 #include "meshdump.h"
+#include "refit.h"
 
 using namespace meshdump;
 
@@ -49,7 +51,11 @@ namespace {
 
 constexpr float kMiddle[3] = {0.537f, 1.098f, 0.207f};
 constexpr int8_t kDepth[handpose::kBones] = {0, 0, 3, 3, 0, 0, 0, 1, 0, 1, 3, 1, 0, 1, 0, 3, 2, 2, 1, 2, 2, 2, 3};
-constexpr float kWidth = 1.15f;     // the user's palm width (hands.cpp g_leftWidth)
+// The glove the hand is fitted on: the new hand, every glove's since the owner's word of 2026-12-09 ("Well this new hand has to be the default now"):
+// the glove's own width, its fingers whole (handpose's own unspecified slim). "oldhand" anywhere among the arguments: the old left glove the tables
+// before 2026-12-09 were fitted on, its palm 1.15 across (hands.cpp's g_leftWidth then) and its fingers at 0.88 (leftlike::kOldSlim, set as
+// handpose's unspecified slim), to make such a table again bit for bit. docs/research/left-hand-like-right.md sections 12 and 13.
+float g_width = 1.0f;
 constexpr float kAllowed = 0.0025f; // a glove's give: this far into the round at most, anywhere
 constexpr float kPi = 3.14159265f;
 constexpr float kDeg = kPi / 180.0f;
@@ -170,6 +176,8 @@ float g_joints[5][4][3];
 int g_boneOf[5][4];
 float g_partRadius[5][4];
 bool g_plain = false;
+// A table drawn as it is instead of the grip's pose (refit's pictures: as fitted, drawn whole, fitted again); none: the pose.
+const float (*g_tableBones)[12] = nullptr;
 
 int MainBone(const GloveVertex& v) {
     int best = 0;
@@ -259,7 +267,7 @@ struct Round {
 // Its bone's turn in the glove (rows): its length, base to nose, along -D, turned about it as near the game's pinch has it as goes (tools/roundfit.cpp's).
 void RoundTurn(const float* D, float* R) {
     float palm[handpose::kBones][12];
-    handpose::Pose(handpose::Fingers{}, kWidth, palm);
+    handpose::Pose(handpose::Fingers{}, g_width, palm);
     float inv[12], drawn[12];
     InvertRigid(kPinchPalm, inv);
     for (int i = 0; i < 3; ++i)
@@ -441,7 +449,7 @@ bool PlaceOnPads(Grip& g, const std::vector<float>& at, const float (*bones)[12]
 bool CloseThumb(Grip& g, std::vector<float>& at, float (*bones)[12]) {
     auto gapAt = [&](float knuckle) {
         g.pose.thumbKnuckle = knuckle, g.pose.thumbLast = knuckle * g.thumbShare;
-        handpose::PoseJoints(g.pose, kWidth, bones);
+        handpose::PoseJoints(g.pose, g_width, bones);
         for (int i : g_pad[0])
             PosePoint(bones, i, &at[i * 3]);
         return GapOf(g.round, at, g_pad[0]);
@@ -536,10 +544,18 @@ float AngleBetween(float a, float b) {
     return d > 180.0f ? 360.0f - d : d;
 }
 
+// The grip's bones: its pose at the glove's width, or the table drawn instead (g_tableBones).
+void PoseOf(const Grip& g, float (*bones)[12]) {
+    if (g_tableBones)
+        std::memcpy(bones, g_tableBones, sizeof(float) * handpose::kBones * 12);
+    else
+        handpose::PoseJoints(g.pose, g_width, bones);
+}
+
 Check Measure(const Grip& g, bool faces = false) {
     Check c;
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(g.pose, kWidth, bones);
+    PoseOf(g, bones);
     std::vector<float> at;
     PoseAll(bones, at);
     const Round& r = g.round;
@@ -638,7 +654,7 @@ void PrintInHand(const Grip& g) {
     float A[3], C[3], P[3];
     HandWays(A, C, P);
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(g.pose, kWidth, bones);
+    handpose::PoseJoints(g.pose, g_width, bones);
     auto show = [&](const char* name, const float* p) {
         const float d[3] = {p[0] - kMiddle[0], p[1] - kMiddle[1], p[2] - kMiddle[2]};
         std::printf(" %s (%.1f %.1f %.1f)", name, Dot(d, A) * 100, Dot(d, C) * 100, Dot(d, P) * 100);
@@ -659,7 +675,7 @@ void PrintInHand(const Grip& g) {
 // Places the round on the index and middle pads and closes the thumb on it.
 bool Solve(Grip& g, Check* out = nullptr, bool faces = false) {
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(g.pose, kWidth, bones);
+    handpose::PoseJoints(g.pose, g_width, bones);
     std::vector<float> at;
     PoseAll(bones, at);
     const bool placed = PlaceOnPads(g, at, bones);
@@ -950,7 +966,7 @@ constexpr float kBrassBand = 0.006f;
 
 void DrawGrip(Canvas& img, int tx, int ty, int tile, const View& view, const Grip& g, const float* centre, float scale, bool plain) {
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(g.pose, kWidth, bones);
+    PoseOf(g, bones);
     std::vector<float> at;
     PoseAll(bones, at);
     std::vector<float> roundAt(g_round.pos.size());
@@ -970,7 +986,7 @@ void DrawGrip(Canvas& img, int tx, int ty, int tile, const View& view, const Gri
 // Each view's middle and size: the glove's and the round's points, as that view sees them (the picture's middle in the glove, and how many metres across it all is).
 void Frame(const Grip& g, const View& view, float* centre, float& across) {
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(g.pose, kWidth, bones);
+    PoseOf(g, bones);
     std::vector<float> at;
     PoseAll(bones, at);
     float lo[2] = {1e9f, 1e9f}, hi[2] = {-1e9f, -1e9f};
@@ -1164,9 +1180,9 @@ void WriteWrapped(FILE* f, const std::string& text, size_t width = 160) {
 
 void WriteHeader(const Aim& aim, const Grip& g, const Check& c, const char* path, const std::string& command) {
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(g.pose, kWidth, bones);
+    handpose::PoseJoints(g.pose, g_width, bones);
     float open[handpose::kBones][12];
-    handpose::Pose(handpose::Fingers{}, kWidth, open);
+    handpose::Pose(handpose::Fingers{}, g_width, open);
     float palmMoved = 0.0f;
     for (int k = 0; k < 12; ++k)
         palmMoved = std::max(palmMoved, std::fabs(bones[1][k] - open[1][k]));
@@ -1200,8 +1216,8 @@ void WriteHeader(const Aim& aim, const Grip& g, const Check& c, const char* path
                  p.thumbSpread, p.thumbOut, p.thumbRoll, p.thumbBase, p.thumbKnuckle, p.thumbLast, p.finger[0][0], p.finger[0][1], p.finger[0][2], p.fingerApart[0]);
     std::fprintf(f, "// middle %.1f %.1f %.1f %.1f, ring %.1f %.1f %.1f, little %.1f %.1f %.1f.\n", p.finger[1][0], p.finger[1][1], p.finger[1][2], p.fingerApart[1],
                  p.finger[2][0], p.finger[2][1], p.finger[2][2], p.finger[3][0], p.finger[3][1], p.finger[3][2]);
-    std::fprintf(f, "// Bone 1, the palm, is handpose::Pose's at width 1.15 (PoseJoints doesn't move it: %.0e off), so hands.cpp's re-anchoring on the palm leaves the round where\n",
-                 palmMoved);
+    std::fprintf(f, "// Bone 1, the palm, is handpose::Pose's at width %.2f (PoseJoints doesn't move it: %.0e off), so hands.cpp's re-anchoring on the palm leaves the round where\n",
+                 g_width, palmMoved);
     std::fprintf(f, "// it was fitted. In the form of src\\m320carry.h (hands.cpp's m320::SetHold(kCarry, ...)): put in its place to try it.\n");
     std::fprintf(f, "// Made again by, from the project's folder in an x86 developer prompt:\n");
     std::fprintf(f, "//   cl /nologo /EHsc /O2 /std:c++17 /DNOMINMAX /DWIN32_LEAN_AND_MEAN /I src /I tools /Febuild\\basegrip.exe /Fobuild\\ tools\\basegrip.cpp src\\handpose.cpp\n");
@@ -1212,7 +1228,7 @@ void WriteHeader(const Aim& aim, const Grip& g, const Check& c, const char* path
     std::fprintf(f, "constexpr float kRoundInGlove[12] = {");
     for (int k = 0; k < 12; ++k)
         std::fprintf(f, "%.6ff%s", g.round.place[k], k == 11 ? "};\n\n" : ", ");
-    std::fprintf(f, "// Each left glove bone (0-22) as handpose::PoseJoints gives it at width 1.15 (bind space -> glove space): the fitted pinch.\n");
+    std::fprintf(f, "// Each left glove bone (0-22) as handpose::PoseJoints gives it at width %.2f (bind space -> glove space): the fitted pinch.\n", g_width);
     std::fprintf(f, "constexpr float kFingers[23][12] = {\n");
     for (int b = 0; b < handpose::kBones; ++b) {
         std::fprintf(f, "    {");
@@ -1290,7 +1306,7 @@ bool Setup(const std::string& dir) {
     {
         handpose::JointPose open;
         float bones[handpose::kBones][12];
-        handpose::PoseJoints(open, kWidth, bones);
+        handpose::PoseJoints(open, g_width, bones);
         for (int f = 0; f < 5; ++f)
             for (int d = 1; d <= 3; ++d) {
                 float a[3], b[3];
@@ -1313,7 +1329,100 @@ bool Setup(const std::string& dir) {
 
 }  // namespace
 
+// ---- A table fitted on the old glove fitted again for the new hand (2026-12-09, tools/refit.h) ----
+//   basegrip <build folder> <out folder> refit <its header now> [shell12g] [threads <n>]
+// The pinch (kFingers) and the round in the glove (kRoundInGlove; with shell12g the shell's, kShellInGlove) read from its header (src\m320carry.h,
+// src\shellposes.h); measured on the round's own outline as the fit measures it (either hand alike: the right's is the left's mirror image on a thing
+// round its own line). Drawn from eight sides as fitted on the old glove (refit_made.bmp), drawn whole as the game draws it today (refit_before.bmp)
+// and fitted again (refit_after.bmp) into the out folder; the header written again in place: the table (and the round in the glove, if the hand had
+// to move on it), a paragraph on the refit above the table, the rest as it was.
+int RefitMode(const char* path, const std::string& outDir, int threads) {
+    std::string text;
+    {
+        FILE* f = nullptr;
+        if (fopen_s(&f, path, "rb") || !f) {
+            std::fprintf(stderr, "refit: can't read %s\n", path);
+            return 1;
+        }
+        char buffer[4096];
+        for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0;)
+            text.append(buffer, n);
+        fclose(f);
+    }
+    const std::string inGloveName = g_shell12g ? "kShellInGlove" : "kRoundInGlove";
+    float inGlove[12], old[handpose::kBones][12];
+    if (!refit::ReadNumbers(text, inGloveName, inGlove, 12) || !refit::ReadNumbers(text, "kFingers", &old[0][0], handpose::kBones * 12)) {
+        std::fprintf(stderr, "refit: %s and kFingers aren't both in %s\n", inGloveName.c_str(), path);
+        return 1;
+    }
+    Grip g;
+    auto placeRound = [&](const float* place) {
+        std::memcpy(g.round.place, place, sizeof(g.round.place));
+        InvertRigid(g.round.place, g.round.inverse);
+        const float b[3] = {kLine[0], kLine[1], kBaseZ};
+        Apply(g.round.place, b, g.round.B);
+        for (int k = 0; k < 3; ++k)
+            g.round.N[k] = g.round.place[k * 4 + 2];
+        Normalize(g.round.N);
+    };
+    placeRound(inGlove);
+    const refit::Distance distance = [](const float* q) {
+        return g_profile.Distance(q[2], std::hypot(q[0] - g_profile.axis[0], q[1] - g_profile.axis[1]));
+    };
+    std::printf("refit kFingers from %s: on the %s's outline\n", path, g_shell12g ? "shell" : "round");
+    const refit::Fit fit = refit::Refit(old, g.round.inverse, distance, g_glove, kAllowed * 1000.0f, threads);
+    refit::Print(fit);
+    const bool moved = fit.move[0] != 0.0f || fit.move[1] != 0.0f || fit.move[2] != 0.0f;
+    float newInGlove[12];
+    InvertRigid(fit.place, newInGlove);
+    // The palm as the game's left is posed now (Pose's at width 1): the re-anchoring on it (hands.cpp, m320.cpp) is how far off it this table's palm is.
+    float open[handpose::kBones][12];
+    handpose::Pose(handpose::Fingers{}, 1.0f, open);
+    float palmOff = 0.0f;
+    for (int k = 0; k < 12; ++k)
+        palmOff = std::max(palmOff, std::fabs(fit.bones[1][k] - open[1][k]));
+    std::printf("  the palm (bone 1) %.0e off handpose::Pose's at width 1\n", palmOff);
+    float whole[handpose::kBones][12];
+    handpose::SkinTable(old, whole);
+    g_tableBones = old;
+    DrawSheet(g, (outDir + "\\refit_made.bmp").c_str(), g_plain);
+    g_tableBones = whole;
+    DrawSheet(g, (outDir + "\\refit_before.bmp").c_str(), g_plain);
+    placeRound(newInGlove);
+    g_tableBones = fit.bones;
+    DrawSheet(g, (outDir + "\\refit_after.bmp").c_str(), g_plain);
+    g_tableBones = nullptr;
+    if (!refit::ReplaceTable(text, "kFingers", fit.bones, 6) || (moved && !refit::ReplaceNumbers(text, inGloveName, newInGlove, 12, 6))) {
+        std::fprintf(stderr, "refit: can't write the table into the header's text\n");
+        return 1;
+    }
+    const size_t at = text.find("// Each left glove bone (0-22)");
+    if (at == std::string::npos) {
+        std::fprintf(stderr, "refit: no \"// Each left glove bone (0-22)\" line in %s\n", path);
+        return 1;
+    }
+    text.insert(at, refit::LinesLike(refit::Comment(refit::Note(fit, "tools\\basegrip.cpp", "refit (on its outline)")), text));
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "wb") || !f) {
+        std::printf("can't write %s\n", path);
+        return 1;
+    }
+    std::fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+    std::printf("wrote %s\n", path);
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    // "oldhand": the old left glove (g_width above), the word taken out of the arguments wherever it is.
+    for (int i = 1; i < argc; ++i)
+        if (!std::strcmp(argv[i], "oldhand")) {
+            g_width = 1.15f;
+            handpose::Tune("slim", &leftlike::kOldSlim, 1);
+            for (int j = i; j + 1 < argc; ++j)
+                argv[j] = argv[j + 1];
+            --argc, --i;
+        }
     if (argc < 4) {
         std::fprintf(stderr, "usage: basegrip <build folder> <out folder> look <key=value ...> | fit <A|B|C|D> [key=value ...]\n");
         return 1;
@@ -1327,6 +1436,13 @@ int main(int argc, char** argv) {
         }
     if (!Setup(dir))
         return 1;
+    if (!std::strcmp(argv[3], "refit") && argc > 4) {
+        int threads = 4;
+        for (int i = 5; i + 1 < argc; ++i)
+            if (!std::strcmp(argv[i], "threads"))
+                threads = std::atoi(argv[i + 1]);
+        return RefitMode(argv[4], outDir, threads);
+    }
     if (!std::strcmp(argv[3], "look")) {
         Grip g;
         // A start: the fingers a little bent, the ring and little folded, the thumb out in front of the palm.

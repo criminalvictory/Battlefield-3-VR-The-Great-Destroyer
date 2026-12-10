@@ -101,6 +101,19 @@ constexpr HeldRow kHeld[] = {
     {"saiga12k", 14970, 0.0f, {-0.032f, -0.080f, 0.193f}, {-0.006f, -0.034f, 0.589f}, 0, "Saiga 12K", "handguard", 0},
     // Operation Swordbreaker's PKP (2026-11-18): heavy, as the M240 and the M249.
     {"pkp", 23298, 0.14f, {-0.054f, -0.112f, 0.251f}, {0.015f, -0.073f, 0.715f}, 2, "PKP", "handguard", 0},
+    // Comrades' AS Val (2026-12-09, src/asvalrows.h's: its palms its own reloads' still stretches, its up 0 till the zoomed line's mean): metal.
+    {"asval", 15012, 0.0f, {-0.0316f, -0.0795f, 0.1909f}, {0.0027f, -0.0349f, 0.5175f}, 0, "AS Val", "handguard", 0},
+    // Comrades' F2000 (2026-12-09, src/f2000rows.h's, the street guns' lane: its palms its recordings' still frames before the first shot, its sights'
+    // line level, up 0): metal.
+    {"f2000", 18720, 0.0f, {-0.0242f, -0.0693f, 0.2944f}, {0.0053f, -0.0799f, 0.4885f}, 0, "F2000", "handguard", 0},
+    // Comrades' SG 553 and MP7 (2026-12-09, src/sg553rows.h's and src/mp7rows.h's, the street guns' lane: their palms their recordings' still frames
+    // before the first shot, their sights' lines level, up 0): the SG 553 metal, the MP7 polymer (gunbodyfit's kPolymer: the hollow plastic's knock).
+    {"sg553", 17937, 0.0f, {-0.0553f, -0.1062f, 0.2591f}, {0.0060f, -0.0483f, 0.6109f}, 0, "SG 553", "handguard", 0},
+    {"mp7", 24186, 0.0f, {-0.0463f, -0.0852f, 0.2509f}, {0.0452f, -0.0627f, 0.4783f}, 1, "MP7", "handguard", 0},
+    // Comrades' G36C and P90 (2026-12-09, src/g36crows.h's and src/p90rows.h's, the street guns' lane: their palms their recordings' still frames before
+    // the first shot, their ups their dots' lines from the game's zoomed eyes): both polymer.
+    {"g36c", 21105, -0.06f, {-0.0331f, -0.0791f, 0.2139f}, {0.0054f, -0.0299f, 0.5380f}, 1, "G36C", "handguard", 0},
+    {"p90", 16398, 0.80f, {-0.0512f, -0.0925f, 0.2905f}, {0.0097f, -0.0706f, 0.4683f}, 1, "P90", "handguard", 0},
 };
 constexpr int kHeldCount = static_cast<int>(sizeof(kHeld) / sizeof(kHeld[0]));
 constexpr int kAn94 = 0, kM240 = 8, kStinger = 9;

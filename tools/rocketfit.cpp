@@ -15,7 +15,9 @@
 #include <string>
 #include <vector>
 
+#include "../src/leftlike.h"
 #include "meshdump.h"
+#include "refit.h"
 
 using namespace meshdump;
 
@@ -24,7 +26,11 @@ namespace {
 constexpr float kMiddle[3] = {0.537f, 1.098f, 0.207f};
 constexpr int8_t kDepth[handpose::kBones] = {0, 0, 3, 3, 0, 0, 0, 1, 0, 1, 3, 1, 0, 1, 0, 3, 2, 2, 1, 2, 2, 2, 3};
 constexpr float kRadius = 0.0445f;
-constexpr float kWidth = 1.15f;     // the user's palm width (hands.cpp g_leftWidth)
+// The glove the hand is fitted on: the new hand, every glove's since the owner's word of 2026-12-09 ("Well this new hand has to be the default now"):
+// the glove's own width, its fingers whole (handpose's own unspecified slim). "oldhand" anywhere among the arguments: the old left glove the tables
+// before 2026-12-09 were fitted on, its palm 1.15 across (hands.cpp's g_leftWidth then) and its fingers at 0.88 (leftlike::kOldSlim, set as
+// handpose's unspecified slim), to make such a table again bit for bit. docs/research/left-hand-like-right.md sections 12 and 13.
+float g_width = 1.0f;
 constexpr float kAllowed = 0.0025f; // a glove's soft: this far into the tube at most
 constexpr float kPi = 3.14159265f;
 constexpr float kSpreadApart[4] = {3.0f, 0.25f, -1.25f, -4.25f};  // the fingers' turn at their knuckles: Pose's spread 0.25
@@ -53,6 +59,8 @@ float g_baseCost = 0.0f;   // what the thumb's turn at its root costs, per degre
 float g_padSink = 0.006f;  // how far a last part's pad may go into the tube to bring its tip down. "pad=6" (mm)
 float g_tipGap = 0.0005f;  // ... until the tip's this near the surface
 bool g_why = false;
+// A table drawn as it is instead of a fit's pose (refit's pictures: as fitted, drawn whole, fitted again); none: the pose.
+const float (*g_tableBones)[12] = nullptr;
 int g_why1 = 0, g_why2 = 0, g_why3 = 0, g_whySink = 0, g_whyLaid = 0, g_whyReach = 0;
 float g_whyDeep = 1e9f;
 int g_boneOf[5][4];              // each finger's bone by how many joints out (1-3)
@@ -118,7 +126,7 @@ bool Close(const Tube& tube, handpose::JointPose& pose, float& angle, float low,
     float last = low;
     for (float a = low; a <= high; a += 2.0f) {
         angle = a;
-        handpose::PoseJoints(pose, kWidth, bones);
+        handpose::PoseJoints(pose, g_width, bones);
         if (GapOf(tube, bones, part) < -kAllowed) {
             if (a <= low)
                 return false;
@@ -126,7 +134,7 @@ bool Close(const Tube& tube, handpose::JointPose& pose, float& angle, float low,
             for (int i = 0; i < 4; ++i) {
                 const float m = (l + h) / 2;
                 angle = m;
-                handpose::PoseJoints(pose, kWidth, bones);
+                handpose::PoseJoints(pose, g_width, bones);
                 (GapOf(tube, bones, part) < -kAllowed ? h : l) = m;
             }
             angle = l;
@@ -145,7 +153,7 @@ void TipDown(const Tube& tube, handpose::JointPose& pose, float& angle, float hi
     float keep = angle;
     for (float a = angle; a <= high; a += 1.0f) {
         angle = a;
-        handpose::PoseJoints(pose, kWidth, bones);
+        handpose::PoseJoints(pose, g_width, bones);
         if (GapOf(tube, bones, g_seg[f][3]) < -g_padSink) {
             angle = keep;
             return;
@@ -181,7 +189,7 @@ bool LayFinger(const Tube& tube, const float* palmWay, const float* fingersWay, 
         if (!Close(tube, p, p.finger[k][2], 8.0f, 85.0f, g_seg[f][3]))
             continue;
         TipDown(tube, p, p.finger[k][2], 85.0f, f);
-        handpose::PoseJoints(p, kWidth, bones);
+        handpose::PoseJoints(p, g_width, bones);
         float tip[3];
         JointAt(bones, f, 3, tip);
         const float v[3] = {tip[0] - tube.O[0], tip[1] - tube.O[1], tip[2] - tube.O[2]};
@@ -222,7 +230,7 @@ bool LayThumb(const Tube& tube, const float* palmWay, const float* fingersWay, h
         if (!Close(tube, p, p.thumbLast, 5.0f, 85.0f, g_seg[0][3]))
             continue;
         TipDown(tube, p, p.thumbLast, 85.0f, 0);
-        handpose::PoseJoints(p, kWidth, bones);
+        handpose::PoseJoints(p, g_width, bones);
         float j1[3], j2[3], tip[3];
         JointAt(bones, 0, 1, j1), JointAt(bones, 0, 2, j2), JointAt(bones, 0, 3, tip);
         const float v[3] = {tip[0] - tube.O[0], tip[1] - tube.O[1], tip[2] - tube.O[2]};
@@ -265,7 +273,7 @@ bool FitAt(float turnDeg, float tiltDeg, float along, Result& r) {
     handpose::JointPose pose;
     std::memcpy(pose.fingerApart, kSpreadApart, sizeof(kSpreadApart));
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(pose, kWidth, bones);
+    handpose::PoseJoints(pose, g_width, bones);
     // Brought up out of the palm until the palm meets it.
     float low = 0.03f, high = 0.13f;
     auto place = [&](float h) {
@@ -299,7 +307,7 @@ bool FitAt(float turnDeg, float tiltDeg, float along, Result& r) {
         }
         fingersScore += lay.score * 0.25f;
     }
-    handpose::PoseJoints(pose, kWidth, bones);
+    handpose::PoseJoints(pose, g_width, bones);
     for (int k = 0; k < 4; ++k) {
         float tip[3];
         JointAt(bones, k + 1, 3, tip);
@@ -355,7 +363,7 @@ void Print(const Result& r) {
 // How each finger's parts really lie on the tube, from the mesh: the nearest vertex of each part to the surface (mm: negative in it).
 void PrintGaps(const Result& r) {
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(r.pose, kWidth, bones);
+    handpose::PoseJoints(r.pose, g_width, bones);
     std::printf("   gaps mm:");
     for (int f = 0; f < 5; ++f) {
         std::printf(" %s", f == 0 ? "thumb" : f == 1 ? "index" : f == 2 ? "middle" : f == 3 ? "ring" : "little");
@@ -392,7 +400,9 @@ void Draw(const std::vector<Result>& fits, const char* path) {
     for (int row = 0; row < static_cast<int>(fits.size()); ++row) {
         const Result& r = fits[row];
         float bones[handpose::kBones][12];
-        handpose::PoseJoints(r.pose, kWidth, bones);
+        handpose::PoseJoints(r.pose, g_width, bones);
+        if (g_tableBones)
+            std::memcpy(bones, g_tableBones, sizeof(bones));
         std::vector<float> placed(g_glove.size() * 3);
         for (size_t i = 0; i < g_glove.size(); ++i)
             PosePoint(bones, static_cast<int>(i), &placed[i * 3]);
@@ -471,7 +481,7 @@ void WriteTables(const Result& r, const char* path) {
     for (int k = 0; k < 12; ++k)
         std::fprintf(f, "%.5ff%s", hold[k], k == 11 ? "};\n" : ", ");
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(r.pose, kWidth, bones);
+    handpose::PoseJoints(r.pose, g_width, bones);
     std::fprintf(f, "constexpr float kFingers[handpose::kBones][12] = {\n");
     for (int b = 0; b < handpose::kBones; ++b) {
         std::fprintf(f, "    {");
@@ -483,9 +493,101 @@ void WriteTables(const Result& r, const char* path) {
     std::printf("wrote %s\n", path);
 }
 
+// ---- A table fitted on the old glove fitted again for the new hand (2026-12-09, tools/refit.h) ----
+//   rocketfit <dump folder> <out.bmp> refit <its header now (src\rocketposes.h)> [threads <n>]
+// The hand on the case (kFingers) and the case in it (kCaseInHand) read from the header; measured on the case's body, 44.5 mm round its line, as the
+// fit measures it (the left hand alone holds it). Drawn as fitted on the old glove (<out>_made.bmp), drawn whole as the game draws it today
+// (<out>_before.bmp) and fitted again (<out.bmp>); the header written again in place: the table (and the case in the hand, if the hand had to move
+// on it), a paragraph on the refit above the case's line, the rest as it was.
+int RefitMode(const char* out, const char* path, int threads) {
+    std::string text;
+    {
+        FILE* f = nullptr;
+        if (fopen_s(&f, path, "rb") || !f) {
+            std::fprintf(stderr, "refit: can't read %s\n", path);
+            return 1;
+        }
+        char buffer[4096];
+        for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0;)
+            text.append(buffer, n);
+        fclose(f);
+    }
+    float inHand[12], old[handpose::kBones][12];
+    if (!refit::ReadNumbers(text, "kCaseInHand", inHand, 12) || !refit::ReadNumbers(text, "kFingers", &old[0][0], handpose::kBones * 12)) {
+        std::fprintf(stderr, "refit: kCaseInHand and kFingers aren't both in %s\n", path);
+        return 1;
+    }
+    auto inverse = [](const float* m, float* o) {
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                o[i * 4 + j] = m[j * 4 + i];
+        for (int i = 0; i < 3; ++i)
+            o[i * 4 + 3] = -(o[i * 4] * m[3] + o[i * 4 + 1] * m[7] + o[i * 4 + 2] * m[11]);
+    };
+    float toCase[12];
+    inverse(inHand, toCase);
+    const refit::Distance distance = [](const float* q) { return std::hypot(q[0], q[1] + 0.0935f) - kRadius; };
+    std::printf("refit kFingers from %s: on the case's body, %.1f mm round its line\n", path, kRadius * 1000.0f);
+    const refit::Fit fit = refit::Refit(old, toCase, distance, g_glove, kAllowed * 1000.0f, threads);
+    refit::Print(fit);
+    const bool moved = fit.move[0] != 0.0f || fit.move[1] != 0.0f || fit.move[2] != 0.0f;
+    float newInHand[12];
+    inverse(fit.place, newInHand);
+    // The pictures: the case's line in the glove (WriteTables' kAxisY, kHoldZ: its body's middle where the hand holds it), each table drawn as it is.
+    auto tubeOf = [](const float* hold, Tube& tube) {
+        const float at[3] = {0.0f, -0.0935f, -0.07f};
+        Apply(hold, at, tube.O);
+        for (int k = 0; k < 3; ++k)
+            tube.D[k] = hold[k * 4 + 2];
+        Normalize(tube.D);
+    };
+    const std::string picture = out;
+    const std::string stem = picture.size() > 4 && picture.compare(picture.size() - 4, 4, ".bmp") == 0 ? picture.substr(0, picture.size() - 4) : picture;
+    float whole[handpose::kBones][12];
+    handpose::SkinTable(old, whole);
+    Result r;
+    tubeOf(inHand, r.tube);
+    g_tableBones = old;
+    Draw({r}, (stem + "_made.bmp").c_str());
+    g_tableBones = whole;
+    Draw({r}, (stem + "_before.bmp").c_str());
+    tubeOf(newInHand, r.tube);
+    g_tableBones = fit.bones;
+    Draw({r}, picture.c_str());
+    g_tableBones = nullptr;
+    if (!refit::ReplaceTable(text, "kFingers", fit.bones) || (moved && !refit::ReplaceNumbers(text, "kCaseInHand", newInHand, 12))) {
+        std::fprintf(stderr, "refit: can't write the table into the header's text\n");
+        return 1;
+    }
+    const size_t at = text.find("constexpr float kCaseInHand");
+    if (at == std::string::npos) {
+        std::fprintf(stderr, "refit: no kCaseInHand line in %s\n", path);
+        return 1;
+    }
+    text.insert(at, refit::LinesLike(refit::Comment(refit::Note(fit, "tools\\rocketfit.cpp", "refit (on the case's body)")), text));
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "wb") || !f) {
+        std::printf("can't write %s\n", path);
+        return 1;
+    }
+    std::fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+    std::printf("wrote %s\n", path);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    // "oldhand": the old left glove (g_width above), the word taken out of the arguments wherever it is.
+    for (int i = 1; i < argc; ++i)
+        if (!std::strcmp(argv[i], "oldhand")) {
+            g_width = 1.15f;
+            handpose::Tune("slim", &leftlike::kOldSlim, 1);
+            for (int j = i; j + 1 < argc; ++j)
+                argv[j] = argv[j + 1];
+            --argc, --i;
+        }
     if (argc < 3) {
         std::fprintf(stderr, "usage: rocketfit <build folder> <out.bmp> [pick turn tilt along out.h]\n");
         return 1;
@@ -550,6 +652,13 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    if (argc > 4 && !std::strcmp(argv[3], "refit")) {
+        int threads = 4;
+        for (int i = 5; i + 1 < argc; ++i)
+            if (!std::strcmp(argv[i], "threads"))
+                threads = std::atoi(argv[i + 1]);
+        return RefitMode(argv[2], argv[4], threads);
+    }
     if (argc > 7 && !std::strcmp(argv[3], "pick")) {  // options after them
         Result r;
         if (!FitAt(static_cast<float>(std::atof(argv[4])), static_cast<float>(std::atof(argv[5])), static_cast<float>(std::atof(argv[6])), r)) {

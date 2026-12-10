@@ -202,6 +202,31 @@ constexpr Emitter kEmitters[] = {
     // The SCAR-H (the game's own files, Weapons/SCAR-H/SCAR-H, 2026-12-02; scarhrows.h): FX_ShellEjection_762, the G3A3's own effect, at (-0.0175323
     // 0.0283356 0.444523) with no turn, 9 degrees about y zoomed (UseZoomRotation), the G3A3's throw. Only with weapon.txt "scarh 1" (its held row).
     {"scarh", casings::k762, {-0.0175f, 0.0283f, 0.4445f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.0f, 3.0f, 1.0f, 4.0f, 1.5f},
+    // The AS Val (the game's own files, Weapons/ASVal/ASVal, 2026-12-09; asvalrows.h): FX_ShellEjection_M_Russian, the AK-74M's own effect, at (-0.008
+    // 0.028 0.40) with no turn, 9 degrees about y zoomed (UseZoomRotation), the AK-74M's throw. Its 9x39 case is the 5.45's length (39 mm), a little
+    // wider: the table's nearest. Off with weapon.txt "asval 0" (its held row).
+    {"asval", casings::k545, {-0.008f, 0.028f, 0.40f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.0f, 3.0f, 1.0f, 4.0f, 1.5f},
+    // The F2000 (the game's own files, Weapons/F2000/F2000, 2026-12-09; f2000rows.h; the street guns' lane): FX_ShellEjection_M, the M416's own effect,
+    // at (-0.01 0.055 0.56), the mouth of its forward ejection tube on its right, turned (0 9 35) and not again zoomed (UseZoomRotation false), the
+    // M416's throw turned so. 5.56 brass. Off with weapon.txt "f2000 0" (its held row).
+    {"f2000", casings::k556, {-0.010f, 0.055f, 0.560f}, {0.0f, 9.0f, 35.0f}, {0.0f, 9.0f, 35.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The SG 553 (the game's own files, Weapons/SG553LB/SG553LB, 2026-12-09; sg553rows.h; the street guns' lane): FX_ShellEjection_M, the M416's own
+    // effect, at (-0.0151 0.0289 0.4712) with no turn, 9 degrees about y zoomed (UseZoomRotation), the M416's throw. 5.56 brass. Off with weapon.txt
+    // "sg553 0" (its held row).
+    {"sg553", casings::k556, {-0.015f, 0.029f, 0.471f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The MP7 (the game's own files, Weapons/MP7/MP7, 2026-12-09; mp7rows.h): FX_ShellEjection_46mm at (-0.0112 -0.0017 0.3087) with no turn, 9 degrees
+    // about y zoomed (UseZoomRotation). The effect's own emitter wasn't read: its throw taken as the pistol's _S (the UMP-45's way), and its brass as the
+    // 9 mm's, the nearest the table has to the 4.6x30 (FLAGGED: a 4.6 case is narrower, 1 mm longer). Off with weapon.txt "mp7 0" (its held row).
+    {"mp7", casings::k9, {-0.011f, -0.002f, 0.309f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.0f, -0.5f}, {-0.6f, 0.0f, -0.3f}, 1.0f, 2.5f, 1.0f, 4.0f, 0.75f},
+    // The G36C (the game's own files, Weapons/G36C/G36C, 2026-12-09; g36crows.h; the street guns' lane): FX_ShellEjection_M, the M416's own effect, at
+    // (-0.0127 0.0256 0.4105) with no turn, 9 degrees about y zoomed (UseZoomRotation), the M416's throw. 5.56 brass. Off with weapon.txt "g36c 0" (its
+    // held row).
+    {"g36c", casings::k556, {-0.013f, 0.026f, 0.410f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The P90 (the game's own files, Weapons/P90/P90, 2026-12-09; p90rows.h; the street guns' lane): FX_ShellEjection_46mm, the MP7's own effect, at
+    // (0 -0.05 0.2), turned (0 -15 90): its throw, the MP7's, turned down out of the bottom behind the grip, as the real P90 throws them; not turned again
+    // zoomed (UseZoomRotation false). Its brass as the 9 mm's, the nearest the table has to the 5.7x28 (FLAGGED: a 5.7 case is bottlenecked, 9 mm
+    // longer). Off with weapon.txt "p90 0" (its held row).
+    {"p90", casings::k9, {0.000f, -0.050f, 0.200f}, {0.0f, -15.0f, 90.0f}, {0.0f, -15.0f, 90.0f}, {-1.0f, 0.0f, -0.5f}, {-0.6f, 0.0f, -0.3f}, 1.0f, 2.5f, 1.0f, 4.0f, 0.75f},
 };
 // loose.cpp's shapes for each kind (loose.cpp:382-389).
 constexpr const char* kSpecNames[kKinds] = {"556", "545", "762", "9mm"};

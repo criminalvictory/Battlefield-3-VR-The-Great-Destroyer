@@ -137,14 +137,14 @@ bool Use(const char* name) {
     return g_current.load() != nullptr;
 }
 
-bool UseSoon(const char* name, bool& pending) {
+bool UseSoon(const char* name, bool& pending, bool always) {
     pending = false;
     if (!name) {
         g_current = nullptr;
         return false;
     }
-    if (!g_soon.load(std::memory_order_relaxed))
-        return Use(name);  // (no "firsthold 1": on this thread, as before)
+    if (!always && !g_soon.load(std::memory_order_relaxed))
+        return Use(name);  // (no "firsthold 1": on this thread, as before; the held Javelin's always on a thread of its own)
     std::unique_lock lock(g_mutex);
     try {
         const auto it = g_fields.find(name);

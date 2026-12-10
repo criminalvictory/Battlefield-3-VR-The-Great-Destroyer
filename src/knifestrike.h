@@ -76,6 +76,7 @@ constexpr uint64_t kGapMostMs = 100;     // no frame for longer (a hitch, bf3 ou
 constexpr float kJump = 0.15f;           // m
 constexpr float kJumpMost = 0.5f;        // m
 constexpr float kTipArm = 0.25f;         // m: the tip's distance from the controller's grip (the hand's 5 cm and the blade's 20)
+constexpr float kMacheteTipArm = 0.33f;  // m: ... Dima's machete's (its tip 32.9 cm from the palm's middle on it: kniferows.h kMacheteTip, kMacheteHold; the knife's 25.3)
 constexpr float kJumpSlack = 0.05f;      // m
 constexpr float kLeast = 0.01f;          // m: a tip's step under this is no path to cast
 constexpr float kBeyond = 0.02f;         // m: the blade's cast reaches this past its tip
@@ -160,8 +161,9 @@ inline const char* WhyWord(Why w) {
 // The longest step of the tip between two frames dtMs apart that is still the hand's own move (see kJump): a hard slash, the hand at 5-6 m/s and the
 // wrist sweeping the blade on top of it, passes 15 cm a frame at 72 Hz and its path is cast all the same; a tracking jump (the place leaping with no
 // speed to show for it) isn't.
-inline float JumpLimit(float speed, float angular, uint64_t dtMs) {
-    const float v = (std::isfinite(speed) && speed > 0.0f ? speed : 0.0f) + (std::isfinite(angular) && angular > 0.0f ? angular : 0.0f) * kTipArm;
+// arm: the tip's distance from the controller's grip (kTipArm, the knife's; kMacheteTipArm, the machete's).
+inline float JumpLimit(float speed, float angular, uint64_t dtMs, float arm = kTipArm) {
+    const float v = (std::isfinite(speed) && speed > 0.0f ? speed : 0.0f) + (std::isfinite(angular) && angular > 0.0f ? angular : 0.0f) * arm;
     const float most = 2.0f * v * static_cast<float>(dtMs) / 1000.0f + kJumpSlack;
     return most < kJump ? kJump : most > kJumpMost ? kJumpMost : most;
 }
@@ -225,6 +227,7 @@ struct In {
     bool placed = false;     // the blade's place in the world known this frame
     float guard[3] = {};     // the blade's guard and tip in the world, as drawn this frame
     float tip[3] = {};
+    float tipArm = kTipArm;  // the blade's tip from the controller's grip (Dima's machete's: kMacheteTipArm)
     float eye[3] = {};       // the game's own eye in the world (where its knife's hit starts; else the picture's head)
     bool test = false;       // "knifestrike test" with the stand-in: a cast from the eye to the tip too, when no tip's path is cast
     uint32_t self = 0;       // the player's own character (its physics entity), 0 not known
@@ -519,7 +522,7 @@ inline Out Step(State& s, const In& in) {
         a.path = false;
         // The tip's path since the frame before (a slash sweeps the blade across what it meets between two frames), never across a jump (past what the
         // controller's own speeds allow: JumpLimit) or a gap.
-        if (path && step >= kLeast && step <= JumpLimit(in.speed, in.angular, now - s.tipAt)) {
+        if (path && step >= kLeast && step <= JumpLimit(in.speed, in.angular, now - s.tipAt, in.tipArm)) {
             Ask& t = o.ask[o.asks++];
             std::memcpy(t.from, s.tipWas, sizeof(t.from));
             std::memcpy(t.to, in.tip, sizeof(t.to));

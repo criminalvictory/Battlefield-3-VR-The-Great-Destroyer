@@ -701,7 +701,8 @@ int main(int argc, char** argv) {
     // ---- t1-t3. The right glove in the left's layout: what hands.cpp keeps out of the gun with the left glove's spheres ----
     {
         // Row 5's shapes, the charging handle's V (hands.cpp's kLever*) and the magazine held, its thumb opposed (its kOnMag*); each at the right
-        // glove's own proportions (width 1, slim 1) and at the left's (1.15, the gloves' own slim).
+        // glove's own proportions (width 1, slim 1) and at the old left's (1.15, the fingers at 0.88: leftlikeright 0, given outright since handpose's own
+        // unspecified slim is all of it, 2026-12-09).
         struct Named {
             const char* name;
             handpose::Fingers f;
@@ -727,7 +728,7 @@ int main(int argc, char** argv) {
             const char* name;
             float width, slim;
         };
-        const Proportion proportions[2] = {{"the right's 1/1", 1.0f, 1.0f}, {"the left's 1.15/0.88", 1.15f, 0.0f}};
+        const Proportion proportions[2] = {{"the right's 1/1", 1.0f, 1.0f}, {"the old left's 1.15/0.88", 1.15f, 0.88f}};
 
         // t1: the left's Pose is the right's PoseRight flipped back, bone for bone (the forearm's own 5 aside: RightToLeft gives it the cuff's 4).
         int poses = 0, same = 0, fifth = 0;

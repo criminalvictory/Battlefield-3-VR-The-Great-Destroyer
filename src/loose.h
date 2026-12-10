@@ -70,6 +70,12 @@ struct Spec {
     // of 200 let go of upside down, with its suppressor or without it). Given only to a gun with a fitted suppressor (hands.cpp, weapon.txt "suppressor
     // 1"); false: as before.
     bool tipBack = false;
+    // It rests only as the physics have it (the Javelin's, gunbodies.h: a 64-point hull round a long tube with its CLU and two grips under it; the owner,
+    // 2026-12-09, after the pictures of it turned onto its right side or over its top by a rule of its own: "It should fall however the physics allow
+    // it to fall.."): no tip ever turns it (loose.cpp's TipPropped), nothing but its contacts slows it, and it's put to rest only where it truly rests,
+    // still with its middle over the ground its points touch (inside the outline they make seen from above, its support), never caught balanced on an
+    // edge or slow at the start of a fall. false: as before, every other body bit for bit.
+    bool trueRest = false;
 };
 
 // Its weight (kg) with that many rounds in it: empty, and each round's on top (up to its capacity). What a start weighs it at.

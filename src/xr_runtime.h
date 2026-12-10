@@ -9,9 +9,9 @@ void OnPresent(IDXGISwapChain* swap);
 void OnResize();
 // weapon.txt "halfeye 1": a test: the left eye every other frame only.
 void SetHalfEye(bool on);
-// weapon.txt "forceheadless 1": a test with nobody in the headset: with the stand-in on, every frame is worked headless (the eyes as last
-// seen, turned by "standin"'s head pitch) even while the headset asks for frames, and nothing is handed to it. A headset left awake on a
-// desk asks for them all along, so without this the films looked wherever it lay.
+// weapon.txt "forceheadless 1": a test with nobody in the headset: with the stand-in on, every frame is worked headless (a standing level
+// head, the eyes 1.6 m up looking ahead, turned by "standin"'s head pitch; never the eyes as last seen) even while the headset asks for frames,
+// and nothing is handed to it. A headset left awake on a desk asks for them all along, so without this the films looked wherever it lay.
 void SetForceHeadless(bool on);
 // Whether weapon.txt "forceheadless 1" is on (input.cpp: a film's pulls work the fire button with the session focused only then).
 bool ForceHeadless();

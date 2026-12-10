@@ -6,7 +6,7 @@
 // barrel, its turn about the palm, the fingers' curl and the hand's place for the most glove
 // touching the handguard (within 2 mm of its surface) and nothing in it (the gun's distance field,
 // 1 mm). Prints the placement for hands.cpp and draws the fit from four sides into a .bmp.
-// Usage: gripfit <dump folder> <out.bmp> [z=place along the gun, default 0.56]
+// Usage: gripfit <dump folder> <out.bmp> [z=place along the gun, default 0.56] [oldhand]
 
 #include <algorithm>
 #include <cmath>
@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/leftlike.h"
 #include "meshdump.h"
 
 using namespace meshdump;
@@ -28,9 +29,12 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     const std::string dir = argv[1];
     float z0 = 0.56f;
+    bool oldHand = false;
     for (int i = 3; i < argc; ++i)
         if (!std::strncmp(argv[i], "z=", 2))
             z0 = static_cast<float>(atof(argv[i] + 2));
+        else if (!std::strcmp(argv[i], "oldhand"))
+            oldHand = true;
 
     Mesh gun;
     std::vector<GloveVertex> glove;
@@ -90,7 +94,14 @@ int main(int argc, char** argv) {
     };
     Fit best;
     const float pi = 3.14159265f;
-    constexpr float kWidth = 1.15f, kAllowed = 0.0006f, kTouch = 0.002f, kStep = 0.025f;
+    // The glove the hand is fitted on: the new hand, every glove's since the owner's word of 2026-12-09 ("Well this new hand has to be the default
+    // now"): the glove's own width, its fingers whole (handpose's own unspecified slim). "oldhand": the old left glove the fits before 2026-12-09 were
+    // made on, its palm 1.15 across (hands.cpp's g_leftWidth then) and its fingers at 0.88 (leftlike::kOldSlim, set as handpose's unspecified slim), to
+    // make such a fit again bit for bit. docs/research/left-hand-like-right.md sections 12 and 13.
+    const float width = oldHand ? 1.15f : 1.0f;
+    if (oldHand)
+        handpose::Tune("slim", &leftlike::kOldSlim, 1);
+    constexpr float kAllowed = 0.0006f, kTouch = 0.002f, kStep = 0.025f;
     // Every second vertex, by finger (0 the palm, 1 the thumb .. 5 the little finger).
     std::vector<int> byFinger[6];
     for (size_t i = 0; i < glove.size(); i += 2)
@@ -110,7 +121,7 @@ int main(int argc, char** argv) {
     handpose::Fingers open;
     open.spread = 0.1f;
     float openBones[handpose::kBones][12];
-    handpose::Pose(open, kWidth, openBones);
+    handpose::Pose(open, width, openBones);
     // The palm's middle: the hand is placed by it (curling doesn't move it).
     float palm[3] = {};
     for (int i : byFinger[0]) {
@@ -172,14 +183,14 @@ int main(int argc, char** argv) {
                     const int finger = which == 4 ? 1 : which + 2;
                     for (float c = kStep; c <= 1.0f + 1e-4f; c += kStep) {
                         curl = c;
-                        handpose::Pose(fingers, kWidth, bones);
+                        handpose::Pose(fingers, width, bones);
                         if (sinkOf(bones, at, finger, finger) > kAllowed) {
                             curl = c - kStep;
                             break;
                         }
                     }
                 }
-                handpose::Pose(fingers, kWidth, bones);
+                handpose::Pose(fingers, width, bones);
                 int touching = 0, thumb = 0, palmTouch = 0, far = 0;
                 for (int f = 0; f <= 5; ++f)
                     for (int i : byFinger[f]) {
@@ -216,7 +227,7 @@ int main(int argc, char** argv) {
                 m[1], m[2], best.at[0], m[3], m[4], m[5], best.at[1], m[6], m[7], m[8], best.at[2]);
 
     // All the glove's vertices with the best fit: how deep the deepest is, and which finger.
-    const std::vector<float> posed = PoseGlove(glove, fingers, kWidth);
+    const std::vector<float> posed = PoseGlove(glove, fingers, width);
     std::vector<float> placed(glove.size() * 3);
     float deepest = 0.0f;
     int deepestFinger = -1;

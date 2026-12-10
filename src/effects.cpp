@@ -27,6 +27,7 @@
 #include "overlay.h"
 #include "postpin.h"
 #include "scopeview.h"
+#include "scopezoom.h"
 #include "shadercache.h"
 #include "shaders.h"
 #include "skin.h"
@@ -1998,6 +1999,7 @@ void STDMETHODCALLTYPE Draw0(ID3D11DeviceContext* c, UINT count, UINT start) {
     NoteDraw(c, kPlain, count, 1);
     if (HiddenPs(c) || LensFlare(c, count))
         return;
+    scopezoom::GlareGuard keptOff(c, count);  // weapon.txt "scopeglare": an eye's glare quad kept off a magnified lens drawn before it (scopezoom.h)
     if (SunGlare(c, count)) {
         DrawDimmed(c, [&] { g_origDraw[0](c, count, start); });
         return;
@@ -2015,6 +2017,7 @@ void STDMETHODCALLTYPE Draw1(ID3D11DeviceContext* c, UINT count, UINT start) {
     NoteDraw(c, kPlain, count, 1);
     if (HiddenPs(c) || LensFlare(c, count))
         return;
+    scopezoom::GlareGuard keptOff(c, count);  // weapon.txt "scopeglare": an eye's glare quad kept off a magnified lens drawn before it (scopezoom.h)
     if (SunGlare(c, count)) {
         DrawDimmed(c, [&] { g_origDraw[1](c, count, start); });
         return;

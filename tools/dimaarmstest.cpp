@@ -12,7 +12,9 @@
 //       left collar, the body's with the spine); one source a bone, whatever draw of his it's in
 //   d5  the rows each of his draws needs (RowsOf): the gloves', the bare forearms', the chest and sleeves', as the sources say
 //   d6  no draw of his is any other the mod knows or the game drew on the levels with gloves (tools/barestatetest_draws.inc, 33 recordings; the gloves,
-//       Blackburn's arms, the knife, the machete, the M67, the mortar), nor another count from his starts or the M4A1's body (22194 from 312)
+//       Blackburn's arms, the knife, the machete, the M67, the mortar, the AS Val's six, the F2000's six, the SG 553's six, the MP7's nine, the G36C's four, the P90's eight), nor another
+//       count from his starts or the M4A1's
+//       body (22194 from 312)
 //   d7  RowPalette and FromRows on a frame drawn in the game's order (his depth passes, then the colour): each row's entry is its bone's matrix this
 //       frame (the first draw's missing bones the frame before's), a row with a bone never seen refused, FromRows puts each entry its source's matrix
 //       and leaves the entries no vertex uses, and a row not drawn refuses the whole draw
@@ -20,9 +22,17 @@
 //       each section's key, palette and unused entries as the tables say; his fingers' bind places against the Marines' (the fitted hands fit his)
 //   d9  the wiring in src (beside the build folder or in the working folder): DrawIndexed hands Dima's draws to DrawDimaArms only with weapon.txt
 //       "dimaarms" on, their gloves' draw counted as the Marines' gloves for empty hands' gate, DrawWithPalette's capture first, the word read and on
-//       without a line, the machete his knife only while his arms are drawn (hands.cpp, DrawKnifePart)
+//       without a line, the machete his knife only while his arms are drawn (hands.cpp, DrawKnifePart); the machete in his hand (its own switch,
+//       weapon.txt "machetehand", kniferows.h kMacheteApproval): the knife's way only on his levels, paired with his gloves' row, his glove by the
+//       machete's own hand and grip
 // Usage: dimaarmstest [--meshsets <folder of gamesounds --ui _mesh payloads>]   (the scan of every MeshSet of the game: d10, SKIP without it)
 
+#include "../src/asvalrows.h"
+#include "../src/f2000rows.h"
+#include "../src/mp7rows.h"
+#include "../src/sg553rows.h"
+#include "../src/g36crows.h"
+#include "../src/p90rows.h"
 #include "../src/barestate.h"
 #include "../src/dimaarms.h"
 #include "../src/emptyhands.h"
@@ -365,6 +375,51 @@ void NobodyElses() {
         others.push_back({d.count, d.start});
     others.push_back({7065, 0});
     others.push_back({7065, 7065});
+    // Comrades' AS Val, in his hands (src/asvalrows.h, 2026-12-09): its body, its depth pass, its rounds, its irons, its Kobra rail's two.
+    others.push_back({asvalrows::kBody, asvalrows::kBodyStart});
+    others.push_back({asvalrows::kDepth, asvalrows::kDepth});  // (its depth pass as drawn: 15450 from 15450, skin.cpp's "0" being "as many in as it has")
+    others.push_back({asvalrows::kRoundsCount, asvalrows::kRoundsStart});
+    others.push_back({asvalrows::kIronsCount, asvalrows::kIronsStart});
+    others.push_back({asvalrows::kRailCount, asvalrows::kRailStart});
+    others.push_back({asvalrows::kRailCount, asvalrows::kRailDepth});
+    // Comrades' F2000, in his hands (src/f2000rows.h, 2026-12-09, the street guns' lane): its body, its depth pass, its rounds, its own sight's three.
+    others.push_back({f2000rows::kBody, f2000rows::kBodyStart});
+    others.push_back({f2000rows::kDepth, f2000rows::kDepth});  // (its depth pass as drawn: 19032 from 19032)
+    others.push_back({f2000rows::kRoundsCount, f2000rows::kRoundsStart});
+    others.push_back({f2000rows::kSightCount, f2000rows::kSightStart});
+    others.push_back({f2000rows::kSightDotCount, f2000rows::kSightDotStart});
+    others.push_back({f2000rows::kSightDepth, f2000rows::kSightDepth});
+    // Comrades' SG 553 and MP7, in his hands (src/sg553rows.h, src/mp7rows.h, 2026-12-09, the street guns' lane): the SG 553's body, depth pass, rounds
+    // and its irons' three; the MP7's body, depth pass, dots, its regular magazine's three and its extended one's three (sockets of their own).
+    others.push_back({sg553rows::kBody, sg553rows::kBodyStart});
+    others.push_back({sg553rows::kDepth, sg553rows::kDepth});  // (its depth pass as drawn: 18249 from 18249)
+    others.push_back({sg553rows::kRoundsCount, sg553rows::kRoundsStart});
+    others.push_back({sg553rows::kSightCount, sg553rows::kSightStart});
+    others.push_back({sg553rows::kSightDotCount, sg553rows::kSightDotStart});
+    others.push_back({sg553rows::kSightDepth, sg553rows::kSightDepth});
+    others.push_back({mp7rows::kBody, mp7rows::kBodyStart});
+    others.push_back({mp7rows::kDepth, mp7rows::kDepth});  // (24294 from 24294)
+    others.push_back({mp7rows::kDotsCount, mp7rows::kDotsStart});
+    others.push_back({mp7rows::kRoundsCount, mp7rows::kRoundsStart});
+    others.push_back({mp7rows::kMagCount, mp7rows::kMagStart});
+    others.push_back({mp7rows::kMagDepthCount, mp7rows::kMagDepthStart});
+    others.push_back({mp7rows::kExtMagCount, mp7rows::kExtMagStart});
+    others.push_back({mp7rows::kExtRoundsCount, mp7rows::kExtRoundsStart});
+    others.push_back({mp7rows::kExtDepthCount, mp7rows::kExtDepthStart});
+    // Comrades' G36C and P90, in his hands (src/g36crows.h, src/p90rows.h, 2026-12-09, the street guns' lane): the G36C's body, depth pass, rounds and
+    // its sight's dots; the P90's body, depth pass and its irons' six (the shared back and front sights at its sockets).
+    others.push_back({g36crows::kBody, g36crows::kBodyStart});
+    others.push_back({g36crows::kDepth, g36crows::kDepth});  // (21525 from 21525)
+    others.push_back({g36crows::kRoundsCount, g36crows::kRoundsStart});
+    others.push_back({g36crows::kDotsCount, g36crows::kDotsStart});
+    others.push_back({p90rows::kBody, p90rows::kBodyStart});
+    others.push_back({p90rows::kDepth, p90rows::kDepth});  // (16398 from 16398)
+    others.push_back({p90rows::kBackSightCount, p90rows::kBackSightStart});
+    others.push_back({p90rows::kBackDotsCount, p90rows::kBackDotsStart});
+    others.push_back({p90rows::kBackSightDepth, p90rows::kBackSightDepth});
+    others.push_back({p90rows::kFrontSightCount, p90rows::kFrontSightStart});
+    others.push_back({p90rows::kFrontDotCount, p90rows::kFrontDotStart});
+    others.push_back({p90rows::kFrontSightDepth, p90rows::kFrontSightDepth});
     for (const emptyhands::Gear& g : emptyhands::kGear)
         for (const emptyhands::GearDraw& d : g.draws)
             others.push_back({d.count, d.start});
@@ -782,6 +837,20 @@ void Wiring() {
                  "knife; each row the Marines' own way, its palette taken; the capture first; the word on without a line; the machete his knife only on his levels",
            gated && gloves && rows && capture && word && knife, "dispatch %s, gloves %s, rows %s, capture %s, word %s, machete %s", gated ? "yes" : "NO",
            gloves ? "yes" : "NO", rows ? "yes" : "NO", capture ? "yes" : "NO", word ? "yes" : "NO", knife ? "yes" : "NO");
+    // ... and Dima's machete in his hand (Comrades: its own switch, weapon.txt "machetehand", kniferows.h kMacheteApproval): its draws the knife's way only on
+    // his levels with its switch on (DrawKnifePart; MacheteOnDima as before otherwise), paired with his gloves' row as the Marines' gloves' (NoteKnifeGameHand
+    // from DrawDimaArms, its fresh rows only: the row's 45 entries hold the right hand's 23-44 and its palm 32), his glove drawn by the machete's own hand
+    // and grip (hands.cpp's GloveHand by the blade: kniferows.h kMacheteHoldHand, kMacheteGrip, fitted on his own hand).
+    const std::string step = BodyOf(hands, "void KnifeInHandStep(skin::HandTargets& t) {");
+    const int rowEntries = static_cast<int>(dimaarms::kMarineRows[dimaarms::kGlovesRow].count);
+    const bool inHand = Has(knifePart, "if (draw.machete && !(skin::MacheteInHand() && skin::DimaArmsLately()))") &&
+                        Has(dimaDraw, "if (fresh[r])\n                NoteKnifeGameHand(row.key);") &&
+                        Has(step, "g_knifeMachete = kind == slotkeys::Kind::kMachete;") && Has(step, "in.machete);") &&
+                        rowEntries >= knifehand::kFirst + knifehand::kBones && knifehand::kAnchor >= knifehand::kFirst &&
+                        knifehand::kAnchor < knifehand::kFirst + knifehand::kBones && knifehand::kDraws[4].machete && knifehand::kDraws[5].machete;
+    Report("d9", "Dima's machete in his hand: its draws the knife's way only on his levels with its switch on (as before otherwise), paired with his gloves' "
+                 "fresh row (its entries hold the right hand 23-44 and the palm), his glove by the machete's own hand and grip",
+           inHand, "%s (his gloves' row: %d entries)", inHand ? "yes" : "NO", rowEntries);
 }
 
 // ---- d10: every MeshSet of the game (optional) ----

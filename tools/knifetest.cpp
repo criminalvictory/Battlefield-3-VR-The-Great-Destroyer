@@ -1,5 +1,5 @@
-// The knife's prompts on the game's Fire (src/knifeprompt.h), B's slot keys for the knife and the claymore (src/slotkeys.h), the knife at the hip
-// (src/knifehip.h) and its swing (src/knifeswing.h), header only, run here as input.cpp and hands.cpp run them, on scripted frames at 72 Hz, with a
+// The knife's prompts on the game's Fire (src/knifeprompt.h), B's slot keys for the knife and the claymore (src/slotkeys.h), the knife at the left rib
+// cage (src/knifehip.h) and its swing (src/knifeswing.h), header only, run here as input.cpp and hands.cpp run them, on scripted frames at 72 Hz, with a
 // made-up game whose input shows the mod's Fire a frame after it goes down.
 //   K1  the names: the knife's and the machete's blueprints (and the guns' table's rows of them, from the game's data), whatever their case or slashes;
 //       a gun, the knife's unlock, nothing read
@@ -32,16 +32,23 @@
 //       nothing else to it (the controllers' rule: every control on the Quest 3 and 2 too)
 //   S10 the claymore's key unmeasured (the default): B held sends nothing either way, said; B tapped still the knife (S3-S8 run B held's rules as they'll
 //       be once it's measured)
-//   S11 the gun the hip brings back is the one B brings back, for six kits
+//   S11 the gun the rib cage brings back is the one B brings back, for six kits
+//   S12 the launcher pick's slot on thirteen kits by their blueprints (slotkeys::LauncherPickSlot, 2026-12-09): slot 5 on Guillotine's plaza (the
+//       Javelin, never the 870), the old rule's answer on every other kit (Rock's SMAW then Stinger exactly as before); the rifle pick's slot 1 there
+//       alone (RiflePickSlot: its second press within 0.5 s with the rifle up in a hand; never put away or lying, never a second or more apart)
+//   S13 Y held's and the swap button's slot (SwapSlot): the three in turn on Guillotine's plaza (M4A1 -> Javelin -> 870 -> M4A1: the Quest's only
+//       picks reach each gun); elsewhere as before, toward the launcher from slot 0, toward the rifle from the launcher pick's slot, the toggle from any
+//       other slot or none read (Rock, Swordbreaker, after the NoJavelin kit)
 //   W1  the swing's speed: a seated stab at 3.0 m/s one swing (2.0 m/s and 8 cm in 0.12 s), 1.6 m/s none (its move said slower), 2.08 one and 1.92
 //       none, "knifeswing 2 2.4", the speed's bounds
 //   W2  one press a swing: a long stab, a stab and its return, a slash and straight back: one each; two stabs with a quiet moment: two; 0.26 s apart: the
 //       second too soon (the knife's pace)
 //   W3  the tracking: a frame's 6 m/s with the hand still, a 40 cm jump, a frame unseen mid-stab: none
-//   W4  a stab 0.2 s after the knife came up presses nothing (its deploy), one 0.6 s on does; W8 the draw out of the hip as the knife comes up: nothing
+//   W4  a stab 0.2 s after the knife came up presses nothing (its deploy), one 0.6 s on does; W8 the draw out of the rib cage as the knife comes up:
+//       nothing
 //   W5  "knifeswing 0", the knife not up, the knife's hand changed mid-stab: nothing; W6 a fast pull back toward the body: none (a stab's return)
-//   W9  the reach that puts the knife back into the hip at 2.5 m/s (the left hand, the right across): none, said; with the hip off a swing; a backhand
-//       slash in front and a downward stab at the left side: swings
+//   W9  the reaches that put the knife back into the rib cage at 2.5 m/s: from in front none (a stab's return); from the left side and the right hand's
+//       across none, said, each a swing with the rib cage off; a backhand slash in front and a downward stab at the left side: swings
 //   K17 a swing at Uprising's stab with "knifeswing 1": one tap of Fire, seen; a swing over the tap nothing; counted at the prompt's going
 //   K18 no prompt: "knifeswing 1" nothing, "knifeswing 2" the knife's own attack; a gun up, the weapon not known, a fight, a quick-time key, a scripted
 //       moment, off foot, the trigger, out of front, "knifeswing 0": nothing, each said
@@ -49,37 +56,70 @@
 //   K20 "knifeprompt 0" at the stab: "knifeswing 1" nothing (its why), "knifeswing 2" the knife's own attack; K21 a grip and a swing together: one press
 //   K22 the trigger's press point through a tap (knifeprompt::TriggerDown as input.cpp's fire mapping runs it): resting at 0.45 Fire up after the tap
 //       (the old rule held it on), the trigger's own press and hysteresis as ever, mid-tap too; the stab's kit: no Fire into the gun
-//   H1  the hip's place: the reach test's hands in it, the belly, the shoulders, the chest, the right hip, the lap, a rifle's front out of it; "launcher
-//       rib" a point of both the rib's; "mirror 1" the right hip; a 1 cm grid of four settings: none of it a chest's, the belly's own zone or a gun's
-//       place, the belly's grown margin beside it the hip's; H1f the reach test's cross reach carried down to the hip in it from 40 to 57 cm down
-//   H2  Uprising after the stab, the AKS-74u on its shoulder: the left hand's squeeze at the hip key 6, the draw's sound, the squeeze the knife's; the
-//       knife in the left hand; let go at once at the hip: it stays; out, back, let go: key 1, the put-away's sound; the gun back: away
-//   H3  the right hand across: drawn and put back; H3b across in front of the belly's side (the reach test's cross reach at the hip's height) alike
-//   H4  eleven refusals, each said, quiet with a gun or a magazine in a hand; nothing at all with "knifehip 0", a module's squeeze, a hand guessed; the
-//       weapon not known said
-//   H5  a squeeze carried into the hip, squeezed 0.15 s before reaching it, a grip read again squeezed there: nothing; 0.04 s before: drawn
+//   H1  the left rib cage's place (the owner, 2026-12-09, after Operation Guillotine's bathroom fight; the left hip's before): the reach test's left hand
+//       at its side and its right hand across in it; not the belly, the shoulders, the chests, the right rib cage, the lap, a rifle's front; "launcher
+//       rib" behind the neck while the knife's place is on; "mirror 1" the right rib cage; a 1 cm grid of four settings: none of it a chest's grown by
+//       10 cm, the belly's own zone or a gun's place, the launchers' rib cut away; H1f the reach test's cross reach in it from 28 to 46 cm down
+//   H2  Uprising after the stab, the AKS-74u on its shoulder: the left hand's squeeze at the rib cage key 6, the draw's sound, the squeeze the knife's; the
+//       knife in the left hand; let go at once there: it stays; out, back, let go: key 1, the put-away's sound; the gun back: away
+//   H3  the right hand across: drawn and put back; H3b across at the rib cage's top (the reach test's 30 cm down) alike
+//   H4  a draw refused, each said, no key; quiet with a gun, a magazine or a grenade in a hand and in the moments (a scripted moment, a fight, a
+//       quick-time key, a seat, a pick); the machete said; nothing at all with "knifehip 0", a module's squeeze, a hand guessed; the weapon not known said
+//   H5  a squeeze carried into the rib cage, squeezed 0.15 s before reaching it, a grip read again squeezed there: nothing; 0.04 s before: drawn
 //   H6  put back refused, the knife staying: the knife alone (nothing to go back to), a prompt on Fire up, a scripted moment
-//   H7  the knife up by B: the left hand's squeeze at the hip takes it (no key); out, back, let go: put back
+//   H7  the knife up by B: the left hand's squeeze at the rib cage takes it (no key, the left trigger its attack); out, back, let go: put back
 //   H8  the game not switching: the key again at 0.6 s once, given up at 1.5 s (the draw: away; the put-back: the knife stays)
 //   H9  B's switch away with the knife up: away, no key; the weapon unread 0.1 s still up, 0.6 s away
-//   H10 Kaffarov's machete drawn as the knife; H11 one owner: the drawing hand's squeeze alone the knife's, while held
-//   H12 Night Shift's forced knife: the right's; put back: the M40A5's key, not taken by the game: the knife stays
-//   H13 a gun on the ground within the hand's reach at the hip (the magnet's column): the squeeze the take's, nothing drawn, said or claimed
-//   H14 a squeeze in the hip's egg where it's cut away, or by a hand guessed there: said with where (once a second); quiet with a gun in a hand
-//   C1-C8 the wiring no test compiles, read from hands.cpp, input.cpp, skin.cpp and xr_runtime.cpp beside the build folder: the hip after holsters'
-//       Update and before a prompt's use and the grasp; the grasp and the use leave the knife's squeeze and the hip alone; the asleep hand is the
-//       knife's; the swing into the knife's step through the trigger's own button, let go with everything; weapon.txt's words and their defaults (B off
-//       unless "slotkeys 1"); the trigger's press point by TriggerDown, a test's button handed over as the session comes back, the moves not said told;
-//       the quick-time step's empty hand by the knife's, a gun on the ground into the hip's step, the hip's middle for the swing; the left controller's
-//       aim with the knife in the left hand
+//   H10 Dima's machete in slot 7 with its switch off (the default till the owner approves it: kniferows.h kMacheteApproval): not drawn nor taken at the
+//       rib cage (said); a gun's shoulder still draws with it up. H10b with its switch on (weapon.txt "machetehand 1", or approved): Comrades' kit (the
+//       AS Val, the AKS-74u, the M67, the machete): drawn at the rib cage by the left hand (key 6), in that hand; taken by the right; put back by it
+//       (the AS Val's key 1); drawn and put back by the right hand across the body too
+//   H11 one owner: the drawing hand's squeeze alone the knife's, while held
+//   H12 Night Shift's forced knife: the right's, a let-go at the rib cage in its first 1.5 s refused quietly; put back: the M40A5's key, not taken by the
+//       game: the knife stays
+//   H13 a gun on the ground within the hand's reach at the rib cage (the magnet's column): the squeeze the take's, nothing drawn, said or claimed
+//   H14 a squeeze in the rib cage's egg where it's cut away, or by a hand guessed there: said with where (once a second); quiet with a gun in a hand
+//   H15 never stuck: the knife in the left hand, the right hand's squeeze at the right shoulder draws the M4A1 there (key 1, the draw's sound, the gun
+//       into that hand); the left at the left shoulder the 870 alike
+//   H16 a gun drawn at its shoulder with the knife up stays at its place when the drawing hand opened, held something or took 2 s
+//   H17 with the knife up, a squeeze at a gun's shoulder refused, each said: the knife's own hand with "knifeshoulders free", "knifeshoulders 0", no gun
+//       there, the stand-in's hand; quietly a prompt, a fight, a quick-time key, a grenade; drawn by the knife's own hand by the default ("knifeshoulders
+//       1") and by the other with "free"; a hand only guessed there (either): nothing at all; the holsters off: nothing
+//   H18 a squeeze 3 cm under the rib cage: a near miss said with how far and its Size, once a second, no key; 8 cm under or a gun in a hand: nothing; the
+//       knife let go 2 cm under its let-go egg: said as a let-go's near miss, the knife stays
+//   H19 the left trigger attacks with the knife in the left hand, outside a scripted moment, a fight and a quick-time key
+//   H20 Operation Guillotine's bathroom: the knife forced in its scene (the right's), the fight's squeezes at the rib cage refused quietly, the knife
+//       staying after it (no key) till the left takes it at the rib cage, puts it back: the M4A1's key, its record no new life
+//   H21 the other hand's take at the rib cage refused, the knife staying: a prompt on Fire up (quietly), a fight (quietly), the machete (said)
+//   H22 the holsters' arrival after a switch: a new life on a death or a load, a scripted moment, a scene's end window, but not the knife's own switch
+//   H23 the game's own knife (no key of the mod's, no scene: Night Shift's stairs guard): no gun drawn at a shoulder for 1.5 s (quietly), drawn after;
+//       by B's key or in a scripted moment: no hold
+//   H24 the knife's switch for OnGunChanged: its slot within 2 s; a shoulder's gun into the drawing hand, a put-back's never; taken: gone
+//   H25 the owner's reach after Guillotine's bathroom fight (the knife's right hand at the right shoulder): the M4A1 drawn into it by the default;
+//       "knifeshoulders free" refused; the grip held as it came there: nothing
+//   H26 a left-handed player's bathroom: the M4A1 in the left as the scene came, the knife forced 17 s on, put back by the right after the fight: the
+//       M4A1 into the left again (GunHandAtUp any age in a scripted moment, BackIntoLeft, gunprofile::OnChange); the 1.5 s age alone: the right
+//   C1-C11 the wiring no test compiles, read from hands.cpp, input.cpp, skin.cpp and xr_runtime.cpp beside the build folder: the rib cage after the
+//       holsters' Update and before a prompt's use and the grasp; the grasp and the use leave the knife's squeeze and the rib cage alone; the asleep hand
+//       is the knife's; the swing into the knife's step through the trigger's own button, let go with everything; weapon.txt's words and their defaults
+//       (the rib cage on, B off unless "slotkeys 1"); the trigger's press point by TriggerDown, a test's button handed over as the session comes back, the
+//       moves not said told; the quick-time step's empty hand by the knife's, a gun on the ground into the rib cage's step, its middle for the swing; the
+//       left controller's aim with the knife in the left hand; C9 the launchers' rib behind the neck, the rib's frame (grenades, carried things, key 6's
+//       time, the guns at their places), the knife's switch into OnGunChanged, the left trigger the knife's, the heading held at the rib cage only with
+//       the knife in a hand (by the let-go's margin); C10 key 6's time as held, the knife's key said with what it's for, the frames with the knife in no
+//       hand counted from the knife up in a scripted moment (in it, and after it drawn nowhere or not), the scene's end said with its time and frames,
+//       the hands' draws watched by eye from the knife up in the moment till 2 s after it (ToArms, DrawIndexed's key, Probe's line), skin.cpp's knife
+//       draw as it was; C11 the gun's hand as the knife came up by GunHandAtUp, the put-back into the left by BackIntoLeft, the rib test's round 6
+//   C12 input.cpp's picks: the buttons' and Y held's both through PickAsked (LauncherSlot, SwapSlot, RiflePickSlot with the rifle in a hand and its
+//       last press with the rifle up), the old rule and the old line's names gone, weapon.txt's pickpress through the same
 //   K15 the knife in the hand's numbers (src/kniferows.h) measured again from the game's own meshes: the knife's, the machete's, the claymore's
 //       sections, vertices, box, guard and grip, from their dumps in build\knife, build\machete, build\claymore (gamesounds --mesh; skipped without them)
 //   K16 kniferows.h itself: a blade's tip, guard and grip in order; the draws, the frame bone and the slash measured (Uprising's run, 2026-12-02), the
-//       body's place decided (the left hip), each row with where it comes from; the game's own hand on its grip (the hold row: knifehandtest) and the
-//       swing's speed owed as they stand, shipped or filled in (Missing the hand's row while owed, then the swing's; Ready with none), and input.cpp's
-//       line naming the hold row and the mode
-//   T   the time: each step of the prompt and B's well under a microsecond, the swing's under 2 us, the hip's under 5
-// Usage: knifetest (from the project's folder: K15 reads build\knife and the rest there; S9, K16 and C1-C8 read src\input.cpp, src\xrprofiles.h,
+//       body's place decided (the left rib cage, 2026-12-09), each row with where it comes from; the game's own hand on its grip (the hold row:
+//       knifehandtest) and the swing's speed owed as they stand, shipped or filled in (Missing the hand's row while owed, then the swing's; Ready with
+//       none), and input.cpp's line naming the hold row and the mode
+//   T   the time: each step of the prompt and B's well under a microsecond, the swing's under 2 us, the rib cage's under 5
+// Usage: knifetest (from the project's folder: K15 reads build\knife and the rest there; S9, K16 and C1-C11 read src\input.cpp, src\xrprofiles.h,
 // src\hands.cpp, src\skin.cpp and src\xr_runtime.cpp beside the build folder the test was built in, the source it was compiled from, else the working
 // folder's). The exit code is the number of failed checks.
 
@@ -98,6 +138,7 @@
 #include <utility>
 #include <vector>
 
+#include "../src/gunprofile.h"
 #include "../src/knifehip.h"
 #include "../src/knifeprompt.h"
 #include "../src/kniferows.h"
@@ -1114,8 +1155,8 @@ void RowMeshes() {
 }
 
 // K16: the header itself: a blade's tip, guard, grip and pommel in their order along y, the grip from the guard's back to the pommel; every row with
-// where it comes from; the draws, the frame bone and the slash measured (Uprising's run, 2026-12-02), the body's place decided (the owner, 2026-11-30: the
-// left hip); the game's own hand on its grip (tied to kniferows.h's hold row) and the swing's speed owed till their sessions fill them in. It holds as
+// where it comes from; the draws, the frame bone and the slash measured (Uprising's run, 2026-12-02), the body's place decided (the owner, 2026-12-09: the
+// left rib cage); the game's own hand on its grip (tied to kniferows.h's hold row) and the swing's speed owed till their sessions fill them in. It holds as
 // shipped AND after those fill-ins (the review of 2026-12-02: pinned to the shipped state, the measuring session's own rebuild failed it): the rows owed
 // counted as they stand, Missing() the hand's row while owed, then the swing's, Ready() only with none. input.cpp's line as the knife first comes up
 // names the row that gates the knife in the hand (the hold row) and the mode, never Missing()'s first row.
@@ -1133,7 +1174,7 @@ void RowOwed() {
         unmeasured += !o.measured;
         sourced += o.what && o.what[0] && o.from && o.from[0];
     }
-    const bool place = kOwed[kniferows::kOwedPlace].measured && std::strstr(kOwed[kniferows::kOwedPlace].from, "left hip") != nullptr;
+    const bool place = kOwed[kniferows::kOwedPlace].measured && std::strstr(kOwed[kniferows::kOwedPlace].from, "left rib cage") != nullptr;
     const bool swing = std::strstr(kOwed[kniferows::kOwedSwing].what, "swing") != nullptr;
     const bool handOwed = !(kniferows::kHold.measured && kniferows::kHold.path), swingOwed = !kOwed[kniferows::kOwedSwing].measured;
     // (The game's own hand on the grip is kniferows.h's hold row: measured once kHold's rest is measured and its slash's path recorded.)
@@ -1149,8 +1190,9 @@ void RowOwed() {
     const bool said = read && say.find("kniferows::kOwed[kniferows::kOwedHand]") != std::string::npos && say.find("kniferows::HoldReady()") != std::string::npos &&
                       say.find("skin::KnifeHandMode()") != std::string::npos && say.find("kniferows::Missing()") == std::string::npos;
     Report("K16", "the knife's rows: a blade's tip, guard, grip in order; the draws, frame bone and slash measured (Uprising, 2026-12-02), the body's place "
-                  "decided (the left hip), every row sourced; the game's hand on its grip (the hold row) and the swing's speed owed as they stand (shipped "
-                  "or filled in), Missing() the hand's row while owed then the swing's, Ready() with none; input.cpp's line names the hold row and the mode",
+                  "decided (the left rib cage), every row sourced; the game's hand on its grip (the hold row) and the swing's speed owed as they stand "
+                  "(shipped or filled in), Missing() the hand's row while owed then the swing's, Ready() with none; input.cpp's line names the hold row and "
+                  "the mode",
            order && place && swing && hand && sourced == kniferows::kOwedCount && rows && said,
            "order %d; %d of %d rows unmeasured (the hand's owed %d, the swing's %d), %d sourced, the place decided %d, the swing's row %d, the hand's row %d; "
            "Missing %s, Ready %d; input.cpp %s",
@@ -1159,7 +1201,7 @@ void RowOwed() {
            !read ? "not found (beside the build folder nor in the working folder)" : said ? "names the hold row and the mode" : "doesn't name them");
 }
 
-// ---- S10, S11: B held while the claymore's key is unmeasured; the hip's gun back is B's ----
+// ---- S10, S11: B held while the claymore's key is unmeasured; the rib cage's gun back is B's ----
 void RowSlotUnmeasured() {
     using slotkeys::Why;
     const Kit kit = KitOf({{0, "Weapons/M40A5/M40A5"}, {4, "Weapons/Gadgets/Claymore/Claymore"}, {7, "Weapons/Knife/Knife"}});
@@ -1179,7 +1221,7 @@ void RowSlotUnmeasured() {
 }
 
 void RowHipBackIsB() {
-    // The gun the hip brings back (knifehip::BackSlot) is the one B brings back (slotkeys::BackSlot) for every kit and gun before tried.
+    // The gun the rib cage brings back (knifehip::BackSlot) is the one B brings back (slotkeys::BackSlot) for every kit and gun before tried.
     struct Case {
         Kit kit;
         int before;
@@ -1205,15 +1247,144 @@ void RowHipBackIsB() {
         in.gameSlot = c.before;
         in.nowMs = 1000;
         knifehip::Step(s, in);
-        const int hip = knifehip::BackSlot(s, in);
+        const int rib = knifehip::BackSlot(s, in);
         const int bee = slotkeys::BackSlot(b.s, b.in);
-        same += hip == bee;
-        at += static_cast<size_t>(std::snprintf(said + at, sizeof(said) - at, "%s%d/%d", at ? " " : "", hip, bee));
+        same += rib == bee;
+        at += static_cast<size_t>(std::snprintf(said + at, sizeof(said) - at, "%s%d/%d", at ? " " : "", rib, bee));
         if (at >= sizeof(said))
             at = sizeof(said) - 1;
     }
-    Report("S11", "the hip's gun back is B's (the gun the knife came out from, else the first in slot 0, 1, 5; none with the knife alone)",
-           same == static_cast<int>(sizeof(cases) / sizeof(cases[0])), "hip/B: %s", said);
+    Report("S11", "the rib cage's gun back is B's (the gun the knife came out from, else the first in slot 0, 1, 5; none with the knife alone)",
+           same == static_cast<int>(sizeof(cases) / sizeof(cases[0])), "rib cage/B: %s", said);
+}
+
+// ---- S12, S13: the launcher pick's slot, the rifle pick's and Y held's way (slotkeys.h: LauncherPickSlot, RiflePickSlot, RifleUpPress, SwapSlot,
+// SwapToLauncher; input.cpp's LauncherSlot and PickAsked), on the campaign's kits by their blueprints' names, each slot's launcher and known bits from the
+// guns' table as ammo.cpp's NameIn has them (recoilguns::ByName: a row, and its kind a rocket, a missile or the AT4) ----
+bool PickLauncherRow(const char* name) {
+    const recoilguns::Row* row = name && name[0] ? recoilguns::ByName(name) : nullptr;
+    return row && (row->kind == recoil::Kind::kRocket || row->kind == recoil::Kind::kMissile || row->kind == recoil::Kind::kAt4);
+}
+void RowLauncherPick() {
+    struct PickKit {
+        const char* name;
+        const char* slot1;  // null: nothing there; "": a weapon there, its name not read yet
+        const char* slot5;  // likewise
+        int want;           // the launcher pick's slot
+        int rifleTwice;     // the rifle pick's slot at its second press within 0.5 s, the rifle up in a hand both times
+    };
+    const PickKit kits[] = {
+        {"Rock before the Stinger (the SMAW in 5)", nullptr, "Weapons/SMAW/SMAW", 5, 0},
+        {"Rock with FIM92A_SP_Valley in slot 1", "Weapons/FIM92A/FIM92A_SP_Valley", "Weapons/SMAW/SMAW", 1, 0},
+        {"Rock, the Stinger's name not yet read", "", "Weapons/SMAW/SMAW", 1, 0},
+        {"Guillotine (M4A1, 870 MCS, FGM148_SP)", "Weapons/Remington870/Remington870MCS", "Weapons/FGM148/FGM148_SP", 5, 1},
+        {"Guillotine, the Javelin's name not yet read", "Weapons/Remington870/Remington870MCS", "", 1, 0},
+        {"Guillotine after the NoJavelin kit", "Weapons/Remington870/Remington870MCS", nullptr, 1, 0},
+        {"Swordbreaker, the AT4 in slot 0 and the Mk11", "Weapons/MK11/MK11", nullptr, 1, 0},
+        {"Swordbreaker, the M4A1 and the Mk11", "Weapons/MK11/MK11", nullptr, 1, 0},
+        {"Uprising (nothing in slot 1)", nullptr, nullptr, 5, 0},
+        {"The Great Destroyer (two AKS-74u)", "Weapons/AKS74u/AKS74u", nullptr, 1, 0},
+        {"Semper Fidelis (the M1014)", "Weapons/M1014/M1014", nullptr, 1, 0},
+        {"Night Shift (the MP7)", "Weapons/MP7/MP7", nullptr, 1, 0},
+        {"Comrades (the AS Val)", "Weapons/ASVal/ASVal", nullptr, 1, 0},
+    };
+    int right = 0, changed = 0, rifle = 0;
+    bool onlyGuillotine = true;
+    char said[1024] = "";
+    size_t at = 0;
+    for (size_t k = 0; k < std::size(kits); ++k) {
+        const PickKit& c = kits[k];
+        const bool carried1 = c.slot1 != nullptr, known1 = c.slot1 && c.slot1[0] && recoilguns::ByName(c.slot1) != nullptr;
+        const int got = slotkeys::LauncherPickSlot(carried1, known1, PickLauncherRow(c.slot1), PickLauncherRow(c.slot5));
+        const int old = carried1 ? 1 : 5;  // (the rule before 2026-12-09)
+        right += got == c.want;
+        changed += got != old;
+        onlyGuillotine = onlyGuillotine && (got != old) == (k == 3);
+        // The rifle pick (RiflePickSlot): slot 1 only with three guns (the launcher pick raising slot 5, slot 1 carried), at a second press within 0.5 s
+        // of one with the rifle up in a hand, the rifle up in a hand again; never with it put away at its place or lying (no hand on it: its pick draws
+        // it), a second or more after (the owner's presses 1.0 and 3.8 s apart, making sure), from another slot or none read.
+        const auto r = [&](int gameSlot, bool inHand, unsigned long long since) { return slotkeys::RiflePickSlot(got, carried1, gameSlot, inHand, since); };
+        const bool rifleOk = r(0, true, 200) == c.rifleTwice && r(0, true, slotkeys::kRifleTwiceMs) == c.rifleTwice && r(0, true, slotkeys::kRifleTwiceMs + 1) == 0 &&
+                             r(0, true, 1000) == 0 && r(0, true, 3800) == 0 && r(0, true, ~0ull) == 0 && r(0, false, 200) == 0 && r(0, false, ~0ull) == 0 &&
+                             r(5, true, 200) == 0 && r(-1, true, 200) == 0 && r(1, true, 200) == 0;
+        rifle += rifleOk;
+        at += static_cast<size_t>(std::snprintf(said + at, sizeof(said) - at, "%s%s %d%s", at ? "; " : "", c.name, got, rifleOk ? "" : " (rifle pick wrong)"));
+        if (at >= sizeof(said))
+            at = sizeof(said) - 1;
+    }
+    const int n = static_cast<int>(std::size(kits));
+    // A press that a second may follow (RifleUpPress): the rifle up in a hand and raised by it; never put away or lying, never a press that raised slot 1.
+    const bool upPress = slotkeys::RifleUpPress(0, true, 0) && !slotkeys::RifleUpPress(0, false, 0) && !slotkeys::RifleUpPress(0, true, 1) &&
+                         !slotkeys::RifleUpPress(5, true, 0) && !slotkeys::RifleUpPress(-1, true, 0);
+    Report("S12", "the launcher pick's slot on every kit: slot 5 where slot 5's gun is a launcher and slot 1's is known to be none (Guillotine's plaza), "
+                  "else slot 1 whenever it holds a weapon (the Stinger, a name not read yet), else slot 5; the old rule's answer everywhere but Guillotine's "
+                  "plaza; the rifle pick raises slot 1 there alone, pressed twice within 0.5 s with the rifle up in a hand (never with it put away or lying, "
+                  "never presses a second or more apart)",
+           right == n && changed == 1 && onlyGuillotine && rifle == n && upPress, "%d of %d right, %d changed from the old rule, the rifle pick right on %d, "
+           "its first press %s: %s", right, n, changed, rifle, upPress ? "right" : "WRONG", said);
+    // S13: Y held's and Touch's button's slot (SwapSlot): with three guns (Guillotine's plaza: the M4A1, the Javelin the launcher pick's, the 870 in slot 1)
+    // the three in turn, M4A1 -> Javelin -> 870 -> M4A1, so the Quest (no D-pad, no trackpads: these are its only picks) reaches every gun; everywhere else
+    // (Rock and a Hard Place, Swordbreaker, after the NoJavelin kit, slot 1 empty) SwapToLauncher's way as before: from slot 0 toward the launcher pick,
+    // from the launcher pick's own slot toward the rifle, from anything else (the M320 in 2, a grenade in 6, the knife in 7, Rock's SMAW in 5 with the
+    // Stinger carried) or the game's slot not read, the toggle.
+    struct Way {
+        const char* name;
+        int gameSlot, launcherSlot;
+        bool carried1;
+        int want;  // the slot it raises whatever the toggle; -1 the toggle's own (true: the launcher pick's slot, false: the rifle's)
+    };
+    const Way ways[] = {
+        {"Rock with the Stinger, the M416 up", 0, 1, true, 1},
+        {"Rock with the Stinger, the Stinger up", 1, 1, true, 0},
+        {"Rock with the Stinger, the SMAW up", 5, 1, true, -1},
+        {"Rock, the M320 up", 2, 1, true, -1},
+        {"Rock before the Stinger, the M416 up", 0, 5, false, 5},
+        {"Rock before the Stinger, the SMAW up", 5, 5, false, 0},
+        {"Rock before the Stinger, the M320 up", 2, 5, false, -1},
+        {"Guillotine, the M4A1 up", 0, 5, true, 5},
+        {"Guillotine, the Javelin up", 5, 5, true, 1},
+        {"Guillotine, the 870 up", 1, 5, true, 0},
+        {"Guillotine, a grenade up", 6, 5, true, -1},
+        {"Guillotine, the knife up", 7, 5, true, -1},
+        {"Guillotine after the NoJavelin kit, the M4A1 up", 0, 1, true, 1},
+        {"Guillotine after the NoJavelin kit, the 870 up", 1, 1, true, 0},
+        {"Swordbreaker, the AT4 or M4A1 up", 0, 1, true, 1},
+        {"Swordbreaker, the Mk11 up", 1, 1, true, 0},
+        {"Uprising, nothing in slot 1", 0, 5, false, 5},
+        {"the game's slot not read", -1, 5, true, -1},
+        {"the game's slot not read (slot 1's pick)", -1, 1, true, -1},
+    };
+    int good = 0, asBefore = 0, notThree = 0;
+    char wrong[512] = "";
+    size_t w = 0;
+    for (const Way& c : ways) {
+        const int t = slotkeys::SwapSlot(c.gameSlot, c.launcherSlot, c.carried1, true), f = slotkeys::SwapSlot(c.gameSlot, c.launcherSlot, c.carried1, false);
+        const bool ok = c.want < 0 ? t == c.launcherSlot && f == 0 : t == c.want && f == c.want;
+        good += ok;
+        // Without three guns, bit for bit SwapToLauncher's way (Rock exactly as before for the Quest).
+        if (!slotkeys::ThreeGuns(c.launcherSlot, c.carried1)) {
+            ++notThree;
+            asBefore += t == (slotkeys::SwapToLauncher(c.gameSlot, c.launcherSlot, true) ? c.launcherSlot : 0) &&
+                        f == (slotkeys::SwapToLauncher(c.gameSlot, c.launcherSlot, false) ? c.launcherSlot : 0);
+        }
+        if (!ok && w + 1 < sizeof(wrong))
+            w += static_cast<size_t>(std::snprintf(wrong + w, sizeof(wrong) - w, "%s%s (%d %d)", w ? "; " : "", c.name, t, f));
+        if (w >= sizeof(wrong))
+            w = sizeof(wrong) - 1;
+    }
+    // The Quest's presses on the plaza from the M4A1: three presses visit the Javelin and the 870 and come back; from either, the M4A1 within two.
+    int at3 = 0;
+    bool visits5 = false, visits1 = false;
+    for (int k = 0; k < 3; ++k) {
+        at3 = slotkeys::SwapSlot(at3, 5, true, at3 == 0);
+        visits5 = visits5 || at3 == 5, visits1 = visits1 || at3 == 1;
+    }
+    const bool turn = at3 == 0 && visits5 && visits1;
+    Report("S13", "Y held's and the swap button's slot: with three guns (Guillotine's plaza) the three in turn, the M4A1, the Javelin, the 870 (the Quest's "
+                  "only picks reach each); everywhere else as before: toward the launcher from slot 0, toward the rifle from the launcher pick's slot, the "
+                  "toggle from any other slot or none read (Rock, Swordbreaker, after the NoJavelin kit)",
+           good == static_cast<int>(std::size(ways)) && asBefore == notThree && turn, "%d of %zu, as before without three guns %d of %d, the turn of three "
+           "%s%s%s", good, std::size(ways), asBefore, notThree, turn ? "right" : "WRONG", w ? ": wrong " : "", wrong);
 }
 
 // ---- W: the swing (knifeswing.h) on scripted hand paths at 72 Hz, in the room (y up, -z forward): a seated player's neck point 1.05 m up, the knife's
@@ -1383,7 +1554,7 @@ void RowSwing() {
     }
     {
         // W4: the knife's deploy. A stab 0.2 s after the knife came up: a swing that presses nothing (still coming up); 0.6 s on: pressed. W8: the draw out
-        // of the hip at 2.6 m/s as the knife comes up: nothing pressed.
+        // of the rib cage at 2.6 m/s as the knife comes up: nothing pressed.
         Swinger a;
         a.in.knifeUp = false;
         a.Still(700);
@@ -1398,14 +1569,15 @@ void RowSwing() {
         Report("W4", "a stab 0.2 s after the knife came up presses nothing (still coming up, said); one 0.6 s later presses",
                early == 0 && why == Why::kSettling && a.pressed == 1, "early %d (%s), later %d", early, knifeswing::WhyWord(why), a.pressed);
         Swinger d;
-        d.at[0] = -0.26f, d.at[1] = 1.05f - 0.48f, d.at[2] = 0.01f;  // (the left hip, in the room)
+        // (The left rib cage's middle in the room: the neck point 1.05 m up, the body facing -z.)
+        d.at[0] = knifehip::kRib.mid[0], d.at[1] = 1.05f + knifehip::kRib.mid[1], d.at[2] = -knifehip::kRib.mid[2];
         d.in.hand = 0;
         d.in.knifeUp = false;
         d.Still(300);
         d.in.knifeUp = true;
-        d.Move(0.5f, 1.0f, -1.0f, 2.6f, 300);  // (out of the hip, up and forward)
+        d.Move(0.5f, 1.0f, -1.0f, 2.6f, 300);  // (out of the rib cage, up and forward)
         d.Still(300);
-        Report("W8", "the draw out of the hip at 2.6 m/s as the knife comes up: nothing pressed", d.pressed == 0, "pressed %d, swings %d", d.pressed,
+        Report("W8", "the draw out of the rib cage at 2.6 m/s as the knife comes up: nothing pressed", d.pressed == 0, "pressed %d, swings %d", d.pressed,
                d.swings);
     }
     {
@@ -1452,30 +1624,35 @@ void RowSwing() {
                g.swings);
     }
     {
-        // W9: putting the knife back (weapon.txt "knifehip 1"): the left hand from 30 cm in front of and 20 cm under the neck point, 10 cm left, down and
-        // back into the left hip at 2.5 m/s (about 45 degrees down and back: no "back" by the body's heading): no swing, said "into the hip"; the same reach
-        // with the hip off: a swing (the review of 1863003); the right hand's reach across into it alike; a backhand slash in front of the body (the right
-        // hand moving left at 3 m/s, 60 cm from the hip) and a downward stab at the left side with the hip on: swings.
-        const float hip[3] = {-0.26f, 1.05f - 0.48f, 0.01f};  // (the left hip's middle in the room: the neck point 1.05 m up, the body facing -z)
-        const auto reach = [&](bool hipOn, int hand, const float from[3], float peak) {
+        // W9: putting the knife back (weapon.txt "knifehip", on by default) at the left rib cage, 2.5 m/s: from 30 cm in front of and 20 cm under the neck
+        // point, 10 cm left, its way 39 degrees off straight back (the knife held out in front, brought home): no swing, as a stab's return (knifeswing's
+        // "back" comes first) or into its place; from out at the left side (45 cm left, 25 cm under, 20 cm in front: 53 degrees off back) no swing, said
+        // "into the knife's holster", with the rib cage off a swing (the review of 1863003: the place's own way out matters there); the right hand's reach
+        // across into it alike (60 degrees off back), a swing with it off; a backhand slash in front of the body (the right hand moving left at 3 m/s) and
+        // a downward stab at the left side with the rib cage on: swings (the stab's way 41.5 degrees off the way to the rib's middle as it starts, past
+        // knifeswing's 40, about 50 by its swing's frame).
+        // (The left rib cage's middle in the room: the neck point 1.05 m up, the body facing -z.)
+        const float rib[3] = {knifehip::kRib.mid[0], 1.05f + knifehip::kRib.mid[1], -knifehip::kRib.mid[2]};
+        const auto reach = [&](bool ribOn, int hand, const float from[3], float peak) {
             Swinger s;
             s.in.hand = hand;
-            s.in.hip = hipOn;
+            s.in.hip = ribOn;
             for (int k = 0; k < 3; ++k)
-                s.at[k] = from[k], s.in.hipAt[k] = hip[k];
+                s.at[k] = from[k], s.in.hipAt[k] = rib[k];
             s.Still(700);
-            const float d[3] = {hip[0] - from[0], hip[1] - from[1], hip[2] - from[2]};
+            const float d[3] = {rib[0] - from[0], rib[1] - from[1], rib[2] - from[2]};
             const float n = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-            s.Move(d[0], d[1], d[2], peak, static_cast<unsigned long long>(2000.0f * n / peak));  // (its path: the whole way to the hip's middle)
+            s.Move(d[0], d[1], d[2], peak, static_cast<unsigned long long>(2000.0f * n / peak));  // (its path: the whole way to the rib's middle)
             s.Still(300);
             return s;
         };
-        const float leftFront[3] = {-0.10f, 0.85f, -0.30f}, rightFront[3] = {0.20f, 0.85f, -0.30f};
-        const Swinger in = reach(true, 0, leftFront, 2.5f), off = reach(false, 0, leftFront, 2.5f), across = reach(true, 1, rightFront, 2.8f);
+        const float leftFront[3] = {-0.10f, 0.85f, -0.30f}, leftSide[3] = {-0.45f, 0.80f, -0.20f}, rightFront[3] = {0.20f, 0.85f, -0.30f};
+        const Swinger in = reach(true, 0, leftFront, 2.5f), side = reach(true, 0, leftSide, 2.5f), sideOff = reach(false, 0, leftSide, 2.5f);
+        const Swinger across = reach(true, 1, rightFront, 2.8f), acrossOff = reach(false, 1, rightFront, 2.8f);
         Swinger slash;
         slash.in.hip = true;
         for (int k = 0; k < 3; ++k)
-            slash.in.hipAt[k] = hip[k];
+            slash.in.hipAt[k] = rib[k];
         slash.at[0] = 0.25f, slash.at[1] = 0.85f, slash.at[2] = -0.40f;
         slash.Still(700);
         slash.Move(-1.0f, -0.2f, 0.0f, 3.0f, 200);
@@ -1484,16 +1661,20 @@ void RowSwing() {
         stab.in.hand = 0;
         stab.in.hip = true;
         for (int k = 0; k < 3; ++k)
-            stab.in.hipAt[k] = hip[k];
+            stab.in.hipAt[k] = rib[k];
         stab.at[0] = -0.20f, stab.at[1] = 1.0f, stab.at[2] = -0.30f;
         stab.Still(700);
         stab.Move(0.0f, -1.0f, 0.0f, 3.0f, 200);
         stab.Still(300);
-        Report("W9", "the reach that puts the knife back into the hip at 2.5 m/s: no swing (said: into the hip), with the hip off a swing; the right hand's "
-                     "across alike; a backhand slash in front and a downward stab at the left side: swings",
-               in.swings == 0 && in.lastMove.moveShort == Short::kHip && off.pressed == 1 && across.swings == 0 && slash.pressed == 1 && stab.pressed == 1,
-               "into the hip %d (%s), hip off %d, across %d (%s), slash %d, stab %d", in.swings, knifeswing::ShortWord(in.lastMove.moveShort), off.pressed,
-               across.swings, knifeswing::ShortWord(across.lastMove.moveShort), slash.pressed, stab.pressed);
+        const bool home = in.swings == 0 && (in.lastMove.moveShort == Short::kBack || in.lastMove.moveShort == Short::kHip);
+        Report("W9", "the reaches that put the knife back into the rib cage: from in front no swing (a stab's return or into its place); from the left side "
+                     "and the right hand's across no swing (said: into its place), each a swing with the rib cage off; a backhand slash in front and a "
+                     "downward stab at the left side: swings",
+               home && side.swings == 0 && side.lastMove.moveShort == Short::kHip && sideOff.pressed == 1 && across.swings == 0 &&
+                   across.lastMove.moveShort == Short::kHip && acrossOff.pressed == 1 && slash.pressed == 1 && stab.pressed == 1,
+               "from in front %d (%s), the side %d (%s), off %d, across %d (%s), off %d, slash %d, stab %d", in.swings,
+               knifeswing::ShortWord(in.lastMove.moveShort), side.swings, knifeswing::ShortWord(side.lastMove.moveShort), sideOff.pressed, across.swings,
+               knifeswing::ShortWord(across.lastMove.moveShort), acrossOff.pressed, slash.pressed, stab.pressed);
     }
 }
 
@@ -1707,24 +1888,28 @@ void RowSwingPress() {
     }
 }
 
-// ---- H: the knife at the hip (knifehip.h), from the neck point in the body's axes (right, up, forward), on scripted frames at 72 Hz ----
+// ---- H: the knife at the left rib cage (knifehip.h: the owner's place of 2026-12-09; the left hip's before), from the neck point in the body's axes
+// (right, up, forward), on scripted frames at 72 Hz ----
 constexpr float kLeftReach[3] = {-0.24f, -0.45f, 0.03f};   // the reach test's left hand at the left side (2026-11-13)
-constexpr float kAcross[3] = {-0.22f, -0.50f, -0.06f};     // the right hand across to the left hip, behind the belly
-// The reach test's right hand across the body (2026-11-13: to the left rib, 20 cm left, 30-38 cm down, 5 cm in front of the neck point) carried down
-// to the hip's height: in front of the belly's side, where a right hand reaching across comes (the review of 1863003: once all but cut away).
-constexpr float kAcrossFront[3] = {-0.20f, -0.50f, 0.05f};
+// The reach test's right hand across the body to the left rib (2026-11-13: 20 cm left, 30-38 cm down, 5 cm in front of the neck point): its low end (21 cm
+// left, 6 cm in front) and its high end.
+constexpr float kAcross[3] = {-0.21f, -0.38f, 0.06f};
+constexpr float kAcrossFront[3] = {-0.20f, -0.30f, 0.05f};
 constexpr float kLapLeft[3] = {-0.15f, -0.62f, 0.28f};     // the hands on the lap, seated
 constexpr float kLapRight[3] = {0.15f, -0.62f, 0.28f};
 constexpr float kOutFront[3] = {-0.05f, -0.20f, 0.40f};    // out in front (a swing's place)
+constexpr float kRightShoulder[3] = {0.21f, -0.01f, -0.02f};   // the right shoulder's middle (holster.h's egg); the left's mirrored
+constexpr float kLeftShoulder[3] = {-0.21f, -0.01f, -0.02f};
+constexpr float kUnderRib[3] = {-0.245f, -0.53f, 0.025f};  // 3 cm under the rib cage's egg (its bottom 50 cm down): "kniferibtest 4"'s near miss
 
 struct Hip {
     knifehip::State s;
     knifehip::In in;
     holster::Settings set;
     unsigned long long now = 7000000;
-    int keys = 0, refusals = 0, clicks = 0, doubles = 0, draws = 0, stows = 0, misses = 0;
+    int keys = 0, refusals = 0, clicks = 0, doubles = 0, draws = 0, stows = 0, misses = 0, nears = 0;
     std::vector<knifehip::Event> events;
-    knifehip::Out last, lastKey, lastRefusal, lastMiss;
+    knifehip::Out last, lastKey, lastRefusal, lastMiss, lastNear;
     Hip(const Kit& kit, int gameSlot) {
         in.on = true;
         in.body = true;
@@ -1744,6 +1929,18 @@ struct Hip {
             in.hand[h].at[k] = p[k];
     }
     void Grip(int h, float v) { in.hand[h].squeeze = v; }
+    // The holsters on and a gun at each shoulder as hands.cpp fills them with the knife up (holster::GunAt; -1 none): the right's, the left's.
+    void Guns(int right = 0, int left = 1) {
+        in.holsters = true;
+        in.gunAt[static_cast<int>(holster::Place::kRightShoulder)] = right;
+        in.gunAt[static_cast<int>(holster::Place::kLeftShoulder)] = left;
+    }
+    // The knife up by B (its key 6 held by the mod just now: the game's own way, in the right hand, no hold-off).
+    void UpByB() {
+        in.knifeKeyAt = now;
+        in.gameSlot = knifehip::kKnifeSlot;
+        Frame();
+    }
     knifehip::Out Frame(unsigned long long dt = kStepMs) {
         now += dt;
         in.nowMs = now;
@@ -1756,6 +1953,8 @@ struct Hip {
             ++refusals, lastRefusal = o;
         if (o.miss)
             ++misses, lastMiss = o;
+        if (o.nearMiss)
+            ++nears, lastNear = o;
         clicks += o.click, doubles += o.doubleClick;
         draws += o.sound == knifehip::Sound::kDraw, stows += o.sound == knifehip::Sound::kStow;
         last = o;
@@ -1777,94 +1976,107 @@ struct Hip {
 Kit UprisingSilenced() {  // UsHumanSpSoldier_SP_Earthquake2_Silenced: the stab's kit
     return KitOf({{0, "Weapons/AKS74u/AKS74u"}, {6, "Weapons/M67/M67"}, {7, "Weapons/Knife/Knife"}});
 }
+Kit BankKit() {  // UsHumanSpSoldier_SP_005 in Operation Guillotine's bank (the M4A1 from the bridge's end, the kit's 870 MCS, an M67, the knife)
+    return KitOf({{0, "Weapons/M4A1/U_M4A1"}, {1, "Weapons/Remington870/U_870"}, {6, "Weapons/M67/M67"}, {7, "Weapons/Knife/Knife"}});
+}
 
 void RowHipPlace() {
     using holster::Place;
     holster::Settings def;
     const auto in = [](const float p[3], const holster::Settings& s) { return knifehip::SizeAt(p, s) <= 1.0f; };
-    const float hanging[3] = {-0.30f, -0.58f, 0.0f};
-    Report("H1a", "the left hip has the reach test's left hand at its side, the right hand across behind the belly, the left hand hanging by the seat",
-           in(kLeftReach, def) && in(kAcross, def) && in(hanging, def), "Sizes %.2f, %.2f, %.2f", static_cast<double>(knifehip::SizeAt(kLeftReach, def)),
-           static_cast<double>(knifehip::SizeAt(kAcross, def)), static_cast<double>(knifehip::SizeAt(hanging, def)));
+    const auto size = [&def](const float p[3]) { return static_cast<double>(knifehip::SizeAt(p, def)); };
+    const auto egg = [](const float p[3]) { return static_cast<double>(holster::Size(knifehip::kRib, p)); };
+    Report("H1a", "the left rib cage has the reach test's left hand at its side (24 cm left, 45 cm down, 3 cm in front) and its right hand across the body "
+                  "to the left rib (38 and 30 cm down)",
+           in(kLeftReach, def) && in(kAcross, def) && in(kAcrossFront, def), "Sizes %.2f, %.2f, %.2f", size(kLeftReach), size(kAcross), size(kAcrossFront));
     const float belly[3] = {0.0f, -0.43f, 0.13f}, shoulder[3] = {-0.21f, -0.01f, -0.02f}, chest[3] = {-0.08f, -0.18f, 0.12f},
-                rightHip[3] = {0.26f, -0.48f, -0.01f}, rifleFront[3] = {-0.05f, -0.25f, 0.40f};
-    Report("H1b", "not the hip: the belly, the left shoulder, the left chest, the right hip, the hands on the lap, a rifle's front held out",
-           !in(belly, def) && !in(shoulder, def) && !in(chest, def) && !in(rightHip, def) && !in(kLapLeft, def) && !in(kLapRight, def) &&
-               !in(rifleFront, def),
-           "none of them");
+                rightRib[3] = {0.245f, -0.365f, 0.025f}, rifleFront[3] = {-0.05f, -0.25f, 0.40f}, hanging[3] = {-0.27f, -0.62f, 0.0f},
+                oldHip[3] = {-0.30f, -0.58f, 0.0f};
+    Report("H1b", "not the rib cage: the belly, the left shoulder, the left chest, the right rib cage, the hands on the lap, a rifle's front held out, the arm "
+                  "hanging by the seat, the old hip's hanging hand",
+           !in(belly, def) && !in(shoulder, def) && !in(chest, def) && !in(rightRib, def) && !in(kLapLeft, def) && !in(kLapRight, def) &&
+               !in(rifleFront, def) && !in(hanging, def) && !in(oldHip, def),
+           "the egg's Sizes %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f, %.2f", egg(belly), egg(shoulder), egg(chest), egg(rightRib), egg(kLapLeft),
+           egg(kLapRight), egg(rifleFront), egg(hanging), egg(oldHip));
     holster::Settings rib = def;
-    rib.launcher = holster::Launcher::kRib;
-    const float both[3] = {-0.20f, -0.38f, -0.02f};  // (inside the rib's egg and the hip's)
-    Report("H1c", "with \"launcher rib\" a point of both eggs is the rib's (a gun's place wins), with the default the hip's",
-           holster::PlaceAt(both, rib) == Place::kLeftRib && !in(both, rib) && in(both, def), "rib %s, hip %d / %d", holster::Name(holster::PlaceAt(both, rib)),
-           in(both, rib), in(both, def));
+    rib.launcher = holster::Launcher::kRib;  // (holsters.txt "launcher rib" as read: hands.cpp moves it behind the neck while the knife's place is on)
+    const float both[3] = {-0.20f, -0.38f, -0.02f};  // (inside the launcher's rib egg and the knife's)
+    using holster::Launcher;
+    const bool with = knifehip::LauncherWith(Launcher::kRib, true) == Launcher::kNeck && knifehip::LauncherWith(Launcher::kRib, false) == Launcher::kRib &&
+                      knifehip::LauncherWith(Launcher::kShoulder, true) == Launcher::kShoulder &&
+                      knifehip::LauncherWith(Launcher::kNeck, true) == Launcher::kNeck && knifehip::LauncherWith(Launcher::kOff, true) == Launcher::kOff;
+    Report("H1c", "\"launcher rib\" goes behind the neck while the knife's place is on, the rib cage with \"knifehip 0\", the rest as asked; were it at the "
+                  "rib, a point of both eggs would be the launcher's (a gun's place wins), with the default the knife's",
+           with && holster::PlaceAt(both, rib) == Place::kLeftRib && !in(both, rib) && in(both, def), "LauncherWith %d; rib %s, the knife's %d / %d", with,
+           holster::Name(holster::PlaceAt(both, rib)), in(both, rib), in(both, def));
     holster::Settings mirror = def;
     mirror.mirror = true;
     const float rightReach[3] = {0.24f, -0.45f, 0.03f};
-    Report("H1d", "\"mirror 1\": the right hip, not the left", in(rightReach, mirror) && !in(kLeftReach, mirror), "right %d, left %d", in(rightReach, mirror),
-           in(kLeftReach, mirror));
-    // H1e: a 1 cm grid over the body, each settings: no point of the hip in a chest's egg grown by keepOut, the belly's own zone (where its takes are)
-    // or a gun's place; its size; how much of it is the belly's grown margin (holster::KeptOut's put-back and keepOut: the hip's since the review of
-    // 1863003, nothing taking an empty hand's squeeze there).
+    Report("H1d", "\"mirror 1\": the right rib cage, not the left", in(rightReach, mirror) && !in(kLeftReach, mirror), "right %d, left %d",
+           in(rightReach, mirror), in(kLeftReach, mirror));
+    // H1e: a 1 cm grid over the body, each settings: no point of the rib cage in a chest's egg grown by kChestTakeMost (10 cm: grenades and C4 by hand,
+    // however far their takes grow), the belly's own zone (where its takes are) or a gun's place; its size; with "launcher rib" as read, the launcher's
+    // place takes some of it (hands.cpp's LauncherWith moves it behind the neck).
     const holster::Settings* sets[4] = {&def, &rib, &mirror, nullptr};
     holster::Settings neck = def;
     neck.launcher = holster::Launcher::kNeck;
     sets[3] = &neck;
     int bad = 0;
-    long points[4] = {}, margin = 0;
+    long points[4] = {}, cut = 0;
     float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
     for (int k = 0; k < 4; ++k) {
         const holster::Settings& s = *sets[k];
-        const float more = s.keepOut;
+        const float more = std::max(s.keepOut, knifehip::kChestTakeMost);
         for (int x = -60; x <= 60; ++x)
             for (int y = -90; y <= 30; ++y)
                 for (int z = -40; z <= 50; ++z) {
                     const float p[3] = {x * 0.01f, y * 0.01f, z * 0.01f};
-                    if (!in(p, s))
+                    if (!in(p, s)) {
+                        cut += k == 0 && holster::Size(knifehip::kRib, p) <= 1.0f;
                         continue;
+                    }
                     ++points[k];
                     bad += holster::Size(holster::kLeftChestEgg, p, more) <= 1.0f || holster::Size(holster::Mirrored(holster::kLeftChestEgg), p, more) <= 1.0f ||
                            ammozone::Inside(p) || holster::PlaceAt(p, s) != Place::kNone;
-                    if (k == 0) {
-                        margin += holster::KeptOut(p, s);
+                    if (k == 0)
                         for (int i = 0; i < 3; ++i)
                             lo[i] = std::min(lo[i], p[i]), hi[i] = std::max(hi[i], p[i]);
-                    }
                 }
     }
-    Report("H1e", "a 1 cm grid: no point of the hip in a chest's egg, the belly's own zone or a gun's place (default, \"launcher rib\", \"mirror 1\", "
-                  "\"launcher neck\"); the hip at least 4 litres, the belly's grown margin beside it part of it",
-           bad == 0 && points[0] >= 4000 && points[1] > 0 && points[2] == points[0] && points[3] == points[0] && margin > 0,
-           "%d bad; %ld, %ld, %ld, %ld cm3, %ld cm3 of it the belly's margin; x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f m", bad, points[0], points[1],
-           points[2], points[3], margin, static_cast<double>(lo[0]), static_cast<double>(hi[0]), static_cast<double>(lo[1]), static_cast<double>(hi[1]),
+    Report("H1e", "a 1 cm grid: no point of the rib cage in a chest's egg grown by 10 cm, the belly's own zone or a gun's place (default, \"launcher rib\" as "
+                  "read, \"mirror 1\", \"launcher neck\"); the rib cage at least 5 litres; the launcher's rib would take some of it",
+           bad == 0 && points[0] >= 5000 && points[2] == points[0] && points[3] == points[0] && points[1] > 0 && points[1] < points[0],
+           "%d bad; %ld, %ld, %ld, %ld cm3 (%ld cm3 of the egg cut away); x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f m", bad, points[0], points[1], points[2],
+           points[3], cut, static_cast<double>(lo[0]), static_cast<double>(hi[0]), static_cast<double>(lo[1]), static_cast<double>(hi[1]),
            static_cast<double>(lo[2]), static_cast<double>(hi[2]));
-    // H1f: the reach test's right hand across the body (20 cm left, 5 cm in front of the neck point) carried down to the hip: in the hip from 40 to 57 cm
-    // down (the review of 1863003: from 53 to 57 cm alone before); 8 cm in front, and 18 cm left, at 48 cm down too; the hands on the lap still not.
-    int across = 0, acrossOf = 0;
-    float first = 0.0f, lastIn = 0.0f;
-    for (int y = 40; y <= 57; ++y) {
+    // H1f: the reach test's right hand across the body (20 cm left, 5 cm in front of the neck point, 30-38 cm down): in the rib cage all the way, and from
+    // 28 to 46 cm down; 8 cm in front and 18 cm left at 34 cm down too; the hands on the lap still not.
+    int across = 0, acrossOf = 0, from = 0, to = 0;
+    for (int y = 20; y <= 60; ++y) {
+        const float p[3] = {-0.20f, -y * 0.01f, 0.05f};
+        if (!in(p, def))
+            continue;
+        if (!from)
+            from = y;
+        to = y;
+    }
+    for (int y = 28; y <= 46; ++y) {
         const float p[3] = {-0.20f, -y * 0.01f, 0.05f};
         ++acrossOf;
-        if (in(p, def)) {
-            if (!across)
-                first = p[1];
-            lastIn = p[1];
-            ++across;
-        }
+        across += in(p, def);
     }
-    const float front8[3] = {-0.20f, -0.48f, 0.08f}, left18[3] = {-0.18f, -0.48f, 0.05f};
-    Report("H1f", "the reach test's cross reach (20 cm left, 5 cm in front) carried down: the hip's from 40 to 57 cm down; 8 cm in front and 18 cm left too",
-           across == acrossOf && in(front8, def) && in(left18, def) && in(kAcrossFront, def) && !in(kLapLeft, def),
-           "%d of %d cm in (%.2f..%.2f m), 8 cm in front %d, 18 cm left %d, Size %.2f at (-0.20, -0.50, 0.05)", across, acrossOf,
-           static_cast<double>(first), static_cast<double>(lastIn), in(front8, def), in(left18, def),
-           static_cast<double>(knifehip::SizeAt(kAcrossFront, def)));
+    const float front8[3] = {-0.20f, -0.34f, 0.08f}, left18[3] = {-0.18f, -0.34f, 0.05f};
+    Report("H1f", "the reach test's cross reach (20 cm left, 5 cm in front) in the rib cage from 28 to 46 cm down (its own 30-38 cm), 8 cm in front and "
+                  "18 cm left too; the lap not",
+           across == acrossOf && in(front8, def) && in(left18, def) && !in(kLapLeft, def), "%d of %d cm in (in from %d to %d cm down), 8 cm in front %d, "
+           "18 cm left %d", across, acrossOf, from, to, in(front8, def), in(left18, def));
 }
 
 void RowHipStories() {
     using knifehip::Event;
     {
         // H2: Uprising after the stab, the AKS-74u put away at its shoulder (both hands empty): the left hand at its side squeezes: key 6 (slot 7), the
-        // draw's sound and click, its squeeze the knife's while held; the game raises the knife: in the left hand; let go at the hip at once: nothing (it
+        // draw's sound and click, its squeeze the knife's while held; the game raises the knife: in the left hand; let go at the rib at once: nothing (it
         // hasn't left); out to swing, back, squeezed and let go there: key 1 (the AKS-74u, slot 0), the put-away's sound; the game switches: the gun back.
         Hip h(UprisingSilenced(), 0);
         h.For(200);
@@ -1882,13 +2094,13 @@ void RowHipStories() {
         h.For(150);
         const bool stays = h.keys == 1 && h.last.knifeHand == 0 && h.s.phase == knifehip::Phase::kUp;
         const bool whereSaid = drew.where[0] == kLeftReach[0] && drew.where[1] == kLeftReach[1] && drew.where[2] == kLeftReach[2];
-        Report("H2a", "the left hand's squeeze at the left hip with both hands empty: key 6 (slot 7), the draw's sound and a click, the squeeze the knife's, "
-                      "where it was said",
+        Report("H2a", "the left hand's squeeze at the left rib cage with both hands empty: key 6 (slot 7), the draw's sound and a click, the squeeze the "
+                      "knife's, where it was said",
                drew.event == Event::kDrawn && drew.key == 6 && drew.slot == 7 && drew.toKnife && drew.hand == 0 && drew.sound == knifehip::Sound::kDraw &&
                    drew.click && claimed && whereSaid,
                "event %s, key %d, slot %d, claimed %d, at %.2f %.2f %.2f", knifehip::EventWord(drew.event), drew.key, drew.slot, claimed,
                static_cast<double>(drew.where[0]), static_cast<double>(drew.where[1]), static_cast<double>(drew.where[2]));
-        Report("H2b", "... its key once while the game deploys; the knife up: in the left hand; let go at the hip at once: it stays (not left yet)",
+        Report("H2b", "... its key once while the game deploys; the knife up: in the left hand; let go at the rib cage at once: it stays (not left yet)",
                waiting && inHand && stays, "waiting %d, in hand %d, stays %d", waiting, inHand, stays);
         h.Place(0, kOutFront);
         h.For(300);
@@ -1902,13 +2114,14 @@ void RowHipStories() {
         const knifehip::Out back = h.lastKey;
         h.in.gameSlot = 0;
         h.Frame();
-        Report("H2c", "out and back to the hip, squeezed (the knife's) and let go: key 1 for the AKS-74u (slot 0), the put-away's sound; the gun back: away",
+        Report("H2c", "out and back to the rib cage, squeezed (the knife's) and let go: key 1 for the AKS-74u (slot 0), the put-away's sound; the gun back: "
+                      "away",
                itsSqueeze && h.keys == 2 && back.event == Event::kBack && back.key == 1 && back.slot == 0 && !back.toKnife && h.stows == 1 &&
                    h.last.event == Event::kGunBack && h.last.knifeHand == -1 && h.s.phase == knifehip::Phase::kAway,
                "squeeze the knife's %d, keys %d, back key %d slot %d, then %s", itsSqueeze, h.keys, back.key, back.slot, knifehip::EventWord(h.last.event));
     }
     {
-        // H3: the right hand across to the left hip draws it too, and puts it back.
+        // H3: the right hand across the body to the left rib cage (the reach test's, 38 cm down) draws it too, and puts it back.
         Hip h(UprisingSilenced(), 0);
         h.For(200);
         h.Place(1, kAcross);
@@ -1927,11 +2140,11 @@ void RowHipStories() {
         h.For(100);
         h.Grip(1, 0.0f);
         h.For(100);
-        Report("H3", "the right hand across to the left hip: drawn (key 6), in the right hand, put back (key 1)", drew.event == Event::kDrawn &&
-                   drew.hand == 1 && hand == 1 && h.lastKey.event == Event::kBack && h.lastKey.key == 1,
+        Report("H3", "the right hand across the body to the left rib cage (21 cm left, 38 cm down): drawn (key 6), in the right hand, put back (key 1)",
+               drew.event == Event::kDrawn && drew.hand == 1 && hand == 1 && h.lastKey.event == Event::kBack && h.lastKey.key == 1,
                "drawn %s by %d, hand %d, then %s key %d", knifehip::EventWord(drew.event), drew.hand, hand, knifehip::EventWord(h.lastKey.event),
                h.lastKey.key);
-        // H3b: the right hand reaching across in front of the belly's side (the reach test's cross reach at the hip's height): drawn and put back there.
+        // H3b: the right hand reaching across higher (the reach test's 30 cm down): drawn and put back there.
         Hip f(UprisingSilenced(), 0);
         f.For(200);
         f.Place(1, kAcrossFront);
@@ -1949,14 +2162,14 @@ void RowHipStories() {
         f.For(100);
         f.Grip(1, 0.0f);
         f.For(100);
-        Report("H3b", "the right hand across in front of the belly's side (20 cm left, 50 cm down, 5 cm in front): drawn (key 6) and put back (key 1)",
+        Report("H3b", "the right hand across at the rib cage's top (20 cm left, 30 cm down, 5 cm in front): drawn (key 6) and put back (key 1)",
                frontDrew.event == Event::kDrawn && frontDrew.hand == 1 && f.lastKey.event == Event::kBack && f.lastKey.key == 1 && f.misses == 0,
                "drawn %s by %d, then %s key %d, misses %d", knifehip::EventWord(frontDrew.event), frontDrew.hand, knifehip::EventWord(f.lastKey.event),
                f.lastKey.key, f.misses);
     }
     {
-        // H4: a draw refused: each why, said, no key; quiet (no double click) with a gun in a hand; nothing at all with "knifehip 0", a module's squeeze,
-        // or a hand not seen.
+        // H4: a draw refused: each why, said, no key; quiet (no double click) with a gun, a magazine or a grenade in a hand and in the moments (a fight's
+        // squeezes never buzz); nothing at all with "knifehip 0", a module's squeeze, or a hand not seen.
         struct Case {
             const char* what;
             void (*set)(knifehip::In&);
@@ -1967,14 +2180,16 @@ void RowHipStories() {
         const Case cases[] = {
             {"the right hand holds the gun", [](knifehip::In& in) { in.hand[1].holds = true; }, Why::kGunInHand, true},
             {"the left hand holds a magazine", [](knifehip::In& in) { in.hand[0].holds = true; }, Why::kGunInHand, true},
+            {"a grenade in the right hand", [](knifehip::In& in) { in.hand[1].grenade = true; }, Why::kGrenade, true},
             {"the gun on the ground", [](knifehip::In& in) { in.gunLies = true; }, Why::kGunLies, false},
             {"a take under way", [](knifehip::In& in) { in.take = true; }, Why::kTake, false},
-            {"a scripted moment", [](knifehip::In& in) { in.scripted = true; }, Why::kScripted, false},
-            {"a fight", [](knifehip::In& in) { in.fight = true; }, Why::kFight, false},
-            {"a quick-time key", [](knifehip::In& in) { in.quickTime = true; }, Why::kQuickTime, false},
-            {"a seat", [](knifehip::In& in) { in.seat = true; }, Why::kSeat, false},
-            {"a pick's key down", [](knifehip::In& in) { in.pick = true; }, Why::kPick, false},
+            {"a scripted moment", [](knifehip::In& in) { in.scripted = true; }, Why::kScripted, true},
+            {"a fight", [](knifehip::In& in) { in.fight = true; }, Why::kFight, true},
+            {"a quick-time key", [](knifehip::In& in) { in.quickTime = true; }, Why::kQuickTime, true},
+            {"a seat", [](knifehip::In& in) { in.seat = true; }, Why::kSeat, true},
+            {"a pick's key down", [](knifehip::In& in) { in.pick = true; }, Why::kPick, true},
             {"the cuffs in slot 7", [](knifehip::In& in) { in.kind[7] = slotkeys::KindOf(true, "Weapons/Handcuffs/Handcuff"); }, Why::kNoKnife, false},
+            {"Dima's machete in slot 7", [](knifehip::In& in) { in.kind[7] = slotkeys::KindOf(true, "Weapons/Machete/Machete"); }, Why::kMachete, false},
             {"the stand-in's hand", [](knifehip::In& in) { in.hand[0].own = false; }, Why::kNotOwn, false},
         };
         int good = 0;
@@ -1995,8 +2210,8 @@ void RowHipStories() {
             if (at >= sizeof(said))
                 at = sizeof(said) - 1;
         }
-        Report("H4a", "a draw refused, each said, no key: a gun or a magazine in a hand (quiet), the gun on the ground, a take, a scripted moment, a fight, a "
-                      "quick-time key, a seat, a pick's key, the cuffs in slot 7, the stand-in's hand",
+        Report("H4a", "a draw refused, each said, no key: a gun, a magazine or a grenade in a hand and the moments (a scripted moment, a fight, a quick-time "
+                      "key, a seat, a pick's key) quietly; the gun on the ground, a take, the cuffs or the machete in slot 7, the stand-in's hand",
                good == static_cast<int>(sizeof(cases) / sizeof(cases[0])), "%s", said);
         Hip off(UprisingSilenced(), 0);
         off.in.on = false;
@@ -2012,14 +2227,14 @@ void RowHipStories() {
             h->Grip(0, 1.0f);
             h->For(300);
         }
-        Report("H4b", "nothing at all with \"knifehip 0\" (not even the hip claimed), a squeeze a module has, a hand guessed; the weapon not known: said",
+        Report("H4b", "nothing at all with \"knifehip 0\" (not even the rib cage claimed), a squeeze a module has, a hand guessed; the weapon not known: said",
                off.keys == 0 && off.events.empty() && !off.last.at[0] && !off.last.live && busy.keys == 0 && busy.refusals == 0 && guessed.keys == 0 &&
                    guessed.refusals == 0 && unknown.keys == 0 && unknown.lastRefusal.why == knifehip::Why::kUnknown,
                "off: keys %d events %zu; busy %d/%d; guessed %d/%d; unknown %s", off.keys, off.events.size(), busy.keys, busy.refusals, guessed.keys,
                guessed.refusals, knifehip::WhyWord(unknown.lastRefusal.why));
     }
     {
-        // H5: a squeeze held from before the hand came to the hip: nothing; one 50 ms before it came: a draw (its window); one 150 ms before: nothing.
+        // H5: a squeeze held from before the hand came to the rib cage: nothing; one 50 ms before it came: a draw (its window); one 150 ms before: nothing.
         Hip a(UprisingSilenced(), 0);
         a.For(200);
         a.Grip(0, 1.0f);
@@ -2038,7 +2253,7 @@ void RowHipStories() {
         c.For(154);
         c.Place(0, kLeftReach);
         c.For(100);
-        // (A grip not read (its controller asleep), read again squeezed at the hip: never seen let go, no fresh squeeze: nothing.)
+        // (A grip not read (its controller asleep), read again squeezed at the rib: never seen let go, no fresh squeeze: nothing.)
         Hip d(UprisingSilenced(), 0);
         d.For(200);
         d.Place(0, kLeftReach);
@@ -2047,16 +2262,17 @@ void RowHipStories() {
         d.For(100);
         d.in.hand[0].read = true;
         d.For(200);
-        Report("H5", "a squeeze carried into the hip: nothing; squeezed 0.04 s before reaching it: drawn; 0.15 s before: nothing; a grip read again "
+        Report("H5", "a squeeze carried into the rib cage: nothing; squeezed 0.04 s before reaching it: drawn; 0.15 s before: nothing; a grip read again "
                      "squeezed there (never seen let go): nothing",
                a.keys == 0 && b.keys == 1 && c.keys == 0 && d.keys == 0, "held %d, 0.04 s %d, 0.15 s %d, read again %d", a.keys, b.keys, c.keys, d.keys);
     }
     {
-        // H6: put back refused, the knife stays: Uprising's knife alone (nothing to go back to: said, a double click); a prompt on Fire up (the stab); a
-        // scripted moment.
+        // H6: put back refused, the knife stays: Uprising's knife alone (nothing to go back to: said, a double click; past the 1.5 s the game's own knife
+        // holds still); a prompt on Fire up (the stab); a scripted moment (quiet).
         Hip a(KitOf({{0, "Weapons/Knife/Knife"}}), 0);
         a.Frame();
         const bool byGame = a.last.event == Event::kUpByGame && a.last.knifeHand == 1;
+        a.For(1600);
         a.Place(1, kOutFront);
         a.For(200);
         a.Place(1, kAcross);
@@ -2083,29 +2299,33 @@ void RowHipStories() {
             h->Grip(1, 0.0f);
             h->For(100);
         }
-        Report("H6", "put back refused, the knife stays: the knife alone (nothing to go back to: said, a double click), a prompt on Fire up, a scripted moment",
+        Report("H6", "put back refused, the knife stays: the knife alone (nothing to go back to: said, a double click), a prompt on Fire up, a scripted moment "
+                     "(quiet)",
                byGame && nothingBack && b.keys == 0 && b.lastRefusal.why == knifehip::Why::kPrompt && c.keys == 0 &&
-                   c.lastRefusal.why == knifehip::Why::kScripted,
-               "up by the game %d; alone: %s; prompt: %s; scripted: %s", byGame, knifehip::WhyWord(a.lastRefusal.why), knifehip::WhyWord(b.lastRefusal.why),
-               knifehip::WhyWord(c.lastRefusal.why));
+                   c.lastRefusal.why == knifehip::Why::kScripted && c.lastRefusal.quiet && c.doubles == 0,
+               "up by the game %d; alone: %s; prompt: %s; scripted: %s (quiet %d)", byGame, knifehip::WhyWord(a.lastRefusal.why),
+               knifehip::WhyWord(b.lastRefusal.why), knifehip::WhyWord(c.lastRefusal.why), c.lastRefusal.quiet);
     }
     {
-        // H7: the knife up by B (the right's, the game's): the left's squeeze at the hip takes it (its swing the left's), its squeeze the knife's; out,
-        // back, let go: put back.
-        Hip h(UprisingSilenced(), 7);
-        h.Frame();
+        // H7: the knife up by B (the right's, the game's): the left's squeeze at the rib cage takes it (its swing and its trigger the left's), its squeeze
+        // the knife's; out, back, let go: put back.
+        Hip h(UprisingSilenced(), 0);
+        h.For(100);
+        h.UpByB();
         h.Place(0, kLeftReach);
         h.For(100);
         h.Grip(0, 1.0f);
         h.Frame();
-        const bool taken = h.last.event == Event::kTaken && h.last.hand == 0 && h.last.knifeHand == 0 && h.last.busy[0] && h.keys == 0;
+        const bool taken = h.last.event == Event::kTaken && h.last.hand == 0 && h.last.knifeHand == 0 && h.last.busy[0] && h.keys == 0 &&
+                           knifehip::TriggerHand(h.last.knifeHand, h.in) == 0;
         h.Place(0, kOutFront);
         h.For(300);
         h.Place(0, kLeftReach);
         h.For(100);
         h.Grip(0, 0.0f);
         h.For(100);
-        Report("H7", "the knife up by B: the left hand's squeeze at the hip takes it into the left hand (no key); out, back, let go: put back (key 1)",
+        Report("H7", "the knife up by B: the left hand's squeeze at the rib cage takes it into the left hand (no key; the left trigger its attack); out, back, "
+                     "let go: put back (key 1)",
                taken && h.lastKey.event == Event::kBack && h.lastKey.hand == 0 && h.lastKey.key == 1, "taken %d, then %s by %d key %d", taken,
                knifehip::EventWord(h.lastKey.event), h.lastKey.hand, h.lastKey.key);
     }
@@ -2117,8 +2337,9 @@ void RowHipStories() {
         a.For(100);
         a.Grip(0, 1.0f);
         a.For(1600);
-        Hip b(UprisingSilenced(), 7);
-        b.Frame();
+        Hip b(UprisingSilenced(), 0);
+        b.For(100);
+        b.UpByB();
         b.Place(1, kOutFront);
         b.For(200);
         b.Place(1, kAcross);
@@ -2149,34 +2370,142 @@ void RowHipStories() {
                "gone %d, kept %d, then away %d", gone, kept, b.Saw(Event::kGone));
     }
     {
-        // H10: Kaffarov's machete in slot 7: drawn as the knife (key 6). H11: one owner: the claim only the drawing hand's, only while it's held; the other
-        // hand's squeeze elsewhere never.
-        Hip h(KitOf({{0, "Weapons/AK74M/AK74M"}, {7, "Weapons/Machete/Machete"}}), 0);
+        // H10: Dima's machete in slot 7 (Comrades, Kaffarov's): not drawn at the rib cage (no hold in the hand yet: said, a double click); with the machete
+        // up the game's way, the rib takes nothing (said) and a gun's shoulder still draws (never stuck). H11: one owner: the claim only the drawing hand's,
+        // only while it's held; the other hand's squeeze elsewhere never.
+        const Kit kit = KitOf({{0, "Weapons/AK74M/AK74M"}, {7, "Weapons/Machete/Machete"}});
+        Hip h(kit, 0);
         h.For(200);
         h.Place(0, kLeftReach);
         h.For(100);
         h.Grip(0, 1.0f);
-        h.Grip(1, 1.0f);  // (the right squeezed on the lap the same frame)
         const knifehip::Out o = h.Frame();
         h.For(100);
-        const bool held = h.last.busy[0] && !h.last.busy[1];
-        h.Grip(0, 0.0f);
-        h.For(100);
-        Report("H10", "Kaffarov's machete in slot 7: drawn as the knife (key 6)", o.key == 6 && o.event == Event::kDrawn, "key %d", o.key);
+        const bool refused = o.event == Event::kRefused && o.why == knifehip::Why::kMachete && o.doubleClick && h.keys == 0 && !o.busy[0];
+        Hip m(kit, 0);
+        m.Guns(-1, 0);  // (the AK-74M at the left shoulder)
+        m.For(200);
+        m.UpByB();
+        m.Place(0, kLeftReach);
+        m.For(100);
+        m.Grip(0, 1.0f);
+        m.For(100);
+        const bool noTake = m.lastRefusal.why == knifehip::Why::kMachete && m.last.knifeHand == 1 && m.keys == 0;
+        m.Grip(0, 0.0f);
+        m.Place(0, kLeftShoulder);
+        m.For(100);
+        m.Grip(0, 1.0f);
+        m.For(100);
+        const bool drawsGun = m.keys == 1 && m.lastKey.event == Event::kShoulderDraw && m.lastKey.key == 1 && m.lastKey.hand == 0;
+        Report("H10", "Dima's machete in slot 7: not drawn at the rib cage (said, a double click); up the game's way: not taken there (said), a gun's shoulder "
+                      "still draws (key 1)",
+               refused && noTake && drawsGun, "refused %d (%s), not taken %d, the gun drawn %d (%s key %d)", refused, knifehip::WhyWord(o.why), noTake,
+               drawsGun, knifehip::EventWord(m.lastKey.event), m.lastKey.key);
+        Hip k(KitOf({{0, "Weapons/AK74M/AK74M"}, {7, "Weapons/Knife/Knife"}}), 0);
+        k.For(200);
+        k.Place(0, kLeftReach);
+        k.For(100);
+        k.Grip(0, 1.0f);
+        k.Grip(1, 1.0f);  // (the right squeezed on the lap the same frame)
+        const knifehip::Out d = k.Frame();
+        k.For(100);
+        const bool held = k.last.busy[0] && !k.last.busy[1];
+        k.Grip(0, 0.0f);
+        k.For(100);
         Report("H11", "one owner: the drawing hand's squeeze alone is the knife's, while held; the other hand's on the lap never; let go: none",
-               o.busy[0] && !o.busy[1] && !o.at[1] && held && !h.last.busy[0], "draw frame %d/%d, held %d, after %d", o.busy[0], o.busy[1], held,
-               h.last.busy[0]);
+               d.key == 6 && d.busy[0] && !d.busy[1] && !d.at[1] && held && !k.last.busy[0], "key %d, draw frame %d/%d, held %d, after %d", d.key, d.busy[0],
+               d.busy[1], held, k.last.busy[0]);
     }
     {
-        // H12: Night Shift's forced knife (the M40A5 in the right hand, the game forcing slot 7): up by the game, the right's; put back at the hip: the
-        // M40A5's key, the game holding the weapon (input restricted): given up, the knife stays.
+        // H10b: Dima's machete with its switch on (knifehip::In::machete, hands.cpp's skin::MacheteInHand: weapon.txt "machetehand 1", or no line and
+        // kniferows.h kMacheteApproval given): the knife's ways at the left rib cage, the owner's body layout for either hand. Comrades' kit (Dima's: the
+        // AS Val in slot 0, the AKS-74u in 1, the M67 in 6, the machete in 7), the AS Val put away at its shoulder (both hands empty): the left hand's
+        // squeeze at the rib: key 6 (slot 7); the game raises it: in the left hand; the right hand's squeeze there: taken into the right; out, back,
+        // let go there by the right: the AS Val's key 1 (slot 0), the put-away's sound; the gun back. Then the right hand across the body draws it too.
+        const Kit comrades = KitOf({{0, "Weapons/ASVal/ASVal"}, {1, "Weapons/AKS74u/AKS74u"}, {6, "Weapons/M67/M67"}, {7, "Weapons/Machete/Machete"}});
+        Hip h(comrades, 0);
+        h.in.machete = true;
+        h.For(200);
+        h.Place(0, kLeftReach);
+        h.For(100);
+        h.Grip(0, 1.0f);
+        const knifehip::Out drew = h.Frame();
+        h.For(100);
+        h.in.gameSlot = 7;  // (the game's deploy)
+        h.Frame();
+        const bool inLeft = h.last.event == Event::kInHand && h.last.knifeHand == 0;
+        h.Grip(0, 0.0f);
+        h.Place(0, kOutFront);
+        h.For(200);
+        h.Place(1, kAcross);
+        h.For(100);
+        h.Grip(1, 1.0f);
+        h.For(100);
+        const bool taken = h.Saw(Event::kTaken) && h.last.knifeHand == 1 && h.keys == 1;
+        h.Grip(1, 0.0f);
+        h.Place(1, kOutFront);
+        h.For(300);
+        h.Place(1, kAcross);
+        h.For(100);
+        h.Grip(1, 1.0f);
+        h.For(100);
+        h.Grip(1, 0.0f);
+        h.For(100);
+        const knifehip::Out back = h.lastKey;
+        h.in.gameSlot = 0;
+        h.Frame();
+        const bool put = h.keys == 2 && back.event == Event::kBack && back.key == 1 && back.slot == 0 && back.hand == 1 && h.stows == 1 &&
+                         h.last.event == Event::kGunBack && h.last.knifeHand == -1 && h.refusals == 0;
+        Hip r(comrades, 0);
+        r.in.machete = true;
+        r.For(200);
+        r.Place(1, kAcross);
+        r.For(100);
+        r.Grip(1, 1.0f);
+        const knifehip::Out across = r.Frame();
+        r.For(100);
+        r.in.gameSlot = 7;
+        r.Frame();
+        const bool inRight = r.last.event == Event::kInHand && r.last.knifeHand == 1;
+        // (Its switch off again, the same kit: refused at the rib, said, as H10.)
+        Hip off(comrades, 0);
+        off.For(200);
+        off.Place(0, kLeftReach);
+        off.For(100);
+        off.Grip(0, 1.0f);
+        const knifehip::Out refused = off.Frame();
+        Report("H10b", "Dima's machete with its switch on (Comrades' kit): drawn at the left rib cage by the left hand (key 6, slot 7) into that hand; taken "
+                       "by the right; put back by the right (the AS Val's key 1), the gun back; drawn by the right hand across the body into the right; its "
+                       "switch off: refused, said",
+               drew.event == Event::kDrawn && drew.key == 6 && drew.slot == 7 && drew.hand == 0 && inLeft && taken && put && across.event == Event::kDrawn &&
+                   across.key == 6 && across.hand == 1 && inRight && refused.event == Event::kRefused && refused.why == knifehip::Why::kMachete && off.keys == 0,
+               "drawn %s key %d by %d, in the left %d, taken by the right %d, put back %d (%s key %d slot %d by %d, then %s), the right's draw %s key %d, in the "
+               "right %d; off: %s (%s)",
+               knifehip::EventWord(drew.event), drew.key, drew.hand, inLeft, taken, put, knifehip::EventWord(back.event), back.key, back.slot, back.hand,
+               knifehip::EventWord(h.last.event), knifehip::EventWord(across.event), across.key, inRight, knifehip::EventWord(refused.event),
+               knifehip::WhyWord(refused.why));
+    }
+    {
+        // H12: Night Shift's forced knife (the M40A5 in the right hand, the game forcing slot 7 outside a scripted moment, its prompt on Fire 0.5 s on):
+        // up by the game, the right's, held 1.5 s (a let-go at the rib then refused quietly); put back after: the M40A5's key, the game holding the weapon
+        // (input restricted): given up, the knife stays.
         Hip h(KitOf({{0, "Weapons/M40A5/M40A5"}, {1, "Weapons/MP7/MP7"}, {7, "Weapons/Knife/Knife"}}), 0);
         h.in.hand[1].holds = true;
         h.For(200);
         h.in.gameSlot = 7;
         h.in.hand[1].holds = false;  // (free hands asleep with the knife: the right holds no gun of the mod's)
         h.Frame();
-        const bool byGame = h.last.event == Event::kUpByGame && h.last.knifeHand == 1;
+        const bool byGame = h.last.event == Event::kUpByGame && h.last.knifeHand == 1 && h.last.holdOff;
+        h.Place(1, kOutFront);
+        h.For(200);
+        h.Place(1, kAcross);
+        h.For(100);
+        h.Grip(1, 1.0f);
+        h.For(100);
+        h.Grip(1, 0.0f);
+        h.For(100);
+        const bool heldOff = h.keys == 0 && h.lastRefusal.why == knifehip::Why::kHoldOff && h.lastRefusal.quiet && h.doubles == 0;
+        h.For(1100);
         h.Place(1, kOutFront);
         h.For(200);
         h.Place(1, kAcross);
@@ -2185,35 +2514,37 @@ void RowHipStories() {
         h.For(100);
         h.Grip(1, 0.0f);
         h.For(1700);
-        Report("H12", "Night Shift's forced knife: up by the game in the right hand; put back: the M40A5's key (slot 0), not taken by the game: the knife stays",
-               byGame && h.Saw(Event::kBack) && h.Saw(Event::kBackFailed) && h.s.phase == knifehip::Phase::kUp && h.lastKey.slot == 0,
-               "by the game %d, back %d, failed %d", byGame, h.Saw(Event::kBack), h.Saw(Event::kBackFailed));
+        Report("H12", "Night Shift's forced knife: up by the game in the right hand, a let-go at the rib cage in its first 1.5 s refused quietly; put back "
+                      "after: the M40A5's key (slot 0), not taken by the game: the knife stays",
+               byGame && heldOff && h.Saw(Event::kBack) && h.Saw(Event::kBackFailed) && h.s.phase == knifehip::Phase::kUp && h.lastKey.slot == 0,
+               "by the game %d, held off %d (%s), back %d, failed %d", byGame, heldOff, knifehip::WhyWord(h.lastRefusal.why), h.Saw(Event::kBack),
+               h.Saw(Event::kBackFailed));
     }
     {
-        // H13: a gun on the ground within the left hand's reach (hands.cpp's FloorTakeNear: the magnet's column under the hand hanging by the seat, 58 cm
-        // down, inside the hip): the squeeze is the take's: no key, no refusal said, nothing claimed, no miss said; with no gun there the same squeeze
-        // draws the knife (the review of 1863003: it drew the knife where the gun on the floor was wanted).
-        const float hanging[3] = {-0.30f, -0.58f, 0.0f};
+        // H13: a gun on the ground within the left hand's reach (hands.cpp's FloorTakeNear: the magnet's column under a hand at the rib cage): the squeeze
+        // is the take's: no key, no refusal said, nothing claimed, no miss said; with no gun there the same squeeze draws the knife (the review of
+        // 1863003: it drew the knife where the gun on the floor was wanted).
         Hip a(UprisingSilenced(), 0);
         a.in.hand[0].floor = true;
         Hip b(UprisingSilenced(), 0);
         for (Hip* h : {&a, &b}) {
             h->For(200);
-            h->Place(0, hanging);
+            h->Place(0, kLeftReach);
             h->For(100);
             h->Grip(0, 1.0f);
             h->For(300);
         }
-        Report("H13", "a gun on the ground within the hand's reach at the hip (the magnet's column): the squeeze the take's, nothing drawn, said or claimed; "
-                      "no gun there: drawn",
-               a.keys == 0 && a.refusals == 0 && a.misses == 0 && a.events.empty() && !a.last.busy[0] && b.keys == 1 && b.lastKey.event == Event::kDrawn,
+        Report("H13", "a gun on the ground within the hand's reach at the rib cage: the squeeze the take's, nothing drawn, said or claimed; no gun "
+                      "there: drawn",
+               a.keys == 0 && a.refusals == 0 && a.misses == 0 && a.nears == 0 && a.events.empty() && !a.last.busy[0] && b.keys == 1 &&
+                   b.lastKey.event == Event::kDrawn,
                "with the gun: keys %d, refusals %d, events %zu, claimed %d; without: keys %d", a.keys, a.refusals, a.events.size(), a.last.busy[0], b.keys);
     }
     {
-        // H14: a squeeze inside the hip's own egg where the hip is cut away ("launcher rib": the rib's place there) is said with where it was, once a second
-        // (a second squeeze 0.3 s on not said, one 1.2 s on said again), no key; a hand the runtime only guesses at the hip alike (said as not seen); with a
-        // gun in a hand (the hip quiet) nothing said.
-        const float both[3] = {-0.20f, -0.38f, -0.02f};  // (inside the rib's egg and the hip's)
+        // H14: a squeeze inside the rib cage's own egg where it's cut away ("launcher rib" as read, were hands.cpp not to move it: the launcher's place
+        // there) is said with where it was, once a second (a second squeeze 0.3 s on not said, one 1.2 s on said again), no key; a hand the runtime only
+        // guesses at the rib cage alike (said as not seen); with a gun in a hand (the rib quiet) nothing said.
+        const float both[3] = {-0.20f, -0.38f, -0.02f};  // (inside the launcher's rib egg and the knife's)
         Hip a(UprisingSilenced(), 0);
         a.set.launcher = holster::Launcher::kRib;
         a.For(200);
@@ -2245,13 +2576,484 @@ void RowHipStories() {
             h->Grip(0, 1.0f);
             h->For(100);
         }
-        Report("H14", "a squeeze in the hip's egg where it's cut away: said with where (once a second), no key; a hand guessed there: said as not seen; a "
-                      "gun in a hand: nothing said",
+        Report("H14", "a squeeze in the rib cage's egg where it's cut away: said with where (once a second), no key; a hand guessed there: said as not seen; "
+                      "a gun in a hand: nothing said",
                first == 1 && m.miss && m.missHand == 0 && m.missSeen && atBoth && soon == 1 && a.misses == 2 && a.keys == 0 && g.misses == 1 &&
                    !g.lastMiss.missSeen && g.keys == 0 && q.misses == 0,
                "first %d (seen %d, at %.2f %.2f %.2f), 0.3 s on %d, 1.2 s on %d, keys %d; guessed %d (seen %d); a gun in a hand %d", first, m.missSeen,
                static_cast<double>(m.missAt[0]), static_cast<double>(m.missAt[1]), static_cast<double>(m.missAt[2]), soon, a.misses, a.keys, g.misses,
                g.lastMiss.missSeen, q.misses);
+    }
+}
+
+// ---- H15-H24: never stuck (a gun drawn at its shoulder with the knife up), the near misses, the left trigger, the scene's end (Operation Guillotine's
+// bathroom, 2026-12-09), the game's own knife held a moment (Night Shift's stairs guard), the knife's switch handed to OnGunChanged ----
+void RowRibMore() {
+    using knifehip::Event;
+    using knifehip::Why;
+    using holster::Place;
+    {
+        // H15: never stuck: the knife in the left hand (drawn at the rib cage), the right hand's squeeze at the right shoulder draws the M4A1 there (key 1,
+        // its place said, the draw's sound and a click, the squeeze the knife's), its record kept for OnGunChanged; the right still squeezing as the gun
+        // comes: into the right hand (DrawArrives), the squeeze the grasp's then (SwitchTaken); the game's weapon the gun: back, by that hand, from there.
+        Hip h(BankKit(), 0);
+        h.Guns();
+        h.For(200);
+        h.Place(0, kLeftReach);
+        h.For(100);
+        h.Grip(0, 1.0f);
+        h.For(100);
+        h.in.gameSlot = 7;
+        h.Frame();
+        const bool leftHas = h.last.knifeHand == 0;
+        h.Place(0, kOutFront);
+        h.Place(1, kRightShoulder);
+        h.For(200);
+        const bool answers = h.last.at[1] && !h.last.at[0];
+        h.Grip(1, 1.0f);
+        const knifehip::Out d = h.Frame();
+        const knifehip::Switch* w = knifehip::SwitchFor(h.s, 0, h.now);
+        const bool record = w && w->kind == knifehip::SwitchKind::kShoulder && w->side == 1 && w->place == Place::kRightShoulder && w->keeps;
+        h.For(300);
+        const bool coming = h.last.knifeHand == 0 && h.s.phase == knifehip::Phase::kReturning && h.last.busy[1];
+        const bool placed[2] = {true, true};
+        const int side = knifehip::DrawArrives(h.s, 0, placed, h.now);
+        knifehip::SwitchTaken(h.s);
+        h.in.gameSlot = 0;
+        const knifehip::Out back = h.Frame();
+        Report("H15", "never stuck: the knife in the left hand, the right hand's squeeze at the right shoulder draws the M4A1 there (key 1, the draw's "
+                      "sound, a click, the squeeze the knife's), its record kept; still squeezing as it comes: into the right hand, the squeeze the grasp's",
+               leftHas && answers && d.event == Event::kShoulderDraw && d.key == 1 && d.slot == 0 && d.hand == 1 && d.place == Place::kRightShoulder &&
+                   d.sound == knifehip::Sound::kDraw && d.click && d.busy[1] && record && coming && side == 1 && back.event == Event::kGunBack &&
+                   back.byShoulder && back.hand == 1 && back.place == Place::kRightShoulder && back.knifeHand == -1 && !back.busy[1],
+               "the left's %d, answers %d; %s key %d slot %d by %d at %s; record %d; while it comes %d; into %d; then %s (by the shoulder %d, hand %d, "
+               "claimed %d)",
+               leftHas, answers, knifehip::EventWord(d.event), d.key, d.slot, d.hand, holster::Name(d.place), record, coming, side,
+               knifehip::EventWord(back.event), back.byShoulder, back.hand, back.busy[1]);
+    }
+    {
+        // H16: the gun drawn at its shoulder with the knife up stays at its place (said by hands.cpp) when the drawing hand opened before it came, held
+        // something by then, or wasn't placed; another slot's arrival takes nothing; the game not switching in 1.5 s: its key again at 0.6 s, then the
+        // knife stays in its hand, the record gone.
+        const auto drawn = [](Hip& h) {
+            h.Guns();
+            h.For(200);
+            h.UpByB();  // (the knife in the right hand)
+            h.Place(0, kLeftShoulder);
+            h.For(100);
+            h.Grip(0, 1.0f);
+            h.Frame();
+        };
+        const bool placed[2] = {true, true}, unplaced[2] = {false, true};
+        Hip a(BankKit(), 0);
+        drawn(a);
+        const bool drew = a.last.event == Event::kShoulderDraw && a.last.key == 2 && a.last.slot == 1 && a.last.hand == 0;
+        a.Grip(0, 0.0f);
+        a.For(100);
+        const int opened = knifehip::DrawArrives(a.s, 1, placed, a.now);
+        Hip b(BankKit(), 0);
+        drawn(b);
+        b.in.hand[0].carries = true;
+        b.Frame();
+        const int carries = knifehip::DrawArrives(b.s, 1, placed, b.now);
+        Hip c(BankKit(), 0);
+        drawn(c);
+        c.For(100);
+        const int notPlaced = knifehip::DrawArrives(c.s, 1, unplaced, c.now);
+        const int otherSlot = knifehip::DrawArrives(c.s, 0, placed, c.now);
+        const int asDrawn = knifehip::DrawArrives(c.s, 1, placed, c.now);
+        c.For(1500);
+        const bool failed = c.Saw(Event::kBackAgain) && c.Saw(Event::kBackFailed) && c.s.phase == knifehip::Phase::kUp && c.last.knifeHand == 1 &&
+                            knifehip::SwitchFor(c.s, 1, c.now) == nullptr && c.keys == 2;
+        Report("H16", "a gun drawn at its shoulder with the knife up (the left hand, the 870 by key 2) stays at its place: the hand opened, held something or "
+                      "unplaced as it came; another slot's arrival nothing; the game not switching: its key again, then the knife stays, the record gone",
+               drew && opened == -1 && carries == -1 && notPlaced == -1 && otherSlot == -1 && asDrawn == 0 && failed,
+               "drawn %d; opened %d, holding %d, unplaced %d, another slot %d, as drawn %d; not switched: %d (keys %d)", drew, opened, carries, notPlaced,
+               otherSlot, asDrawn, failed, c.keys);
+    }
+    {
+        // H17: a squeeze at a gun's shoulder with the knife up (in the right hand, by B) refused, each said, no key: the knife's own hand with
+        // "knifeshoulders free", "knifeshoulders 0", no gun at that shoulder, the stand-in's hand (a double click each); a prompt on Fire up, a fight, a
+        // quick-time key, a grenade in that hand (quietly). Drawn: the knife's own hand by the default ("knifeshoulders 1", the review of 2026-12-09: the
+        // game's forced knife is the right hand's, and that hand reached the right shoulder after Guillotine's bathroom fight). Nothing at all, no key nor
+        // a word: a hand the runtime only guesses there (holster.h draws a guessed hand at a shoulder only with "unseenshoulders 1", off by default; the
+        // review of 2026-12-09). The holsters off: nothing at all.
+        struct Case {
+            const char* what;
+            int hand;
+            void (*set)(Hip&);
+            Why why;  // (kNone: drawn)
+            bool quiet;
+            bool nothing = false;  // (no key, no refusal: nothing at all)
+        };
+        const bool eitherDefault = knifehip::In{}.shoulders == knifehip::Shoulders::kEither;
+        const Case cases[] = {
+            {"\"knifeshoulders free\", the knife's own hand", 1, [](Hip& h) { h.in.shoulders = knifehip::Shoulders::kFree; }, Why::kKnifeHand, false},
+            {"\"knifeshoulders 0\"", 0, [](Hip& h) { h.in.shoulders = knifehip::Shoulders::kOff; }, Why::kShouldersOff, false},
+            {"no gun at that shoulder", 0, [](Hip& h) { h.in.gunAt[static_cast<int>(holster::Place::kLeftShoulder)] = -1; }, Why::kNoGunThere, false},
+            {"the stand-in's hand", 0, [](Hip& h) { h.in.hand[0].own = false; }, Why::kNotOwn, false},
+            {"a prompt on Fire up", 0, [](Hip& h) { h.in.prompt = true; }, Why::kPrompt, true},
+            {"a fight", 0, [](Hip& h) { h.in.fight = true; }, Why::kFight, true},
+            {"a quick-time key", 0, [](Hip& h) { h.in.quickTime = true; }, Why::kQuickTime, true},
+            {"a grenade in that hand", 0, [](Hip& h) { h.in.hand[0].grenade = true; }, Why::kGrenade, true},
+            {"the knife's own hand by the default (\"knifeshoulders 1\")", 1, [](Hip&) {}, Why::kNone, false},
+            {"\"knifeshoulders free\", the other hand", 0, [](Hip& h) { h.in.shoulders = knifehip::Shoulders::kFree; }, Why::kNone, false},
+            {"a hand guessed there", 0, [](Hip& h) { h.in.hand[0].seen = holster::Seen::kGuessed; }, Why::kNone, false, true},
+            {"the knife's own hand guessed there", 1, [](Hip& h) { h.in.hand[1].seen = holster::Seen::kGuessed; }, Why::kNone, false, true},
+        };
+        int good = 0;
+        char said[1200] = "";
+        size_t at = 0;
+        for (const Case& c : cases) {
+            Hip h(BankKit(), 0);
+            h.Guns();
+            h.For(200);
+            h.UpByB();
+            c.set(h);
+            h.Place(c.hand, c.hand == 0 ? kLeftShoulder : kRightShoulder);
+            h.For(100);
+            h.Grip(c.hand, 1.0f);
+            h.For(100);
+            const int wantKey = c.hand == 0 ? 2 : 1;
+            const bool ok = c.nothing             ? h.keys == 0 && h.refusals == 0 && h.doubles == 0 && h.last.knifeHand == 1 && !h.last.at[c.hand]
+                            : c.why == Why::kNone ? h.keys == 1 && h.lastKey.event == Event::kShoulderDraw && h.lastKey.key == wantKey && h.refusals == 0
+                                                  : h.keys == 0 && h.refusals == 1 && h.lastRefusal.why == c.why && h.lastRefusal.quiet == c.quiet &&
+                                                        h.doubles == (c.quiet ? 0 : 1) && h.lastRefusal.place != holster::Place::kNone &&
+                                                        h.last.knifeHand == 1;
+            good += ok;
+            at += static_cast<size_t>(std::snprintf(said + at, sizeof(said) - at, "%s%s %s", at ? "; " : "", c.what, ok ? "ok" : "WRONG"));
+            if (at >= sizeof(said))
+                at = sizeof(said) - 1;
+        }
+        Hip off(BankKit(), 0);
+        off.Guns();
+        off.in.holsters = false;
+        off.For(200);
+        off.UpByB();
+        const size_t upEvents = off.events.size();
+        off.Place(0, kLeftShoulder);
+        off.For(100);
+        off.Grip(0, 1.0f);
+        off.For(100);
+        const bool offNothing = off.keys == 0 && off.events.size() == upEvents && !off.last.at[0];
+        Report("H17", "with the knife up, a squeeze at a gun's shoulder refused, each said, no key: the knife's own hand with \"knifeshoulders free\", "
+                      "\"knifeshoulders 0\", no gun there, the stand-in's hand; quietly a prompt, a fight, a quick-time key, a grenade; drawn by the knife's "
+                      "own hand by the default (\"knifeshoulders 1\") and the other with \"free\"; a hand only guessed there: nothing at all; the holsters "
+                      "off: nothing",
+               eitherDefault && good == static_cast<int>(sizeof(cases) / sizeof(cases[0])) && offNothing, "the default either hand %d; %s; the holsters off: "
+               "nothing %d", eitherDefault, said, offNothing);
+    }
+    {
+        // H18: a squeeze 3 cm under the rib cage (where "kniferibtest 4" puts it): a near miss said with how far (to 0.5 cm) and its Size, once a second,
+        // no key; 8 cm under, or with a gun in a hand (the rib quiet): nothing said; the knife's let-go 2 cm under its let-go egg (the knife stays): said
+        // as a let-go's near miss.
+        const float farUnder[3] = {-0.245f, -0.58f, 0.025f}, underLetGo[3] = {-0.245f, -0.55f, 0.025f};
+        Hip a(BankKit(), 0);
+        a.For(200);
+        a.Place(0, kUnderRib);
+        a.For(100);
+        a.Grip(0, 1.0f);
+        a.For(100);
+        const knifehip::Out n = a.lastNear;
+        const int first = a.nears;
+        a.Grip(0, 0.0f);
+        a.For(100);
+        a.Grip(0, 1.0f);
+        a.For(100);
+        const int soon = a.nears;
+        a.Grip(0, 0.0f);
+        a.For(900);
+        a.Grip(0, 1.0f);
+        a.For(100);
+        Hip b(BankKit(), 0);
+        Hip q(BankKit(), 0);
+        q.in.hand[1].holds = true;
+        for (Hip* h : {&b, &q}) {
+            h->For(200);
+            h->Place(0, h == &b ? farUnder : kUnderRib);
+            h->For(100);
+            h->Grip(0, 1.0f);
+            h->For(100);
+        }
+        Hip c(BankKit(), 0);
+        c.For(200);
+        c.Place(0, kLeftReach);
+        c.For(100);
+        c.Grip(0, 1.0f);
+        c.For(100);
+        c.in.gameSlot = 7;
+        c.Frame();
+        c.Place(0, kOutFront);
+        c.For(300);
+        c.Place(0, underLetGo);
+        c.For(100);
+        c.Grip(0, 0.0f);
+        c.For(100);
+        const knifehip::Out l = c.lastNear;
+        Report("H18", "a squeeze 3 cm under the rib cage: a near miss said with how far (3.0-3.5 cm) and its Size, once a second, no key; 8 cm under or a "
+                      "gun in a hand: nothing said; the knife let go 2 cm under its let-go egg: said as a let-go's near miss, the knife stays",
+               first == 1 && n.nearMiss && n.nearHand == 0 && !n.nearLetGo && n.nearBy >= 0.03f && n.nearBy <= 0.035f && n.nearSize > 1.0f && soon == 1 &&
+                   a.nears == 2 && a.keys == 0 && a.refusals == 0 && b.nears == 0 && b.misses == 0 && b.keys == 0 && q.nears == 0 && c.nears == 1 &&
+                   l.nearLetGo && l.nearHand == 0 && l.nearBy >= 0.015f && l.nearBy <= 0.025f && c.keys == 1 && c.last.knifeHand == 0 &&
+                   c.s.phase == knifehip::Phase::kUp,
+               "first %d (%.1f cm, Size %.2f), 0.3 s on %d, 1.2 s on %d, keys %d; 8 cm %d, a gun in a hand %d; the let-go %d (%.1f cm, let-go %d), keys %d, "
+               "the knife's hand %d",
+               first, static_cast<double>(n.nearBy) * 100.0, static_cast<double>(n.nearSize), soon, a.nears, a.keys, b.nears, q.nears, c.nears,
+               static_cast<double>(l.nearBy) * 100.0, l.nearLetGo, c.keys, c.last.knifeHand);
+    }
+    {
+        // H19: the trigger that attacks with the knife (hands.cpp's FireHand): the left's while the knife is the left hand's, outside a scripted moment, a
+        // fight and a quick-time key (the game's own then, as before); the right's knife, or none: as before.
+        knifehip::In in;
+        const bool plain = knifehip::TriggerHand(0, in) == 0 && knifehip::TriggerHand(1, in) == -1 && knifehip::TriggerHand(-1, in) == -1;
+        knifehip::In sc = in, fi = in, qt = in;
+        sc.scripted = true, fi.fight = true, qt.quickTime = true;
+        const bool moments = knifehip::TriggerHand(0, sc) == -1 && knifehip::TriggerHand(0, fi) == -1 && knifehip::TriggerHand(0, qt) == -1;
+        Report("H19", "the left trigger attacks with the knife in the left hand, outside a scripted moment, a fight and a quick-time key; the right's knife or "
+                      "none: as before",
+               plain && moments, "plain %d, the moments %d", plain, moments);
+    }
+    {
+        // H20: Operation Guillotine's bathroom (the owner, 2026-12-09): the M4A1 up; the game forces the knife in its scene (no hold-off in a scripted
+        // moment), in the right hand; the fist fight: the left's squeeze at the rib cage and the right's let-go there refused quietly (no double click);
+        // the fight over: the knife stays (no key, nothing switched: the game's own way) 5 s; the left takes it at the rib cage (the left trigger its
+        // attack), out, back, let go: the M4A1's key, the put-back's record for OnGunChanged (the scene's 2 s end window no new life for it).
+        Hip h(BankKit(), 0);
+        h.For(200);
+        h.in.scripted = true;  // (the scene: the knife forced into the hand)
+        h.in.gameSlot = 7;
+        h.Frame();
+        const bool forced = h.last.event == Event::kUpByGame && h.last.knifeHand == 1 && !h.last.holdOff;
+        h.in.fight = true;
+        h.For(300);
+        h.Place(0, kLeftReach);
+        h.For(100);
+        h.Grip(0, 1.0f);  // (a fight's squeeze, at the rib cage)
+        h.For(100);
+        h.Grip(0, 0.0f);
+        h.Place(1, kOutFront);
+        h.Grip(1, 1.0f);
+        h.For(200);
+        h.Place(1, kAcross);
+        h.For(100);
+        h.Grip(1, 0.0f);  // (the right's let-go at the rib cage, mid-fight)
+        h.For(100);
+        const bool fightQuiet = h.refusals == 2 && h.doubles == 0 && h.keys == 0 && h.last.knifeHand == 1 && knifehip::QuietWhy(h.lastRefusal.why);
+        h.in.fight = false;
+        h.in.scripted = false;
+        h.Place(0, kLapLeft);
+        h.Place(1, kLapRight);
+        h.For(5000);
+        const bool stays = h.keys == 0 && h.last.knifeHand == 1 && h.s.phase == knifehip::Phase::kUp && h.events.size() == 3;
+        h.Place(0, kLeftReach);
+        h.For(100);
+        h.Grip(0, 1.0f);
+        h.Frame();
+        const bool taken = h.last.event == Event::kTaken && h.last.knifeHand == 0 && knifehip::TriggerHand(h.last.knifeHand, h.in) == 0;
+        h.Place(0, kOutFront);
+        h.For(300);
+        h.Place(0, kLeftReach);
+        h.For(100);
+        h.Grip(0, 0.0f);
+        h.For(100);
+        const knifehip::Out back = h.lastKey;
+        const knifehip::Switch* w = knifehip::SwitchFor(h.s, 0, h.now);
+        const bool record = w && w->kind == knifehip::SwitchKind::kBack && w->side == 0;
+        const bool notNewLife = !knifehip::ArrivalNewLife(false, false, true, w != nullptr);
+        h.in.gameSlot = 0;
+        h.Frame();
+        Report("H20", "Guillotine's bathroom: the knife forced in its scene (the right's), the fight's squeezes at the rib cage refused quietly, the knife "
+                      "staying after it (no key) till the left takes it at the rib cage (its trigger the knife's), puts it back: the M4A1's key, its record "
+                      "no new life",
+               forced && fightQuiet && stays && taken && back.event == Event::kBack && back.key == 1 && back.slot == 0 && back.hand == 0 && record &&
+                   notNewLife && h.last.event == Event::kGunBack,
+               "forced %d; the fight: refusals %d, double clicks %d, keys %d (%s); stays %d (events %zu); taken %d; back %s key %d by %d; record %d, no new "
+               "life %d; then %s",
+               forced, h.refusals, h.doubles, h.keys, knifehip::WhyWord(h.lastRefusal.why), stays, h.events.size(), taken, knifehip::EventWord(back.event),
+               back.key, back.hand, record, notNewLife, knifehip::EventWord(h.last.event));
+    }
+    {
+        // H21: the other hand's take at the rib cage refused (the knife up by B in the right): a prompt on Fire up (quietly, nothing claimed: the squeeze the
+        // prompt's, the grips answer it), a fight (quietly), Dima's machete up (said: no hold in the hand yet); the knife stays in the right hand.
+        Hip a(BankKit(), 0);
+        a.in.prompt = true;
+        Hip b(BankKit(), 0);
+        b.in.fight = true;
+        Hip c(KitOf({{0, "Weapons/AK74M/AK74M"}, {7, "Weapons/Machete/Machete"}}), 0);
+        for (Hip* h : {&a, &b, &c}) {
+            h->For(200);
+            h->UpByB();
+            h->Place(0, kLeftReach);
+            h->For(100);
+            h->Grip(0, 1.0f);
+            h->For(100);
+        }
+        const bool prompt = a.lastRefusal.why == Why::kPrompt && a.lastRefusal.quiet && a.doubles == 0 && !a.last.busy[0] && a.last.knifeHand == 1;
+        const bool fight = b.lastRefusal.why == Why::kFight && b.lastRefusal.quiet && b.doubles == 0 && b.last.knifeHand == 1;
+        const bool machete = c.lastRefusal.why == Why::kMachete && !c.lastRefusal.quiet && c.doubles == 1 && c.last.knifeHand == 1;
+        Report("H21", "the other hand's take at the rib cage refused, the knife staying in the right hand: a prompt on Fire up (quietly, nothing claimed), a "
+                      "fight (quietly), the machete (said)",
+               prompt && fight && machete && a.keys + b.keys + c.keys == 0, "prompt %d (claimed %d), fight %d, machete %d", prompt, a.last.busy[0], fight,
+               machete);
+    }
+    {
+        // H22: the holsters' arrival after a switch (OnGunChanged): a new life on a death or a load, in a scripted moment, and in a scene's 2 s end window,
+        // except for a switch of the knife's own there (the put-back as the bathroom's fight ends: the gun as the holsters bring it).
+        const bool table = knifehip::ArrivalNewLife(true, false, false, false) && knifehip::ArrivalNewLife(true, false, false, true) &&
+                           knifehip::ArrivalNewLife(false, true, false, true) && knifehip::ArrivalNewLife(false, false, true, false) &&
+                           !knifehip::ArrivalNewLife(false, false, true, true) && !knifehip::ArrivalNewLife(false, false, false, false);
+        Report("H22", "a new life for the arrival: a death or a load, a scripted moment, a scene's end window, but not the knife's own switch in that window",
+               table, "%d", table);
+    }
+    {
+        // H23: Night Shift's stairs guard: the knife forced by the game outside a scripted moment, by no key of the mod's: no gun drawn at a shoulder (nor a
+        // put-back) for 1.5 s, quietly (its prompt on Fire comes 0.5 s on); after it, drawn; the knife come by B's key 1 s before, or in a scripted moment:
+        // no hold.
+        Hip a(BankKit(), 0);
+        a.Guns();
+        a.For(200);
+        a.in.gameSlot = 7;
+        a.Frame();
+        const bool held = a.last.event == Event::kUpByGame && a.last.holdOff;
+        a.Place(0, kLeftShoulder);
+        a.For(300);
+        a.Grip(0, 1.0f);
+        a.For(100);
+        const bool quiet = a.keys == 0 && a.lastRefusal.why == Why::kHoldOff && a.lastRefusal.quiet && a.doubles == 0;
+        a.Grip(0, 0.0f);
+        a.For(1200);
+        a.Grip(0, 1.0f);
+        a.For(100);
+        const bool after = a.keys == 1 && a.lastKey.event == Event::kShoulderDraw && a.lastKey.key == 2;
+        Hip b(BankKit(), 0);
+        b.For(200);
+        b.in.knifeKeyAt = b.now - 1000;
+        b.in.gameSlot = 7;
+        b.Frame();
+        Hip c(BankKit(), 0);
+        c.For(200);
+        c.in.scripted = true;
+        c.in.gameSlot = 7;
+        c.Frame();
+        Report("H23", "the game's own knife (no key of the mod's, no scene): no gun drawn at a shoulder for 1.5 s (quietly), drawn after; by B's key or in a "
+                      "scene: no hold",
+               held && quiet && after && b.last.event == Event::kUpByGame && !b.last.holdOff && c.last.event == Event::kUpByGame && !c.last.holdOff,
+               "held %d, refused quietly %d (%s), after %d; B %d, scene %d", held, quiet, knifehip::WhyWord(a.lastRefusal.why), after, b.last.holdOff,
+               c.last.holdOff);
+    }
+    {
+        // H24: the knife's switch as OnGunChanged takes it: its slot only, within 2 s; a gun drawn at its shoulder comes into the hand that drew it while it
+        // still squeezes, a put-back's never; taken, the drawing hand's squeeze no longer the knife's. "knifeshoulders"'s words.
+        knifehip::State s;
+        s.grip[1].claimed = true;
+        s.sw = knifehip::Switch{knifehip::SwitchKind::kShoulder, 0, 1, holster::Place::kRightShoulder, 1000, true};
+        const bool placed[2] = {true, true};
+        const bool windows = knifehip::SwitchFor(s, 0, 1000) && knifehip::SwitchFor(s, 0, 3000) && !knifehip::SwitchFor(s, 0, 3001) &&
+                             !knifehip::SwitchFor(s, 1, 1500) && !knifehip::SwitchFor(s, 0, 999) && !knifehip::SwitchFor(s, -1, 1500);
+        const int arrives = knifehip::DrawArrives(s, 0, placed, 1500);
+        knifehip::State put = s;
+        put.sw.kind = knifehip::SwitchKind::kBack;
+        const int putArrives = knifehip::DrawArrives(put, 0, placed, 1500);
+        knifehip::SwitchTaken(s);
+        const bool taken = s.sw.kind == knifehip::SwitchKind::kNone && !s.grip[1].claimed;
+        const bool words = std::strcmp(knifehip::ShouldersWord(knifehip::Shoulders::kFree), "free") == 0 &&
+                           std::strcmp(knifehip::ShouldersWord(knifehip::Shoulders::kEither), "1") == 0 &&
+                           std::strcmp(knifehip::ShouldersWord(knifehip::Shoulders::kOff), "0") == 0;
+        Report("H24", "the knife's switch for OnGunChanged: its slot within 2 s; a shoulder's gun into the drawing hand, a put-back's never; taken: the "
+                      "squeeze no longer the knife's; \"knifeshoulders\" free, 1, 0",
+               windows && arrives == 1 && putArrives == -1 && taken && words, "windows %d, arrives %d, a put-back's %d, taken %d, words %d", windows, arrives,
+               putArrives, taken, words);
+    }
+    {
+        // H25: the owner's reach after Guillotine's bathroom fight (bf3vr.prev.log, 06:44:54.655: the right grip squeezed 20 cm right, 1 cm up and 2 cm
+        // behind the neck point, by the right shoulder, the knife in that hand since the game forced it in the scene, the M4A1 at that shoulder): with the
+        // default ("knifeshoulders 1") the M4A1 drawn there by its key (key 1), into that hand while it squeezes; with "knifeshoulders free" refused as
+        // before (the knife's own hand), with a double click; the knife's grip squeezed on the lap and carried there held: nothing (no fresh squeeze).
+        const float ownerReach[3] = {0.20f, 0.01f, -0.02f};
+        const auto bathroom = [](Hip& h) {
+            h.Guns();
+            h.For(200);
+            h.in.scripted = true;  // (the scene: the knife forced into the right hand)
+            h.in.gameSlot = knifehip::kKnifeSlot;
+            h.Frame();
+            h.For(500);
+            h.in.scripted = false;
+            h.For(4000);  // (the fight over: the knife stays in the hand)
+        };
+        Hip a(BankKit(), 0);
+        bathroom(a);
+        const bool forced = a.Saw(Event::kUpByGame) && a.last.knifeHand == 1 && a.keys == 0;
+        a.Place(1, ownerReach);
+        a.For(100);
+        a.Grip(1, 1.0f);
+        a.For(100);
+        const bool drawn = a.keys == 1 && a.lastKey.event == Event::kShoulderDraw && a.lastKey.key == 1 && a.lastKey.slot == 0 && a.lastKey.hand == 1 &&
+                           a.lastKey.place == holster::Place::kRightShoulder && a.refusals == 0;
+        const bool placed[2] = {true, true};
+        const bool intoHand = knifehip::DrawArrives(a.s, 0, placed, a.now) == 1;
+        Hip b(BankKit(), 0);
+        b.in.shoulders = knifehip::Shoulders::kFree;
+        bathroom(b);
+        b.Place(1, ownerReach);
+        b.For(100);
+        b.Grip(1, 1.0f);
+        b.For(100);
+        const bool freeRefused = b.keys == 0 && b.refusals == 1 && b.lastRefusal.why == Why::kKnifeHand && b.doubles == 1 && b.last.knifeHand == 1;
+        Hip c(BankKit(), 0);
+        bathroom(c);
+        c.Grip(1, 1.0f);  // (squeezed on the lap)
+        c.For(300);
+        c.Place(1, ownerReach);  // (carried to the shoulder held)
+        c.For(500);
+        const bool heldNothing = c.keys == 0 && c.refusals == 0 && c.last.knifeHand == 1;
+        Report("H25", "the owner's reach after Guillotine's bathroom fight (the knife's right hand at the right shoulder, 20 cm right, 1 up, 2 behind): the "
+                      "M4A1 drawn by key 1 into that hand by the default; \"knifeshoulders free\" refused (said, double click); the grip held as it came "
+                      "there: nothing",
+               forced && drawn && intoHand && freeRefused && heldNothing, "forced %d; drawn %d (key %d, %s by %d), into the hand %d; free: refused %d (%s); "
+               "held: nothing %d", forced, drawn, a.lastKey.key, holster::Name(a.lastKey.place), a.lastKey.hand, intoHand, freeRefused,
+               knifehip::WhyWord(b.lastRefusal.why), heldNothing);
+    }
+    {
+        // H26: a left-handed player in Guillotine's bathroom (the review of 2026-12-09): the M4A1 in the left hand as the scene's camera came (06:44:13, free
+        // hands asleep from then), the knife forced 17 s on (06:44:30): the hand that held the gun is the last awake frame's whatever its age in a
+        // scripted moment (GunHandAtUp; 1.5 s at most outside one, as before); after the fight the knife's right hand puts it back at the rib cage: the
+        // M4A1's key, its switch the knife's put-back, and the M4A1 back into the left (BackIntoLeft, then gunprofile::OnChange as OnGunChanged calls it,
+        // the left seen): never the right, as the 1.5 s age alone had it (the left 20 s before: OnChange's 2 s gone). Another gun arriving: not.
+        const bool ages = knifehip::GunHandAtUp(0, 17000, true) == 0 && knifehip::GunHandAtUp(0, 17000, false) == -1 &&
+                          knifehip::GunHandAtUp(0, 1500, false) == 0 && knifehip::GunHandAtUp(1, 900, false) == 1 && knifehip::GunHandAtUp(-1, 0, true) == -1;
+        constexpr uint32_t kM4a1 = 0x4A1, k870 = 0x870;
+        Hip h(BankKit(), 0);
+        h.For(200);  // (the M4A1 up: free hands' last awake frame, the left on its grip)
+        h.in.scripted = true;
+        h.For(17000);
+        h.in.gameSlot = knifehip::kKnifeSlot;
+        const knifehip::Out up = h.Frame();
+        const unsigned long long sinceHeld = 17000;
+        const int gunHand = up.event == Event::kUpByGame ? knifehip::GunHandAtUp(0, sinceHeld, h.in.scripted) : -2;
+        const int gunHandByAge = up.event == Event::kUpByGame ? knifehip::GunHandAtUp(0, sinceHeld, false) : -2;
+        h.For(500);
+        h.in.scripted = false;
+        h.For(3000);
+        h.Place(1, kAcross);  // (the knife's right hand across the body to the rib cage)
+        h.For(100);
+        h.Grip(1, 1.0f);
+        h.For(200);
+        h.Grip(1, 0.0f);  // (let go there: put back)
+        h.For(100);
+        const knifehip::Out back = h.lastKey;
+        const knifehip::Switch* w = knifehip::SwitchFor(h.s, 0, h.now);
+        const bool record = w && w->kind == knifehip::SwitchKind::kBack;
+        // (OnGunChanged: OnChange told the left just now with BackIntoLeft, else the last awake frame's side, the left, 20.5 s old.)
+        const auto change = [](bool backLeft) { return gunprofile::OnChange(true, 0, backLeft ? 0 : 20500, true, false); };
+        const bool intoLeft = knifehip::BackIntoLeft(w, gunHand, kM4a1, kM4a1) && change(true) == gunprofile::Change::kLeft;
+        const bool byAgeRight = !knifehip::BackIntoLeft(w, gunHandByAge, kM4a1, kM4a1) && change(false) == gunprofile::Change::kRight;
+        const bool otherGun = !knifehip::BackIntoLeft(w, gunHand, kM4a1, k870) && !knifehip::BackIntoLeft(nullptr, gunHand, kM4a1, kM4a1) &&
+                              !knifehip::BackIntoLeft(w, gunHand, 0, 0);
+        Report("H26", "a left-handed player's bathroom: the M4A1 in the left as the scene came, the knife forced 17 s on, put back at the rib cage by the "
+                      "right after the fight: the M4A1's key and it into the left again (the 1.5 s age alone: the right); another gun: not",
+               ages && gunHand == 0 && back.event == Event::kBack && back.key == 1 && back.hand == 1 && record && intoLeft && byAgeRight && otherGun,
+               "ages %d; the gun's hand %d (by age alone %d); back %s key %d by %d, record %d; into the left %d, by age alone the right %d; another gun %d",
+               ages, gunHand, gunHandByAge, knifehip::EventWord(back.event), back.key, back.hand, record, intoLeft, byAgeRight, otherGun);
     }
 }
 
@@ -2268,14 +3070,15 @@ void RowWiring() {
     const size_t step = hands.find("KnifeHipStep(hf, f, enabled, seatedNow);");
     const size_t use = hands.find("UseFrame(f, hr, enabled, uo);");
     const size_t grasp = hands.find("grasp::Update(f, g_grasp);");
-    Report("C1", "hands.cpp: the hip's step after holsters' Update, before a prompt's use and the grasp", update != std::string::npos &&
+    Report("C1", "hands.cpp: the rib cage's step after holsters' Update, before a prompt's use and the grasp", update != std::string::npos &&
                step != std::string::npos && use != std::string::npos && grasp != std::string::npos && update < step && step < use && use < grasp,
            "at %zu, %zu, %zu, %zu", update, step, use, grasp);
     size_t claims = 0;
     for (size_t at = hands.find("if (g_knifeAt[side] || g_knifeBusy[side])"); at != std::string::npos;
          at = hands.find("if (g_knifeAt[side] || g_knifeBusy[side])", at + 1))
         ++claims;
-    Report("C2", "hands.cpp: the grasp takes nothing with the knife's squeeze; a prompt's use (and the use key's tap) yields at the hip and keeps clear of it",
+    Report("C2", "hands.cpp: the grasp takes nothing with the knife's squeeze; a prompt's use (and the use key's tap) yields at the rib cage and keeps clear "
+                 "of it",
            hands.find("giftWay || g_knifeBusy[s]") != std::string::npos && claims == 2 &&
                hands.find("knifehip::SizeAt(fromNeck, g_holsterSet, kUseClearMore)") != std::string::npos,
            "the grasp's %d, the use's %zu of 2, clear %d", hands.find("giftWay || g_knifeBusy[s]") != std::string::npos, claims,
@@ -2289,13 +3092,21 @@ void RowWiring() {
     Report("C4", "input.cpp: the swing into the knife's step, its tap through the trigger's own button, everything let go lets the swing's path go",
            release && swing && button, "let go %d, swing %d, the trigger's button %d", release, swing, button);
     const bool words = skin.find("weaponwords::WordAt(line, \"knifehip\")") != std::string::npos &&
-                       skin.find("weaponwords::WordAt(line, \"knifeswing\")") != std::string::npos;
-    const bool defaults = skin.find("hands::SetKnifeHip(false);") != std::string::npos && skin.find("input::SetKnifeSwing(0, 2.0f);") != std::string::npos;
-    // (B off by default: never tried in the game, the owner's way to the knife the hip; the review of 1863003.)
+                       skin.find("weaponwords::WordAt(line, \"knifeswing\")") != std::string::npos &&
+                       skin.find("weaponwords::WordAt(line, \"knifeshoulders\")") != std::string::npos &&
+                       skin.find("weaponwords::WordAt(line, \"kniferibtest\")") != std::string::npos;
+    // (The knife's holster at the left rib cage on for every player since 2026-12-09: "knifehip" back on when its line goes, hands.cpp's start on too.)
+    const bool defaults = skin.find("hands::SetKnifeHip(true);") != std::string::npos && skin.find("hands::SetKnifeHip(false);") == std::string::npos &&
+                          hands.find("std::atomic<bool> g_knifeHipOn{true};") != std::string::npos &&
+                          skin.find("input::SetKnifeSwing(0, 2.0f);") != std::string::npos && skin.find("hands::SetKnifeShoulders(1);") != std::string::npos &&
+                          skin.find("hands::SetKnifeShoulders(2);") == std::string::npos &&
+                          hands.find("std::atomic<int> g_knifeShoulders{static_cast<int>(knifehip::Shoulders::kEither)};") != std::string::npos &&
+                          skin.find("hands::SetKnifeRibTest(0);") != std::string::npos;
+    // (B off by default: never tried in the game, the owner's way to the knife his holster; the review of 1863003.)
     const bool bOff = skin.find("input::SetSlotKeys(false);") != std::string::npos && skin.find("input::SetSlotKeys(true);") == std::string::npos &&
                       input.find("std::atomic<bool> g_slotKeysOn{false};") != std::string::npos;
-    Report("C5", "skin.cpp: weapon.txt's \"knifehip\" and \"knifeswing\" read as whole words, each off again when its line is taken away; B off unless "
-                 "\"slotkeys 1\" (input.cpp's start and skin.cpp's default)",
+    Report("C5", "skin.cpp: weapon.txt's \"knifehip\", \"knifeswing\", \"knifeshoulders\" and \"kniferibtest\" read as whole words, each back to its default "
+                 "when its line is taken away (the rib cage on, the swing off, the shoulders by either hand, no test); B off unless \"slotkeys 1\"",
            words && defaults && bOff, "words %d, defaults %d, B off %d", words, defaults, bOff);
     // C6: input.cpp's fire mapping: the trigger's press point by knifeprompt::TriggerDown at its own read, FireButton's left trigger and a film's, the
     // knife's tap alone kept apart from the trigger's press (set from the frame's knifeDown and quick-time press); a test's button still down as the session
@@ -2312,15 +3123,15 @@ void RowWiring() {
                  "button handed to its mapping as the session comes back; the moves not said told with their fastest",
            triggerReads == 3 && !oldRead && tapAlone && focused == 1 && unsaid, "TriggerDown %zu of 3, old reads %d, tap alone %d, hand-over %zu, unsaid %d",
            triggerReads, oldRead, tapAlone, focused, unsaid);
-    // C7: hands.cpp: the quick-time step's empty hand and its holds by the knife's hand and its claim; a gun on the ground within reach into the hip's
-    // step; the hip's middle for the swing (input.cpp asks it).
+    // C7: hands.cpp: the quick-time step's empty hand and its holds by the knife's hand and its claim; a gun on the ground within reach into the rib
+    // cage's step; its middle for the swing (input.cpp asks it).
     const bool carry = hands.find("c.item = g_busyWasBy[s] || g_knifeBusy[s];") != std::string::npos &&
                        hands.find("!(s == gameHand && !g_freeOn)") != std::string::npos && hands.find("!(s == 1 && !g_freeOn)") == std::string::npos;
     const bool floor = hands.find("k.floor = FloorTakeNear(f, f.hand[s]);") != std::string::npos;
     const bool hipMiddle = hands.find("bool KnifeHipMiddle(float body[3])") != std::string::npos && input.find("hands::KnifeHipMiddle(hipBody)") != std::string::npos;
-    Report("C7", "hands.cpp: a quick-time key's empty hand and holds by the knife's hand and its claim at the hip; a gun on the ground within reach into the "
-                 "hip's step; the hip's middle for the swing",
-           carry && floor && hipMiddle, "carry %d, floor %d, the hip's middle %d", carry, floor, hipMiddle);
+    Report("C7", "hands.cpp: a quick-time key's empty hand and holds by the knife's hand and its claim at the rib cage; a gun on the ground within reach "
+                 "into the rib cage's step; its middle for the swing",
+           carry && floor && hipMiddle, "carry %d, floor %d, the rib cage's middle %d", carry, floor, hipMiddle);
     // C8: the knife in the left hand aims the game with the left controller (xr_runtime.cpp's source, input.cpp's KnifeAimPose only while hands' knife hand
     // is the left), the source's switch reset as ever.
     const bool aimSource = runtime.find("const bool knifeLeft = !fromHands && config::Get().controllerAim && input::KnifeAimPose(hand);") != std::string::npos &&
@@ -2330,6 +3141,120 @@ void RowWiring() {
     Report("C8", "xr_runtime.cpp: with the knife in the left hand the game aims with the left controller (input.cpp's KnifeAimPose, only then), the switch "
                  "reset as the others",
            aimSource && aimPose, "source %d, pose %d", aimSource, aimPose);
+    // C9: hands.cpp (2026-12-09): the launchers' rib behind the neck while the knife's place is on (as read and as "knifehip" changes); the rib's frame
+    // filled with each hand's grenade and carried things, the mod's key 6's time and, with the knife up, the gun at each holster place; the knife's switch
+    // handed to OnGunChanged (no new life in a scene's end window, a shoulder's gun into the drawing hand, taken); the left trigger the knife's attack
+    // (FireHand); a hand at the rib cage holding the holsters' heading still.
+    const bool rib = hands.find("g_holsterSet.launcher = knifehip::LauncherWith(g_holsterLauncherAsked,") != std::string::npos &&
+                     hands.find("    ApplyKnifeRib();") != std::string::npos;
+    const bool fills = hands.find("k.grenade = grenades::Holding(s);") != std::string::npos &&
+                       hands.find("k.carries = h.magazine || h.round40 || h.rocket || k.grenade;") != std::string::npos &&
+                       hands.find("in.knifeKeyAt = input::KnifeKeyAt();") != std::string::npos &&
+                       hands.find("in.gunAt[static_cast<int>(q)] = holster::GunAt(q, hf.slots, places, hf.gameSlot, HolsterHolder(holder),") !=
+                           std::string::npos;
+    const bool arrival = hands.find("knifehip::SwitchFor(g_knifeHip, in.slot, nowMs)") != std::string::npos &&
+                         hands.find("in.newLife = knifehip::ArrivalNewLife(") != std::string::npos &&
+                         hands.find("knifehip::DrawArrives(g_knifeHip, in.slot, placed, nowMs)") != std::string::npos &&
+                         hands.find("knifehip::SwitchTaken(g_knifeHip);") != std::string::npos;
+    const bool trigger = hands.find("g_knifeTriggerHand.load(std::memory_order_relaxed) == 0") != std::string::npos &&
+                         hands.find("g_knifeTriggerHand.store(knifehip::TriggerHand(o.knifeHand, in)") != std::string::npos;
+    // (The heading held at the rib cage only while the knife is in a hand, by the let-go's margin: never with it put away, where g_knifeLive is true too
+    // and a hand resting at the side held the places from following a turn: the review of 2026-12-09.)
+    const size_t moreUpAt = hands.find("hf.moreUp = true;");
+    const size_t keyedAt = hands.find("if (g_knifeHandNow.load(std::memory_order_relaxed) >= 0) {");
+    const bool heading = moreUpAt != std::string::npos && keyedAt != std::string::npos && keyedAt < moreUpAt && moreUpAt - keyedAt < 120 &&
+                         hands.find("hf.moreUpEgg = knifehip::EggOf(g_holsterSet);") != std::string::npos &&
+                         hands.find("hf.moreUpGrow = knifehip::kLetGoMore;") != std::string::npos && hands.find("if (g_knifeLive) {") == std::string::npos &&
+                         hands.find("hf.moreUp = true;", moreUpAt + 1) == std::string::npos;
+    Report("C9", "hands.cpp: the launchers' rib behind the neck with the knife's place on; the rib's frame (grenades, carried things, key 6's time, the guns "
+                 "at their places); the knife's switch into OnGunChanged; the left trigger the knife's; the heading held at the rib cage only with the "
+                 "knife in a hand",
+           rib && fills && arrival && trigger && heading, "rib %d, frame %d, arrival %d, trigger %d, heading %d", rib, fills, arrival, trigger, heading);
+    // C10: input.cpp: key 6's time as HoldSelect holds it (the mod's own knife: no hold-off), the knife's key said with what it's for, the left trigger's
+    // line naming the knife; hands.cpp: the frames after a scripted moment with the knife up in no hand yet counted, drawn nowhere (knifehand::Hide) or
+    // not, after the gate's hide is decided, and the knife back in a hand said with how long it took and those frames (the scene's clean end, measured).
+    // skin.cpp's knife draw as it was (knifehandtest reads its lines).
+    const bool keyAt = input.find("if (scan && scan == slotkeys::ScanOfKey(6))") != std::string::npos &&
+                       input.find("g_knifeKeyAt.store(GetTickCount64(), std::memory_order_relaxed);") != std::string::npos;
+    const bool keyWords = input.find("bool KnifeKey(int key, int slot, bool toKnife, const char* what) {") != std::string::npos &&
+                          input.find("trigger attacks with the knife now (the knife in the %s hand)") != std::string::npos;
+    const std::string::size_type hide = hands.find("t.knifeHide = knifehand::Hide(in, gate, s_hadHand);");
+    const std::string::size_type count = hands.find("++(t.knifeHide ? s_endHidden : s_endShown);");
+    const std::string::size_type inMoment = hands.find("++s_momentFrames;");
+    const bool counted = hide != std::string::npos && count != std::string::npos && inMoment != std::string::npos && hide < count && hide < inMoment &&
+                         hands.find("s_momentEndAt = GetTickCount64(), s_endHidden = s_endShown = 0, s_watchEndAt = s_momentEndAt;") != std::string::npos;
+    // (The in-hand line's moment: its draws by eye so far while the watch runs, the watch's own line once it's over, nothing of the moment's frames when
+    // the knife wasn't up in it.)
+    const bool sceneEnd = hands.find("ms after the scripted moment ended (%u frames between: %u drawn nowhere, %u not hidden%s)") != std::string::npos &&
+                          hands.find("\"; %u frames in the moment in no hand; draws placed since the knife came up in it: the left eye %u, the right eye "
+                                     "%u\"") != std::string::npos &&
+                          hands.find("its draws by eye in the scene's watch line above") != std::string::npos &&
+                          hands.find("s_watchRan = s_watching || s_watchedMoment;") != std::string::npos;
+    // (The watch from the knife up in a scripted moment, the review of 2026-12-09: Guillotine's bathroom placed draws in the right eye alone in its last
+    // seconds, which a count from the moment's end never saw: every placed draw counted by eye and by what it draws, from ToArms, by DrawIndexed's key,
+    // said once a second by Probe; begun and ended by the knife's step, its totals in the watch's end.)
+    const std::string::size_type watchOn = hands.find("if (in.scripted && in.knifeUp && !s_watching && !s_watchedMoment) {");
+    const bool noted =
+        skin.find("        ++g_drawsByEye[eye + 1];\r\n        if (g_sceneDrawsOn.load(std::memory_order_relaxed))\r\n            NoteSceneDraw(eye);") !=
+            std::string::npos ||
+        skin.find("        ++g_drawsByEye[eye + 1];\n        if (g_sceneDrawsOn.load(std::memory_order_relaxed))\n            NoteSceneDraw(eye);") !=
+            std::string::npos;
+    const bool watch = watchOn != std::string::npos && hands.find("skin::WatchSceneDraws(true);", watchOn) != std::string::npos &&
+                       hands.find("skin::WatchSceneDraws(false);") != std::string::npos && hands.find("skin::SceneDrawTotals(byEye);") != std::string::npos &&
+                       noted && skin.find("const SceneKeyNow sceneKey(count, start, base);") != std::string::npos &&
+                       skin.find("    SaySceneDraws();") != std::string::npos;
+    const bool drawAsWas = skin.find("        return g_knifeHideNow.load(std::memory_order_relaxed);") != std::string::npos &&
+                           skin.find("KnifeNowhere") == std::string::npos;
+    Report("C10", "input.cpp: key 6's time as it's held, the knife's key said with what it's for, the left trigger's line; hands.cpp: the frames with the knife "
+                  "in no hand counted from the knife up in a scripted moment, the knife back in a hand said with its time and those frames; the hands' draws "
+                  "watched by eye from the knife up in the moment till 2 s after it (skin.cpp's ToArms, DrawIndexed's key, Probe's line); skin.cpp's draw "
+                  "as it was",
+           keyAt && keyWords && counted && sceneEnd && watch && drawAsWas, "key 6's time %d, words %d, counted %d, the scene's end %d, the watch %d, the draw "
+           "as it was %d", keyAt, keyWords, counted, sceneEnd, watch, drawAsWas);
+    // C11: hands.cpp: the hand that held the gun as the knife came up by GunHandAtUp (in a scripted moment or a fist fight whatever its age: the review of
+    // 2026-12-09, a left-handed player's bathroom), the put-back's gun into the left by BackIntoLeft; the rib test's round 6 the owner's reach by the
+    // knife's own hand.
+    const bool gunHand =
+        hands.find("g_knifeGunHand = knifehip::GunHandAtUp(g_lastHeldSide, now - g_lastHeldAt, in.scripted || in.fight);") != std::string::npos &&
+        hands.find("now - g_lastHeldAt <= 1500 ? g_lastHeldSide : -1") == std::string::npos;
+    const bool backLeft = hands.find("knifeBackLeft = knifehip::BackIntoLeft(knifeSwitch, g_knifeGunHand, g_knifeGunId, p.id);") != std::string::npos;
+    const bool round6 = hands.find("{3000, 1, {20, 1, -2}, 1, false,") != std::string::npos && hands.find("refused, it holds the knife (knifeshoulders free)") ==
+                                                                                                    std::string::npos;
+    Report("C11", "hands.cpp: the gun's hand as the knife came up by GunHandAtUp (any age in a scripted moment or a fist fight), the put-back into the "
+                  "left by BackIntoLeft; the rib test's round 6 the knife's own hand at the right shoulder",
+           gunHand && backLeft && round6, "the gun's hand %d, into the left %d, round 6 %d", gunHand, backLeft, round6);
+}
+
+// C12: input.cpp's picks word for word: the buttons' and Y held's both through PickAsked, which takes the launcher pick's slot from LauncherSlot
+// (slotkeys::LauncherPickSlot on ammo's four reads), the swap's from SwapSlot and the rifle's from RiflePickSlot with the rifle in a hand (never put away
+// or lying) and the time of its last press with the rifle up (RifleUpPress); the old rule and the old line's names gone ("stinger ? 1 : launcher ? 5 : 0",
+// "\"Stinger\" : slot == 5", "no weapon picked: the rifle is on the ground", the 1.5 s since any pick, "g_toLauncher = !launcher"); weapon.txt's pickpress
+// through the same. (C9 on lane-javelin-1209, numbered C12 at its merge into int-1209: the knife lane's C9 to C11 came first.)
+void RowPickWiring() {
+    std::string input, skin;
+    if (!SlurpSource("src\\input.cpp", input) || !SlurpSource("src\\skin.cpp", skin)) {
+        Report("C12", "input.cpp's picks", false, "src\\input.cpp or src\\skin.cpp not found beside the build folder nor in the working folder");
+        return;
+    }
+    const auto has = [&input](const char* text) { return input.find(text) != std::string::npos; };
+    const bool rule = has("const int slot = slotkeys::LauncherPickSlot(carried1, known1, launcher1, launcher5);") &&
+                      has("const bool carried1 = ammo::SecondaryCarried(), known1 = ammo::RowInSlot(1) != nullptr, launcher1 = ammo::LauncherInSlot(1),") &&
+                      has("launcher5 = ammo::LauncherInSlot(5);");
+    const bool asked = has("const int launcherSlot = LauncherSlot(launcherWhy, sizeof(launcherWhy));") && has("const bool carried1 = ammo::SecondaryCarried();") &&
+                       has("? slotkeys::SwapSlot(gameSlot, launcherSlot, carried1, g_toLauncher)") && has(": ask == PickAsk::kLauncher ? launcherSlot") &&
+                       has(": slotkeys::RiflePickSlot(launcherSlot, carried1, gameSlot, rifleInHand,") &&
+                       has("g_rifleUpPressAt ? now - g_rifleUpPressAt : ~0ull);") && has("const bool rifleInHand = hands::HoldsGun() && !hands::GunStowed();") &&
+                       has("g_rifleUpPressAt = ask == PickAsk::kRifle && slotkeys::RifleUpPress(gameSlot, rifleInHand, slot) ? (now ? now : 1) : 0;") &&
+                       has("g_toLauncher = slot == 0;  // (as holsters' SelectSlot: the toggle's next from this gun)") && has("Pick(1, lead, \"the second gun\", why);");
+    const bool both = has("PickAsked(m.action == &g_selectLauncher ? PickAsk::kLauncher : m.action == &g_selectRifle ? PickAsk::kRifle : PickAsk::kSwap);") &&
+                      has("PickAsked(PickAsk::kY);") && has("PickAsked(static_cast<PickAsk>(ask));");
+    const bool gone = !has("stinger ? 1 : launcher ? 5 : 0") && !has("\"Stinger\" : slot == 5") && !has("no weapon picked: the rifle is on the ground") &&
+                      !has("now - g_pickAt") && !has("g_toLauncher = !launcher;") && !has("slotkeys::SwapToLauncher(gameSlot, launcherSlot, g_toLauncher)");
+    const bool words = skin.find("input::StartPickPress(pp + 9);") != std::string::npos && has("void StartPickPress(const char* word) {") &&
+                       has("PickPressStep(g_handTracked[0], g_handTracked[1] || g_aimTracked, seated);") && has("PickPressStep(false, false, mountseat::Seated());");
+    Report("C12", "input.cpp: the buttons' picks and Y held both through PickAsked (LauncherSlot's rule, SwapSlot's turn, RiflePickSlot with the rifle in a "
+                 "hand and its press twice), the old rule and the old line's names gone; weapon.txt pickpress through the same, with nobody in the headset",
+           rule && asked && both && gone && words, "the rule %d, the press %d, both picks %d, the old gone %d, pickpress %d", rule, asked, both, gone, words);
 }
 
 void RowTime() {
@@ -2359,7 +3284,7 @@ void RowTime() {
     }
     QueryPerformanceCounter(&b);
     const double slotUs = static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(f.QuadPart) / kSteps;
-    // The swing (a stab every 0.6 s) and the hip (a hand going in and out of it, squeezing).
+    // The swing (a stab every 0.6 s) and the rib cage (a hand going in and out of it, squeezing).
     Swinger w;
     QueryPerformanceCounter(&a);
     for (int i = 0; i < kSteps; ++i) {
@@ -2380,7 +3305,7 @@ void RowTime() {
     }
     QueryPerformanceCounter(&b);
     const double hipUs = static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(f.QuadPart) / kSteps;
-    Report("T", "each step well under a microsecond (the knife's prompt, B's keys), the swing's under 2 us and the hip's under 5 (a frame is 8-14 ms)",
+    Report("T", "each step well under a microsecond (the knife's prompt, B's keys), the swing's under 2 us and the rib cage's under 5 (a frame is 8-14 ms)",
            knifeUs < 1.0 && slotUs < 1.0 && swingUs < 2.0 && hipUs < 5.0 && taps > 0 && acts > 0 && w.pressed > 0 && h.keys > 0,
            "%.3f us, %.3f us, %.3f us, %.3f us a step (%u taps, %u actions, %d swings, %d keys)", knifeUs, slotUs, swingUs, hipUs, taps, acts, w.pressed,
            h.keys);
@@ -2408,12 +3333,15 @@ int main() {
     RowBindings();
     RowSlotUnmeasured();
     RowHipBackIsB();
+    RowLauncherPick();
     RowSwing();
     RowSwingPress();
     RowTrigger();
     RowHipPlace();
     RowHipStories();
+    RowRibMore();
     RowWiring();
+    RowPickWiring();
     RowMeshes();
     RowOwed();
     RowTime();

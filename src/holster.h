@@ -649,6 +649,13 @@ struct Frame {
     int awayFound[kMostAway] = {-2, -2, -2, -2, -2, -2};
     bool awayReach[kMostAway] = {};
     float awayDistance[kMostAway] = {};
+    // One more holding place for the heading (FollowHeading's HandUp), from the neck point in the body's axes, grown by moreUpGrow (m): the knife's at
+    // the left rib cage while the knife is in a hand (hands.cpp: knifehip.h's egg grown by its let-go margin, kLetGoMore), so a reach to put it back or
+    // take it there holds the places still as a reach to a shoulder does. Off: none (the knife put away: a hand resting at the side, where the rib is,
+    // never holds the places from following a turn).
+    bool moreUp = false;
+    Egg moreUpEgg{};
+    float moreUpGrow = 0.0f;
 };
 
 // The fired AT4 as hands.cpp keeps it for Frame::spentTube (and input's trigger): spent from the frame its count reads none, for as long as it's drawn.
@@ -3892,8 +3899,9 @@ struct Heading {
 };
 inline float WrapHeading(float a) { return std::remainder(a, 2.0f * 3.14159265f); }
 // A hand up at a holster for the heading: seen (or the runtime's guess), not the trigger hand with its gun at the eye nor a hand on a gun's front, in
-// or near a holding place (its put-away egg grown by the grace's metres, the head's cut not made) by the heading yaw.
-inline bool HandUp(const HandIn& hand, const float neck[3], float yaw, const Settings& s) {
+// or near a holding place (its put-away egg grown by the grace's metres, the head's cut not made) by the heading yaw, or in the one more (Frame::moreUp)
+// grown by its own moreGrow.
+inline bool HandUp(const HandIn& hand, const float neck[3], float yaw, const Settings& s, const Egg* more = nullptr, float moreGrow = 0.0f) {
     if (hand.seen == Seen::kNone || hand.aims || hand.onGun)
         return false;
     float p[3];
@@ -3904,7 +3912,8 @@ inline bool HandUp(const HandIn& hand, const float neck[3], float yaw, const Set
     for (const Place q : list)
         if (q != Place::kNone && SizeFor(q, p, s, s.stowMore + s.graceMore, false) <= 1.0f)
             return true;
-    return false;
+    // (One more place, Frame::moreUp: the knife's rib cage, grown by its own margin.)
+    return more && Size(*more, p, moreGrow) <= 1.0f;
 }
 // Where both hands say the body faces: both seen, both kHandsLow or more under the neck point, their middle kHandsOut or more out from it (level) and
 // in front of the places' heading yaw or of the head's; out its heading (radians, as the head's). Seated, they rest in front of the body whatever the
@@ -3946,7 +3955,8 @@ inline float FollowHeading(Heading& h, float bodyYaw, float head, const Frame& f
     float hands = 0.0f;
     const bool handsSay = HandsHeading(f, h.yaw, head, hands);
     const float upYaw = handsSay ? hands : h.yaw;
-    const bool up = HandUp(f.hand[0], f.neck, upYaw, s) || HandUp(f.hand[1], f.neck, upYaw, s);
+    const Egg* more = f.moreUp ? &f.moreUpEgg : nullptr;
+    const bool up = HandUp(f.hand[0], f.neck, upYaw, s, more, f.moreUpGrow) || HandUp(f.hand[1], f.neck, upYaw, s, more, f.moreUpGrow);
     const float apart = WrapHeading(head - h.yaw);
     const float off = std::fabs(apart);
     const bool look = off > kHeadLag && handsSay && std::fabs(WrapHeading(hands - h.yaw)) <= kHandsSame;

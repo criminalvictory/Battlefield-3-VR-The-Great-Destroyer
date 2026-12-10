@@ -51,7 +51,9 @@ struct Settings {
     float streamFovDeg = 85.0f;
     float streamAspect = 16.0f / 9.0f;
     bool streamFit = false;  // stream_fit: the whole eye's picture fitted in, black at its sides
-    bool streamSteady = true;
+    // stream_steady: 1 steadied with the horizon level, 2 smoothed with the head's tilt kept (streamsmooth.h), 0 as the head moves; any other
+    // number 1 (streamsmooth::SteadyMode).
+    int streamSteady = 1;
     float streamTiltDeg = 0.0f;
 
     // Stereo mode head tracking: head turns and tilts are added to the player's look angles,

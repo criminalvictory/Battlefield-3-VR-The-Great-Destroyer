@@ -15,12 +15,13 @@
 //     and none a jump of more than kJump;
 //   - not back toward the body: its way within kBackDegrees of the body's backward (its heading's opposite, level) is a stab's return (taken out only
 //     with the body known);
-//   - not into the hip: with the knife's place at the hip on (knifehip.h, weapon.txt "knifehip 1"), a way within kHipDegrees of the way from the hand
-//     to the hip's middle, the hand within kHipNear of it, is the reach that puts the knife back (down and back at about 45 degrees: no "back" by the
-//     body's heading; the review of 1863003);
+//   - not into the knife's holster: with the knife's place on (knifehip.h, weapon.txt "knifehip", on by default: the left rib cage since 2026-12-09,
+//     the left hip before; the names below keep "hip"), a way within kHipDegrees of the way from the hand to its middle, the hand within kHipNear of
+//     it, is the reach that puts the knife back (from out at the side or the other hand across; from in front the way is mostly back toward the body
+//     already, a stab's return; the review of 1863003);
 //   - once a swing: then nothing till the hand has been under kRearmShare of kOn for kQuietMs (the turn at a stab's end, a slash's follow-through,
 //     the return are the same swing), and never within kGapMs of the last swing that pressed (the knife's own pace, 175 a minute: 0.343 s);
-//   - the knife up kSettleMs first (its deploy, Knife.txt's DeployTime 0.5 s: the reach out of the hip that drew it is no swing).
+//   - the knife up kSettleMs first (its deploy, Knife.txt's DeployTime 0.5 s: the reach out of the holster that drew it is no swing).
 // Every move of the knife's hand past kMoveFrom is told as it ends (its peak and its path, whether it was a swing and why not) for the measuring
 // session's log. Pure, header only: tools/knifetest.cpp runs it as input.cpp does.
 
@@ -38,10 +39,10 @@ constexpr float kTravel = 0.08f;                 // m: its grip moved at least t
 constexpr float kJump = 0.15f;                   // m between two frames: a jump of the tracking (10 m/s at 72 Hz), not a hand's move ...
 constexpr float kJumpSpeed = 8.0f;               // ... or more than this times the time between them (a frame late: no hand moves 8 m/s)
 constexpr float kBackDegrees = 40.0f;            // a way within this of the body's backward: back toward the body
-constexpr float kHipDegrees = 40.0f;             // a way within this of the way to the hip's middle ...
-constexpr float kHipNear = 0.60f;                // m: ... the hand within this of it: into the hip (the put-back's reach: from 45 cm in front of the
-                                                 // left side, 62 cm for the right hand across, its swing's frame a third of the way in; a slash in front
-                                                 // of the body crosses the way to the hip at 40 degrees and more)
+constexpr float kHipDegrees = 40.0f;             // a way within this of the way to the holster's middle ...
+constexpr float kHipNear = 0.60f;                // m: ... the hand within this of it: into the holster (the put-back's reach: from 30 cm out at the left
+                                                 // side, 55 cm for the right hand across, its swing's frame a sixth of the way in; a slash in front of
+                                                 // the body crosses the way to the holster at 40 degrees and more)
 constexpr unsigned long long kGapMs = 350;       // the knife's pace: 175 a minute (Knife.txt RateOfFire 175: 343 ms)
 constexpr unsigned long long kSettleMs = 500;    // the knife up this long before a swing counts (Knife.txt DeployTime 0.5 s)
 constexpr float kMoveFrom = 0.8f;                // m/s: a move worth telling (the measuring log), over when under 60% of it for kQuietMs
@@ -76,14 +77,14 @@ enum class Short : uint8_t {
     kBack,      // fast, but back toward the body (a stab's return)
     kUnseen,    // fast, but a frame of its look-back not seen, or a jump of the tracking
     kArmed,     // fast, but not after a quiet moment (the same swing as the last)
-    kHip,       // fast, but into the hip (the reach that puts the knife back)
+    kHip,       // fast, but into the knife's holster (the reach that puts the knife back)
 };
 inline const char* ShortWord(Short s) {
     switch (s) {
     case Short::kSlow: return "slower than a swing";
     case Short::kTravel: return "fast, but the hand moved less than 8 cm in 0.12 s (a flick, a jolt)";
     case Short::kBack: return "fast, but back toward the body (a stab's return)";
-    case Short::kHip: return "fast, but into the hip (putting the knife back)";
+    case Short::kHip: return "fast, but into the knife's holster (putting the knife back)";
     case Short::kUnseen: return "fast, but not seen all through it (or a jump of the tracking)";
     case Short::kArmed: return "fast, but with no quiet moment after the last swing";
     default: return "a swing";
@@ -101,7 +102,7 @@ struct In {
     bool body = false;      // the body's heading known (pouch::BodyFrame)
     float forward[3] = {};  // ... its forward in the room (level, unit: (-sin yaw, 0, -cos yaw))
     bool knifeUp = false;   // the game's weapon is the knife or the machete
-    bool hip = false;       // the knife's place at the hip on (weapon.txt "knifehip 1") and the body known: ...
+    bool hip = false;       // the knife's place on (weapon.txt "knifehip": the left rib cage) and the body known: ...
     float hipAt[3] = {};    // ... its egg's middle in the room (m)
 };
 
@@ -250,7 +251,7 @@ inline Out Step(State& s, const In& in) {
             back = std::isfinite(c) && c > std::cos(kBackDegrees * 3.14159265f / 180.0f);
         }
     }
-    // Into the hip: its way within kHipDegrees of the way to the hip's middle, the hand within kHipNear of it (the put-back's reach).
+    // Into the holster: its way within kHipDegrees of the way to its middle, the hand within kHipNear of it (the put-back's reach).
     bool hipward = false;
     if (in.hip && Finite3(in.hipAt) && speed > 1e-3f) {
         const float d[3] = {in.hipAt[0] - in.at[0], in.hipAt[1] - in.at[1], in.hipAt[2] - in.at[2]};
@@ -260,7 +261,7 @@ inline Out Step(State& s, const In& in) {
             hipward = std::isfinite(c) && c > std::cos(kHipDegrees * 3.14159265f / 180.0f);
         }
     }
-    // A swing: armed, fast, a real path, not back, not into the hip.
+    // A swing: armed, fast, a real path, not back, not into the holster.
     Short shortOf = Short::kSlow;
     if (speed >= on) {
         shortOf = !s.armed  ? Short::kArmed

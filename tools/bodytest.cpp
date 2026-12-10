@@ -18,7 +18,15 @@
 //   b8 the AN-94 with a PSO-1 on its left (its points merged in, bodyfit::WithExtra): dropped on either side, none of the sight's points 1 cm in.
 //   b9 the weights (loose::Weighs) and their words (loose::WeightWords, the free hands' line): the M249's from its real numbers, "7.5 kg empty, 8.8 kg
 //      with its 100 rounds" (its line had said "8.8 kg" alone, against its notes' 7.5), its round its dropped box's; every body's to the bit as before.
-// At rest in b1, b2, b3 and b7 every one of its mesh's outermost vertices (build\bodytest_points.bin, written by gunbodyfit) must be less than
+// A launcher's own hull (Row::launcher: the Javelin's, 64 points, loose's trueRest; docs/research/javelin.md sections 2 and 10.1) rests only as the
+// physics have it (the owner, 2026-12-09: "It should fall however the physics allow it to fall.."): no side is asked of it, only a real rest, each one
+// still with its middle over its support (OverSupport: the outline the hull points it rests on make seen from above), on an end only so, its mesh
+// less than 1 cm in, what it comes to rest on counted (RestKind):
+//   b1 and b2 at rest so within 4 and 3 s; b3 all so within 4 s; b4 all so within 7 s (its own limit: 3 of 200 throws rock on two of its points for
+//      6 to 6.6 s before they settle), never moved once at rest; b6 at most 64 points;
+//   b10 dropped on its nose and on its rear end from 0.5 m: it falls as the physics take it, at rest so within 5 s.
+// Every other row's lines are as they were, word for word.
+// At rest in b1, b2, b3, b7 and b10 every one of its mesh's outermost vertices (build\bodytest_points.bin, written by gunbodyfit) must be less than
 // 1 cm into the ground: a body's hull points only touch it by construction. A fitted body without them in the file (no file, or its points from
 // another mesh than the header's: another hull box or middle) has those skipped, never passed: one check fails, naming it, and the last line
 // counts the mesh checks skipped.
@@ -205,6 +213,7 @@ struct Row {
                          // on a side it lands on the box's end and rolls over its top onto its other side (b2), at rest on a side all the same. Trials
                          // 2026-11-25: whatever its bounce (0.2 to 0.8) or its weight's spread (7 to 14.5 cm either side), it does; lowered 4 cm, half
                          // its drops still did. Its two rests are on its sides, tipped 24 and 40 degrees onto its top.
+    bool launcher = false;  // a launcher's own hull (the Javelin's: more than 22 points, loose's launcher rules): its own rules (the file's head)
 };
 
 // What a run saw.
@@ -263,6 +272,111 @@ std::string OuterText(const Row& row, const Seen& s) {
     return text;
 }
 
+// A launcher at rest (Row::launcher, loose's trueRest): how far its middle (its box's middle, loose's for a hull's body) lies inside its support, m:
+// the outline seen from above of its hull points touching the ground, the least of its edges' distances inward (below 0: outside it, or fewer than
+// three points not in a line: on an edge or a point, where nothing rests). Touching: within kTouch of the ground in the pose it's drawn in. That's
+// loose's kSkin (1 mm) and one substep's fall under gravity (g h h, 0.12 mm at 288 substeps a second): loose takes its contacts after that fall, so
+// a point it rests on may be up to 1.12 mm up once drawn. At 1.0 mm a few of the Javelin's rests show two points touching, or their middle outside
+// four: their third or fifth point is 1.1 mm up.
+constexpr float kTouch = 0.001125f;
+float OverSupport(const loose::Spec& s, const float* bone, int* touching = nullptr) {
+    const float mid[3] = {0.5f * (s.boxMin[0] + s.boxMax[0]), 0.5f * (s.boxMin[1] + s.boxMax[1]), 0.5f * (s.boxMin[2] + s.boxMax[2])};
+    float c[3];
+    Apply(bone, mid, c);
+    std::vector<std::pair<float, float>> on;  // (x, z) about its middle
+    for (int i = 0; i < s.hullPoints; ++i) {
+        float p[3];
+        Apply(bone, s.hull[i], p);
+        if (p[1] <= kTouch)
+            on.push_back({p[0] - c[0], p[2] - c[2]});
+    }
+    if (touching)
+        *touching = static_cast<int>(on.size());
+    if (on.size() < 3)
+        return -1.0f;
+    std::sort(on.begin(), on.end());
+    auto turn = [](const std::pair<float, float>& o, const std::pair<float, float>& a, const std::pair<float, float>& b) {
+        return (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first);
+    };
+    std::vector<std::pair<float, float>> outline(2 * on.size());
+    int k = 0;  // (counter-clockwise: its lower run, then its upper; a point in a line with its neighbours left out)
+    for (size_t i = 0; i < on.size(); ++i) {
+        while (k >= 2 && turn(outline[k - 2], outline[k - 1], on[i]) <= 0.0f)
+            --k;
+        outline[k++] = on[i];
+    }
+    for (int i = static_cast<int>(on.size()) - 2, lower = k + 1; i >= 0; --i) {
+        while (k >= lower && turn(outline[k - 2], outline[k - 1], on[i]) <= 0.0f)
+            --k;
+        outline[k++] = on[i];
+    }
+    --k;  // (its last is its first)
+    if (k < 3)
+        return -1.0f;
+    float least = 1e9f;
+    for (int i = 0; i < k; ++i) {
+        const auto& a = outline[i];
+        const auto& b = outline[(i + 1) % k];
+        const float ex = b.first - a.first, ez = b.second - a.second, l = std::sqrt(ex * ex + ez * ez);
+        if (l > 1e-6f)
+            least = std::fmin(least, (ez * a.first - ex * a.second) / l);  // (the middle's side of the edge from a to b: inside is on its left)
+    }
+    return least < 1e8f ? least : -1.0f;
+}
+// Its turn about its length at rest, degrees: 0 top up, +90 on its right side (its x up: the Javelin's CLU), 180 upside down, -90 on its left.
+float RollOf(const float* bone) { return std::atan2(bone[4], bone[5]) / kDegree; }
+// What a launcher rests on: on an end (its z within 37 degrees of down or up), else by its turn about its length, in eighths round 0, 45, 90, 135,
+// 180, -135, -90 and -45 degrees.
+constexpr int kRestKinds = 10;
+const char* const kRestKind[kRestKinds] = {"on its nose", "on its rear end", "top up on its grips", "top up leaning onto its right side",
+                                           "on its right side, its CLU up", "upside down leaning onto its right side", "upside down",
+                                           "upside down leaning onto its left side", "on its left side, the CLU's face", "top up leaning onto its left side"};
+int RestKind(const float* bone) {
+    if (bone[6] < -0.8f)
+        return 0;
+    if (bone[6] > 0.8f)
+        return 1;
+    const int eighth = static_cast<int>(std::floor((RollOf(bone) + 22.5f) / 45.0f));  // -4 to 4
+    const int kinds[9] = {6, 7, 8, 9, 2, 3, 4, 5, 6};
+    return kinds[std::clamp(eighth, -4, 4) + 4];
+}
+// A launcher's rests (b3, b4): how many of each kind; at rest with its middle not over its support (never); on an end, and the least margins.
+struct Rests {
+    int count[kRestKinds] = {};
+    int off = 0, onEnd = 0, leastTouching = 0;
+    float least = 1e9f, leastOnEnd = 1e9f;
+    void Add(const loose::Spec& s, const float* bone) {
+        int touching = 0;
+        const float margin = OverSupport(s, bone, &touching);
+        const int kind = RestKind(bone);
+        ++count[kind];
+        off += margin <= 0.0f;
+        if (margin < least)
+            least = margin, leastTouching = touching;
+        if (kind <= 1)
+            ++onEnd, leastOnEnd = std::fmin(leastOnEnd, margin);
+    }
+    std::string Words() const {
+        std::string words;
+        for (int k = 0; k < kRestKinds; ++k)
+            if (count[k] > 0)
+                words += (words.empty() ? "" : ", ") + std::to_string(count[k]) + " " + kRestKind[k];
+        return words.empty() ? std::string("none") : words;
+    }
+};
+// How far any of its hull points lies from where it was in another pose, m.
+float Moved(const loose::Spec& s, const float* a, const float* b) {
+    float most = 0.0f;
+    for (int i = 0; i < s.hullPoints; ++i) {
+        float p[3], q[3];
+        Apply(a, s.hull[i], p);
+        Apply(b, s.hull[i], q);
+        const float d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]};
+        most = std::fmax(most, Length(d));
+    }
+    return most;
+}
+
 void TestRow(const Row& row) {
     const loose::Spec& spec = *row.spec;
     const int rounds = spec.capacity;
@@ -285,6 +399,14 @@ void TestRow(const Row& row) {
                "2 mm in (deepest %.2f mm); %s",
                row.shape, std::fabs(roll), roll > 0.0f ? "right" : "left", s.restAt, within, standing ? "STANDING" : "not standing", s.bone[5],
                std::fmax(0.0f, -s.lowest) * 1000.0f, OuterText(row, s).c_str());
+        if (row.launcher) {
+            int touching = 0;
+            const float margin = OverSupport(spec, s.bone, &touching);
+            CheckF(id && s.finite && s.restAt > 0.0f && s.restAt < 4.0f && margin > 0.0f && meshOk,
+                   "b1 %s (a launcher) near upright, rolled %.0f degrees onto its %s: as the physics leave it, at rest at %.2f s (within 4) %s (turned %.0f "
+                   "degrees about its length), its middle %.1f mm inside its support (%d of its points touching)",
+                   row.shape, std::fabs(roll), roll > 0.0f ? "right" : "left", s.restAt, kRestKind[RestKind(s.bone)], RollOf(s.bone), margin * 1000.0f, touching);
+        }
     }
     // b2: on either side.
     for (float roll : {90.0f, -90.0f}) {
@@ -302,9 +424,19 @@ void TestRow(const Row& row) {
                row.shape, roll > 0.0f ? "right" : "left", s.restAt,
                thatSide ? "on that side" : otherSide ? "rolled over its top onto its other side (it may: its box across it)" : "NOT on that side", across,
                std::fmax(0.0f, -s.lowest) * 1000.0f, OuterText(row, s).c_str());
+        // (A launcher: wherever the physics leave it, over its support.)
+        if (row.launcher) {
+            int touching = 0;
+            const float margin = OverSupport(spec, s.bone, &touching);
+            CheckF(id && s.finite && s.restAt > 0.0f && s.restAt < 3.0f && margin > 0.0f && meshOk,
+                   "b2 %s (a launcher) dropped on its %s side: as the physics leave it, at rest at %.2f s (within 3) %s (turned %.0f degrees about its "
+                   "length), its middle %.1f mm inside its support (%d of its points touching)",
+                   row.shape, roll > 0.0f ? "right" : "left", s.restAt, kRestKind[RestKind(s.bone)], RollOf(s.bone), margin * 1000.0f, touching);
+        }
     }
     // b3: near upright every way.
     {
+        Rests rests;
         int runs = 0, standing = 0, unrested = 0, deep = 0;
         float deepest = 0.0f, outerDeepest = 0.0f, where[3] = {};
         for (float height : {0.05f, 0.3f, 1.0f})
@@ -321,6 +453,8 @@ void TestRow(const Row& row) {
                     ++runs;
                     standing += Standing(s.bone);
                     unrested += s.restAt < 0.0f;
+                    if (row.launcher)
+                        rests.Add(spec, s.bone);
                     deepest = std::fmin(deepest, s.lowest);
                     if (row.outer && s.restAt > 0.0f) {
                         if (s.outerAtRest < outerDeepest)
@@ -338,13 +472,20 @@ void TestRow(const Row& row) {
         CheckF((!row.narrow || standing == 0) && unrested == 0 && deepest > -0.002f && deep == 0,
                "b3 %s dropped %d ways near upright: %d left standing%s, %d not at rest after 4 s, the deepest hull point %.2f mm in; %s", row.shape, runs, standing,
                row.narrow ? "" : " (it may)", unrested, -deepest * 1000.0f, outer);
+        if (row.launcher)
+            CheckF(unrested == 0 && rests.off == 0 && deep == 0,
+                   "b3 %s (a launcher) dropped %d ways near upright, as the physics leave it: %s; each with its middle over its support (%d not; the least "
+                   "%.1f mm inside it, %d of its points touching), %d on an end",
+                   row.shape, runs, rests.Words().c_str(), rests.off, rests.least * 1000.0f, rests.leastTouching, rests.onEnd);
     }
     // b4: thrown 200 ways (loosetest's g2 throws, the same each run).
     {
         g_noise = 777u;
-        const float within = row.narrow && !row.tube ? 4.0f : 5.0f;
-        int standing = 0, late = 0;
-        float latest = 0.0f, deepest = 1e9f, latestUp[3] = {};
+        const float within = row.launcher ? 7.0f : row.narrow && !row.tube ? 4.0f : 5.0f;
+        const float runFor = row.launcher ? 10.0f : 6.0f;  // (a launcher's run past its limit: one late is seen so, not cut off)
+        Rests rests;
+        int standing = 0, late = 0, deep = 0, woke = 0, bySecond[8] = {};
+        float latest = 0.0f, deepest = 1e9f, latestUp[3] = {}, outerDeepest = 0.0f, moved = 0.0f;
         int latestThrow = -1;
         double micros = 0.0;
         long long moving = 0;
@@ -365,8 +506,9 @@ void TestRow(const Row& row) {
             for (int i = 0; i < 3; ++i)
                 h.velocity[i] = 1.5f * Noise(), h.spin[i] = 6.0f * Noise();
             const int id = loose::ReleaseBy(spec, kGunKind, bone, rounds, f, 1);
-            float restAt = -1.0f, time = 0.0f, last[12] = {};
-            for (int i = 0; i < static_cast<int>(6.0f / kDt); ++i) {
+            float restAt = -1.0f, time = 0.0f, last[12] = {}, rested[12] = {};
+            bool awoke = false;
+            for (int i = 0; i < static_cast<int>(runFor / kDt); ++i) {
                 time += kDt;
                 const auto before = std::chrono::steady_clock::now();
                 const loose::Result& r = loose::Step(Base());
@@ -376,13 +518,25 @@ void TestRow(const Row& row) {
                         std::memcpy(last, r.pose[k].bone, sizeof(last));
                         deepest = std::fmin(deepest, LowestHull(spec, last));
                         if (r.pose[k].resting && restAt < 0.0f)
-                            restAt = time;
+                            restAt = time, std::memcpy(rested, last, sizeof(rested));
                         if (!r.pose[k].resting)
                             micros += took, ++moving;
+                        if (row.launcher && restAt > 0.0f)  // (once at rest: never moved, never woken)
+                            awoke |= !r.pose[k].resting, moved = std::fmax(moved, Moved(spec, rested, last));
                     }
             }
             standing += Standing(last);
             late += restAt < 0.0f || restAt > within;
+            if (row.launcher) {  // (what it rests on, and its mesh at rest: a launcher's own checks)
+                rests.Add(spec, last);
+                woke += awoke;
+                ++bySecond[restAt < 0.0f ? 7 : std::min(static_cast<int>(restAt), 7)];
+                if (row.outer && restAt > 0.0f) {
+                    const float low = Lowest(reinterpret_cast<const float(*)[3]>(row.outer->points.data()), static_cast<int>(row.outer->points.size() / 3), last);
+                    outerDeepest = std::fmin(outerDeepest, low);
+                    deep += low <= -0.01f;
+                }
+            }
             if ((restAt < 0.0f ? 99.0f : restAt) > latest)
                 latest = restAt < 0.0f ? 99.0f : restAt, latestThrow = n, latestUp[0] = last[4], latestUp[1] = last[5], latestUp[2] = last[6];
         }
@@ -391,6 +545,25 @@ void TestRow(const Row& row) {
                "b4 %s thrown 200 ways: %d left standing%s, %d not at rest within %.0f s (the latest %.2f s, throw %d, at rest with (%.2f %.2f %.2f) of its "
                "axes up), the deepest hull point %.2f mm in; %.1f us a frame while it moves",
                row.shape, standing, row.narrow ? "" : " (it may)", late, within, latest, latestThrow, latestUp[0], latestUp[1], latestUp[2], -deepest * 1000.0f, each);
+        if (row.launcher) {
+            if (!row.outer)
+                g_meshSkipped += row.fitted;
+            char onEnd[64] = "";
+            if (rests.onEnd > 0)
+                std::snprintf(onEnd, sizeof(onEnd), ", the least %.1f mm inside", rests.leastOnEnd * 1000.0f);
+            char said[1000];  // (its kinds make it longer than CheckF's)
+            std::snprintf(said, sizeof(said),
+                          "b4 %s (a launcher) thrown 200 ways, as the physics leave it: %s; each with its middle over its support (%d not; the least %.1f mm "
+                          "inside it, %d of its points touching), %d on an end (only over it%s); all at rest within 7 s (%d not), never moved once at rest "
+                          "(%.3f mm at most, %d woke); %s",
+                          row.shape, rests.Words().c_str(), rests.off, rests.least * 1000.0f, rests.leastTouching, rests.onEnd, onEnd, late, moved * 1000.0f,
+                          woke, row.outer ? (deep == 0 ? "its mesh never 1 cm in at rest" : "its mesh 1 cm in at rest") : "its mesh SKIPPED (no points for it)");
+            Check(late == 0 && rests.off == 0 && deep == 0 && woke == 0 && moved < 0.0001f && row.outer, said);
+            if (row.outer)
+                std::printf("(b4 %s: its mesh at rest %.1f mm in at most; at rest in 0-1 1-2 2-3 3-4 4-5 5-6 6-7 s, later: %d %d %d %d %d %d %d, %d)\n", row.shape,
+                            std::fmax(0.0f, -outerDeepest) * 1000.0f, bySecond[0], bySecond[1], bySecond[2], bySecond[3], bySecond[4], bySecond[5],
+                            bySecond[6], bySecond[7]);
+        }
     }
     // b5: lying 120 s, looked away.
     {
@@ -451,16 +624,24 @@ void TestRow(const Row& row) {
             sized &= spec.boxMax[k] > spec.boxMin[k] && row.hullMax[k] > row.hullMin[k];
         const size_t name = std::strlen(spec.name);
         const bool gunName = name > 3 && std::strcmp(spec.name + name - 3, "gun") == 0;
-        CheckF(inBox && finite && onKeel && beside && spec.hullPoints >= 4 && spec.hullPoints <= bodyfit::kMostHull && sized && spec.massEmpty > 0.0f &&
+        const int mostPoints = row.launcher ? bodyfit::kMostHullLauncher : bodyfit::kMostHull;  // (a launcher's own hull: 64)
+        CheckF(inBox && finite && onKeel && beside && spec.hullPoints >= 4 && spec.hullPoints <= mostPoints && sized && spec.massEmpty > 0.0f &&
                    spec.keep && gunName && row.restFrom >= 0 && row.restFrom <= spec.hullPoints,
-               "b6 %s's fit: its hull points in its hull box (%s), %s, its middle %.1f mm beside its keel at x %.4f (at least 4), %d points (4-22), its box %s, "
+               "b6 %s's fit: its hull points in its hull box (%s), %s, its middle %.1f mm beside its keel at x %.4f (at least 4), %d points (%s), its box %s, "
                "%.2f kg, kept, named \"%s\", the rest from %d",
                row.shape, inBox ? "yes" : "NO",
                row.tube ? "a tube: its back a ring, no keel" : row.narrow ? (onKeel ? std::string("upright it touches on its keel alone")
                                     : "upright it touches OFF its keel (rolled " + std::to_string(offRoll) + ", pitched " + std::to_string(offPitch) +
                                           ": its point " + std::to_string(off) + ")").c_str()
                           : "its bottom wide",
-               std::fabs(middleX - keelX) * 1000.0f, keelX, spec.hullPoints, sized && finite ? "sane" : "NOT sane", spec.massEmpty, spec.name, row.restFrom);
+               std::fabs(middleX - keelX) * 1000.0f, keelX, spec.hullPoints, row.launcher ? "4-64, a launcher's" : "4-22", sized && finite ? "sane" : "NOT sane",
+               spec.massEmpty, spec.name, row.restFrom);
+        // (A launcher's own: it rests as the physics have it, and nothing of a gun's keel.)
+        if (row.launcher)
+            CheckF(spec.hullPoints > bodyfit::kMostHull && spec.trueRest && !row.narrow,
+                   "b6 %s (a launcher)'s own hull: %d points (more than a gun's 22), resting only as the physics have it (loose's trueRest: never tipped by a "
+                   "rule, at rest only with its middle over its support), its bottom %.1f cm wide",
+                   row.shape, spec.hullPoints, row.footprint * 100.0f);
     }
 }
 
@@ -509,9 +690,9 @@ int main(int argc, char** argv) {
             outer = nullptr;
         const float footprint = outer ? outer->footprint : footprintOf(*b.spec);
         rows.push_back({b.shape, b.spec, b.hullMin, b.hullMax, b.restFrom, outer, footprint, footprint < 0.04f, true, std::strcmp(b.shape, "at4") == 0,
-                        std::strcmp(b.shape, "pkp") == 0});
+                        std::strcmp(b.shape, "pkp") == 0, b.spec->hullPoints > bodyfit::kMostHull});
     }
-    CheckF(bodies >= 12, "the bodies fitted: %d (every held gun, the Stinger, the SMAW with its case and without: 12)", bodies);
+    CheckF(bodies >= 13, "the bodies fitted: %d (every held gun, the Stinger, the Javelin, the SMAW with its case and without: 13)", bodies);
     CheckF(without.empty(), "every fitted body's outermost vertices in %s for b1, b2, b3 and b7: %s", pointsPath,
            without.empty() ? "yes" : ("NONE for " + without + ": their mesh checks are skipped, never passed (run gunbodyfit build src\\gunbodies.h)").c_str());
     for (const Row& row : rows)
@@ -541,6 +722,36 @@ int main(int argc, char** argv) {
                "b7 %s dropped nose up (80 degrees) from 0.5 m: it tips over, at rest at %.2f s (within 4), %s (its z %.2f of up), never a hull point 2 mm in "
                "(deepest %.2f mm); %s",
                shape, s.restAt, onEnd ? "ON ITS END" : "not on its end", s.bone[6], std::fmax(0.0f, -s.lowest) * 1000.0f, OuterText(*row, s).c_str());
+    }
+
+    // b10: a launcher's own hull (the Javelin's) dropped on its nose and on its rear end (its tube 80 degrees from level, a turn about its x) from 0.5 m:
+    // it falls as the physics take it, at rest within 5 s with its middle over its support, never a hull point 2 mm in, its mesh less than 1 cm in.
+    {
+        int launchers = 0;
+        for (const Row& row : rows) {
+            if (!row.launcher)
+                continue;
+            ++launchers;
+            for (float pitch : {80.0f, -80.0f}) {
+                loose::Clear();
+                const float x[3] = {1, 0, 0};
+                float turn[12], bone[12];
+                Turn(turn, x, pitch * kDegree);  // +80: its z (its muzzle) down, on its nose; -80: up, on its rear end
+                Place(*row.spec, turn, 0.5f, bone);
+                const int id = loose::ReleaseBy(*row.spec, kGunKind, bone, row.spec->capacity, Base(), 1);
+                const Seen s = Run(row, id, 6.0f);
+                const bool meshOk = OuterOk(row, s);
+                int touching = 0;
+                const float margin = OverSupport(*row.spec, s.bone, &touching);
+                CheckF(id && s.finite && s.restAt > 0.0f && s.restAt < 5.0f && margin > 0.0f && s.lowest > -0.002f && meshOk,
+                       "b10 %s (a launcher) dropped on its %s from 0.5 m: it falls as the physics take it, at rest at %.2f s (within 5) %s (turned %.0f degrees "
+                       "about its length, its z %.2f of up), its middle %.1f mm inside its support (%d of its points touching), never a hull point 2 mm in "
+                       "(deepest %.2f mm); %s",
+                       row.shape, pitch > 0.0f ? "nose" : "rear end", s.restAt, kRestKind[RestKind(s.bone)], RollOf(s.bone), s.bone[6], margin * 1000.0f,
+                       touching, std::fmax(0.0f, -s.lowest) * 1000.0f, OuterText(row, s).c_str());
+            }
+        }
+        CheckF(launchers >= 1, "b10 the launchers' own hulls tested: %d (the Javelin's)", launchers);
     }
 
     // b8: the AN-94 with a PSO-1 on its left, over its receiver (its bone 0 on the frame at (0.045 0.055 0.35), as a side mount has it): its points

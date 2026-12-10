@@ -811,7 +811,7 @@ inline const char* FreedWord(Freed why) {
 // A fist fight running, for the hands (input.cpp's QteFightLive; xr_runtime.cpp holds every hold still meanwhile, as in a scripted moment, and both
 // grips are the event's): its prompt up, or one was up within kFightGap with a fight still read (between its beats: 3 s apart in Swordbreaker's
 // cellar, 2026-11-19, its fail gate shut between them); a frame the fights couldn't be read keeps it kPromptForget. Before its first prompt and once
-// kFightGap is past its last, the hands are as ever (three fights' triggers stay live in free play after them). Pure.
+// kFightGap is past its last, the hands are as ever (three fights' triggers stay live in free play after them: LeftoverStep). Pure.
 constexpr unsigned long long kFightGap = 6000;
 struct FightLive {
     bool live = false;
@@ -860,6 +860,100 @@ inline bool KeyKeepsGun(KeyAge& a, bool keyInPlay, unsigned long long nowMs, boo
         *passed = true;
     a.said = true;
     return false;
+}
+
+// A fist fight's six quick-time triggers left live in play, for input.cpp's g_qteAnyLiveNow (QteOwnStep), which B's pause (pausemenu.h), the right A as
+// X (ejectkey.h) and a free grip's click with no prompt (usepoint.h's TapBar::kQuickTime) wait for. Three fights' levels never stop their six, and the
+// game keeps them live in play after the fight till a later scripted scene: Uprising's rat (the meat market's prefab, started on entering a
+// GeometryTrigger, no Stop wired), Comrades' corridor (CorridorSluice: its prefab BB472C3E started by the scenario 9FEFE6ED's TriggerProps, and that
+// scenario's ScenarioFinished wired to Stop on 2A0F11D3, the fail animation's entity, never on the prefab) and Kaffarov's ending (Blackburn's prefab,
+// started by a Delay, only its Failed wired on). The rat's stayed 17 s in play in the owner's run of 2026-12-02: B's pause would have been refused
+// every second of it ("a quick-time event is live"). With every gate shut a key does nothing to such a fight (qtetest 24e, 24h).
+// FightsAlone: in play (no scripted moment, no fight's prompt), every bus with quick-time triggers live read as an attached fist fight (qtefight's
+// Frame: live == fights), nothing awaited (none barred or riding either: keysOut), no fight's run (FightStep: kFightGap past its last prompt), the
+// frame read. LeftoverStep: kLeftoverMs of such play in a row and they count no more (counts false; setAside the frame that begins); a frame not
+// alone counts them again at once (the flag as before), and a second or more not alone (kKeyAgeGap: a prompt, a fight's run, a key awaited, a
+// scripted moment, a frame not read, a bus not read as a fight) ends the stretch, said (back, kGap) if it was set aside and buses are still live; so
+// do another fight's triggers coming live (more buses than the stretch's fewest: kCame) and a clock gone back (kClockBack). None live on a frame read
+// (the six gone, a level's load) ends it unsaid. No step for a second or more (QteStep not run: the headset off, bf3 behind; a stall) is no play:
+// the stretch moved on past it as it was (the game's pause menu opened by B, the headset off and on again: B closes it at once). A real fight's waits
+// are never such a stretch: its prompts come in its scripted scene, the first 2.2-8.4 s after its six and each next within 8.8 s of the last (21
+// fights in the logs; under kLeftoverMs even in play), and its run holds kFightGap past each (qtetest 38d). What it can't tell, no bus being told from another: a fight's six going as another's come on one
+// frame, or over frames not read under a second, leave the stretch as it was, set aside or not; the new fight's scene counts them again from its
+// first frame, so only its lead-in (its six listed 0.3-0.7 s before its scene's camera in the logs) could have them set aside. Pure (qtetest 38).
+constexpr unsigned long long kLeftoverMs = 10000;
+inline bool FightsAlone(const In& in, int live, int fights, unsigned keysOut, bool fightRun) {
+    return in.on && in.front && live > 0 && live == fights && !in.await && !keysOut && !in.prompt && !in.unknown && !fightRun && InPlay(in);
+}
+enum class LeftoverWhy : unsigned char { kNone, kGap, kClockBack, kCame };
+struct Leftover {
+    unsigned long long since = 0;  // the stretch's first frame with only fights' triggers live in play (0: none)
+    unsigned long long seen = 0;   // ... its last such frame
+    unsigned long long frame = 0;  // the last step
+    int live = 0;                  // the fewest buses live over the stretch
+    bool aside = false;            // set aside (said)
+};
+struct LeftoverOut {
+    bool counts = true;             // the flag counts them this frame
+    bool setAside = false;          // set aside this frame (once a stretch)
+    bool back = false;              // a stretch set aside ended with buses still live: counted again, why
+    LeftoverWhy why = LeftoverWhy::kNone;
+    int liveBefore = 0;             // ... the stretch's fewest buses
+    unsigned long long asideMs = 0;  // ... how long it was set aside, in play as counted
+};
+// alone: FightsAlone; live: the frame's buses with quick-time triggers live; read: the fights read this frame (not unknown).
+inline LeftoverOut LeftoverStep(Leftover& a, bool alone, int live, bool read, unsigned long long nowMs) {
+    LeftoverOut out;
+    const bool clockBack = nowMs < a.frame;
+    if (a.since && !clockBack && nowMs - a.frame >= kKeyAgeGap) {  // (no step a second or more: not play, the stretch moved on past it)
+        a.since += nowMs - a.frame;
+        a.seen += nowMs - a.frame;
+    }
+    a.frame = nowMs;
+    if (a.since) {
+        const bool gone = !clockBack && read && live <= 0;  // (none live on a frame read: the six gone, a level's load; ended unsaid)
+        const LeftoverWhy why = clockBack                      ? LeftoverWhy::kClockBack
+                                : gone                         ? LeftoverWhy::kNone
+                                : nowMs - a.seen >= kKeyAgeGap ? LeftoverWhy::kGap
+                                : alone && live > a.live       ? LeftoverWhy::kCame
+                                                               : LeftoverWhy::kNone;
+        if (gone || why != LeftoverWhy::kNone) {
+            if (why != LeftoverWhy::kNone && a.aside && live > 0) {
+                out.back = true;
+                out.why = why;
+                out.liveBefore = a.live;
+                const unsigned long long span = a.seen >= a.since ? a.seen - a.since : 0;
+                out.asideMs = span > kLeftoverMs ? span - kLeftoverMs : 0;
+            }
+            a = Leftover{};
+            a.frame = nowMs;
+        }
+    }
+    if (!alone)
+        return out;
+    if (!a.since) {
+        a.since = nowMs ? nowMs : 1;
+        a.live = live;
+    }
+    a.seen = nowMs;
+    if (live < a.live)
+        a.live = live;
+    if (nowMs < a.since || nowMs - a.since < kLeftoverMs)
+        return out;
+    out.counts = false;
+    out.setAside = !a.aside;
+    a.aside = true;
+    return out;
+}
+inline const char* LeftoverWord(LeftoverWhy why) {
+    switch (why) {
+    case LeftoverWhy::kGap:
+        return "a second or more not alone in play (a prompt, a fight's run, a key awaited, a scripted moment, a frame not read, a bus not read as a "
+               "fight, a load), counted from its first frame";
+    case LeftoverWhy::kClockBack: return "the clock went back";
+    case LeftoverWhy::kCame: return "another fist fight's triggers came live";
+    default: return "";
+    }
 }
 
 inline const char* Word(End why) {

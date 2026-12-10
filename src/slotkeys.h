@@ -100,6 +100,56 @@ constexpr unsigned short ScanOfKey(int key) {
     }
 }
 
+// The launcher pick's slot (input.cpp's LauncherSlot: the D-pad's and the trackpads' launcher pick; Touch's menu button and Y held toward it): slot 1
+// whenever it holds a weapon, as before 2026-12-09 (Rock and a Hard Place's Stinger once taken up, Swordbreaker's Mk11, a second gun picked up), else
+// slot 5; but slot 5 where slot 5's gun is a launcher and slot 1's is known to be none (Operation Guillotine's plaza: the M4A1, the 870 MCS in slot 1,
+// the Javelin in slot 5; the old rule raised the 870 and no button brought the Javelin back, the owner 2026-12-09). carried1: ammo::SecondaryCarried;
+// known1: slot 1's gun is in the guns' table (ammo::RowInSlot(1)); launcher1, launcher5: ammo::LauncherInSlot. A slot 1 gun not known (its name not read
+// yet, or one the table lacks) keeps slot 1, as before.
+constexpr int LauncherPickSlot(bool carried1, bool known1, bool launcher1, bool launcher5) {
+    return carried1 && (launcher1 || !known1 || !launcher5) ? 1 : 5;
+}
+// Y held's and the swap button's way (input.cpp): toward the launcher pick from slot 0 (the rifle up), toward the rifle from the launcher pick's own
+// slot; from any other slot (the M320 in 2, a grenade in 6, the knife in 7, Rock's SMAW in 5 with the Stinger carried in 1) or the game's slot not read
+// (-1), the toggle as before (the review of 2026-12-09: Rock exactly as today for Quest players, whose only switch is Y held).
+constexpr bool SwapToLauncher(int gameSlot, int launcherSlot, bool toggle) {
+    return gameSlot == 0 ? true : gameSlot == launcherSlot ? false : toggle;
+}
+// Three guns to go between: the launcher pick raises slot 5 (a launcher there) and slot 1 carries a gun the guns' table knows is no launcher, so neither
+// the launcher pick nor the rifle's first press reaches slot 1 (Operation Guillotine's plaza: the M4A1, the 870 MCS, the Javelin). launcherSlot:
+// LauncherPickSlot's answer; carried1: ammo::SecondaryCarried.
+constexpr bool ThreeGuns(int launcherSlot, bool carried1) {
+    return launcherSlot == 5 && carried1;
+}
+// Y held's and the swap button's slot (input.cpp's PickAsked; Touch's menu button and Y held are the only picks on the Quest, which has no D-pad and no
+// trackpads: the review of 2026-12-09). With three guns (ThreeGuns) the three in turn: from the rifle (slot 0) the launcher (5), from the launcher slot
+// 1's gun, from slot 1's gun the rifle, so each comes up with at most two presses on every controller; from any other slot (a grenade in 6, the knife in
+// 7) or the game's slot not read (-1), the toggle (true: the launcher, false: the rifle). Everywhere else SwapToLauncher's way, as before: the launcher
+// pick's slot or the rifle (Rock and a Hard Place, the SMAW then the Stinger; Swordbreaker's Mk11; slot 1 empty).
+constexpr int SwapSlot(int gameSlot, int launcherSlot, bool carried1, bool toggle) {
+    return ThreeGuns(launcherSlot, carried1) && gameSlot == 0   ? 5
+           : ThreeGuns(launcherSlot, carried1) && gameSlot == 5 ? 1
+           : ThreeGuns(launcherSlot, carried1) && gameSlot == 1 ? 0
+           : SwapToLauncher(gameSlot, launcherSlot, toggle)     ? launcherSlot
+                                                                : 0;
+}
+// The rifle pick's slot (the D-pad's and the trackpads' rifle pick; Y held and the swap button never come here): slot 0; but with three guns
+// (ThreeGuns: Guillotine's 870 MCS, which the launcher pick no longer raises) slot 1 at its second press within kRifleTwiceMs, the rifle up in a hand
+// at both (the game's slot 0, and a hand holding it: hands::HoldsGun, so neither put away at its place nor lying on the ground). rifleInHand: that hand;
+// sinceUpPressMs: since the rifle pick's last press with the rifle up in a hand that raised it (input.cpp's g_rifleUpPressAt, RifleUpPress; ~0 none).
+// So the rifle put away at its place is drawn by its pick (slot 0, holsters' PickIsOwnSlot: the review of 2026-12-09, the M4A1 at the right shoulder
+// went to the 870 instead), and presses a second or more apart, a player making sure, keep the rifle (his plaza run pressed it 3.8 s apart and then
+// 1.0 s apart with the M4A1 up, 06:36:36, 06:36:40, 06:36:41). Everywhere else the launcher pick is slot 1's or slot 1 is empty: slot 0.
+constexpr unsigned kRifleTwiceMs = 500;
+constexpr int RiflePickSlot(int launcherSlot, bool carried1, int gameSlot, bool rifleInHand, unsigned long long sinceUpPressMs) {
+    return ThreeGuns(launcherSlot, carried1) && gameSlot == 0 && rifleInHand && sinceUpPressMs <= kRifleTwiceMs ? 1 : 0;
+}
+// A rifle pick's press that a second press may follow (input.cpp keeps its time): the rifle up in a hand and the press raising it (slot 0), not one
+// that raised slot 1 (a third press in the window is a first again).
+constexpr bool RifleUpPress(int gameSlot, bool rifleInHand, int slot) {
+    return gameSlot == 0 && rifleInHand && slot == 0;
+}
+
 // Why B tapped or held sent nothing.
 enum class Why : uint8_t {
     kNone,
