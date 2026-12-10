@@ -1,11 +1,14 @@
-// The magazine held by its base in the fist (the owner, 2026-12-09: a second grip on a stick magazine, the base in the palm, the thumb up one face and the
-// fingers up the other, as in his photos): what tools/magfit.cpp's base mode fits the hand on and tools/magbasetest.cpp checks the tables on, the same
-// code for both. The magazine's other draws (an AK's ribs, the Mk11's sleeve, the Saiga's shells) added to its mesh; points over its faces; its floor
-// plate; the glove's parts and the measures of a grip on it (each part's height above the plate, which face each is on). Header only.
+// The magazine standing on the palm by its floor plate (the owner, 2026-12-09, his words at 19:50: "the bottom of the magazine is on his
+// palm ... resting on the palm of his hand ... he's using the palm of his hand as like a stabilizer"): what tools/magfit.cpp's base mode fits the hand on
+// and tools/magbasetest.cpp checks the tables on, the same code for both. The magazine's other draws (an AK's ribs, the Mk11's sleeve, the Saiga's
+// shells) added to its mesh; points over its faces; its floor plate; the glove's parts and the measures of a grip on it (where the plate stands on the
+// palm, the magazine's axis off the palm's normal, the way the forearm comes from, each part's height above the plate); and how far a finger is into
+// another (FingersInto, at the end). Header only.
 
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -368,85 +371,567 @@ inline void ThumbPad(const float (*bones)[12], float* out) {
         }
 }
 
-// What tools/magbasetest.cpp holds every table to (b2), and tools/magfit.cpp's base fit five times as dear past it: above the plate (mm), the thumb's tip
-// and the index's last part at least and at most, the little finger's at most; the fist's bottom under the plate (mm; negative: the plate below the
-// fist), as the owner's photos have it, the plate about level with the fist's bottom; the magazine's axis at least this far off the palm's normal
-// (degrees: 90 in the palm's plane, the photos' fist; the first fit's tables, the magazine standing on an upturned palm, 27.5 to 42.5; every middle
-// grip table 85 to 106). (The index to 90 and the fist to 25 mm under: the Mk11's magazine is 6 cm below its well, shorter than the hand is wide, so
-// its index is on the well's bottom edge, 8 cm up, and its fist sits lower.)
-constexpr float kThumbLeast = 45.0f, kThumbMost = 90.0f, kIndexLeast = 45.0f, kIndexMost = 90.0f, kLittleMost = 20.0f;
-constexpr float kBelowLeast = -6.0f, kBelowMost = 25.0f, kAxisPalmLeast = 70.0f;
+// ---- The grip's measures (the owner's grip, 2026-12-09 19:50: the floor plate on the palm's middle, the magazine square out of the palm) ----
 
-// How a grip lies on the magazine, from the gun's frame: each part's height above the plate (mm: the thumb's tip, each finger's last part's middle),
-// the lowest of the glove below it (mm, positive below), the thumb's last part's angle from the magazine's axis (degrees), the thumb's tip behind
-// the plate's front edge (mm), which side of the magazine's middle the thumb's tip and the index's first part are (x, m), the thumb's pad's way's x;
-// the magazine's axis at its base (the plate's Y) off the way the palm faces (degrees: 90 the axis in the palm's plane, under 90 tipped towards where
-// the palm faces, the magazine standing on it).
-struct Measure {
-    float height[5] = {}, below = 0.0f, thumbLine = 0.0f, thumbBehind = 0.0f, thumbX = 0.0f, indexX = 0.0f, padX = 0.0f, axisPalm = 0.0f;
-};
+// The hand's middle in the left glove's bind space (handmag.cpp's kHandInGlove): where on the palm the floor plate stands.
+constexpr float kHandMiddle[3] = {0.5363f, 1.0976f, 0.2092f};
 
-// The magazine's axis at its base off the palm's normal (Measure::axisPalm), the glove put on the gun by toGun.
-inline float AxisOffPalm(const float* toGun, const Plate& plate) {
-    float n[3] = {meshdump::kPalm[0], meshdump::kPalm[1], meshdump::kPalm[2]};
-    meshdump::Normalize(n);
-    float onGun[3];
+// The hand's axes in the left glove's bind space, square to each other (meshdump's are to three decimals): F along the hand (the wrist to the fingers),
+// N the way the palm faces, A = F x N across it (towards the little finger).
+inline void HandAxes(float* F, float* A, float* N) {
+    std::memcpy(F, meshdump::kAlong, 3 * sizeof(float));
+    meshdump::Normalize(F);
+    std::memcpy(N, meshdump::kPalm, 3 * sizeof(float));
+    const float d = Dot(N, F);
     for (int k = 0; k < 3; ++k)
-        onGun[k] = toGun[k * 4] * n[0] + toGun[k * 4 + 1] * n[1] + toGun[k * 4 + 2] * n[2];
-    meshdump::Normalize(onGun);
-    return std::acos(std::clamp(Dot(onGun, plate.Y), -1.0f, 1.0f)) / kDegree;
+        N[k] -= d * F[k];
+    meshdump::Normalize(N);
+    meshdump::Cross(F, N, A);
 }
 
-// (withThumb false: the thumb not counted for the lowest, as while it's still open at rest.)
-inline void Measures(const std::vector<GloveVertex>& glove, const GloveSets& sets, const float* toGun, const float (*bones)[12], const Plate& plate, Measure& m, bool withThumb = true) {
-    auto onGun = [&](int f, int j, float* out) {
-        float p[3];
-        JointOf(bones, sets.joints, f, j, p);
-        Apply(toGun, p, out);
-    };
-    float tip[3], before[3];
-    onGun(0, 3, tip);
-    onGun(0, 2, before);
-    m.height[0] = (Dot(tip, plate.Y) - plate.level) * 1000.0f;
-    m.thumbX = tip[0];
-    float line[3] = {tip[0] - before[0], tip[1] - before[1], tip[2] - before[2]};
-    meshdump::Normalize(line);
-    m.thumbLine = std::acos(std::clamp(Dot(line, plate.Y), -1.0f, 1.0f)) / kDegree;
-    float front[3];
-    std::memcpy(front, plate.corner, sizeof(front));
-    m.thumbBehind = (Dot(front, plate.Z) - Dot(tip, plate.Z)) * 1000.0f;
-    for (int f = 1; f < 5; ++f) {
-        float a[3], c[3];
-        onGun(f, 2, a);
-        onGun(f, 3, c);
-        const float pad[3] = {(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2};
-        m.height[f] = (Dot(pad, plate.Y) - plate.level) * 1000.0f;
+// What tools/magbasetest.cpp holds every table to, and tools/magfit.cpp's base fit five times as dear past it:
+//   kPlateOffMost   the floor plate's middle no further from the hand's middle in the palm's plane (mm): on the palm's middle
+//   kPlateUp        the plate's middle out from the hand's middle along the palm's normal (mm), least and most: the glove's palm skin there is 25.3
+//                   to 25.8 mm out (the glove's dump, over its palm's faces within 5 mm of the hand's middle: its vertices are sparse there, 3 within
+//                   15 mm); standing on it, never through (from 3 mm under that), its middle up to 12 mm over it where the plate is curved or
+//                   wider than the palm's hollow (the AK family's, the Saiga's and the AS Val's middles stand 32 to 34 mm out with the palm on their
+//                   edges; whether it touches is tools/magbasetest.cpp's b1, on the meshes)
+//   kAxisOffMost    the magazine's axis at its base no further off the palm's normal (degrees): it leaves the hand square to the palm (the old fist,
+//                   the magazine through it along the knuckles in the palm's plane, 77 to 98)
+//   kForearmBack    the forearm (the hand's length backwards, on the gun with the magazine seated) at least this far back along the gun's z (-z: the
+//                   player's side; the old fist's M4A1 forearm -0.05, from the gun's left; its AKS-74u's +0.39, from the muzzle's side)
+//   kHeightMost     each finger's last part and the thumb's tip no higher above the plate than this (mm): round the magazine's lower part
+//   kPartsIn        no part of the hand (the palm, each finger's three parts as the fit measures them) further into the magazine than this (mm)
+//   kWholeIn        each finger whole, the vertices at its joints that the bend pinches inwards too, no further in than this (mm)
+//   kTouching       each finger's last part and the thumb's within this of the magazine (mm): closed round it
+constexpr float kPlateOffMost = 15.0f, kPlateUp[2] = {22.0f, 38.0f}, kAxisOffMost = 30.0f, kForearmBack = 0.30f, kHeightMost = 75.0f;
+constexpr float kPartsIn = 3.0f, kWholeIn = 6.0f, kTouching = 3.5f;
+
+// Where the floor plate stands in the hand (the left glove; a right hold measured as the left's mirror image is the same numbers):
+//   up, along, across  its middle from the hand's middle along the palm's normal, the hand's length and across it (mm); off: in the palm's plane
+//   axisOff            the magazine's axis at its base (the plate's Y) off the palm's normal (degrees: 0 square to the palm)
+//   forearm            the forearm's way on the gun, the magazine seated (the hand's length backwards, turned onto the frame)
+// hold: the gun's frame (the magazine seated) to the left glove's bind space; centre and axis on the frame.
+struct Stand {
+    float up = 0.0f, along = 0.0f, across = 0.0f, off = 0.0f, axisOff = 0.0f;
+    float forearm[3] = {};
+};
+
+inline void StandOf(const float* hold, const float* centre, const float* axis, Stand& s) {
+    float F[3], A[3], N[3];
+    HandAxes(F, A, N);
+    float c[3], ax[3];
+    Apply(hold, centre, c);
+    for (int k = 0; k < 3; ++k)
+        ax[k] = hold[k * 4] * axis[0] + hold[k * 4 + 1] * axis[1] + hold[k * 4 + 2] * axis[2];
+    meshdump::Normalize(ax);
+    const float d[3] = {c[0] - kHandMiddle[0], c[1] - kHandMiddle[1], c[2] - kHandMiddle[2]};
+    s.up = Dot(d, N) * 1000.0f, s.along = Dot(d, F) * 1000.0f, s.across = Dot(d, A) * 1000.0f;
+    s.off = std::hypot(s.along, s.across);
+    s.axisOff = std::acos(std::clamp(Dot(ax, N), -1.0f, 1.0f)) / kDegree;
+    // (The hold's inverse turn is its transpose: the bind's -F onto the frame.)
+    for (int k = 0; k < 3; ++k)
+        s.forearm[k] = -(hold[k] * F[0] + hold[4 + k] * F[1] + hold[8 + k] * F[2]);
+}
+
+// Each part's height above the plate (mm): the thumb's tip, each finger's last part's middle; the glove put on the gun by toGun.
+inline void Heights(const GloveSets& sets, const float* toGun, const float (*bones)[12], const Plate& plate, float* height) {
+    for (int f = 0; f < 5; ++f) {
+        float a[3], c[3], pa[3], pc[3];
+        JointOf(bones, sets.joints, f, f == 0 ? 3 : 2, a);
+        JointOf(bones, sets.joints, f, 3, c);
+        Apply(toGun, a, pa);
+        Apply(toGun, c, pc);
+        const float mid[3] = {(pa[0] + pc[0]) / 2, (pa[1] + pc[1]) / 2, (pa[2] + pc[2]) / 2};
+        height[f] = (Dot(f == 0 ? pc : mid, plate.Y) - plate.level) * 1000.0f;
     }
-    {
-        float a[3], c[3];
-        onGun(1, 0, a);
-        onGun(1, 1, c);
-        m.indexX = (a[0] + c[0]) / 2;
+}
+
+// ---- One finger into another (the owner, 2026-12-09 night, on the M4A1's base grip: "the middle row is good but the orange finger is clipping
+// through the red thumb": the index through the thumb) ----
+// Each finger's skin as the glove is made: the triangles whose three corners are on that finger (each corner by its bone with the most weight), the
+// corners welded by place (the dump has a vertex for each side of a texture seam). Welded, each finger's skin is a tube closed at its tip and open at
+// the palm in one loop (the left's thumb 182 triangles and a loop of 14 corners, the index 330 and 22, the middle 280 and 24, the ring 276 and 30, the
+// little finger 294 and 24); closed there by a fan from the loop's middle, a solid. A point of another finger's skin is in it where the line along x
+// through it crosses the solid's faces, each counted by the way it faces, to other than nought ahead and as much behind; where those two disagree (the
+// line through an edge or a corner, counted twice or not at all), where the faces' winding number about it (their solid angle over 4 pi) is more than
+// a half. How deep: its distance to the nearest face.
+// The thumb is clear of the four fingers in the glove as made, and so is each finger of those not beside it; but the fingers side by side are made
+// pressed into each other: in the left glove the index's skin 10.6 mm into the middle finger's (the middle's 10.0 into the index's), the middle's 3.6
+// into the ring's (3.9 back), the ring's 8.5 into the little finger's (8.2 back); in the right glove 9.6 (9.1), 3.4 (3.6), 6.7 (6.4). So a finger
+// counts as into another by how much deeper it goes than the glove as made has it there (FingerSkins::made): every pair with the thumb, and the
+// fingers not side by side, all of it; the fingers side by side, beyond their own. (Each point beyond its own depth as made was tried first: as the
+// fingers curl the skin they press with slides along, and the glove's own relaxed hand (handpose::Pose, curl 0) read 3.1 mm, its fist 7.4, the ring
+// finger's last part on the little finger's side. Beyond the pair's own, handpose::Pose open to half closed reads 0.0 to 0.8, the ring and the little
+// finger; three quarters closed its thumb 3.0 mm into the middle finger, its fist 4.2 and 2.1 into the index: the left glove; the right's 0.9 and 1.4.)
+// Measured where the glove is posed: a glove's place on the gun or in the hand turns and moves it whole, which changes no depth. The left glove's
+// own skin posed by the table, the right glove's own skin by handpose::LeftToRight of it, as hands.cpp draws them. tools/magbasetest.cpp's b8
+// holds every base table to kIntoMost; tools/magfit.cpp's base mode fits no finger into another.
+
+constexpr float kIntoMost = 1.0f;  // mm: how far a finger may go into another beyond the glove as made (magbasetest b8)
+
+// The right glove's vertices and triangles from the same dump (the gloves' draw's bones 23 to 44; LoadGlove keeps the left's, 0 to 22): each vertex's
+// finger by handpose::kRightFinger, its bones as the draw numbers them (posed with a palette from bone 23: handpose::LeftToRight's).
+inline bool LoadRightGlove(const std::string& dir, std::vector<GloveVertex>& verts, std::vector<int>& tris) {
+    const auto vb = meshdump::ReadAll(dir + "\\mesh_13755_15051_vb0.bin"), ib = meshdump::ReadAll(dir + "\\mesh_13755_15051_ib.bin");
+    if (vb.size() < static_cast<size_t>(meshdump::kGloveOffset) || ib.size() < (meshdump::kGloveFirst + meshdump::kGloveCount) * 2u)
+        return false;
+    std::vector<int> index(65536, -1);
+    for (int j = meshdump::kGloveFirst; j + 2 < meshdump::kGloveFirst + meshdump::kGloveCount; j += 3) {
+        int corner[3];
+        bool right = true;
+        for (int c = 0; c < 3; ++c) {
+            uint16_t v;
+            std::memcpy(&v, &ib[2 * (j + c)], 2);
+            const size_t at = static_cast<size_t>(meshdump::kGloveOffset) + static_cast<size_t>(v) * meshdump::kStride;
+            if (at + meshdump::kStride > vb.size())
+                return false;
+            const uint8_t* o = &vb[at];
+            if (index[v] < 0) {
+                GloveVertex x{};
+                uint16_t h[3];
+                std::memcpy(h, o, 6);
+                int best = 0;
+                for (int k = 0; k < 3; ++k)
+                    x.pos[k] = meshdump::Half(h[k]);
+                for (int s = 0; s < 4; ++s) {
+                    x.bone[s] = o[8 + s], x.weight[s] = o[12 + s] / 255.0f;
+                    if (x.weight[s] > x.weight[best])
+                        best = s;
+                }
+                const int b = x.bone[best] - handpose::kRightFirst;
+                x.finger = b >= 0 && b < handpose::kRightBones ? handpose::kRightFinger[b] : -2;
+                index[v] = static_cast<int>(verts.size());
+                verts.push_back(x);
+            }
+            const GloveVertex& x = verts[index[v]];
+            for (int s = 0; s < 4; ++s)
+                if (x.weight[s] > 0 && (x.bone[s] < handpose::kRightFirst || x.bone[s] >= handpose::kRightFirst + handpose::kRightBones))
+                    right = false;
+            corner[c] = index[v];
+        }
+        if (right)
+            tris.insert(tris.end(), corner, corner + 3);
     }
-    // (The fist's bottom: the heel of the palm and the fingers, not the cuff, which hangs below with the wrist.)
-    float lowest = 1e9f;
-    for (int set = 0; set < 6; ++set) {
-        if (set == 1 && !withThumb)
-            continue;
-        for (int i : set == 0 ? sets.palmOnly : sets.part[set]) {
-            float q[3], g[3];
-            PosePoint(glove, bones, i, q);
-            Apply(toGun, q, g);
-            lowest = std::min(lowest, Dot(g, plate.Y));
+    return !tris.empty();
+}
+
+// A glove's vertices posed, xyz each: palette[b - first] bone b's move (the left: a table, first 0; the right: handpose::LeftToRight's, first
+// handpose::kRightFirst); a vertex on no bone of the palette where it is made.
+inline void PoseVertices(const std::vector<GloveVertex>& glove, const float (*palette)[12], int first, int count, std::vector<float>& out) {
+    out.assign(glove.size() * 3, 0.0f);
+    for (size_t i = 0; i < glove.size(); ++i) {
+        const GloveVertex& v = glove[i];
+        float sum[3] = {}, w = 0.0f;
+        for (int s = 0; s < 4; ++s) {
+            if (v.weight[s] <= 0 || v.bone[s] < first || v.bone[s] >= first + count)
+                continue;
+            float p[3];
+            Apply(palette[v.bone[s] - first], v.pos, p);
+            for (int k = 0; k < 3; ++k)
+                sum[k] += v.weight[s] * p[k];
+            w += v.weight[s];
+        }
+        if (w <= 0.0f)
+            std::memcpy(sum, v.pos, sizeof(sum));
+        std::memcpy(&out[i * 3], sum, sizeof(sum));
+    }
+}
+
+struct SkinSample {
+    int a, b, c;  // welded corners
+    float u, v;   // the point a + u (b - a) + v (c - a)
+};
+
+// Each finger's skin, its opening at the palm, the points over it, and how deep each finger is in each other one as made.
+struct FingerSkins {
+    std::vector<int> tube[5];                   // its triangles (welded corners, 3 a triangle, wound as the glove winds them)
+    std::vector<std::vector<int>> openings[5];  // its loops open at the palm, corner after corner the way its faces go round them
+    std::vector<SkinSample> samples[5];         // points over its skin: its corners, then over its faces
+    std::vector<int8_t> part;                   // each glove vertex's part of its finger (0 the palm's bone, 1 the first part .. 3 the last), by its bone with the most weight
+    float made[5][5] = {};                      // [g][f]: the deepest any point of g's skin is in f as made (m)
+    bool ok = false;
+};
+
+// One finger's solid as posed: its skin's triangles then the fan closing its opening (xyz, 9 floats a triangle), each triangle's part of the finger
+// (the fan's -1: the palm end), its box, and its triangles binned over (y, z) for the ray along +x.
+struct PosedSolid {
+    std::vector<float> tri;
+    std::vector<float> box;  // each triangle's box: least x y z, most x y z
+    std::vector<int8_t> triPart;
+    float lo[3] = {}, hi[3] = {};
+    float cell = 0.003f;
+    int ny = 0, nz = 0;
+    std::vector<std::vector<int>> bins;
+};
+
+inline void PoseSolid(const FingerSkins& s, int f, const std::vector<float>& posed, PosedSolid& out) {
+    out.tri.clear(), out.triPart.clear();
+    const std::vector<int>& tube = s.tube[f];
+    out.tri.reserve(tube.size() * 3 + 64 * 9);
+    for (size_t k = 0; k < tube.size(); ++k) {
+        out.tri.insert(out.tri.end(), &posed[tube[k] * 3], &posed[tube[k] * 3] + 3);
+        if (k % 3 == 0)
+            out.triPart.push_back(s.part[tube[k]]);
+    }
+    for (const std::vector<int>& loop : s.openings[f]) {
+        float mid[3] = {};
+        for (int i : loop)
+            for (int k = 0; k < 3; ++k)
+                mid[k] += posed[i * 3 + k] / static_cast<float>(loop.size());
+        // (Each fan triangle runs its loop's edge the other way from the skin's face on it: the solid's faces all wound alike.)
+        for (size_t k = 0; k < loop.size(); ++k) {
+            const int a = loop[k], b = loop[(k + 1) % loop.size()];
+            out.tri.insert(out.tri.end(), &posed[b * 3], &posed[b * 3] + 3);
+            out.tri.insert(out.tri.end(), &posed[a * 3], &posed[a * 3] + 3);
+            out.tri.insert(out.tri.end(), mid, mid + 3);
+            out.triPart.push_back(-1);
         }
     }
-    m.below = (plate.level - lowest) * 1000.0f;
-    float pad[3], padGun[3];
-    ThumbPad(bones, pad);
-    for (int k = 0; k < 3; ++k)
-        padGun[k] = toGun[k * 4] * pad[0] + toGun[k * 4 + 1] * pad[1] + toGun[k * 4 + 2] * pad[2];
-    m.padX = padGun[0];
-    m.axisPalm = AxisOffPalm(toGun, plate);
+    // (Written out: as std::min and std::max of each axis in one statement over the strided floats, this build's optimizer left the box's x and y
+    // wrong, its least x the solid's first corner's; every point then fell outside it.)
+    float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+    for (size_t i = 0; i + 2 < out.tri.size(); i += 3) {
+        const float x = out.tri[i], y = out.tri[i + 1], z = out.tri[i + 2];
+        if (x < lo[0])
+            lo[0] = x;
+        if (x > hi[0])
+            hi[0] = x;
+        if (y < lo[1])
+            lo[1] = y;
+        if (y > hi[1])
+            hi[1] = y;
+        if (z < lo[2])
+            lo[2] = z;
+        if (z > hi[2])
+            hi[2] = z;
+    }
+    std::memcpy(out.lo, lo, sizeof(lo));
+    std::memcpy(out.hi, hi, sizeof(hi));
+    out.ny = std::max(1, static_cast<int>(std::ceil((out.hi[1] - out.lo[1]) / out.cell)));
+    out.nz = std::max(1, static_cast<int>(std::ceil((out.hi[2] - out.lo[2]) / out.cell)));
+    out.bins.assign(static_cast<size_t>(out.ny) * out.nz, {});
+    const int n = static_cast<int>(out.tri.size() / 9);
+    out.box.resize(static_cast<size_t>(n) * 6);
+    for (int t = 0; t < n; ++t) {
+        const float* p = &out.tri[static_cast<size_t>(t) * 9];
+        float* box = &out.box[static_cast<size_t>(t) * 6];
+        for (int k = 0; k < 3; ++k) {
+            box[k] = box[k + 3] = p[k];
+            for (int c = 1; c < 3; ++c) {
+                if (p[c * 3 + k] < box[k])
+                    box[k] = p[c * 3 + k];
+                if (p[c * 3 + k] > box[k + 3])
+                    box[k + 3] = p[c * 3 + k];
+            }
+        }
+        const float y0 = box[1], y1 = box[4], z0 = box[2], z1 = box[5];
+        const int a0 = std::clamp(static_cast<int>((y0 - out.lo[1]) / out.cell), 0, out.ny - 1), a1 = std::clamp(static_cast<int>((y1 - out.lo[1]) / out.cell), 0, out.ny - 1);
+        const int b0 = std::clamp(static_cast<int>((z0 - out.lo[2]) / out.cell), 0, out.nz - 1), b1 = std::clamp(static_cast<int>((z1 - out.lo[2]) / out.cell), 0, out.nz - 1);
+        for (int a = a0; a <= a1; ++a)
+            for (int b = b0; b <= b1; ++b)
+                out.bins[static_cast<size_t>(a) * out.nz + b].push_back(t);
+    }
+}
+
+// The distance from p to a triangle (its nearest point, Ericson's).
+inline float TriangleDistance(const float* p, const float* a, const float* b, const float* c) {
+    const float ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, ac[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, ap[3] = {p[0] - a[0], p[1] - a[1], p[2] - a[2]};
+    const float bp[3] = {p[0] - b[0], p[1] - b[1], p[2] - b[2]}, cp[3] = {p[0] - c[0], p[1] - c[1], p[2] - c[2]};
+    const float d1 = Dot(ab, ap), d2 = Dot(ac, ap), d3 = Dot(ab, bp), d4 = Dot(ac, bp), d5 = Dot(ab, cp), d6 = Dot(ac, cp);
+    const float vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+    float q[3];
+    if (d1 <= 0 && d2 <= 0) {
+        std::memcpy(q, a, sizeof(q));
+    } else if (d3 >= 0 && d4 <= d3) {
+        std::memcpy(q, b, sizeof(q));
+    } else if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+        const float v = d1 / (d1 - d3);
+        for (int k = 0; k < 3; ++k)
+            q[k] = a[k] + v * ab[k];
+    } else if (d6 >= 0 && d5 <= d6) {
+        std::memcpy(q, c, sizeof(q));
+    } else if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+        const float w = d2 / (d2 - d6);
+        for (int k = 0; k < 3; ++k)
+            q[k] = a[k] + w * ac[k];
+    } else if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+        const float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        for (int k = 0; k < 3; ++k)
+            q[k] = b[k] + w * (c[k] - b[k]);
+    } else {
+        const float den = 1.0f / (va + vb + vc), v = vb * den, w = vc * den;
+        for (int k = 0; k < 3; ++k)
+            q[k] = a[k] + ab[k] * v + ac[k] * w;
+    }
+    const float d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]};
+    return std::sqrt(Dot(d, d));
+}
+
+// The faces' winding number about p (their solid angle over 4 pi): about 1 inside the solid, about 0 outside.
+inline double Winding(const PosedSolid& s, const float* p) {
+    const int n = static_cast<int>(s.tri.size() / 9);
+    double solid = 0.0;
+    for (int t = 0; t < n; ++t) {
+        const float* q = &s.tri[static_cast<size_t>(t) * 9];
+        const float A[3] = {q[0] - p[0], q[1] - p[1], q[2] - p[2]}, B[3] = {q[3] - p[0], q[4] - p[1], q[5] - p[2]}, C[3] = {q[6] - p[0], q[7] - p[1], q[8] - p[2]};
+        const float la = std::sqrt(Dot(A, A)), lb = std::sqrt(Dot(B, B)), lc = std::sqrt(Dot(C, C));
+        float bc[3];
+        meshdump::Cross(B, C, bc);
+        const float num = Dot(A, bc), den = la * lb * lc + Dot(A, B) * lc + Dot(B, C) * la + Dot(C, A) * lb;
+        solid += 2.0 * std::atan2(static_cast<double>(num), static_cast<double>(den));
+    }
+    return std::fabs(solid) / (4.0 * 3.14159265358979);
+}
+
+// How deep p is in the solid (m; 0 outside), and the part of the finger its nearest face is on (-1 the palm end). Inside: the line along x through it
+// crosses the solid's faces, each counted by the way it faces, to other than nought ahead and as much the other way behind; where the two don't
+// agree (the line through an edge or a corner, counted twice or not at all: the glove's places as made are half floats, a millimetre apart, and
+// many lie on one line), the faces' winding number decides. above: a depth that doesn't matter (the caller wants only what's deeper): a point
+// the faces in its cell and the eight round it come within that of is given as that near, unmeasured further.
+inline float DepthIn(const PosedSolid& s, const float* p, float above, int* part) {
+    if (p[0] < s.lo[0] || p[0] > s.hi[0] || p[1] < s.lo[1] || p[1] > s.hi[1] || p[2] < s.lo[2] || p[2] > s.hi[2])
+        return 0.0f;
+    const int a = std::clamp(static_cast<int>((p[1] - s.lo[1]) / s.cell), 0, s.ny - 1), b = std::clamp(static_cast<int>((p[2] - s.lo[2]) / s.cell), 0, s.nz - 1);
+    int ahead = 0, behind = 0;
+    for (int t : s.bins[static_cast<size_t>(a) * s.nz + b]) {
+        const float* q = &s.tri[static_cast<size_t>(t) * 9];
+        const float y0 = q[1], z0 = q[2], y1 = q[4], z1 = q[5], y2 = q[7], z2 = q[8];
+        const float den = (y1 - y0) * (z2 - z0) - (y2 - y0) * (z1 - z0);
+        if (den == 0.0f)
+            continue;
+        const float u = ((p[1] - y0) * (z2 - z0) - (y2 - y0) * (p[2] - z0)) / den, v = ((y1 - y0) * (p[2] - z0) - (p[1] - y0) * (z1 - z0)) / den;
+        if (u < 0.0f || v < 0.0f || u + v > 1.0f)
+            continue;
+        (q[0] + u * (q[3] - q[0]) + v * (q[6] - q[0]) > p[0] ? ahead : behind) += den > 0.0f ? 1 : -1;
+    }
+    if (ahead + behind == 0 ? ahead == 0 : Winding(s, p) <= 0.5)
+        return 0.0f;
+    // The nearest face: first those in its cell and the eight round it, then any whose box comes nearer.
+    float nearest = 1e9f;
+    int at = -1;
+    for (int da = -1; da <= 1; ++da)
+        for (int db = -1; db <= 1; ++db) {
+            const int ca = a + da, cb = b + db;
+            if (ca < 0 || cb < 0 || ca >= s.ny || cb >= s.nz)
+                continue;
+            for (int t : s.bins[static_cast<size_t>(ca) * s.nz + cb]) {
+                const float* q = &s.tri[static_cast<size_t>(t) * 9];
+                const float d = TriangleDistance(p, q, q + 3, q + 6);
+                if (d < nearest)
+                    nearest = d, at = t;
+            }
+        }
+    if (above > 0.0f && nearest <= above) {
+        if (part)
+            *part = -2;
+        return nearest;
+    }
+    const int n = static_cast<int>(s.tri.size() / 9);
+    for (int t = 0; t < n; ++t) {
+        const float* box = &s.box[static_cast<size_t>(t) * 6];
+        const float dx = std::max({box[0] - p[0], 0.0f, p[0] - box[3]}), dy = std::max({box[1] - p[1], 0.0f, p[1] - box[4]}), dz = std::max({box[2] - p[2], 0.0f, p[2] - box[5]});
+        if (dx * dx + dy * dy + dz * dz >= nearest * nearest)
+            continue;
+        const float* q = &s.tri[static_cast<size_t>(t) * 9];
+        const float d = TriangleDistance(p, q, q + 3, q + 6);
+        if (d < nearest)
+            nearest = d, at = t;
+    }
+    if (part)
+        *part = at >= 0 ? s.triPart[at] : -1;
+    return nearest;
+}
+
+inline void SamplePoint(const SkinSample& s, const std::vector<float>& posed, float* out) {
+    for (int k = 0; k < 3; ++k) {
+        const float a = posed[s.a * 3 + k];
+        out[k] = a + s.u * (posed[s.b * 3 + k] - a) + s.v * (posed[s.c * 3 + k] - a);
+    }
+}
+
+// The skins of a glove (the left's from LoadGlove, right false; the right's from LoadRightGlove), their openings, the points over them (its corners
+// and over its faces about every spacing m), and how deep each finger is in each other one as made. False: a finger's skin isn't one tube open at
+// the palm in closed loops.
+inline bool BuildSkins(const std::vector<GloveVertex>& glove, const std::vector<int>& tris, bool right, FingerSkins& s, float spacing = 0.0015f) {
+    s = FingerSkins{};
+    std::vector<int> weld(glove.size());
+    {
+        std::vector<std::pair<std::array<float, 3>, int>> places;
+        places.reserve(glove.size());
+        for (size_t i = 0; i < glove.size(); ++i)
+            places.push_back({{glove[i].pos[0], glove[i].pos[1], glove[i].pos[2]}, static_cast<int>(i)});
+        std::sort(places.begin(), places.end());
+        for (size_t i = 0; i < places.size(); ++i)
+            weld[places[i].second] = i > 0 && places[i].first == places[i - 1].first ? weld[places[i - 1].second] : places[i].second;
+    }
+    s.part.assign(glove.size(), 0);
+    for (size_t i = 0; i < glove.size(); ++i) {
+        int best = 0;
+        for (int k = 1; k < 4; ++k)
+            if (glove[i].weight[k] > glove[i].weight[best])
+                best = k;
+        const int bone = glove[i].bone[best];
+        if (!right)
+            s.part[i] = bone >= 0 && bone < handpose::kBones ? kDepth[bone] : 0;
+        else
+            s.part[i] = bone >= handpose::kRightFirst && bone < handpose::kRightFirst + handpose::kRightBones ? handpose::kRightDepth[bone - handpose::kRightFirst] : 0;
+    }
+    for (int f = 0; f < 5; ++f) {
+        std::vector<std::pair<int, int>> edges;
+        for (size_t t = 0; t + 2 < tris.size(); t += 3) {
+            if (glove[tris[t]].finger != f || glove[tris[t + 1]].finger != f || glove[tris[t + 2]].finger != f)
+                continue;
+            const int a = weld[tris[t]], b = weld[tris[t + 1]], c = weld[tris[t + 2]];
+            if (a == b || b == c || a == c)
+                continue;
+            s.tube[f].insert(s.tube[f].end(), {a, b, c});
+            edges.push_back({a, b}), edges.push_back({b, c}), edges.push_back({c, a});
+        }
+        if (s.tube[f].empty())
+            return false;
+        // Its openings: the edges its faces run one way only, chained.
+        std::sort(edges.begin(), edges.end());
+        std::vector<std::pair<int, int>> open;
+        for (const auto& e : edges)
+            if (!std::binary_search(edges.begin(), edges.end(), std::make_pair(e.second, e.first)))
+                open.push_back(e);
+        std::vector<char> used(open.size(), 0);
+        for (size_t start = 0; start < open.size(); ++start) {
+            if (used[start])
+                continue;
+            std::vector<int> loop{open[start].first};
+            used[start] = 1;
+            int at = open[start].second;
+            bool closed = false;
+            for (size_t guard = 0; guard <= open.size(); ++guard) {
+                if (at == loop.front()) {
+                    closed = true;
+                    break;
+                }
+                loop.push_back(at);
+                size_t next = open.size();
+                for (size_t k = 0; k < open.size(); ++k)
+                    if (!used[k] && open[k].first == at) {
+                        next = k;
+                        break;
+                    }
+                if (next == open.size())
+                    break;
+                used[next] = 1;
+                at = open[next].second;
+            }
+            if (!closed)
+                return false;
+            s.openings[f].push_back(loop);
+        }
+        // The points: its corners, then over its faces.
+        std::vector<int> corners(s.tube[f]);
+        std::sort(corners.begin(), corners.end());
+        corners.erase(std::unique(corners.begin(), corners.end()), corners.end());
+        for (int i : corners)
+            s.samples[f].push_back({i, i, i, 0.0f, 0.0f});
+        for (size_t t = 0; t + 2 < s.tube[f].size(); t += 3) {
+            const int a = s.tube[f][t], b = s.tube[f][t + 1], c = s.tube[f][t + 2];
+            float span = 0.0f;
+            for (int k = 0; k < 3; ++k)
+                span = std::max({span, std::fabs(glove[b].pos[k] - glove[a].pos[k]), std::fabs(glove[c].pos[k] - glove[a].pos[k]), std::fabs(glove[c].pos[k] - glove[b].pos[k])});
+            const int steps = std::clamp(static_cast<int>(std::ceil(span / spacing)), 1, 12);
+            for (int i = 0; i <= steps; ++i)
+                for (int j = 0; i + j <= steps; ++j)
+                    if (!((i == 0 && j == 0) || (i == steps && j == 0) || (i == 0 && j == steps)))  // (its corners: above)
+                        s.samples[f].push_back({a, b, c, static_cast<float>(i) / steps, static_cast<float>(j) / steps});
+        }
+    }
+    // As made: how deep each finger's points are in each other finger.
+    std::vector<float> made(glove.size() * 3);
+    for (size_t i = 0; i < glove.size(); ++i)
+        std::memcpy(&made[i * 3], glove[i].pos, 3 * sizeof(float));
+    PosedSolid solid[5];
+    for (int f = 0; f < 5; ++f)
+        PoseSolid(s, f, made, solid[f]);
+    for (int g = 0; g < 5; ++g)
+        for (int f = 0; f < 5; ++f) {
+            if (f == g)
+                continue;
+            for (const SkinSample& k : s.samples[g]) {
+                float p[3];
+                SamplePoint(k, made, p);
+                s.made[g][f] = std::max(s.made[g][f], DepthIn(solid[f], p, 0.0f, nullptr));
+            }
+        }
+    s.ok = true;
+    return true;
+}
+
+// How far each finger is into each other one, the glove posed (PoseVertices'): mm[g][f] how much deeper g's skin is in f than the glove as made has
+// it (FingerSkins::made; 0 for none), raw[g][f] its deepest in f, gPart and fPart the parts of g and of f there (0 the palm's bone .. 3 the last
+// part; -1 f's palm end; -2 not found, quick). pairs: those measured ([g][f]; null every one), the rest 0. quick: only what's deeper than as made
+// worked out exactly (raw then no more than what's past as made: tools/magfit.cpp's search; the checks measure it whole).
+struct Into {
+    float mm[5][5] = {}, raw[5][5] = {};
+    int gPart[5][5] = {}, fPart[5][5] = {};
+    // The more of either way between a and b.
+    float Pair(int a, int b) const { return std::max(mm[a][b], mm[b][a]); }
+    float Most() const {
+        float m = 0.0f;
+        for (int a = 0; a < 5; ++a)
+            for (int b = 0; b < 5; ++b)
+                if (a != b)
+                    m = std::max(m, mm[a][b]);
+        return m;
+    }
+};
+
+inline void FingersInto(const FingerSkins& s, const std::vector<float>& posed, Into& out, const bool (*pairs)[5] = nullptr, bool quick = false) {
+    out = Into{};
+    PosedSolid solid[5];
+    bool have[5] = {};
+    for (int g = 0; g < 5; ++g)
+        for (int f = 0; f < 5; ++f) {
+            out.gPart[g][f] = out.fPart[g][f] = -2;
+            if (f == g || (pairs && !pairs[g][f]))
+                continue;
+            if (!have[f])
+                PoseSolid(s, f, posed, solid[f]), have[f] = true;
+            float most = 0.0f;
+            for (const SkinSample& k : s.samples[g]) {
+                float p[3];
+                SamplePoint(k, posed, p);
+                int part = -2;
+                const float d = DepthIn(solid[f], p, quick ? s.made[g][f] : 0.0f, &part);
+                if (d > most) {
+                    most = d;
+                    out.gPart[g][f] = s.part[k.a];
+                    out.fPart[g][f] = part;
+                }
+            }
+            out.raw[g][f] = most * 1000.0f;
+            out.mm[g][f] = std::max(most - s.made[g][f], 0.0f) * 1000.0f;
+        }
+}
+
+// The glove's skin posed by a left glove's table as hands.cpp draws it: the left glove by the table (handpose::SkinTable's: a rigid table as it is),
+// the right glove by its mirror image (handpose::LeftToRight).
+inline void PoseByTable(const std::vector<GloveVertex>& glove, bool right, const float (*table)[12], std::vector<float>& out) {
+    float skin[handpose::kBones][12];
+    handpose::SkinTable(table, skin);
+    if (!right) {
+        PoseVertices(glove, skin, 0, handpose::kBones, out);
+        return;
+    }
+    float flipped[handpose::kRightBones][12];
+    handpose::LeftToRight(skin, flipped);
+    PoseVertices(glove, flipped, handpose::kRightFirst, handpose::kRightBones, out);
+}
+
+inline const char* FingerName(int f) {
+    static const char* const kNames[5] = {"thumb", "index", "middle", "ring", "little finger"};
+    return f >= 0 && f < 5 ? kNames[f] : "?";
+}
+inline const char* PartName(int part) {
+    static const char* const kParts[4] = {"knuckle", "first part", "middle part", "last part"};
+    return part >= 0 && part < 4 ? kParts[part] : part == -1 ? "root" : "?";
 }
 
 }  // namespace magbase

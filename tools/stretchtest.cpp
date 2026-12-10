@@ -309,13 +309,14 @@ const Named kShipped[] = {
     {"pistolposes::kCarry", pistolposes::kCarry}, {"pistolposes::kFlat", pistolposes::kFlat}, {"pistolposes::kSeated", pistolposes::kSeated},
     {"pistolposes::kGamePinch", pistolposes::kGamePinch}, {"pistolposes::kCarryG2", pistolposes::kCarryG2}, {"pistolposes::kSlide", pistolposes::kSlide},
     {"pistolposes::kSlideLeft", pistolposes::kSlideLeft}, {"pistolposes::kSlidePinch", pistolposes::kSlidePinch},
-    // (The base grip's, 2026-12-09: the magazine held by its base in the fist; tools/magfit.cpp base.)
+    // (The base grip's, 2026-12-09: the magazine standing on the palm by its floor plate, fitted again that evening; tools/magfit.cpp base.)
     {"magposes::kAn94BaseFingers", magposes::kAn94BaseFingers}, {"magposes::kRpkBaseFingers", magposes::kRpkBaseFingers},
     {"magposes::kAek971BaseFingers", magposes::kAek971BaseFingers}, {"magposes::kAk74BaseFingers", magposes::kAk74BaseFingers},
     {"magposes::kG3a3BaseFingers", magposes::kG3a3BaseFingers}, {"magposes::kKh2002BaseFingers", magposes::kKh2002BaseFingers},
     {"magposes::kM16a4BaseFingers", magposes::kM16a4BaseFingers}, {"magposes::kM4a1BaseFingers", magposes::kM4a1BaseFingers},
     {"magposes::kAks74uBaseFingers", magposes::kAks74uBaseFingers}, {"magposes::kUmp45BaseFingers", magposes::kUmp45BaseFingers},
     {"magposes::kMk11BaseFingers", magposes::kMk11BaseFingers}, {"magposes::kSaiga12kBaseFingers", magposes::kSaiga12kBaseFingers},
+    {"magposes::kAsValBaseFingers", magposes::kAsValBaseFingers},  // (the AS Val's, lane-asvalmag-1209)
 };
 
 // The most a table's joints are off their rigid places (each bone's own step off its parent's carry, added out along the finger, as CheckTable has it) and

@@ -124,7 +124,7 @@ inline constexpr float kHook[3] = {0.0f, 0.021f, 0.441f};
 inline constexpr float kMouth = -0.05f;
 inline constexpr float kLowestLip = -0.0233f;
 // Its back edge, {y, z} at the receiver's underside, its middle and its bottom (what a fresh one's knocks against, the Afghan flick: noKnock false), and
-// the bottom of the magazine's back (for the base grip of lane-magbase-1209: the magazine held by its base in the fist).
+// the bottom of the magazine's back.
 inline constexpr float kBack[3][2] = {{-0.006f, 0.3724f}, {-0.084f, 0.3877f}, {-0.158f, 0.4053f}};
 inline constexpr float kBase[3] = {0.0f, -0.158f, 0.405f};
 // How the game's own reloads move it (MEASURED, its recordings): the old one rocked off its hook by 18 degrees in 110 ms (ASVal_partial 4.59 to 4.70 s;
@@ -148,13 +148,17 @@ inline constexpr double kPullFrom = 5.031, kPullTo = 5.156, kLetGo = 5.266, kHom
 // or from below (by the hand's approach). Its hands FITTED from its own recordings (tools/magfit.cpp on them, given the Marines' gloves' records by
 // tools/dimagloves.cpp): on the magazine its tactical reload's hand while still seated (grip, 4.56 to 5.55 s), on the knob its empty reload's (vanilla,
 // 5.03 to 5.27 s), a fist from below (under).
+// Its base grip (Gun::baseHold, with the base grip on as every gun's: weapon.txt "magbase", on without the line since 0.1.22; only while this row is the
+// mod's, "asval 1"): the magazine standing on the palm by its floor plate, fitted on its own shape by tools/magfit.cpp base (src/magposes/asval_base.h,
+// 2026-12-09 evening).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockInDegrees * 3.14159265f / 180.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kAsValHold, .fingers = magposes::kAsValFingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
                                    .leverHold = magposes::kAsValLeverHold, .leverFingers = magposes::kAsValLeverFingers, .boltCatch = false,
-                                   .leverUnderHold = magposes::kAsValLeverUnderHold, .leverUnderFingers = magposes::kAsValLeverUnderFingers};
+                                   .leverUnderHold = magposes::kAsValLeverUnderHold, .leverUnderFingers = magposes::kAsValLeverUnderFingers,
+                                   .baseHold = magposes::kAsValBaseHold, .baseFingers = magposes::kAsValBaseFingers, .basePlate = magposes::kAsValBasePlate};
 // Its reload's hands are its own, fitted from its own recorded reloads: the magazine, the handle and the fresh one by hand are in play for every player
 // (HeldKind::reloadUnfitted false). Never true without the fitted hold: skin.cpp's UnfittedRowsRefused refuses any magazine without one whatever this
 // says.

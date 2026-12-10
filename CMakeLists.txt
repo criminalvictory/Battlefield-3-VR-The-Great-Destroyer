@@ -210,12 +210,20 @@ add_executable(leverfingerstest tools/leverfingerstest.cpp src/handmag.cpp src/p
 target_compile_definitions(leverfingerstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(leverfingerstest PRIVATE OpenXR::headers)
 
-# The base grip's twelve tables (the magazine held by its base in the fist, src/magposes/<gun>_base.h, tools/magfit.cpp base) held to each gun's own
-# meshes and shape: on the magazine, the grip's shape, clear of the gun, its own place, either hand, sound numbers. "magbasetest <build folder>" with the
-# dumps (read only); without them the mesh checks are skipped.
+# The base grip's thirteen tables (the magazine standing on the palm by its floor plate, src/magposes/<gun>_base.h, tools/magfit.cpp base) held to the
+# owner's grip and each gun's own meshes and shape: the palm touching the magazine and the fingers on it, the plate on the palm's middle, the magazine
+# square to the palm, the forearm from the player's side, clear of the gun, the take, either hand, sound numbers, handmag's own start off (a player's
+# default is skin.cpp's: on since 0.1.22, "magbase 0" off).
+# "magbasetest <folder with the dumps>" (read only); without them the mesh checks are skipped.
 add_executable(magbasetest tools/magbasetest.cpp src/handmag.cpp src/pouch.cpp src/handpose.cpp src/gunshape.cpp src/log.cpp)
 target_compile_definitions(magbasetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(magbasetest PRIVATE OpenXR::headers)
+
+# The magazine in the hand as the mod draws it (the base grip and the middle grip, either hand, on the seated magazine, pulled, from the belly; and the
+# base hold drawn from other hands), pictures from the mesh dumps: "basegripview <dump folder> <out folder> [shape ...]". Nothing measured for a pass.
+add_executable(basegripview tools/basegripview.cpp src/handmag.cpp src/pouch.cpp src/handpose.cpp src/gunshape.cpp src/log.cpp)
+target_compile_definitions(basegripview PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(basegripview PRIVATE OpenXR::headers)
 
 # Reads the game's own sound assets out of its data files (catalogues, bundles, EBX, the audio chunks); writes only to build\gamesounds.
 add_executable(gamesounds tools/gamesounds.cpp)

@@ -12,7 +12,7 @@ the pin and ring in the other hand as it's pulled, and falling. **(B)** the thro
 steered path, and the game's own grenade takes over mid-air where and as fast as ours is then (no jump, no second grenade), ours hidden then; if the
 game's grenade never comes out, nothing misleading.
 
-The owner's grip photos (2026-12-09, build\designs\grenade_grip_photos\ball_01..04.jpg): a ball held in the left hand, cupped round the whole of it,
+The owner's grip (2026-12-09): a ball held in the left hand, cupped round the whole of it,
 the thumb's pad on one side, the index curled over the top, the middle and ring fingers round the far side, the little finger under it, every finger
 touching it, the palm close behind but not flat on it; from the back of the hand a C.
 

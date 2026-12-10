@@ -10362,12 +10362,12 @@ void Update(const XrPosef& head) {
             constexpr float kMiddle[3] = {0.5363f, 1.0976f, 0.2092f};
             float holdInverse[12], seatedGlove[12];
             // "heldtest 10": heldtest 1 by the base grip (Gun::baseHold): the hand on the seated one where the base grip has it, a fresh one from the
-            // belly held so (handmag::BaseFromBelly), the keys from there. Without the grip on (weapon.txt "magbase 0", or a gun with no base table),
-            // heldtest 1's own; on a gun whose seated one is never taken by its base (handmag::BaseOnPull: its middle grip round the magazine's bottom
-            // already, the KH2002's, the Mk11's, the Saiga's), heldtest 1's own till a fresh one is taken by its base at the belly. The other tests' hand
+            // belly held so (handmag::BaseFromBelly), the keys from there. Without the grip on ("magbase 0" in weapon.txt, or a gun with no base
+            // table), heldtest 1's own; on a gun whose seated one is never taken by its base (handmag::BaseOnPull false: none as fitted), heldtest 1's
+            // own till a fresh one is taken by its base at the belly. The other tests' hand
             // holds what it has as it is held: once a magazine is in it by its base (a fresh one from the belly, weapon.txt magbase on), the keys are
             // from the base grip's place till the test starts again, so the fresh one comes home where the old one sat, and the hand doesn't jump the
-            // grips' 10 cm when it lets go of it. (With magbase 0 never: as before.)
+            // grips' 10 cm when it lets go of it. (With the grip off never: as before.)
             static bool s_testHeldByBase = false;
             if (s_testTime < 0.05f)
                 s_testHeldByBase = false;
@@ -10599,12 +10599,16 @@ void Update(const XrPosef& head) {
             Log("Held magazine: a fresh one taken at the belly%s%s", byHand, heldMag.byBase ? ", held by its base (from the belly)" : "");
         if (heldMag.grabbed) {
             Log("Held magazine: the %s hand has the seated one", kHandName[heldBy]);
+            // (The take's own measures, handmag.h Result::baseShare: the hand's turn against the base grip's, its palm's way and its heading, and its middle
+            // from where the base grip has it; by its base at the split or past it, within 6 cm.)
             if (magGun && handmag::BaseOnPull(*magGun))
-                Log("Held magazine: held by its %s: the hand closed %.2f of the way down it, from where the middle grip has the fist's bottom to where the base grip has it (split %.2f)",
-                    heldMag.byBase ? "base" : "middle", heldMag.baseShare, handmag::BaseGripSplit());
+                Log("Held magazine: held by its %s: the hand turned %.2f as the base grip has it (the lesser of its palm's way, %.0f degrees off the base grip's, and its "
+                    "heading about the palm, %.0f off), its middle %.1f cm from where the base grip has it (by its base at %.2f or more, within 6 cm)",
+                    heldMag.byBase ? "base" : "middle", heldMag.baseShare, heldMag.basePalmOff, heldMag.baseHeadingOff, heldMag.baseApart * 100.0f,
+                    handmag::BaseGripSplit());
             else if (magGun && handmag::BaseFromBelly(*magGun))  // (the owner's rule: the grip as it was is kept, handmag.h BaseOnPull)
-                Log("Held magazine: held by its middle, as before the base grip: the %s's middle grip is round the magazine's bottom already, so the seated one is "
-                    "taken by its middle wherever the hand closes (a fresh one from the belly by its base)",
+                Log("Held magazine: held by its middle, as before the base grip: the %s's middle grip is turned too nearly as its base grip is to tell the two apart "
+                    "by the hand's turn, so the seated one is taken by its middle wherever the hand closes (a fresh one from the belly by its base)",
                     g_profile.name);
         }
         if (heldMag.toGrip) {

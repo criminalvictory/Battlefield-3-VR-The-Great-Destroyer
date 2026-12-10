@@ -4,6 +4,35 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-10: BF3 VR 0.1.22-prealpha, a fresh magazine standing on your palm by its base (stage: pre-alpha, experimental)
+
+The first download since 0.1.21, with one change: the magazine held by its base, off in 0.1.21 unless you turned it on, is now on for
+everyone. The owner tried it in the headset on the M4A1 in Operation Guillotine on 2026-12-10 and asked for it in this download. Only the
+M4A1 has been tried in the game; on the other guns the grip is fitted and checked outside the game. If something's off, double-click
+`Make a report.bat` and send the report.
+
+Everything else is as in 0.1.21: Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR,
+Operation Guillotine has been played in VR up to its Javelin fight, and Comrades isn't playable in VR yet.
+
+**New**
+
+- **A magazine held by its base, for everyone.** On the AK-74M, AEK-971, AN-94, RPK-74M, AKS-74u, G3A3, KH2002, M16A4, M4A1, UMP-45,
+  Mk11 and Saiga 12K (and Comrades' AS Val, with `asval 1`) the magazine stands on your palm by its floor plate, your thumb up one side
+  and your fingers round its lower part, its front forward, in either hand. A fresh one from your belly is always held this way; push it
+  home from there (near the empty well it flies in as before). The seated one, taken out by hand (pulled off, or straight down out of the
+  well on the guns with a magazine button), is taken by its base when your hand comes up under it palm up from behind (your forearm back
+  along the gun, or from the hand's own side), and by its middle from the side as before; with your forearm from the muzzle's side it's
+  never taken by its base. Out of the gun it eases from where it was into your hand over three frames. In 0.1.21 it was off unless
+  `magbase 1`, and tried in the headset it held the magazine wrong; since then each gun's grip was made again as the owner holds a
+  magazine and fitted on that gun's own magazine, with no finger through another. `magbase 0` on a line of its own in
+  `build\weapon.txt` brings back the old way, the magazine held by its middle. The M416, the SCAR-H, the street guns, the belt boxes,
+  the pistols, the shotgun shells and the launchers hold theirs as before.
+
+**Known**
+
+- Only the M4A1's grip has been seen in the headset. If a magazine sits wrong in your hand on another gun, `magbase 0` on a line of its
+  own in `build\weapon.txt` brings back the old grip; please send a report too.
+
 ## 2026-12-09: BF3 VR 0.1.21-prealpha, a click by your gun opens the door, the knife at your left rib cage, your left glove like your right, Operation Guillotine up to its Javelin fight (stage: pre-alpha, experimental)
 
 The first download since 0.1.20. Asked for after the owner's runs on the Steam Frame on 2026-12-09: Operation Guillotine up to its

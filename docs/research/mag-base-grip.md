@@ -1,16 +1,31 @@
 # A magazine held by its base: the second magazine grip
 
-Built 2026-12-09 on lane-magbase-1209 (from 1594f33). **Part 1 is built for twelve guns; nothing of it has run in the game
-yet.** Everything below was checked outside the game, against the game's own meshes dumped earlier (the main checkout's
+Built 2026-12-09 on lane-magbase-1209 (from 1594f33). **Part 1 was built for twelve guns (thirteen since section 14); only the M4A1's has been tried in the
+headset, on 2026-12-10 (section 16).** Everything below was checked outside the game, against the game's own meshes dumped earlier (the main checkout's
 `build` folder, read only). Part 2 (the M416) waits for Part 1 to pass in the headset (section 10).
+
+**Remade the same evening (lane-asvalmag-1209, section 14):** the owner saw the first base grip and said it was modelled
+wrong: the magazine stands on the palm by its floor plate, the palm a stabiliser; the first grip held it through the fist
+from the side, and reversed. The thirteen tables (the twelve and the AS Val's) are fitted again that way, the seated one is
+chosen by the hand's turn, and the grip was off unless weapon.txt said `magbase 1` (on by default since 0.1.22, section
+16). Sections 3 to 13 are the first grip's record; where they differ, section 14 is what's built.
+
+**Fitted again that night (section 15):** the owner, of the M4A1's picture: "the orange finger is clipping through the
+red thumb". The fit now keeps every finger out of the others (tools/magfit.cpp, measured by tools/magbase.h's
+`FingersInto`), the thirteen are fitted again with it, and magbasetest's new b8 holds them to it; 15.6 has the tables
+as they are now.
+
+**On by default since 0.1.22 (section 16):** the owner tried the base grip in the headset on 2026-12-10 (Operation
+Guillotine, the M4A1, `magbase 1`) and asked for it in the download. It's on without the line now; `magbase 0` brings
+back the old way. Only the M4A1 has been tried in the game; the other twelve tables are fitted and checked outside it.
 
 ## 1. What the owner asked (2026-12-09)
 
-His photos show a stick magazine held by its base in the fist: the floor plate in the palm, the thumb up one side, the
+He holds a stick magazine by its base in the fist: the floor plate in the palm, the thumb up one side, the
 fingers up the other. He wants it as a second grip beside today's (the hand round the magazine's middle,
 `src/magposes/<gun>.h`, which stays exactly as it is):
 
-- A fresh magazine from the belly: held by its base, on by default, on every gun that has the grip, like the photos.
+- A fresh magazine from the belly: held by its base, on by default, on every gun that has the grip, as he holds it.
 - The seated one taken out by hand (pulled off a gun with no magazine button, or taken straight down out of the well of
   one with it: the M16A4, the M4A1, the Mk11, the KH2002): by its base when the hand closes on its bottom, by its
   middle (the grip as before) when it closes on its upper middle.
@@ -54,7 +69,7 @@ No other gun's rows, no middle grip table, no button reload and nothing under `i
 2. Its floor plate: the points within 2 mm of the magazine's lowest along its axis there, at each lean about the
    gun's x; the lean with the most points (near ties to the lean of its lowest 4 cm). Its front edge's corner at the
    magazine's middle is where the hand goes.
-3. The hand, the photos as numbers: the magazine runs through the closed fist along the knuckle line, in the palm's
+3. The hand, the owner's grip as numbers: the magazine runs through the closed fist along the knuckle line, in the palm's
    plane, its end at the fist's bottom. The floor plate's front corner on the palm's skin at the little finger's outer
    side (`kCornerAt`: 5 mm along the hand from its middle, 45 across towards the little finger, 12 out of the palm), the
    plate level with the fist's bottom; the palm on the magazine's front, the thumb's pad up its left side and the four
@@ -63,7 +78,7 @@ No other gun's rows, no middle grip table, no button reload and nothing under `i
    little finger's -3 to 15).
 4. The search: the hand turned about the plate by three angles (a: the fingers swung from straight across the magazine
    towards along it; g: the magazine's axis tipped out of the palm's plane towards the way the palm faces, -10 to 20
-   degrees, 0 in it as the photos have it; a roll about that axis) and the corner moved along and across the palm; at
+   degrees, 0 in it as the owner's grip has it; a roll about that axis) and the corner moved along and across the palm; at
    each, the open hand brought up the palm's way until the palm meets the magazine (1.5 mm of glove give). On the best
    24 the thumb's six angles are searched, then each finger is laid on the magazine; finer about the best three; the
    best one's fingers closed joint by joint, two passes, as the middle grip's fit does.
@@ -79,7 +94,7 @@ No other gun's rows, no middle grip table, no button reload and nothing under `i
 
 The first fit (a9975e5) searched g from 10 to 65 degrees with the corner in the palm's hollow on the ring finger's
 line: all twelve came out at g 47.5 to 62.5, the magazine standing on an upturned palm (its axis 27.5 to 42.5 degrees
-off the palm's normal), not the photos' fist. The review of a9975e5 caught it; the twelve were fitted again as above.
+off the palm's normal), not the owner's fist. The review of a9975e5 caught it; the twelve were fitted again as above.
 
 Each gun's line, run from the worktree (`<main>` the main checkout, read only; everything written in the worktree):
 
@@ -149,14 +164,14 @@ tables that ship (magbasetest b4): the AK-74M's fists' bottoms 2.7 cm apart up t
 KH2002's 0.6 (0.81), the M16A4's 6.9 (0.00), the M4A1's 7.1 (0.00), the UMP-45's 4.7 (0.00), the Mk11's -0.5 (1.00),
 the Saiga 12K's 1.1 (0.67).
 
-## 5. Where the fit is not the photos
+## 5. Where the fit is not the owner's grip
 
 - **The thumb lies across the magazine's side**, 83 to 112 degrees off its axis, not up it (10 to 45 wanted): on every
   gun the fitter's best had it across, though the score charges every degree past 45.
 - **The thumb's tip is 58 to 104 mm behind the plate's front edge** (20 to 50 wanted).
 - **The fist sits 9 to 21 mm under the plate** (0 to 10 wanted; magbasetest's limit 25): the AN-94's 21, the Mk11's 20, the
   M16A4's 18, the G3A3's 17, the rest 9 to 11.
-- **The magazine's axis is 77 to 98 degrees off the palm's normal** (90: in the palm's plane, as the photos have it).
+- **The magazine's axis is 77 to 98 degrees off the palm's normal** (90: in the palm's plane, as the owner's grip has it).
 - **The Mk11:** its magazine shows only 59 mm below its well, less than the fist is wide, so its index's last part lies on
   the well's bottom edge (81 mm above the plate), 4 mm off the magazine with the well's wall between: magbasetest b1 counts
   a part the gun's own shape holds off the magazine as on the gun there. Out of the gun the index stays there, a few
@@ -225,14 +240,17 @@ the Saiga 12K's 1.1 (0.67).
 
 ## 7. `magbase` in `build\weapon.txt`
 
-- No line, or `magbase 1`: on, the split 0.5.
-- `magbase 0`: magazines held only the old way. `BaseFromBelly` is then false for every gun, so the share is -1,
+(Since the remake, section 14.7: off without the line, till 0.1.22; since 0.1.22 on without it, section 16.)
+
+- `magbase 0` (and no line, from the remake till 0.1.22): magazines held only the old way. `BaseFromBelly` is then false for every gun, so the share is -1,
   the base grip's own take never asked and `g_base` never set: the paths are today's (heldmagtest g1 compares every
   field of 85 frames of a reload with the tables and `magbase 0` against the same gun without them).
-- `magbase 1 0.6`: the split at 0.6 of the way down (0 to 1; any other number is clamped, one that isn't a number is
-  0.5).
+- `magbase 1`, and no line since 0.1.22: on, the split 0.5.
+- `magbase 1 0.6`: the split at 0.6 (0 to 1; any other number is clamped, one that isn't a number is 0.5). Since the
+  remake the share is the hand's turn (1 turned as the base grip has it, 0 with the palm 75 degrees or more off it or,
+  since the review of 46d93e4, its heading 100 or more: 14.12), not how far down the magazine the hand closes.
 - Read with the other words (`weaponwords::WordAt`), applied after the file's lines, said in the log only when it
-  changes; a missing weapon.txt gives on and 0.5.
+  changes; a missing weapon.txt gives on and 0.5 since 0.1.22 (off and 0.5 from the remake till then).
 
 ## 8. The tests
 
@@ -322,7 +340,7 @@ the Saiga 12K's 1.1 (0.67).
    palm up takes it by its base; a palm up higher, at the handguard, is still the gun's.
 3. The Mk11 above all (the owner's must): its fresh one by its base, the bolt catch or the T handle after, as before; its
    seated one by its middle, as before the base grip.
-4. Whether the thumb across the side (not up it) and the fist a little under the plate read as the photos (section 5).
+4. Whether the thumb across the side (not up it) and the fist a little under the plate read as the owner's grip (section 5).
 5. `magbase 1 0.6` (a take of the seated one is the base's only with the hand closing lower on it), `magbase 0` (only the
    old way); the line is read as the file changes, no restart.
 
@@ -332,16 +350,16 @@ the Saiga 12K's 1.1 (0.67).
 - **The SCAR-H** has no fitted middle grip yet (its rows are refused until they're measured), so no base table either.
   The belt boxes (M240, M249, PKP) never take the base grip, by design; the pistols, the shotguns' shells, the M320's
   round and the rockets have their own.
-- **The fits' differences from the photos** (section 5), the thumb across rather than up the side above all: the
-  fitter's best within the glove's reach. Pictures in the headset will say whether it reads as the photos.
+- **The fits' differences from the owner's grip** (section 5), the thumb across rather than up the side above all: the
+  fitter's best within the glove's reach. Pictures in the headset will say whether it reads as his grip.
 - The design's otherhandtest variants of h2 and h5 by the base grip weren't added as their own checks; h12 runs the
   Saiga 12K's fresh one by its base in either hand, home and knocked out, and h2's Afghan reload sweeps it by its base.
 
 ## 11. Risks
 
-- **Nothing of it has run in the game.** The tables are fitted and checked against the dumped meshes and shapes, the rules
+- **Nothing of it had run in the game when this was written** (since 2026-12-10 the M4A1's has, section 16). The tables are fitted and checked against the dumped meshes and shapes, the rules
   on scripted frames; a gun whose magazine the game draws differently from its dump would show it first.
-- **The fits differ from the photos** (section 5): the thumb across the side, the fist lower under the plate. It may not
+- **The fits differ from the grip asked for** (section 5): the thumb across the side, the fist lower under the plate. It may not
   read as the owner's grip; `magbase 0` takes it all away.
 - **The base grip's own take:** with the base grip on, a hand closing low on the seated magazine also takes it where the
   middle grip's test alone would not: within 9 cm of the floor plate's middle (not more than 4.5 cm in front of it), or
@@ -404,3 +422,465 @@ hand closes, bit for bit as with `magbase 0` (heldmagtest g3, g9 and g10 compare
 grip never offered on that pull; the fresh one from the belly stays by its base. Every other gun's split is the code it
 was (`BaseShare` and `BaseTakes` unchanged past the new test, which is true for them): g10 holds the share at twelve
 places on each, either hand, to the measure as it was, and magbasetest b4 the same at both fitted places.
+
+## 14. Remade the same evening: the magazine standing on the palm (lane-asvalmag-1209)
+
+### 14.1 What the owner said
+
+Seeing the first base grip, the owner said it was modelled wrong: the bottom of the magazine rests on the palm, "using the
+palm of his hand as like a stabilizer"; an M4 or an AK magazine, tall as they are, standing on it. The first grip held it
+from the side and in reverse, which he never wanted. So, now: the floor plate standing on the palm's middle (touching it,
+never through it), the magazine's long axis leaving the hand roughly square to the palm, the thumb and the fingers closed
+round its lower few centimetres from its sides (on the mesh, none through), the hand seated under it palm up, the forearm
+from behind and below (the player's side), never from the muzzle's side. The old grip goes, its reversal with it.
+
+### 14.2 The fault, measured
+
+The twelve tables as they shipped on int-1209 (after the refit at the glove's own width), the left hand on the seated
+magazine (`tools/basegripview.cpp`'s numbers and magbasetest's new b2 on them):
+
+- The plate's middle 43.5 to 54.4 mm off the hand's middle in the palm's plane (42.5 to 54.4 of it across, towards the
+  little finger) and 46.6 to 71.8 mm out along the palm's normal; the palm's skin is 25.3 to 25.8 mm out there. The plate
+  was at the little finger's edge, not on the palm.
+- The magazine's axis 77.5 to 97.5 degrees off the palm's normal: lying in the palm's plane, through the fist along the
+  knuckle line, the palm on its front face.
+- The forearm from the gun's side or the muzzle's: the M4A1's (+1.00 -0.06 -0.05) on the gun (straight from its left;
+  every one of the twelve 0.89 to 1.00 along x), and on six of them forward too, from the muzzle's side: the KH2002's
+  (+0.90 +0.04 +0.44), the AKS-74u's (+0.89 +0.21 +0.39), the UMP-45's (+0.93 -0.07 +0.35), the M16A4's (+0.98 +0.10
+  +0.18), the RPK-74M's (+0.95 +0.28 +0.16), the AN-94's (+0.99 +0.03 +0.13).
+- Reversed: a hand turned as the middle grip has it at the well (the way a hand goes in with a magazine) drew the
+  base-held magazine turned 118.2 degrees about nearly its own length, its front to the player; a palm-up hand under the
+  well drew it lying across the palm.
+- On a pull the AKS-74u's drawn glove jumped up to 7 cm and 32 to 38 degrees a frame between the two grips' places.
+- magbasetest's new checks on those tables: 31 of 92 fail (b1 9, b2 19, b3 1, b4 2); b2 fails every one of the twelve.
+
+### 14.3 The cause
+
+Section 3's fit modelled the grip as "the magazine runs through the closed fist along the knuckle line, in the palm's
+plane, its end at the fist's bottom": the plate's frame was put on the hand with the magazine's axis along the hand's
+across (the knuckle line), its front against the palm, the plate's front corner at the little finger's outer side
+(`kCornerAt`), and magbasetest's b2 failed any table whose axis came LESS than 70 degrees off the palm's normal, the very
+grip the owner wanted. The refit kept that shape. And the take (section 6) measured only how far down the magazine the
+fist's bottom closed, never the hand's turn: a palm-up hand under the well was given that grip, the magazine drawn
+across its palm, front to the player.
+
+### 14.4 The fix: the fit (`tools/magfit.cpp` base, remade)
+
+- The plate's frame (its middle, the magazine's axis up from it, the way to its front) is put on the palm: the plate's
+  middle on the palm's middle (moved up to 12 mm along and across the palm, 4 mm steps), the palm's normal up the
+  magazine's axis (tau: the fingers' side tipped up -5 to 25 degrees), the hand's length turned about that axis (psi: 0
+  degrees the fingers towards the magazine's back, 90 towards its front; searched 0 to 70, 30 to 50 wanted, 0.3 a degree
+  outside), and rolled -15 to 15 degrees. The open hand is brought up the axis till the palm's faces touch the magazine
+  (1.5 mm of give; the palm's skin measured over its faces, not its vertices).
+- The thumb and the four fingers are laid on the magazine's sides and closed joint by joint within bands above the plate
+  (the thumb 20 to 65 mm, the index and the middle 15 to 65, the ring 12 to 62, the little 8 to 58); clear of the gun's
+  own shape (1 mm), as every fit.
+- The score: the palm's gap, each part's gap, the axis off the palm's normal, the plate off the palm's middle, the
+  forearm (no hand whose forearm comes less than 0.30 back along the gun; a cost on one not coming from below), psi's.
+- Its line is section 3's with the same colours, bones and added draws, `base shape <dumps>\guns\<gun>.bin [add ...]
+  threads 3` (the RPK-74M's `span 0.34` too; the Mk11's `fist 24` is gone with the fist); the AS Val's: `15012 1 3
+  -0.006 AsValBase`. About 20 seconds each; all thirteen, four at a time on three threads each at idle priority, under
+  two minutes.
+
+### 14.5 The thirteen tables
+
+(As fitted in section 14; fitted again in section 15, whose 15.6 has them now.) The left hand on the seated magazine,
+from magbasetest b2 (the right's is its mirror image, b5); "above the plate" each part's tip in mm:
+
+| Gun | psi, tau, roll | the plate's middle off the palm's middle | out along the palm's normal | the axis off the palm's normal | the forearm on the gun | thumb, index, middle, ring, little above the plate |
+|---|---|---|---|---|---|---|
+| AK-74M | 30, 2.5, -3.75 | 2.0 | 33.3 | 4.5 | (+0.87 -0.32 -0.39) | 56, 37, 41, 49, 26 |
+| AEK-971 | 25, -1.2, 3.75 | 2.8 | 32.1 | 4.0 | (+0.91 -0.22 -0.36) | 45, 40, 41, 44, 20 |
+| AN-94 | 40, 6.2, 0 | 2.8 | 30.7 | 6.2 | (+0.76 -0.45 -0.47) | 42, 43, 47, 50, 22 |
+| RPK-74M | 30, -5.0, 11.25 | 2.8 | 32.4 | 12.3 | (+0.86 -0.39 -0.32) | 59, 38, 37, 40, 24 |
+| AKS-74u | 40, 2.5, 0 | 2.8 | 32.0 | 2.5 | (+0.77 -0.40 -0.51) | 46, 40, 43, 48, 18 |
+| G3A3 | 20, 6.2, 0 | 2.8 | 30.4 | 6.2 | (+0.93 -0.15 -0.32) | 62, 43, 47, 52, 40 |
+| KH2002 | 25, 10.0, -3.75 | 2.8 | 28.1 | 10.7 | (+0.89 -0.21 -0.40) | 62, 47, 51, 57, 43 |
+| M16A4 | 25, 13.8, 0 | 2.0 | 25.1 | 13.7 | (+0.88 -0.34 -0.33) | 38, 20, 56, 18, 21 |
+| M4A1 | 45, 10.0, -3.75 | 2.1 | 25.9 | 10.7 | (+0.70 -0.35 -0.62) | 49, 29, 53, 13, 8 |
+| UMP-45 | 35, 13.8, -3.75 | 2.0 | 26.3 | 14.2 | (+0.80 -0.34 -0.50) | 61, 46, 56, 61, 44 |
+| Mk11 | 50, 2.5, 3.75 | 2.0 | 32.2 | 4.5 | (+0.64 -0.12 -0.76) | 47, 34, 39, 43, 23 |
+| Saiga 12K | 65, 2.5, -3.75 | 2.9 | 34.0 | 4.5 | (+0.42 -0.29 -0.86) | 60, 33, 34, 48, 13 |
+| AS Val | 55, 2.5, -3.75 | 2.8 | 33.8 | 4.5 | (+0.57 -0.26 -0.78) | 33, 32, 36, 47, 25 |
+
+The forearm's z is back (the player's side) on every one, its y down (from below), its x the gun's left for the left
+hand. On the magazine (b1): the palm's skin 1.5 to 2.5 mm in (touching at 1 mm cells), no part more than 3 mm in, each
+finger whole no more than 2.2. Where the plate's middle is 30 to 34 mm out (the five AKs, the G3A3, the Mk11, the Saiga,
+the AS Val) it is 5 to 8 mm above the palm's skin at the hand's middle: the palm touches the magazine (b1) round that
+hollow, not right under the plate's middle (section 14.11). tools/wholefit.cpp measures the thirteen on their magazines
+and their guns' shapes, either hand: at most 3.5 mm in (the Mk11's right thumb, the AS Val's right ring 3.3), nothing
+sinking drawn whole.
+
+### 14.6 The take (`src/handmag.cpp`)
+
+- **By the hand's turn**: `BaseShare` is the way the palm faces against the way the base grip's palm faces on the seated
+  magazine: 1 within 30 degrees of it, 0 at 75 or more, between by the cosine; since the review of 46d93e4 (14.12) the
+  lesser of that and its heading's share (the hand's turn about its palm's normal against the base grip's: 1 within 60
+  degrees, 0 at 100 or more). `BaseTakes`: the share above 0 and at or past the split (0.5: the palm within about 56
+  degrees of the base grip's way and the heading within about 81; 0.6 about 52 and 77, 0.8 about 42 and 69) and the
+  hand's middle within 6 cm of where the base grip has it, under the plate. The middle grip's palm faces the magazine's side, 92 to 110 degrees
+  off the base grip's on every gun (the left's tables: the Mk11's 91.7, the UMP-45's 109.8): its share is 0, so a hand
+  turned as the middle grip has it is taken by its middle wherever down the magazine it closes, as it always was.
+- **The old measure is gone**: the fist's bottom (`kFistBottom`), its height up the magazine (`UpMagazine`) and the
+  take measured from the floor plate (`kBaseZone`).
+- **`BaseOnPull`** (the grip as it was kept, section 13) is now true on all thirteen: the middle grip's own turn scores 0,
+  under one half, on each. The KH2002, the Mk11 and the Saiga 12K, kept to the middle grip on a pull before, offer the
+  base grip too, since the turn, not the height, tells the grips apart; the rule stays for a table fitted otherwise.
+- **Never between**: the grip is latched at the take; what's drawn is the magazine by that grip's table in the glove,
+  never a blend of the two holds (heldmagtest g3c pulls the seated one out either side of the split: one grip or the
+  other every frame, exactly its table in the glove). While the magazine is on the gun the drawn glove eases to the
+  chosen grip's place as before; out of it, held by its base, the magazine is in the glove as it's drawn while that
+  eases back to the hand, by the base grip's table (14.12).
+- **The log**: `Held magazine: ... held by its base ...` as before; with the grip off, `Magazines: held only the old way,
+  by the middle (the base grip off: "magbase 1" turns it on)` (since 0.1.22 `Magazines: held only the old way, by the
+  middle (weapon.txt magbase 0 0.50; with no line, the default since 0.1.22, by their base too)`, section 16).
+
+### 14.7 Off by default (till 0.1.22)
+
+No `magbase` line (or `magbase 0`), or no weapon.txt at all: the middle grip alone, bit for bit as before the base grip
+(heldmagtest g1; magbasetest b7 checks it before any `SetBaseGrip`, as the game starts). `magbase 1`: on, the split 0.5;
+`magbase 1 0.6`: the split 0.6 (section 7). Since 0.1.22 it's on without the line, and `magbase 0` alone gives the middle
+grip alone (section 16).
+
+### 14.8 The AS Val
+
+Its base grip is fitted with the twelve (`src/magposes/asval_base.h`; `asvalrows::kMag` gets `.baseHold`, `.baseFingers`,
+`.basePlate`). Its middle grip (`src/magposes/asval.h`, unchanged) drawn in the hand off the gun: the right way round. The
+magazine's front faces the muzzle, as the seated one's; the palm on its left face, the fingers round its front, the thumb
+round its back; the forearm from behind and below (-0.10 -0.62 -0.78).
+
+### 14.9 The tests
+
+- **magbasetest** rewritten (its header): b1 on the magazine (the palm's skin touching, every tip on it, none through),
+  b2 where the plate stands in the hand (on the palm's middle within 15 mm, 22 to 38 mm out, the axis within 30 degrees
+  of the palm's normal, the forearm at least 0.30 back; each tip no more than 75 mm above the plate), b3 clear of the gun,
+  b4 the take by the turn (since 14.12 its heading too: the base grip's glove turned about its palm's normal 5 degrees a
+  step to 180 either way, the share the heading's own and never rising, by its base just at or past the split, to 80
+  degrees and not from 85; the forearm straight back along the gun and straight from the hand's own side taken by its
+  base, from the muzzle's side never, at the split 0 neither), b5 the right the left's mirror, b6 sound numbers, b7 off
+  without the line. 92 checks, 0 failed on the thirteen tables (the worktree's `build` dumps). The 31 of 92 that fail on
+  the old twelve (14.2) are those tables built with this `handmag.cpp`; against the old code itself, 14.12.
+- **heldmagtest**: g3 rewritten (the turn decides: the middle grip's turn slid down to the base grip's place never by
+  its base and as with `magbase 0`; at the base grip's place turned to the middle grip's turn the share falls from 1 to
+  0, by its base just at or past the split), g3b (a pull by the base: in the glove as drawn while that eases back to
+  the hand, then in the real glove: 14.12), g3c new (no in-between, above), g11 new (14.12), g6 (the split 0.8 by the
+  turn), g8 (a palm
+  up taken only within 6 cm of the base grip's place, turned as it has it), g9 and g10 on the thirteen (`BaseOnPull` on
+  all; the middle grip's whole pulls as with `magbase 0` but for the share read; a gun fitted otherwise, the AN-94 with
+  its middle hold as its base hold, still the old rule), m6 with `magbase 1` on the thirteen. The AS Val is in its rows.
+- **handednesstest** B8, **leftliketest** l9, **bareholdtest**, **stretchtest** and **wholefit**: the AS Val's base tables
+  listed.
+- Every `build\*test.exe` but xrtest and playtest, from the worktree's root: 109 run, 109 pass (again after 14.12: 109 run, 109 pass).
+
+### 14.10 Pictures
+
+`tools/basegripview.cpp` (new; pictures, not checks): `build\basegripview.exe <dumps> <out> [shape ...]` writes, per gun,
+`<shape>_grips.bmp` (the base grip seated, pulled 3 cm, a fresh one from the belly; the middle grip; the right hand's
+two), `<shape>_hands.bmp` (each hold drawn on other hands), `<shape>_take.bmp` (the take with `magbase 1`, the hand at
+the base grip's place turned 0 to 90 degrees about the gun's x), and since the review of 46d93e4 (14.12)
+`<shape>_heading.bmp` (the hand there turned about its palm's normal instead: 0, +40, -40, +80, +90 and 180 degrees) and
+`<shape>_ease.bmp` (a pull by the base with the forearm straight back: the last frame on the gun, the frame it comes free,
+the three after it, and the real hand at the freeing with the magazine in it, where it went at once before), the glove
+drawn as hands.cpp draws it; four views a row, and it prints the numbers above. The magazine's front is drawn magenta
+and its floor plate cyan.
+
+### 14.11 Not sure yet
+
+- Nothing of it had run in the game; how it reads in the headset is the owner's call (since 2026-12-10 the M4A1's has,
+  section 16).
+- psi (the hand's turn about the magazine) came out 20 to 65 degrees: the G3A3's fingers point back the most, the
+  Saiga's and the AS Val's forward the most.
+- On the M4A1 and the M16A4 the ring and little fingers close low (8 to 21 mm above the plate): the hand wraps the
+  magazine's bottom more than its sides there.
+- The little finger's first two parts stand 9 to 10.5 mm off the magazine on the M4A1, the Mk11, the Saiga 12K and the AS
+  Val (its tip on it; b1), and the plate's middle 5 to 8 mm over the palm's hollow on nine guns (14.5): in the pictures
+  the magazine sits in the cupped hand; how firm it reads in the headset is to be seen.
+- A hand turned the middle grip's way holding a fresh one by its base draws it lying across: the base grip follows the
+  hand, so the player turns the palm up to bring it to the well.
+- A palm-up hand anywhere within 6 cm of the base grip's place takes the seated one (heldmagtest g8: on the AN-94 206 more
+  places than with `magbase 0`, none near the front grip).
+- The heading's 60 and 100 degrees (14.12) are set from where the fitted grips' forearms come from and where the muzzle's
+  side begins, not from play: how far a turned hand should still take it by its base is the owner's call (`magbase 1
+  <split>` moves the palm's and the heading's limits together).
+- Out of the gun by its base the magazine turns into the hand with the glove over three frames (about 40 ms at 72 frames a
+  second), by as much as the hand was turned from the base grip: smooth in the pictures, to be seen in the headset. The
+  middle grip's freeing is as it always was (its magazine in the real hand at once while the glove eases): untouched, as
+  the middle grip is.
+- On the KH2002, the Mk11 and the Saiga 12K a palm up under the plate turned past the heading's limit (90 degrees off, or
+  the forearm from the muzzle's side: basegripview's `_heading` rows) is taken by the middle grip's own take, which reaches
+  under their short magazines' plates, and drawn by the middle grip's table on that hand, as with `magbase 0`; on the
+  other ten it isn't taken there. Before 14.12 the base grip took it, reversed.
+
+### 14.12 The review of 46d93e4, and what changed
+
+1. **The take never looked at the hand's heading** (its turn about its palm's normal, the way the forearm comes from): a
+   palm up under the plate was taken by its base at any heading, the forearm from the muzzle's side too; on the gun the
+   glove was drawn at the base grip's heading, twisted from the real hand by all of the difference, and as the magazine
+   came free it went into the real hand in one frame, turned by all of it about nearly its own length: for the left
+   hand 25 to 70 degrees with the forearm straight back along the gun, 19 to 64 straight from the gun's left, 110 to 155
+   from the muzzle's side (the thirteen; the right the mirror). magbasetest and heldmagtest never turned a hand that way.
+   - `BaseShare` is now the lesser of the palm's share (14.6) and the heading's: the turn from the base grip's glove to
+     the hand's, as the glove's bind space sees it, less its swing (the palm's way), its twist about the palm's normal
+     (`HeadingOff`); 1 within 60 degrees, 0 at 100 or more, between by the cosine (`kBaseHeadingLeast`,
+     `kBaseHeadingMost`). With the split 0.5 the heading within about 81 degrees (0.6 about 77, 0.8 about 69). The fitted
+     forearms come from 26 to 71 degrees left of straight back, so straight back and straight from the hand's own side
+     are the base grip's on every gun (their shares 0.77 to 1.00, the least the G3A3's straight back, and 0.92 to 1.00,
+     the least the Saiga 12K's from the side), the muzzle's side on none.
+   - `BaseTakes` also wants the share above 0 whatever the split: `magbase 1 0` never takes by the base from the
+     muzzle's side either.
+   - Out of the gun, a magazine held by its base is drawn in the glove as hands.cpp draws it (`BlendAbout`: the real glove
+     and the base grip's place on the gun, turned by their quaternions and the palm point carried straight between, by
+     `g_gloveBlend` 1, 0.65, 0.30, 0, a frame each), by the base table: in the real hand on the third frame after the
+     freeing, never between the two grips. The palm point is `Frame::palm` where given, else `kPalmPoint` (hands.cpp's
+     `g_leftAnchor` as shipped, mirrored for the right). The magazine is that glove composed with the base table, so it
+     matches the drawn glove bit for bit (blending the two magazine poses instead was off up to 4e-5: the tables are
+     rigid only to about 1e-5).
+   - The middle grip's take and freeing are as before, bit for bit (heldmagtest g1 with `magbase 0`, g3's middle grip slid
+     down the magazine and g10's whole pulls from the middle grip's place, each frame against `magbase 0`).
+2. **The log lines** (`src/hands.cpp`, `Held magazine: ... grabbed ...`) told of the height measure that was gone: they now
+   print the share, the palm's and the heading's angles off the base grip's, the hand's middle's distance from the base
+   grip's place and the split (`Result::basePalmOff`, `baseHeadingOff`, `baseApart`, new); for a gun with the base grip
+   only from the belly the line says its middle grip is turned too nearly as its base grip to tell them apart by the turn
+   (none of the thirteen). skin.cpp's `Magazines:` line says the same take.
+3. **README and CHANGELOG** said the grip was on unless `magbase 0`, taken where the hand "closes on its bottom", kept to
+   the middle grip on a pull on the KH2002, the Mk11 and the Saiga 12K, with `magbase 1 0.6` moving a line down the
+   magazine, and left out the AS Val: rewritten as the code is (off unless `magbase 1`; by the hand's turn; all thirteen;
+   the split as how near the turn must be; the ease out of the gun).
+4. **The proof**: the new tests' failures had been shown only with the old twelve tables built against the new
+   `handmag.cpp` (14.2's 31 of 92); b7 passed though the old code had the grip on by default, and b4, g3, g3c and g8
+   never ran against the height take. Run now against the code itself, each with the thirteen tables, in scratch copies
+   of the worktree (not committed) with the old `handmag.cpp` in place and the three new `Result` fields added to it:
+   - **int-1209 (b9a657f), the height take, on by default** (its `BaseTakes` given the new call's arguments): magbasetest
+     14 of 92 fail: b4 on all thirteen (the AK-74M's base grip turned 60 degrees about the gun's x: the share 0.89, taken
+     by its base; turned about its palm's normal to 180 degrees still taken; the muzzle's side taken, at the split 0
+     too) and b7 (with no line "the base grip on 1; offered on 13 of 13"). heldmagtest 60 failures: g3 26 (the middle
+     grip's turn slid down to the base grip's place taken by its base, 9 of 11 places on the AK-74M), g3b 2, g3c 26, g6 1
+     (the share -1 at the split 0.8), g8 2 (the AN-94's palm up taken at 102 more places than with `magbase 0`, 34 of them
+     away from the base grip's place and turn; the G3A3's 102, 26), g9 1, g10 1 (the KH2002, the Mk11 and the Saiga 12K
+     `BaseOnPull` 0), g11 1.
+   - **46d93e4's take** (`handmag.cpp` as 835044d has it: comments only since): magbasetest 13 of 92 fail, b4 on all
+     thirteen (the muzzle's side taken with the share 1, at any heading). heldmagtest 29 failures: g3b 2 and g3c 26 (the
+     magazine in the real glove at once, not in the glove as drawn), g11 1 (the turn of 40 to 47 degrees in one frame;
+     the muzzle's side taken by its base 624 of 624).
+   - **This fix**: magbasetest 92 checks, none failed; heldmagtest none failed.
+   heldmagtest's new **g11**: the base grip's glove turned 40 degrees either way about its palm's normal, the thirteen,
+   either hand, the palm point the module's own or given: 104 pulls, each taken by its base, out, the magazine in the
+   glove as drawn (to 1e-5), then in the real glove, the most it turns in one frame at worst 0.35 of the whole turn; and
+   the forearm from the muzzle's side (110 to 180 degrees either way, the split 0.5, 0.2 and 0) by its base 0 of 624.
+   **m6** (`Claims` against `Update`, the thirteen with the base grip): a few fewer takes by the turn's heading (the
+   AK-74M 340 to 334, the AEK-971 330 to 324, the M16A4 178 to 172; 0 disagree). g3, g6 and g8 as they were.
+
+## 15. No finger through another (the night of 2026-12-09, lane-asvalmag-1209)
+
+### 15.1 What the owner said
+
+Of `M4A1_overview.png` (14.10): "The middle row is good but the orange finger is clipping through the red thumb." The
+middle row is the base grip of section 14; orange is the index, red the thumb. Seen from the gun's left, the index's tip
+came out through the thumb. Kept as it was: the floor plate on the palm's middle, the magazine square out of the palm,
+the thumb up its left side and the fingers up its right round its lower part, the forearm from behind and below, the
+take and its heading check (14.6, 14.12), off by default (14.7). The middle grip's tables are untouched.
+
+### 15.2 The measure (`tools/magbase.h`, `FingersInto`)
+
+- **Each finger a solid.** The glove's own triangles whose three corners are all on one finger (each vertex's main
+  bone), welded by place, make one tube open at the palm in one loop; a fan from the loop's middle closes it. The left
+  glove (`LoadGlove`): the thumb 182 triangles (its opening 14 corners), the index 330 (22), the middle 280 (24), the
+  ring 276 (30), the little finger 294 (24). The right glove's own skin (`LoadRightGlove`: the same dump's bones 23 to
+  44, the skin hands.cpp draws for the right hand): 188, 330, 280, 273, 289.
+- **In it.** A point is in a solid when the line along x through it crosses the solid's faces (each counted by the way
+  it faces) to other than nought ahead, and as much behind; where ahead and behind disagree (the line through an edge or
+  a corner: the glove's places are half floats, many on one line) the faces' winding number decides. Its depth: the
+  nearest face (those in its cell and the eight round it first, the rest only where a face's box comes nearer).
+- **The points.** Each other finger's corners and points over its faces about every 1.5 mm (magbasetest b8 and the
+  fit's last pick); the fit's search every 4 mm, and only what's deeper than as made worked out exactly.
+- **Past the glove as made.** The glove's mesh has fingers side by side in each other at their roots (mm, the left
+  glove; the right's in brackets): the index in the middle 10.6 (9.6), the middle in the index 10.0 (9.1), the middle
+  in the ring 3.6 (3.4), the ring in the middle 3.9 (3.6), the ring in the little finger 8.5 (6.7), the little finger
+  in the ring 8.2 (6.4); the thumb in none, nor any two fingers not side by side. A finger counts as in another only
+  past that, each pair each way. (Allowing each point what it had as made was tried first: the glove's own relaxed hand,
+  `handpose::Pose` curl 0, read 3.1 mm and its fist 7.4, a curl sliding the skin that presses. Past each pair's own,
+  `handpose::Pose` open to half closed reads 0.0 to 0.8, the ring and the little finger; three quarters closed its
+  thumb is 3.0 mm in the middle finger, its fist 4.2 in the middle finger and 2.1 in the index: the left glove; the
+  right's 0.9 and 1.4.)
+- **As drawn.** The left glove's skin posed by the table (`handpose::SkinTable`: a base table is rigid, so as it is),
+  the right glove's own skin by its mirror image (`handpose::LeftToRight`), as hands.cpp draws them. A glove's place, on
+  the gun or in the hand, turns and moves it whole and changes no depth (b8 measures both: the same to 0.00 mm).
+- `magbase::kIntoMost`, 1 mm: the most a finger may be in another past the glove as made. The measure takes 30 to 76
+  ms a hand, every pair, every 1.5 mm (the search's every 4 mm, 4 to 14 ms).
+
+### 15.3 The 843daf3 tables, measured
+
+Past the glove as made (mm, the left hand; the right):
+
+| Gun | The thumb and the index | The deepest, where |
+|---|---|---|
+| AK-74M | 0.0; 0.0 | the little finger's first part in the ring's 1.2; 0.5 |
+| AEK-971 | 0.0; 0.0 | the same, 1.2; 0.5 |
+| AN-94 | 1.3; 0.0 | the index's knuckle in the thumb's middle part (left) |
+| RPK-74M | 0.0; 0.0 | the little finger's first part in the ring's 1.2; 0.5 |
+| AKS-74u | 0.9; 0.0 | the same, 1.2; 0.5 |
+| G3A3 | 0.0; 0.0 | the same, 1.00 (over by under 0.01); 0.3 |
+| KH2002 | 0.0; 0.0 | none |
+| M16A4 | 12.1; 12.4 | the index's middle part in the thumb's middle part (either hand) |
+| M4A1 | 12.6; 13.6 | the thumb's last part in the index's middle part (left); the index's last part in the thumb's first part (right) |
+| UMP-45 | 13.0; 12.7 | the index's last part in the thumb's middle part (left), its last part (right) |
+| Mk11 | 0.0; 0.0 | none |
+| Saiga 12K | 0.0; 0.0 | none |
+| AS Val | 2.3; 0.0 | the index's knuckle in the thumb's middle part (left) |
+
+The M4A1's left thumb is also 1.2 mm in the middle finger, the M16A4's 0.5. b8 fails ten of the thirteen, all but the
+KH2002, the Mk11 and the Saiga 12K.
+
+### 15.4 The cause
+
+The fit (14.4) laid each finger on the magazine on its own, its knuckle's angle across its range and the joints past
+it closed onto the magazine, the least air kept, with the thumb wherever its own worth put it; nothing in the score
+looked at one part of the hand in another. On the M4A1, the M16A4 and the UMP-45 the thumb up the magazine's left side
+and the index round its front took the same corner and crossed there.
+
+### 15.5 The fix: the fit (`tools/magfit.cpp` base)
+
+- **The score**: the fingers in each other, past `kIntoFit` 0.5 mm, cost `kIntoCost` 20 a mm (both hands, the search's
+  points).
+- **Laying the fingers** (`LayClear`, new): each finger's ways as before, tried from the least air: the first clear of
+  the gun and no further than 0.5 mm into the thumb or a finger laid before it; where the least-air way is in the gun,
+  it opened a quarter at a time first, as before; where none is clear of the others, the least into them.
+- **The thumb** (`BaseHand`): where the first of the thumb's best clear of the gun has it in a finger once all are
+  laid, the next of its best too, up to six (each at least three quarters of a coarse step off every one tried, in some
+  angle): the best scored of them.
+- **Joint by joint** (`BaseFingersFine`): each finger bent with the thumb and the other fingers as they are (before:
+  against the open hand), the same cost on it.
+- **The pick**: the best twelve (were six) laid joint by joint, each measured every 1.5 mm; the pick is the best scored
+  of those no further than `kIntoMost` (none: a WARNING, and the best scored; none of the thirteen). Eight of the
+  thirteen picks are among the seventh to the twelfth.
+- **The axis**: past 12 degrees off the palm's normal a degree costs 1 (was 0.1). With the fingers kept apart and the
+  old cost, the M4A1's best had the magazine's axis 18 degrees off the palm's normal (the grip the owner saw: 10.7; now
+  12.5).
+- **Time**: 2.6 to 7.8 minutes a gun on five threads (the M4A1 the longest), the thirteen in 16 minutes four at a time
+  at idle priority (each gun's line as in 14.4; there about 20 seconds each). The measure runs 55,000 to 133,000 times a
+  gun.
+
+### 15.6 The thirteen tables
+
+The left hand on the seated magazine (magbasetest b2 and b8), before and after; the plate's middle off the palm's
+middle in its plane and out along its normal (mm); the axis off the palm's normal (degrees); each tip above the plate
+(mm); "in" the most of either hand's fingers in each other past the glove as made (mm):
+
+| Gun | psi, tau, roll | The plate | The axis | The forearm on the gun | Thumb, index, middle, ring, little | In |
+|---|---|---|---|---|---|---|
+| AK-74M | 30, 2.5, -3.75 (the same) | 2.0, 33.3 (the same) | 4.5 (the same) | (+0.87 -0.32 -0.39) (the same) | 56, 37, 41, 49, 26 to 56, 37, 41, 46, 26 | 1.19 to 0.00 |
+| AEK-971 | 25, -1.2, 3.75 (the same) | 2.8, 32.1 (the same) | 4.0 (the same) | (+0.91 -0.22 -0.36) (the same) | 45, 40, 41, 44, 20 to 45, 40, 40, 42, 20 | 1.19 to 0.00 |
+| AN-94 | 40, 6.2, 0 to 25, 2.5, -3.75 | 2.8, 30.7 to 2.8, 33.4 | 6.2 to 4.5 | (+0.76 -0.45 -0.47) to (+0.91 -0.27 -0.33) | 42, 43, 47, 50, 22 to 56, 37, 41, 47, 35 | 1.32 to 0.40 |
+| RPK-74M | 30, -5.0, 11.25 (the same) | 2.8, 32.4 to 2.8, 32.9 | 12.3 (the same) | (+0.86 -0.39 -0.32) (the same) | 59, 38, 37, 40, 24 to 59, 36, 35, 35, 16 | 1.18 to 0.00 |
+| AKS-74u | 40, 2.5, 0 to 30, -1.2, 3.75 | 2.8, 32.0 to 2.8, 32.2 | 2.5 to 4.0 | (+0.77 -0.40 -0.51) to (+0.87 -0.26 -0.43) | 46, 40, 43, 48, 18 to 55, 39, 41, 42, 19 | 1.19 to 0.28 |
+| G3A3 | 20, 6.2, 0 to 20, 10.0, 0 | 2.8, 30.4 to 2.8, 29.0 | 6.2 to 10.0 | (+0.93 -0.15 -0.32) to (+0.93 -0.21 -0.31) | 62, 43, 47, 52, 40 to 65, 48, 51, 55, 43 | 1.00 to 0.22 |
+| KH2002 | the same table: its numbers bit for bit, its comment with the new measure | | | | | 0.00 |
+| M16A4 | 25, 13.8, 0 to 25, 10.0, -3.75 | 2.0, 25.1 to 2.0, 25.6 | 13.7 to 10.7 | (+0.88 -0.34 -0.33) to (+0.89 -0.28 -0.35) | 38, 20, 56, 18, 21 to 60, 49, 54, 13, 17 | 12.42 to 0.03 |
+| M4A1 | 45, 10.0, -3.75 to 45, 10.0, 7.5 | 2.1, 25.9 to 2.9, 23.9 | 10.7 to 12.5 | (+0.70 -0.35 -0.62) (the same) | 49, 29, 53, 13, 8 to 63, 15, 55, 13, 15 | 13.62 to 0.38 |
+| UMP-45 | 35, 13.8, -3.75 to 40, 6.2, 7.5 | 2.0, 26.3 to 2.8, 26.4 | 14.2 to 9.8 | (+0.80 -0.34 -0.50) to (+0.76 -0.22 -0.61) | 61, 46, 56, 61, 44 to 63, 15, 51, 50, 8 | 13.04 to 0.33 |
+| Mk11 | 50, 2.5, 3.75 (the same) | 2.0, 32.2 to 2.8, 31.8 | 4.5 (the same) | (+0.64 -0.12 -0.76) (the same) | 47, 34, 39, 43, 23 to 23, 36, 39, 44, 28 | 0.00 to 0.64 |
+| Saiga 12K | 65, 2.5, -3.75 to 30, 6.2, -7.5 | 2.9, 34.0 to 2.9, 33.5 | 4.5 to 9.8 | (+0.42 -0.29 -0.86) to (+0.86 -0.24 -0.45) | 60, 33, 34, 48, 13 to 53, 36, 43, 50, 41 | 0.00 |
+| AS Val | 55, 2.5, -3.75 to 50, 6.2, -7.5 | 2.8, 33.8 to 2.0, 33.5 | 4.5 to 9.8 | (+0.57 -0.26 -0.78) to (+0.64 -0.31 -0.70) | 33, 32, 36, 47, 25 to 56, 34, 42, 51, 32 | 2.35 to 0.69 |
+
+Every one: the plate's middle 2.0 to 2.9 mm off the palm's middle and 23.9 to 33.5 mm out (b2: at most 15; 22 to 38),
+the axis 4.0 to 12.5 degrees off the palm's normal (b2: at most 30), the forearm from behind (z -0.31 to -0.76; b2: at
+most -0.30) and below (y -0.12 to -0.39), every tip 8 to 65 mm above the plate (b2: at most 75). On the magazine (b1):
+the palm's skin 1.5 to 2.5 mm in, no part more than 1.5 in, each finger whole no more than 1.5 (before: the M16A4's
+index whole 2.2); clear of the gun's own shape (b3). On the M4A1 the thumb now runs higher up the magazine's left side
+(63 mm, was 49) and the index lower round it (its last part 15 mm above the plate, was 29). The right hand: 0.0 on all
+thirteen, every pair.
+
+The Mk11 and the Saiga 12K changed though nothing of theirs was in another: the search, wider now, found grips its own
+score likes better. The Mk11's thumb from 47 mm up the side to 23: its old grip was the first of the twelve (laid again
+joint by joint, its ring 2 mm lower) and scored 1.5 under the pick. The Saiga 12K turned 35 degrees about the magazine,
+its forearm more from the gun's left and less from behind. Their 843daf3 tables pass b8 as they were; `git checkout
+843daf3 -- src/magposes/mk11_base.h src/magposes/saiga12k_base.h` brings them back, magbasetest passing either way.
+
+tools/wholefit.cpp (the thirteen on their magazines and their guns' shapes, either hand): nothing sinking drawn whole
+(79 tables, none over 1 mm). The deepest any part of the thirteen goes into what it holds is now the AKS-74u's right
+thumb, 4.2 mm (its left thumb 0.5: the right hand is the left's exact mirror about the magazine's middle, b5, so what it
+holds isn't the same mirrored there), then the AS Val's right ring 2.7; before, the Mk11's right thumb 3.5 and the AS
+Val's right ring 3.3 (14.5).
+
+### 15.7 The check: magbasetest b8
+
+As 15.2, on each of the thirteen, both hands, seated (`handmag::GloveFor`'s base glove, the magazine seated) and in the
+hand (the glove turned 35 degrees about a slanted axis and moved 1.2 m, as a controller might hold it); the thumb and
+the index first, then every pair, and the deepest pair's parts; FAIL past `kIntoMost`. On the 843daf3 tables 105
+checks, 10 failed: b8 on all but the KH2002, the Mk11 and the Saiga 12K (the G3A3 at 1.00, just over). On the new
+tables 105 checks, none failed; the most 0.69 (the AS Val's left index's knuckle in its thumb's middle part).
+
+heldmagtest g8 (a palm up every centimetre over the magazine and the handguard) counted one of the G3A3's places
+"elsewhere than within 6 cm of the base grip's place" with its new table: a place 6.000 cm from it, 0.06000 m to
+handmag (taken, the share 1) and 0.06001 to the test, past the test's 1e-5; the test's allowance is now 1e-4 (0.1 mm).
+Every `build\*test.exe` but xrtest and playtest, from the worktree's root: 109 run, none failed.
+
+### 15.8 Pictures
+
+`tools/basegripview.cpp` also writes `<shape>_closeup.bmp`: the left hand's base grip on the seated magazine from the
+player's eye (its first tile's view), 11 cm across round the thumb's and the index's last parts, 800 px square. The
+after pictures (14.10) are remade from the new tables, and `M4A1_overview.png` (the first base grip, the base grip, the
+middle grip, four views each) has that close-up under its rows.
+
+### 15.9 Not sure yet
+
+- Nothing of it had run in the game; how it reads in the headset is the owner's call (since 2026-12-10 the M4A1's has,
+  section 16).
+- b8 sees a finger in its neighbour only past what the glove has as made, up to 10.6 mm (the index and the middle, at
+  their roots): a finger sliding into the one beside it within that isn't counted.
+- The new grips moved more than the crossing needed on some guns: the AN-94's and the AKS-74u's hands turned 10 to 15
+  degrees about the magazine, the UMP-45's index and little finger close low (15 and 8 mm), the M16A4's thumb and index
+  are higher (60 and 49 mm, were 38 and 20), and the Mk11 and the Saiga 12K changed with nothing to fix (15.6).
+- The rule holds the base tables, not the game's own poses (its fist's thumb is 4.2 mm in its middle finger past as
+  made, 15.2) nor the middle grip's tables, untouched by rule (the left hand: the AK-74M's and the AEK-971's middle
+  finger in the ring 2.5, the AKS-74u's 3.3, the Mk11's ring in the little finger 2.7, the UMP-45's 0.8).
+- The AKS-74u's right thumb is 4.2 mm into what it holds, the deepest of the thirteen and deeper than any before (15.6);
+  no check holds the right hand on the magazine but as the left's mirror (b5).
+- The solid's box is written out axis by axis (`PoseSolid`): as std::min and std::max of each axis in one statement over
+  the strided floats, this build's optimizer left it wrong and every point fell outside, nothing measured. Written out,
+  it agrees with the winding number at every point tried.
+- The search's measure (every 4 mm) reads up to 1.5 mm under the 1.5 mm one in a deep crossing; the pick is by the
+  finer one.
+- The right hand reads 0.0 where the left reads up to 0.69: the right glove's skin isn't the left's mirror exactly.
+  basegripview draws the right hand as the left glove mirrored; the game and b8 use the right glove's own skin.
+- The fit takes 16 minutes for the thirteen (was under two).
+
+## 16. On by default (0.1.22, 2026-12-10)
+
+### 16.1 What the owner said
+
+He tried the base grip in the headset on 2026-12-10 (Operation Guillotine, the M4A1, `magbase 1`, the tables of section
+15) and asked for it in the download. Only the M4A1 has been tried in the game; the other twelve tables (the AS Val's
+only with `asval 1`) are fitted and checked outside it (sections 14 and 15).
+
+### 16.2 What changed
+
+- `src/skin.cpp`: the read's default with no `magbase` line is on (`int magBase = 1`), and so is its reset with no
+  weapon.txt (`handmag::SetBaseGrip(true, 0.5f)`). `magbase 0` gives the middle grip alone, bit for bit as before
+  (section 7); `magbase 1` and `magbase 1 <split>` as before. The `Magazines:` line is said at weapon.txt's first read
+  with the grip on (handmag's own start being off), and with `magbase 0` it names the default.
+- `src/handmag.cpp`: its own start stays off (`g_baseOn` false). skin.cpp's read, or its reset with no weapon.txt, sets
+  it at the first frame, before any level; a test that links handmag alone has the old way (magbasetest b7).
+- Comments only in `handmag.h`, `magposes.h`, `asvalrows.h`, `hands.cpp` and the tests below.
+
+### 16.3 Every other gun as before
+
+The base grip reaches a gun only through its row's base table (`Gun::baseHold`, `baseFingers` and `basePlate`, set by
+`WithBase` or the row's own fields): the thirteen. With none, `BaseFromBelly` and `BaseOnPull` are false, `BaseShare`
+-1 and `BaseTakes` false, and `g_base` is never set, so the magazine is held by its middle exactly as with `magbase 0`.
+The rows with none: the SCAR-H's, the Comrades street guns' (the F2000, the SG 553, the MP7, the G36C and the P90, each
+the mod's only with its word) and the belt boxes' (the M240, the M249 and the PKP). The M416's magazine is `pouch.cpp`'s,
+and the pistols', the shells' and the launchers' rounds are their own modules': none of them is handmag's. The AS Val
+with `asval 0` is the game's own, with no row of the mod's.
+
+### 16.4 The tests
+
+- **heldmagtest g12** (new): the nine rows with no base table, the grip on: never offered it (`BaseFromBelly`,
+  `BaseOnPull`, `BaseShare` at the middle grip's turn and at a palm up under the magazine, `BaseTakes` there), and g1's
+  scripted run (85 frames: the seated one taken and pulled out, let go of, squeezes round its bottom, a fresh one from
+  the belly brought under the empty well) every field of every frame the same with the grip on as off.
+- **weaponwordstest w8** (new): skin.cpp's read with no line on, its reset with no weapon.txt on, the word alone on, and
+  none of them written off.
+- **magbasetest b7**: handmag's own start off before any `SetBaseGrip`, as before (its text now says a player's default
+  is skin.cpp's).
+- Every `build\*test.exe` but xrtest and playtest, from the worktree's root: 109 run, 109 pass.

@@ -72,8 +72,11 @@ namespace magposes {
 #include "magposes/asval.h"
 #include "magposes/asval_lever.h"
 #include "magposes/asval_lever_under.h"
-// The magazine held by its base in the fist, a second grip beside each one above (the owner, 2026-12-09, from his photos: the floor plate in the palm,
-// the thumb up its left face, the fingers round its right; tools/magfit.cpp base, each on its own gun's mesh).
+// The magazine standing on the palm by its floor plate, a second grip beside each one above (the owner's grip, 2026-12-09; fitted again that evening
+// after the first base grip of the day held it through the fist along the knuckles, the palm on its front: "the bottom of the magazine is on his
+// palm"): the palm under the plate facing up the magazine, the thumb up its left face, the fingers up its right, the forearm from behind and below;
+// tools/magfit.cpp base, each on its own gun's mesh. Used with the base grip on (handmag::SetBaseGrip: weapon.txt "magbase", on without the line since
+// 0.1.22; "magbase 0" off).
 #include "magposes/an94_base.h"
 #include "magposes/rpk_base.h"
 #include "magposes/aek971_base.h"
@@ -86,5 +89,6 @@ namespace magposes {
 #include "magposes/ump45_base.h"
 #include "magposes/mk11_base.h"
 #include "magposes/saiga12k_base.h"
+#include "magposes/asval_base.h"
 
 }

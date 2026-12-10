@@ -619,11 +619,12 @@ void OnSkin() {
         {"m240 lever under", magposes::kM240LeverUnderFingers}, {"m240 lever over", magposes::kM240LeverOverFingers}, {"m240 lid", magposes::kM240LidFingers},
         {"m240 belt pinch", magposes::kBeltPinchFingers}, {"shell pinch", shellposes::kFingers}, {"launcher case", rocketposes::kFingers},
         {"saiga12k", magposes::kSaiga12kFingers}, {"saiga12k lever", magposes::kSaiga12kLeverFingers}, {"saiga12k lever under", magposes::kSaiga12kLeverUnderFingers},
-        // (The base grip's, 2026-12-09: the magazine held by its base in the fist.)
+        // (The base grip's, 2026-12-09: the magazine standing on the palm by its floor plate, fitted again that evening.)
         {"an94 base", magposes::kAn94BaseFingers}, {"rpk base", magposes::kRpkBaseFingers}, {"aek971 base", magposes::kAek971BaseFingers},
         {"ak74 base", magposes::kAk74BaseFingers}, {"g3a3 base", magposes::kG3a3BaseFingers}, {"kh2002 base", magposes::kKh2002BaseFingers},
         {"m16a4 base", magposes::kM16a4BaseFingers}, {"m4a1 base", magposes::kM4a1BaseFingers}, {"aks74u base", magposes::kAks74uBaseFingers},
         {"ump45 base", magposes::kUmp45BaseFingers}, {"mk11 base", magposes::kMk11BaseFingers}, {"saiga12k base", magposes::kSaiga12kBaseFingers},
+        {"asval base", magposes::kAsValBaseFingers},
     };
     float worstBefore = 0, worstAfter = 0;
     int widened = 0, rigidChanged = 0, palmMoved = 0;

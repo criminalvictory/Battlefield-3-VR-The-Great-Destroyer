@@ -43,9 +43,10 @@
 //       (fireHand, armed, spent, the events), never the side that let go
 //   D2  handmag::Update with the hand at work changed while the last one has something (the AN-94's magazine): the old side's let-go on the switch
 //       frame, the new side's from the next, its held grip taking nothing till it opens; the base grip (lane-magbase-1209, the AN-94 with its base
-//       tables as skin.cpp has it, "magbase" on): a fresh one from the belly and the seated one taken low are held by their base in the old hand
-//       (Result::byBase, BaseHeld), dropped at the switch (BaseHeld false from the switch frame, no byBase on the new side's frames) and the new
-//       hand's own take its own: by the middle where it closes at the middle grip's place, by the base where it closes at the base grip's
+//       tables as skin.cpp has it, "magbase" on, the default since 0.1.22): a fresh one from the belly and the seated one taken low are held by
+//       their base in the old hand (Result::byBase, BaseHeld), dropped at the switch (BaseHeld false from the switch frame, no byBase on the new
+//       side's frames) and the new hand's own take its own: by the middle where it closes at the middle grip's place, by the base where it closes
+//       at the base grip's
 //   D3  knifehand::Step: the knife drawn by the other hand is in the new hand that frame, or nowhere (the new hand unseen), never the old
 //   D4  grenade::Update: a take by either hand sets side and pinSide = 1 - side, every frame while held; the other hand's squeeze changes nothing
 //   D5  m320::Update and shellload::Update: the hand at work the one not holding the gun, on the very frame the gun changes hands
@@ -363,6 +364,8 @@ const Named kLeftTables[] = {
     {"src/magposes/rpk_base.h", "kRpkBaseFingers", magposes::kRpkBaseFingers},
     {"src/magposes/saiga12k_base.h", "kSaiga12kBaseFingers", magposes::kSaiga12kBaseFingers},
     {"src/magposes/ump45_base.h", "kUmp45BaseFingers", magposes::kUmp45BaseFingers},
+    // The AS Val's held by its base (lane-asvalmag-1209, 2026-12-09 evening, fitted with the twelve's refit: the magazine standing on the palm).
+    {"src/magposes/asval_base.h", "kAsValBaseFingers", magposes::kAsValBaseFingers},
     // Merged into int-1209 on 2026-12-09 too: Comrades' street guns' magazines and levers (lane-streetguns-1209: the F2000's, the SG 553's, the
     // G36C's and the P90's; the MP7 has none while its reload by hand waits, mp7rows.h kReloadMeasured).
     {"src/magposes/f2000.h", "kF2000Fingers", magposes::kF2000Fingers},
@@ -447,6 +450,7 @@ const NamedHold kHolds[] = {
     {"src/magposes/rpk_base.h", "kRpkBaseHold", magposes::kRpkBaseHold},
     {"src/magposes/saiga12k_base.h", "kSaiga12kBaseHold", magposes::kSaiga12kBaseHold},
     {"src/magposes/ump45_base.h", "kUmp45BaseHold", magposes::kUmp45BaseHold},
+    {"src/magposes/asval_base.h", "kAsValBaseHold", magposes::kAsValBaseHold},
     {"src/magposes/f2000.h", "kF2000Hold", magposes::kF2000Hold},
     {"src/magposes/f2000_lever.h", "kF2000LeverHold", magposes::kF2000LeverHold},
     {"src/magposes/f2000_lever_under.h", "kF2000LeverUnderHold", magposes::kF2000LeverUnderHold},
@@ -1552,7 +1556,7 @@ void RowsD() {
     }
     {
         std::string said;
-        // ("magbase 1": the base grip on, as a player with that line has it; off by default since 2026-12-09's evening.)
+        // (The base grip on, as every player has it with no "magbase" line: on by default since 0.1.22; handmag's own start is off.)
         handmag::SetBaseGrip(true);
         const bool a = HandOver(1, true, false, false, said), b = HandOver(0, false, false, false, said);
         const bool c = HandOver(0, false, true, false, said), d = HandOver(1, false, true, true, said), e = HandOver(0, true, false, true, said);

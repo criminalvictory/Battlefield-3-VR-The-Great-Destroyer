@@ -24,7 +24,8 @@
 // it as for the left, the mirror image of the same grip.
 // Since the lanes of 2026-12-09 merged into int-1209, their tables too, fitted on the old glove that day: the AS Val's magazine and its two levers
 // (lane-asval-1209: src/magposes/asval.h and asval_lever.h rigid, drawn as fitted; asval_lever_under.h widened), on the gun as the rest, and every
-// gun's magazine held by its base in the fist (lane-magbase-1209: src/magposes/<gun>_base.h, all twelve widened), on its magazine as tools/magfit.cpp
+// gun's magazine held by its base (lane-magbase-1209: src/magposes/<gun>_base.h, all twelve widened; fitted again that evening at the glove's own
+// width standing on the palm by its floor plate, the AS Val's with them, lane-asvalmag-1209: rigid), on its magazine as tools/magfit.cpp
 // base and tools/magbasetest.cpp load it (its draw seated on the gun's frame, its other draws added: an AK's ribs, the Mk11's sleeve, the Saiga's
 // shells) and on the gun's own shape (a hand taking the seated one out by its base), the right's the left's mirrored about the magazine's middle
 // (handmag::MirrorHold). The knife's and the machete's hands (src/kniferows.h) are the game's own, recorded and made rigid: drawn as recorded, nothing
@@ -571,7 +572,8 @@ int main(int argc, char** argv) {
         }
     }
 
-    // ---- The magazine held by its base in the fist (lane-magbase-1209: src/magposes/<gun>_base.h, tools/magfit.cpp base), either hand: on its magazine
+    // ---- The magazine held by its base (lane-magbase-1209, fitted again on lane-asvalmag-1209 the same evening standing on the palm by its floor
+    // plate, the AS Val's with them: src/magposes/<gun>_base.h, tools/magfit.cpp base), either hand: on its magazine
     // and on the gun's own shape with it seated (the hand that takes the seated one out by its base; a fresh one in the hand has only the magazine near
     // it, so the magazine's own numbers are said apart too) ----
     const BaseTable bases[] = {
@@ -587,6 +589,9 @@ int main(int argc, char** argv) {
         {"magposes::kUmp45BaseFingers", magposes::kUmp45BaseFingers, magposes::kUmp45BaseHold, "ump45_base.h", "ump45", "19314@234", "2", 0, "", 0.0f},
         {"magposes::kMk11BaseFingers", magposes::kMk11BaseFingers, magposes::kMk11BaseHold, "mk11_base.h", "mk11", "12456@2214", "0", 3, "add 1902@0 1 3", 0.0f},
         {"magposes::kSaiga12kBaseFingers", magposes::kSaiga12kBaseFingers, magposes::kSaiga12kBaseHold, "saiga12k_base.h", "saiga12k", "1176", "2@14970@0", 0, "add 450@1176 0 0", -0.002f},
+        // (The AS Val's, lane-asvalmag-1209, 2026-12-09 evening: fitted with the twelve's refit, the magazine standing on the palm; its magazine bone 3
+        // of draw 15012 on frame bone 1, as tools/magbaserows.h has it.)
+        {"magposes::kAsValBaseFingers", magposes::kAsValBaseFingers, magposes::kAsValBaseHold, "asval_base.h", "asval", "15012", "1", 3, "", 0.0f},
     };
     for (const BaseTable& b : bases) {
         std::printf("\n%s (%s: the magazine %s, frame bone %s, its bone %d%s%s)\n", b.name, b.gun, b.draw, b.frame, b.magBone, *b.adds ? "; " : "", b.adds);

@@ -1,35 +1,31 @@
-// Fitted by tools\magfit.cpp: y -0.073, slide 0.518, tilt 6, yaw 0. Each part's gap to the magazine in mm: palm -1.5; thumb 3.0 2.0 3.0; index 7.8 4.0 4.0; middle 5.7 -0.5 -1.5; ring -0.5 -0.5 -0.5; little -2.5 -0.5 -1.5.
-// The magazine by its base in the fist (magfit base): the hand's middle on the frame at (0.0182 -0.0728 0.5183); the floor plate leans 6.0 degrees (the tilt above); turned a -2.5, g 12.5, roll -15.00, the plate's front corner moved 7.5 mm along the hand and -2.0 across; the magazine's axis 77 degrees off the palm's normal (90: in the palm's plane); above the plate (mm): the thumb's tip 47, index 81, middle 48, ring 29, little 5; the fist 20 mm below it; the thumb's last part 112 degrees off the magazine's axis, its tip 94 mm behind the plate's front; clear of the gun's shape (mm): palm 17.8, thumb -1.0, index -0.6, middle 3.9, ring 18.1, little 48.1 (give 1.0).
-// Fitted again for the new hand (the glove's own width, the fingers whole) 2026-12-09 by tools\magfit.cpp refit (on its part, the gun's shape, either
-// hand), from this table as fitted on the old glove (1.15 wide, the fingers at 0.88; tools/refit.h): drawn whole, each finger that went further in or
-// off what it touched bent at its joints by the least that puts no part more than 1 mm further in than as fitted (as near as goes to no further in),
-// each that touched touching. Deepest (mm, - in) as fitted / drawn whole before / now: palm -2.5/-2.5/-2.5; thumb -4.6/-3.8/-3.8; index
-// -4.7/-3.5/-3.4; middle -1.5/-1.5/-1.5; ring -0.5/-0.5/-0.5; little -3.5/-3.5/-3.5. The most any joint changed: 3.75 degrees (the little).
-inline constexpr float kMk11BaseHold[12] = {-0.27020f, -0.71037f, 0.64990f, 0.15331f, 0.72074f, 0.29831f, 0.62573f, 0.78227f, -0.63837f, 0.63748f, 0.43139f, 0.04146f};
+// Fitted by tools\magfit.cpp: y -0.149, slide 0.452, tilt 6, yaw 0. Each part's gap to the magazine in mm: palm -2.5; thumb 2.2 1.0 -1.5; index -1.5 -1.5 -1.5; middle -1.5 -0.5 -0.5; ring 1.0 -0.5 -1.5; little 8.1 5.0 -0.5.
+// The magazine standing on the palm by its floor plate (magfit base, 2026-12-09 evening): the hand's middle on the frame at (0.0023 -0.1494 0.4515); the plate leans 6.0 degrees (the tilt above); turned psi 50.0, tau 2.5, rho 3.75, the plate's middle moved 2.0 mm along the hand and 2.0 across from the hand's middle; the plate's middle 31.8 mm out from the hand's middle along the palm's normal, 2.8 mm from it in the palm's plane; the magazine's axis 5 degrees off the palm's normal; the forearm (0.64 -0.12 -0.76) on the frame (back: the player's side); above the plate (mm): the thumb's tip 23, index 36, middle 39, ring 44, little 28; each finger whole into the magazine at most (mm): thumb -1.5, index -1.5, middle -1.5, ring -1.5, little -0.5; clear of the gun's shape (mm): palm 50.0, thumb 32.9, index 11.1, middle 6.9, ring -0.3, little 20.2 (give 1.0); the fingers into each other beyond the glove as made at most (mm, magbase::FingersInto): the left hand 0.6, the right 0.0 (the thumb and the index 0.6, 0.0).
+inline constexpr float kMk11BaseHold[12] = {-0.75168f, -0.65785f, 0.04698f, 0.41926f, 0.65669f, -0.75315f, -0.03897f, 1.00158f, 0.06102f, 0.00156f, 0.99814f, -0.24359f};
 inline constexpr float kMk11BaseFingers[handpose::kBones][12] = {
-    {1.00000f, -0.00000f, -0.00001f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00001f, 0.00000f, 1.00000f, -0.00000f},
-    {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.73918f, -0.61384f, -0.27715f, 0.85629f, -0.43229f, -0.11685f, -0.89413f, 1.62740f, 0.51647f, 0.78073f, -0.35172f, -0.84897f},
-    {-0.03530f, 0.15421f, -0.98741f, 0.63697f, -0.87900f, -0.47490f, -0.04274f, 2.05195f, -0.47550f, 0.86643f, 0.15233f, -0.45773f},
-    {1.00000f, -0.00000f, -0.00001f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00001f, 0.00000f, 1.00000f, -0.00000f},
-    {1.00000f, -0.00000f, -0.00001f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00001f, 0.00000f, 1.00000f, -0.00000f},
-    {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.61397f, 0.52576f, -0.58874f, -0.21685f, -0.78683f, 0.46702f, -0.40349f, 1.11425f, 0.06284f, 0.71095f, 0.70042f, -0.73723f},
-    {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.59447f, 0.55506f, -0.58182f, -0.24390f, -0.80173f, 0.46491f, -0.37562f, 1.11377f, 0.06201f, 0.68974f, 0.72139f, -0.72001f},
-    {0.06205f, 0.22475f, -0.97244f, 0.51157f, -0.93048f, -0.33946f, -0.13782f, 1.96394f, -0.36106f, 0.91338f, 0.18807f, -0.57437f},
-    {0.63392f, 0.49464f, -0.59454f, -0.19827f, -0.77064f, 0.46890f, -0.43156f, 1.09766f, 0.06532f, 0.73174f, 0.67844f, -0.75473f},
-    {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.82824f, 0.43220f, -0.35668f, -0.29675f, -0.55252f, 0.73609f, -0.39103f, 0.67140f, 0.09355f, 0.52092f, 0.84846f, -0.58180f},
-    {1.00000f, -0.00000f, -0.00000f, 0.00000f, -0.00000f, 1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, -0.00001f},
-    {0.02844f, 0.34641f, -0.93765f, 0.39618f, -0.93822f, -0.31438f, -0.14460f, 1.95315f, -0.34486f, 0.88383f, 0.31607f, -0.58325f},
-    {0.21178f, 0.39648f, -0.89328f, 0.21651f, -0.94872f, -0.13610f, -0.28533f, 1.79662f, -0.23470f, 0.90789f, 0.34734f, -0.68873f},
-    {0.76578f, -0.53570f, -0.35581f, 0.77850f, -0.40785f, 0.02324f, -0.91275f, 1.46678f, 0.49723f, 0.84409f, -0.20068f, -0.94919f},
-    {0.80267f, -0.39615f, -0.44584f, 0.62477f, -0.38220f, 0.23220f, -0.89443f, 1.21657f, 0.45786f, 0.88834f, 0.03498f, -1.03242f},
-    {0.26190f, 0.50501f, -0.82242f, 0.06143f, -0.95448f, 0.00943f, -0.29816f, 1.66453f, -0.14280f, 0.86305f, 0.48450f, -0.72576f},
-    {0.23747f, 0.37792f, -0.89486f, 0.22827f, -0.95194f, -0.09292f, -0.29186f, 1.76040f, -0.19344f, 0.92116f, 0.33770f, -0.72063f},
-    {-0.25418f, -0.33769f, -0.90629f, 1.27995f, -0.51123f, -0.74854f, 0.42230f, 2.02486f, -0.82099f, 0.57067f, 0.01762f, 0.09936f},
-    {-0.05633f, -0.87809f, -0.47516f, 1.60845f, 0.16291f, -0.47762f, 0.86334f, 1.22324f, -0.98503f, -0.02876f, 0.16994f, 0.77961f},
+    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
+    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
+    {0.98955f, 0.07087f, 0.12554f, -0.09768f, 0.00477f, 0.85426f, -0.51982f, 0.27524f, -0.14408f, 0.51498f, 0.84500f, -0.46837f},
+    {-0.04482f, 0.14104f, -0.98899f, 0.63736f, -0.87246f, -0.48776f, -0.03002f, 2.06982f, -0.48663f, 0.86151f, 0.14491f, -0.46593f},
+    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
+    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
+    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
+    {0.73831f, 0.48856f, -0.46497f, -0.27511f, -0.66549f, 0.63979f, -0.38445f, 0.85416f, 0.10966f, 0.59327f, 0.79750f, -0.65838f},
+    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
+    {0.75981f, 0.49264f, -0.42425f, -0.30421f, -0.63847f, 0.68849f, -0.34400f, 0.77253f, 0.12262f, 0.53225f, 0.83766f, -0.60916f},
+    {0.14690f, 0.30808f, -0.93995f, 0.35937f, -0.95011f, -0.22039f, -0.22072f, 1.87789f, -0.27516f, 0.92548f, 0.26034f, -0.66511f},
+    {0.48087f, 0.48554f, -0.73008f, -0.07323f, -0.87665f, 0.25128f, -0.41029f, 1.38683f, -0.01577f, 0.83732f, 0.54648f, -0.79430f},
+    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
+    {0.39294f, 0.48871f, -0.77895f, -0.02901f, -0.91421f, 0.11636f, -0.38817f, 1.53971f, -0.09906f, 0.86465f, 0.49251f, -0.77208f},
+    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
+    {0.43135f, 0.55567f, -0.71075f, -0.10778f, -0.90179f, 0.24235f, -0.35782f, 1.39943f, -0.02658f, 0.79530f, 0.60563f, -0.74151f},
+    {0.04147f, 0.24787f, -0.96790f, 0.47010f, -0.91908f, -0.37049f, -0.13426f, 1.99945f, -0.39187f, 0.89515f, 0.21245f, -0.57274f},
+    {0.99257f, 0.08520f, 0.08680f, -0.10463f, -0.03894f, 0.89870f, -0.43682f, 0.22554f, -0.11523f, 0.43020f, 0.89535f, -0.40248f},
+    {0.97665f, 0.08610f, 0.19680f, -0.12261f, -0.05701f, 0.98719f, -0.14898f, 0.07064f, -0.20710f, 0.13428f, 0.96906f, -0.04333f},
+    {0.49807f, 0.56160f, -0.66070f, -0.16676f, -0.86705f, 0.33359f, -0.37007f, 1.28660f, 0.01257f, 0.75718f, 0.65309f, -0.73736f},
+    {0.20684f, 0.35629f, -0.91119f, 0.26628f, -0.95331f, -0.13606f, -0.26961f, 1.80483f, -0.22004f, 0.92441f, 0.31151f, -0.70995f},
+    {0.34595f, 0.49094f, -0.79956f, 0.03615f, -0.93342f, 0.09366f, -0.34635f, 1.57625f, -0.09515f, 0.86615f, 0.49065f, -0.74859f},
+    {0.28036f, 0.46218f, -0.84130f, 0.11633f, -0.94906f, 0.00213f, -0.31510f, 1.67237f, -0.14384f, 0.88679f, 0.43923f, -0.72726f},
 };
-// The floor plate's middle on the frame (the magazine seated): handmag's Gun::basePlate.
+// The floor plate's middle on the frame (the magazine seated): handmag's Gun::basePlate. And the magazine's axis there (up it).
 inline constexpr float kMk11BasePlate[3] = {-0.0008f, -0.1173f, 0.4483f};
+inline constexpr float kMk11BasePlateAxis[3] = {0.00000f, 0.99452f, -0.10453f};

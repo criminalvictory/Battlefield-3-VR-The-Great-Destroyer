@@ -26,6 +26,12 @@
 #include "../src/sg553rows.h"
 #include "../src/g36crows.h"
 #include "../src/p90rows.h"
+// And the rows skin.cpp ships with no base table, for g12 (the base grip on by default since 0.1.22 never reaches them): the SCAR-H's, the MP7's and
+// the belt boxes' (the street guns' above).
+#include "../src/scarhrows.h"
+#include "../src/mp7rows.h"
+#include "../src/m249rows.h"
+#include "../src/pkprows.h"
 
 namespace {
 
@@ -286,9 +292,10 @@ constexpr float kMk11FrontGrip[3] = {0.012f, -0.041f, 0.612f};
 // The UMP-45's knob as it rests in its notch: turned 51.8 degrees up about z through (0, 0.0564), 6.55 cm back.
 constexpr float kUmpNotchKnob[3] = {0.0125f, 0.0797f, 0.506f};
 
-// The eleven guns of skin.cpp with the base grip (the owner, 2026-12-09: the magazine held by its base in the fist), their rows as skin.cpp has them
-// (copied: the base grip's checks run on the rows shipped), and the Saiga 12K's (saiga12krows::kMag itself). With their own front grips and the left's
-// pistol grips (skin.cpp kHeldKinds: the game's left palms, and its right palms mirrored).
+// The eleven guns of skin.cpp with the base grip (the owner, 2026-12-09: the magazine standing on the palm by its floor plate; weapon.txt "magbase",
+// on without the line since 0.1.22), their rows as skin.cpp has them (copied: the base grip's checks run on the rows shipped), and the Saiga 12K's and the AS Val's
+// (saiga12krows::kMag and asvalrows::kMag themselves). With their own front grips and the left's pistol grips (skin.cpp kHeldKinds: the game's left
+// palms, and its right palms mirrored).
 namespace shipped {
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
 constexpr handmag::Gun kRpkMag = handmag::WithBase(handmag::Gun{{0.0f, 0.013f, 0.414f}, {0.0f, -0.10f, 0.46f}, {0.0f, -0.03f, 0.36f}, {0.0f, -0.01f, 0.45f}, -0.05f, {-0.05f, 0.04f, 0.48f}, 0.10f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.015f, 0.06f}, magposes::kRpkHold, magposes::kRpkFingers, false, false, {{0.001f, 0.378f}, {-0.102f, 0.414f}, {-0.205f, 0.524f}}, magposes::kRpkLeverOverHold, magposes::kRpkLeverOverFingers, false, {},0.0f, {}, 0.08f, nullptr, magposes::kRpkLeverUnderHold, magposes::kRpkLeverUnderFingers}, magposes::kRpkBaseHold, magposes::kRpkBaseFingers, magposes::kRpkBasePlate);
@@ -306,25 +313,23 @@ struct BaseRow {
     const char* name;
     const handmag::Gun* gun;
     float frontGrip[3], pistolGrip[3];
-    // Its middle grip's own place round the magazine's bottom already (a hand there measured past the split, and was given the base grip): the seated
-    // one taken by its middle wherever the hand closes, exactly as with magbase 0 (the owner's rule: the grip as it was is kept; handmag::BaseOnPull
-    // false, found from the fitted places), a fresh one from the belly still by its base.
-    bool pullByMiddle;
 };
 const BaseRow kBaseRows[] = {
-    {"AK-74M", &shipped::kAk74Mag, {0.001f, -0.031f, 0.548f}, {0.032f, -0.080f, 0.193f}, false},
-    {"AEK-971", &shipped::kAek971Mag, {0.004f, -0.031f, 0.551f}, {0.024f, -0.079f, 0.208f}, false},
-    {"AN-94", &shipped::kAn94Mag, {0.002f, -0.018f, 0.561f}, {0.023f, -0.059f, 0.192f}, false},
-    {"RPK-74M", &shipped::kRpkMag, {-0.001f, -0.029f, 0.585f}, {0.032f, -0.080f, 0.192f}, false},
-    {"AKS-74u", &shipped::kAks74uMag, {0.003f, -0.035f, 0.517f}, {0.031f, -0.080f, 0.193f}, false},
-    {"G3A3", &shipped::kG3Mag, {0.020f, -0.007f, 0.616f}, {0.034f, -0.082f, 0.241f}, false},
-    {"KH2002", &shipped::kKh2002Mag, {0.016f, -0.059f, 0.447f}, {0.025f, -0.099f, 0.234f}, true},
-    {"M16A4", &shipped::kM16Mag, {0.014f, -0.041f, 0.636f}, {0.054f, -0.123f, 0.256f}, false},
-    {"M4A1", &shipped::kM4Mag, {0.012f, -0.041f, 0.612f}, {0.054f, -0.114f, 0.255f}, false},
-    {"UMP-45", &shipped::kUmp45Mag, {0.004f, -0.026f, 0.538f}, {0.053f, -0.066f, 0.223f}, false},
-    {"Mk11", &shipped::kMk11Mag, {0.012f, -0.041f, 0.612f}, {0.054f, -0.114f, 0.254f}, true},
+    {"AK-74M", &shipped::kAk74Mag, {0.001f, -0.031f, 0.548f}, {0.032f, -0.080f, 0.193f}},
+    {"AEK-971", &shipped::kAek971Mag, {0.004f, -0.031f, 0.551f}, {0.024f, -0.079f, 0.208f}},
+    {"AN-94", &shipped::kAn94Mag, {0.002f, -0.018f, 0.561f}, {0.023f, -0.059f, 0.192f}},
+    {"RPK-74M", &shipped::kRpkMag, {-0.001f, -0.029f, 0.585f}, {0.032f, -0.080f, 0.192f}},
+    {"AKS-74u", &shipped::kAks74uMag, {0.003f, -0.035f, 0.517f}, {0.031f, -0.080f, 0.193f}},
+    {"G3A3", &shipped::kG3Mag, {0.020f, -0.007f, 0.616f}, {0.034f, -0.082f, 0.241f}},
+    {"KH2002", &shipped::kKh2002Mag, {0.016f, -0.059f, 0.447f}, {0.025f, -0.099f, 0.234f}},
+    {"M16A4", &shipped::kM16Mag, {0.014f, -0.041f, 0.636f}, {0.054f, -0.123f, 0.256f}},
+    {"M4A1", &shipped::kM4Mag, {0.012f, -0.041f, 0.612f}, {0.054f, -0.114f, 0.255f}},
+    {"UMP-45", &shipped::kUmp45Mag, {0.004f, -0.026f, 0.538f}, {0.053f, -0.066f, 0.223f}},
+    {"Mk11", &shipped::kMk11Mag, {0.012f, -0.041f, 0.612f}, {0.054f, -0.114f, 0.254f}},
     {"Saiga 12K", &saiga12krows::kMag, {saiga12krows::kLeftPalm[0], saiga12krows::kLeftPalm[1], saiga12krows::kLeftPalm[2]},
-     {-saiga12krows::kRightPalm[0], saiga12krows::kRightPalm[1], saiga12krows::kRightPalm[2]}, true},
+     {-saiga12krows::kRightPalm[0], saiga12krows::kRightPalm[1], saiga12krows::kRightPalm[2]}},
+    {"AS Val", &asvalrows::kMag, {asvalrows::kLeftPalm[0], asvalrows::kLeftPalm[1], asvalrows::kLeftPalm[2]},
+     {-asvalrows::kRightPalm[0], asvalrows::kRightPalm[1], asvalrows::kRightPalm[2]}},
 };
 
 // The UMP-45's handle into its notch: taken by the trigger at its knob, drawn back 8 cm, the hand then lifted 3 cm (as the game's own turns it up). The frame left with the trigger let go
@@ -378,7 +383,9 @@ bool SameResult(const handmag::Result& x, const handmag::Result& y) {
            x.leftForGrip == y.leftForGrip && bytes(x.squeezeFrom, y.squeezeFrom, sizeof(x.squeezeFrom)) && bytes(&x.palmUp, &y.palmUp, sizeof(float)) &&
            bytes(&x.lid, &y.lid, sizeof(float)) && x.beltDrawn == y.beltDrawn && bytes(x.beltBones, y.beltBones, sizeof(x.beltBones)) && x.beltReady == y.beltReady &&
            x.lidTaken == y.lidTaken && x.lidUp == y.lidUp && x.lidShut == y.lidShut && x.beltTaken == y.beltTaken && x.beltLaid == y.beltLaid &&
-           x.beltLet == y.beltLet && x.byBase == y.byBase && bytes(&x.baseShare, &y.baseShare, sizeof(float));
+           x.beltLet == y.beltLet && x.byBase == y.byBase && bytes(&x.baseShare, &y.baseShare, sizeof(float)) &&
+           bytes(&x.basePalmOff, &y.basePalmOff, sizeof(float)) && bytes(&x.baseHeadingOff, &y.baseHeadingOff, sizeof(float)) &&
+           bytes(&x.baseApart, &y.baseApart, sizeof(float));
 }
 
 }  // namespace
@@ -2038,7 +2045,7 @@ int main() {
                     std::memcpy(centres[count++], gun.grab, sizeof(centres[0]));
                     std::memcpy(centres[count++], gun.lever, sizeof(centres[0]));
                     std::memcpy(centres[count++], front, sizeof(centres[0]));
-                    if (gun.basePlate)  // (the base grip's: its own take reaches from the floor plate)
+                    if (gun.basePlate)  // (the base grip's: its own take reaches round where it has the hand, under the floor plate)
                         std::memcpy(centres[count++], gun.basePlate, sizeof(centres[0]));
                     if (gun.belt) {
                         LidAt(m240 >= 2 ? kBelt.lidOpen : 0.0f, centres[count++]);
@@ -2090,22 +2097,24 @@ int main() {
         agree("SG 553", sg553rows::kMag, sg553rows::kLeftPalm, 0, 2000, 24u);
         agree("G36C", g36crows::kMag, g36crows::kLeftPalm, 0, 2000, 25u);
         agree("P90", p90rows::kMag, p90rows::kLeftPalm, 0, 2000, 26u);
-        // The guns with the base grip on (handmag's own start, "magbase 1"; weapon.txt's default is off since 2026-12-09's evening): its own take, from
-        // the floor plate and at its place, as Claims has it too.
+        // The guns with the base grip as shipped, on (weapon.txt "magbase", on without the line since 0.1.22; the guns above ran with it off,
+        // handmag's own start, as "magbase 0"): its own take, round where it has the hand under the floor plate, as Claims has it too.
+        handmag::SetBaseGrip(true);
         for (const BaseRow& row : kBaseRows) {
-            if (row.gun == &saiga12krows::kMag)
-                continue;  // (above)
             char name[64];
-            std::snprintf(name, sizeof(name), "%s with its base grip", row.name);
+            std::snprintf(name, sizeof(name), "%s with its base grip (magbase 1)", row.name);
             agree(name, *row.gun, row.frontGrip, 0, 1500, 22u + static_cast<uint32_t>(&row - kBaseRows));
         }
+        handmag::SetBaseGrip(false);
         handmag::BeltReset();
         Reset();
     }
 
-    // ---- The base grip (the owner, 2026-12-09: a magazine held by its base in the fist; Gun::baseHold, handmag::SetBaseGrip) ----
+    // ---- The base grip (the owner, 2026-12-09: the magazine standing on the palm by its floor plate; Gun::baseHold, handmag::SetBaseGrip: on
+    // without a "magbase" line in weapon.txt since 0.1.22, "magbase 0" off; handmag's own start off, the checks above with it off; here it's
+    // switched on and off as each check says) ----
     {
-        char what[900];
+        char what[1600];
         // The AN-94's row (kGun) with its base tables, as skin.cpp's kAn94Mag has them; kGun itself has none.
         const handmag::Gun an94 = handmag::WithBase(kGun, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
         const auto invert = [](const float* m, float* out) {
@@ -2152,13 +2161,6 @@ int main() {
             const float move[3] = {place[0] - at[0], place[1] - at[1], place[2] - at[2]};
             gloveHolding(gun, side, base, move, glove);
         };
-        // That glove's fist's bottom (handmag.cpp's kFistBottom: the little finger's edge of the palm; the right's mirrored) on the gun's frame.
-        const auto fistOn = [&](const float* glove, int side, float* out) {
-            const float q[3] = {side == 1 ? -0.5600f : 0.5600f, 1.0692f, 0.1781f};
-            float at[3];
-            apply(glove, q, at);
-            apply(gunInverse, at, out);
-        };
         const float zero[3] = {};
         const auto frame = [&](const handmag::Gun& gun, int side) {
             handmag::Frame f = BaseOf(gun, kFrontGrip);
@@ -2199,15 +2201,170 @@ int main() {
             f.shoulder = true;
             return handmag::Update(f);
         };
-        // The middle grip's glove (that side's) slid straight from its own place till its fist's bottom is t of the way to the floor plate's middle.
-        const auto gloveSlid = [&](const handmag::Gun& gun, int side, float t, float* glove) {
-            float fist[3];
-            gloveHolding(gun, side, false, zero, glove);
-            fistOn(glove, side, fist);
-            const float down[3] = {(gun.basePlate[0] - fist[0]) * t, (gun.basePlate[1] - fist[1]) * t, (gun.basePlate[2] - fist[2]) * t};
-            gloveHolding(gun, side, false, down, glove);
+        // That side's glove turned as the middle grip has it on the seated magazine, its hand's middle t of the way from the middle grip's place to
+        // the base grip's (the middle grip slid straight down the magazine, under its plate).
+        const auto gloveMiddleTo = [&](const handmag::Gun& gun, int side, float t, float* glove) {
+            float middle[3], base[3];
+            handAt(gun, side, false, middle);
+            handAt(gun, side, true, base);
+            const float move[3] = {(base[0] - middle[0]) * t, (base[1] - middle[1]) * t, (base[2] - middle[2]) * t};
+            gloveHolding(gun, side, false, move, glove);
+        };
+        // That side's glove at the base grip's place (its hand's middle where the base grip has it), turned t of the way from the base grip's turn (0)
+        // to the middle grip's (1) about the one axis between them: the hand turning from one grip to the other.
+        const auto gloveTurning = [&](const handmag::Gun& gun, int side, float t, float* glove) {
+            float turns[2][9];
+            for (int base = 0; base < 2; ++base) {
+                float hold[12];
+                handmag::HoldFor(gun, hold, side, base == 1);
+                for (int i = 0; i < 3; ++i)
+                    for (int j = 0; j < 3; ++j)
+                        turns[base][i * 3 + j] = hold[j * 4 + i];  // (the glove's turn on the gun: the hold's, transposed)
+            }
+            const float* b = turns[1];
+            const float* m = turns[0];
+            float rel[9];  // (the base grip's turn's transpose times the middle grip's: from the one to the other, in the base grip's glove)
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    rel[i * 3 + j] = b[i] * m[j] + b[3 + i] * m[3 + j] + b[6 + i] * m[6 + j];
+            const float angle = std::acos(std::clamp((rel[0] + rel[4] + rel[8] - 1.0f) / 2.0f, -1.0f, 1.0f));
+            float axis[3] = {rel[7] - rel[5], rel[2] - rel[6], rel[3] - rel[1]};
+            const float length = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+            for (float& v : axis)
+                v = length > 1e-9f ? v / length : 0.0f;
+            const float c = std::cos(angle * t), sn = std::sin(angle * t), k = 1.0f - c;
+            const float step[9] = {c + k * axis[0] * axis[0],           k * axis[0] * axis[1] - sn * axis[2], k * axis[0] * axis[2] + sn * axis[1],
+                                   k * axis[1] * axis[0] + sn * axis[2], c + k * axis[1] * axis[1],           k * axis[1] * axis[2] - sn * axis[0],
+                                   k * axis[2] * axis[0] - sn * axis[1], k * axis[2] * axis[1] + sn * axis[0], c + k * axis[2] * axis[2]};
+            float inGun[12] = {};
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    inGun[i * 4 + j] = b[i * 3] * step[j] + b[i * 3 + 1] * step[3 + j] + b[i * 3 + 2] * step[6 + j];
+            float at[3];
+            handAt(gun, side, true, at);
+            const float hand[3] = {side == 1 ? -kHandInGlove[0] : kHandInGlove[0], kHandInGlove[1], kHandInGlove[2]};
+            for (int i = 0; i < 3; ++i)
+                inGun[i * 4 + 3] = at[i] - (inGun[i * 4] * hand[0] + inGun[i * 4 + 1] * hand[1] + inGun[i * 4 + 2] * hand[2]);
+            Compose(kGunPose, inGun, glove);
+        };
+        // The glove as hands.cpp draws it from a frame's result (BlendAbout: the turn blended by the result's gloveBlend from the real glove's to the
+        // result's, the palm point going straight between where each puts it; the gloves rigid here, nothing else to blend), about that side's palm
+        // point (g_leftAnchor as shipped, the right's x negated: handmag's when the frame gives no palm), and the magazine it holds by that grip's table.
+        const auto drawnMagazine = [&](const handmag::Gun& gun, int side, bool base, const float* real, const handmag::Result& r, const float* anchor, float* out) {
+            float glove[12];
+            std::memcpy(glove, real, sizeof(glove));
+            if (r.gloveBlend > 0.0f) {
+                const auto quat = [](const float* m, float* q) {
+                    const float trace = m[0] + m[5] + m[10];
+                    if (trace > 0.0f) {
+                        const float k = std::sqrt(trace + 1.0f) * 2.0f;
+                        q[0] = (m[9] - m[6]) / k, q[1] = (m[2] - m[8]) / k, q[2] = (m[4] - m[1]) / k, q[3] = 0.25f * k;
+                    } else if (m[0] > m[5] && m[0] > m[10]) {
+                        const float k = std::sqrt(1.0f + m[0] - m[5] - m[10]) * 2.0f;
+                        q[0] = 0.25f * k, q[1] = (m[1] + m[4]) / k, q[2] = (m[2] + m[8]) / k, q[3] = (m[9] - m[6]) / k;
+                    } else if (m[5] > m[10]) {
+                        const float k = std::sqrt(1.0f + m[5] - m[0] - m[10]) * 2.0f;
+                        q[0] = (m[1] + m[4]) / k, q[1] = 0.25f * k, q[2] = (m[6] + m[9]) / k, q[3] = (m[2] - m[8]) / k;
+                    } else {
+                        const float k = std::sqrt(1.0f + m[10] - m[0] - m[5]) * 2.0f;
+                        q[0] = (m[2] + m[8]) / k, q[1] = (m[6] + m[9]) / k, q[2] = 0.25f * k, q[3] = (m[4] - m[1]) / k;
+                    }
+                };
+                float qa[4], qb[4], q[4];
+                quat(real, qa);
+                quat(r.glove, qb);
+                if (qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3] < 0.0f)
+                    for (float& v : qb)
+                        v = -v;
+                for (int i = 0; i < 4; ++i)
+                    q[i] = qa[i] + (qb[i] - qa[i]) * r.gloveBlend;
+                const float n = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                const float x = q[0] / n, y = q[1] / n, z = q[2] / n, w = q[3] / n;
+                const float turn[9] = {1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z),
+                                       2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)};
+                float pa[3], pb[3];
+                apply(real, anchor, pa);
+                apply(r.glove, anchor, pb);
+                for (int i = 0; i < 3; ++i) {
+                    for (int j = 0; j < 3; ++j)
+                        glove[i * 4 + j] = turn[i * 3 + j];
+                    glove[i * 4 + 3] = pa[i] + (pb[i] - pa[i]) * r.gloveBlend - (turn[i * 3] * anchor[0] + turn[i * 3 + 1] * anchor[1] + turn[i * 3 + 2] * anchor[2]);
+                }
+            }
+            float hold[12];
+            handmag::HoldFor(gun, hold, side, base);
+            Compose(glove, hold, out);
+        };
+        // That side's palm point (hands.cpp's g_leftAnchor as shipped; the right's x negated).
+        const auto palmPoint = [](int side, float* out) {
+            out[0] = side == 1 ? -0.502f : 0.502f, out[1] = 1.146f, out[2] = 0.144f;
+        };
+        // A whole pull from that glove: the hand there, the squeeze, drawn down 4 mm a frame on the gun till it's out (40 at most), carried off five
+        // frames, let go of; every frame's result. off: out of the gun, how far its pose is from the glove's as that grip's table has it (base: the
+        // base grip's), the glove as it's drawn (by its base it eases into the hand with the glove, the review of 46d93e4: drawnMagazine; by its
+        // middle the real glove, as it always was). inHand: by its base, from the frame the glove's back on the hand, how far from the real glove's.
+        const auto wholePull = [&](const BaseRow& row, int side, const float* start, bool base, float* off, float* inHand = nullptr) {
+            std::vector<handmag::Result> frames;
+            Reset();
+            handmag::Frame f = frameOf(row, side);
+            frames.push_back(handmag::Update(f));
+            std::memcpy(f.glove, start, sizeof(f.glove));
+            frames.push_back(handmag::Update(f));
+            frames.push_back(handmag::Update(f));
+            f.squeeze = 1.0f;
+            frames.push_back(handmag::Update(f));
+            float hold[12], startOnGun[12];
+            handmag::HoldFor(*row.gun, hold, side, base);
+            Compose(gunInverse, start, startOnGun);
+            // (The start glove moved on the gun's frame by this.)
+            const auto moved = [&](const float* move) {
+                float on[12];
+                std::memcpy(on, startOnGun, sizeof(on));
+                for (int i = 0; i < 3; ++i)
+                    on[i * 4 + 3] += move[i];
+                Compose(kGunPose, on, f.glove);
+            };
+            bool out = false;
+            for (int i = 1; i <= 40 && !out; ++i) {
+                const float down[3] = {0.0f, -0.004f * i, 0.0f};
+                moved(down);
+                frames.push_back(handmag::Update(f));
+                out = frames.back().pulledOut;
+            }
+            float anchor[3];
+            palmPoint(side, anchor);
+            for (int i = 0; i < 5; ++i) {
+                const float away[3] = {0.0f, -0.25f, 0.05f};
+                moved(away);
+                frames.push_back(handmag::Update(f));
+                float expect[12];
+                if (out && off) {
+                    if (base)
+                        drawnMagazine(*row.gun, side, true, f.glove, frames.back(), anchor, expect);
+                    else
+                        Compose(f.glove, hold, expect);
+                    *off = std::max(*off, most(frames.back().magPose, expect, 12));
+                }
+                if (out && inHand && base && frames.back().gloveBlend == 0.0f) {
+                    Compose(f.glove, hold, expect);
+                    *inHand = std::max(*inHand, most(frames.back().magPose, expect, 12));
+                }
+            }
+            f.squeeze = 0.0f;
+            frames.push_back(handmag::Update(f));
+            frames.push_back(handmag::Update(f));
+            return frames;
+        };
+        // A take or a pull with magbase on against the same with it off, the share the take reads and its measures apart (-1 with magbase 0: read only
+        // with the grip on).
+        const auto asOff = [&](const handmag::Result& on, const handmag::Result& off) {
+            handmag::Result o = off;
+            if (on.grabbed && off.grabbed && off.baseShare == -1.0f)
+                o.baseShare = on.baseShare, o.basePalmOff = on.basePalmOff, o.baseHeadingOff = on.baseHeadingOff, o.baseApart = on.baseApart;
+            return SameResult(on, o);
         };
 
+        // g1: off
         // g1: off ("magbase 0"), a gun with its base tables does exactly what it did before them, and on, a gun with none does too: every frame's
         // result the same, field by field, through a scripted run (the seated one taken by its middle and pulled out, let go of; a squeeze with the hand
         // round the base, by the base grip's own turn and by the middle's there; a fresh one at the belly brought under the empty well, home by itself;
@@ -2284,7 +2441,8 @@ int main() {
                                        x.took == y.took && x.grabbed == y.grabbed && x.toGrip == y.toGrip && x.pulledOut == y.pulledOut && x.caught == y.caught &&
                                        x.seated == y.seated && x.letGo == y.letGo && x.cancelled == y.cancelled && x.flicked == y.flicked && x.touched == y.touched &&
                                        x.spentSqueeze == y.spentSqueeze && x.leftForGrip == y.leftForGrip && x.note == y.note && x.byBase == y.byBase &&
-                                       x.baseShare == y.baseShare && x.palmUp == y.palmUp && std::memcmp(x.squeezeFrom, y.squeezeFrom, sizeof(x.squeezeFrom)) == 0 &&
+                                       x.baseShare == y.baseShare && x.basePalmOff == y.basePalmOff && x.baseHeadingOff == y.baseHeadingOff &&
+                                       x.baseApart == y.baseApart && x.palmUp == y.palmUp && std::memcmp(x.squeezeFrom, y.squeezeFrom, sizeof(x.squeezeFrom)) == 0 &&
                                        std::memcmp(x.dropVelocity, y.dropVelocity, sizeof(x.dropVelocity)) == 0;
                     if (!equal) {
                         where = "frame " + std::to_string(i);
@@ -2317,6 +2475,54 @@ int main() {
                               took, seated);
                 Check(sameOff && sameOn && out == 1 && took == 1 && seated == 1, what);
             }
+            // g12: the base grip on by default since 0.1.22 ("magbase 0" the old way): a gun whose row has no base table holds its magazines exactly as
+            // with the grip off. The rows skin.cpp ships with none: the SCAR-H's, the Comrades street guns' (each the mod's only with its word), the
+            // belt boxes' (the M240's as this test has it). Never offered it, with the grip on: BaseFromBelly and BaseOnPull false, BaseShare -1 at the
+            // middle grip's own turn and at a palm up under the magazine, BaseTakes false there; and g1's scripted run (the seated one taken and
+            // pulled out, let go of, squeezes round its bottom, a fresh one from the belly brought under the empty well) every frame the same with
+            // the grip on as off, field by field. (The M416's magazine is pouch.cpp's, the pistols', the shells' and the launchers' rounds their own
+            // modules': none of them is handmag's. The AS Val with "asval 0" is the game's own, no row of the mod's.)
+            {
+                struct Plain {
+                    const char* name;
+                    const handmag::Gun* gun;
+                } const plain[] = {
+                    {"SCAR-H", &scarhrows::kMag}, {"F2000", &f2000rows::kMag}, {"SG 553", &sg553rows::kMag}, {"MP7", &mp7rows::kMag},
+                    {"G36C", &g36crows::kMag},    {"P90", &p90rows::kMag},     {"M249", &m249rows::kMag},   {"PKP", &pkprows::kMag},
+                    {"M240", &kM240},
+                };
+                for (const Plain& p : plain) {
+                    handmag::SetBaseGrip(true);
+                    float middle[12], palmUp[12];
+                    gloveHolding(*p.gun, 0, false, zero, middle);
+                    const float under[3] = {p.gun->grab[0], p.gun->grab[1] - 0.05f, p.gun->grab[2]};
+                    GloveAt(under, true, palmUp);
+                    // (A share of 1 and a hand right at its place: BaseTakes still says no without a base table.)
+                    const bool notOffered = p.gun->baseHold == nullptr && !handmag::BaseFromBelly(*p.gun) && !handmag::BaseOnPull(*p.gun) &&
+                                            handmag::BaseShare(*p.gun, gunInverse, middle, 0) == -1.0f && handmag::BaseShare(*p.gun, gunInverse, palmUp, 0) == -1.0f &&
+                                            handmag::BaseShare(*p.gun, gunInverse, palmUp, 1) == -1.0f && !handmag::BaseTakes(*p.gun, under, 1.0f, 0, nullptr) &&
+                                            !handmag::BaseTakes(*p.gun, p.gun->grab, 1.0f, 1, nullptr);
+                    handmag::BeltReset();  // (each run from the same start: a belt box's lid shut and its belt laid)
+                    const Run on = script(*p.gun, *p.gun);
+                    handmag::SetBaseGrip(false);
+                    handmag::BeltReset();
+                    const Run off = script(*p.gun, *p.gun);
+                    std::string where = "";
+                    const bool sameOn = same(on, off, where);
+                    int took = 0, grabbed = 0, out = 0, seated = 0, byBase = 0;
+                    for (const handmag::Result& r : off.frames)
+                        took += r.took, grabbed += r.grabbed, out += r.pulledOut, seated += r.seated;
+                    for (const handmag::Result& r : on.frames)
+                        byBase += r.byBase;
+                    std::snprintf(what, sizeof(what), "g12: the %s (no base table): never offered the base grip with it on %d; magbase on, as off: %s%s (%d frames: %d taken at the belly, %d takes of the seated one, %d pulled out, %d home; by its base %d)",
+                                  p.name, notOffered, sameOn ? "the same" : "DIFFERENT at ", where.c_str(), static_cast<int>(off.frames.size()), took, grabbed, out, seated, byBase);
+                    Check(notOffered && sameOn && took == 1 && byBase == 0, what);
+                }
+                // (Left as g1 leaves it for the checks below: the grip on, the split as shipped.)
+                handmag::BeltReset();
+                Reset();
+                handmag::SetBaseGrip(true);
+            }
         }
 
         // g2: a fresh one from the belly, either hand: by its base (byBase, baseShare -1, BaseHeld), the magazine in the glove as the base table has it
@@ -2339,103 +2545,127 @@ int main() {
             Check(r.took && r.byBase && r.baseShare == -1.0f && handmag::BaseHeld() && off < 1e-5f && mirror < 1e-6f && h.table == magposes::kAn94BaseFingers, what);
         }
 
-        // g3: the seated one by where the hand closes on it (the owner, 2026-12-09: by its base when the hand closes on its bottom, by its middle on its
-        // upper part; BaseShare against the split 0.5), each of the twelve guns as shipped, either hand: the middle grip's own place, turned as it has it:
-        // by its middle, 0.15 of the way or more off the split, on the nine long magazines; that turn moved up the magazine (along grab to top) till its
-        // fist's bottom is 60% of the way from the floor plate to the well's mouth: by its middle; slid straight down from its own place till its fist's
-        // bottom is at the plate's middle (11 steps): taken all the way (the RPK's lowest by the base grip's own take, out of grab's reach), the share
-        // never falling back, by its base just where the share is at or past the split, at the plate by its base; the base grip's own place and turn: by
-        // its base, the share 1. On the KH2002, the Mk11 and the Saiga 12K, whose middle grips are round the bottom already (the grip as it was is kept:
-        // handmag::BaseOnPull false), every one of those takes by its middle (the share -1) and every result the same, field by field, as with magbase 0.
+        // g3: the seated one taken by the grip the hand is turned as (the owner, 2026-12-09 evening: the base grip the magazine standing on the palm;
+        // handmag::BaseShare measures the hand's turn against the base grip's, BaseTakes wants it at or past the split and the hand's middle within 6 cm
+        // of where the base grip has it), each of the thirteen guns as shipped, either hand:
+        //   own      the middle grip's own place and turn: by its middle, its share under the split by 0.15 or more (0 on every gun as fitted)
+        //   slid     the middle grip's turn slid straight down from its own place to where the base grip has the hand (11 steps): never by its base,
+        //            the share its own all the way, every take as with magbase 0 (taken just where it was, by its middle) but for the share it reads
+        //   turning  at the base grip's place, the hand turned from the base grip's turn to the middle grip's about the one axis between them (11
+        //            steps): the share 1 at the start, never rising as it turns, 0 at the end; by its base just where it's at or past the split, every
+        //            one of those taken, the take's share BaseShare's own measure of the glove
+        //   base     the base grip's own place and turn: by its base, the share 1
+        //   raised   the base grip's turn with the hand's middle where the middle grip has it: by its base only within 6 cm of the base grip's place
+        //            (else as with magbase 0)
         for (const BaseRow& row : kBaseRows) {
             const handmag::Gun& gun = *row.gun;
             for (int side = 0; side < 2; ++side) {
-                float glove[12], fist[3];
+                const auto offTake = [&](const float* g) {
+                    handmag::SetBaseGrip(false);
+                    const handmag::Result off = takeWith(frameOf(row, side), g);
+                    handmag::SetBaseGrip(true);
+                    return off;
+                };
+                float glove[12];
                 gloveHolding(gun, side, false, zero, glove);
                 const handmag::Result own = takeWith(frameOf(row, side), glove);
-                if (row.pullByMiddle) {
-                    // (Each take with magbase on and with magbase 0, the same glove.)
-                    const auto bothWays = [&](const float* g, handmag::Result& on) {
-                        on = takeWith(frameOf(row, side), g);
-                        handmag::SetBaseGrip(false);
-                        const handmag::Result off = takeWith(frameOf(row, side), g);
-                        handmag::SetBaseGrip(true);
-                        return SameResult(on, off) && !on.byBase && (!on.grabbed || on.baseShare == -1.0f);  // (the share is set at a take alone)
-                    };
-                    handmag::Result r;
-                    const bool ownSame = bothWays(glove, r) && r.grabbed;
-                    int slidTaken = 0, slidSame = 0;
-                    for (int k = 0; k <= 10; ++k) {
-                        gloveSlid(gun, side, 0.1f * k, glove);
-                        slidSame += bothWays(glove, r);
-                        slidTaken += r.grabbed;
-                    }
-                    gloveHolding(gun, side, true, zero, glove);
-                    const bool baseSame = bothWays(glove, r);
-                    const bool baseTaken = r.grabbed;
-                    std::snprintf(what, sizeof(what),
-                                  "g3: the %s, the %s hand (its middle grip round the magazine's bottom already: BaseOnPull %d): its middle grip's own place taken %d by its %s (the share %.2f), as with magbase 0 %d; slid down to the plate in 11 steps: as with magbase 0, by its middle, %d (taken %d); the base grip's own place: as with magbase 0, by its middle, %d (taken %d)",
-                                  row.name, side ? "right" : "left", handmag::BaseOnPull(gun), own.grabbed, own.byBase ? "base" : "middle", own.baseShare, ownSame, slidSame,
-                                  slidTaken, baseSame, baseTaken);
-                    Check(!handmag::BaseOnPull(gun) && ownSame && own.grabbed && !own.byBase && slidSame == 11 && slidTaken >= 1 && baseSame, what);
-                    continue;
-                }
-                // Up the magazine.
-                const float mouth[3] = {gun.top[0], gun.top[1] + gun.mouth, gun.top[2]};
-                const float visible = handmag::UpMagazine(gun, mouth);
-                float up[3] = {gun.top[0] - gun.grab[0], gun.top[1] - gun.grab[1], gun.top[2] - gun.grab[2]};
-                const float upLength = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
-                for (float& v : up)
-                    v /= upLength;
-                float move[3] = {};
-                for (int i = 0; i < 200; ++i) {
-                    gloveHolding(gun, side, false, move, glove);
-                    fistOn(glove, side, fist);
-                    if (handmag::UpMagazine(gun, fist) >= 0.6f * visible)
-                        break;
-                    for (int k = 0; k < 3; ++k)
-                        move[k] += up[k] * 0.001f;
-                }
-                const float highUp = handmag::UpMagazine(gun, fist);
-                const handmag::Result high = takeWith(frameOf(row, side), glove);
-                // (Up there the lever's knob may be nearer: the Saiga's on its right. Then it's the lever's, as with magbase 0.)
-                handmag::SetBaseGrip(false);
-                const handmag::Result highOff = takeWith(frameOf(row, side), glove);
-                handmag::SetBaseGrip(true);
-                const bool highRight = high.grabbed ? !high.byBase : high.leverTaken && highOff.leverTaken && !highOff.grabbed;
-                // Down to the plate.
-                bool taken = true, rising = true, splitRight = true;
-                float last = -1.0f, firstBase = -1.0f;
-                handmag::Result atPlate{};
+                const float ownShare = handmag::BaseShare(gun, gunInverse, glove, side);
+                const bool ownRight = own.grabbed && !own.byBase && ownShare >= 0.0f && ownShare <= 0.5f - 0.15f && std::fabs(own.baseShare - ownShare) < 1e-5f;
+                int slidTaken = 0, slidByBase = 0, slidAsOff = 0, slidShare = 0;
                 for (int k = 0; k <= 10; ++k) {
-                    gloveSlid(gun, side, 0.1f * k, glove);
+                    gloveMiddleTo(gun, side, 0.1f * k, glove);
                     const handmag::Result r = takeWith(frameOf(row, side), glove);
-                    taken = taken && r.grabbed;
-                    rising = rising && r.baseShare >= last - 0.02f;
-                    splitRight = splitRight && r.byBase == (r.baseShare >= 0.5f);
-                    if (r.byBase && firstBase < 0.0f)
-                        firstBase = 0.1f * k;
-                    last = r.baseShare;
-                    atPlate = r;
+                    slidTaken += r.grabbed;
+                    slidByBase += r.byBase;
+                    slidAsOff += asOff(r, offTake(glove));
+                    slidShare += std::fabs(handmag::BaseShare(gun, gunInverse, glove, side) - ownShare) <= 1e-4f;
                 }
-                // The base grip's own.
+                bool fell = true, splitRight = true, allTaken = true, shareRead = true;
+                float startShare = -1.0f, endShare = -1.0f, last = 2.0f;
+                int turnBase = 0;
+                for (int k = 0; k <= 10; ++k) {
+                    gloveTurning(gun, side, 0.1f * k, glove);
+                    const float share = handmag::BaseShare(gun, gunInverse, glove, side);
+                    const handmag::Result r = takeWith(frameOf(row, side), glove);
+                    if (k == 0)
+                        startShare = share;
+                    endShare = share;
+                    fell = fell && share <= last + 1e-4f;
+                    last = share;
+                    if (share >= 0.5f)
+                        allTaken = allTaken && r.grabbed;
+                    if (r.grabbed) {
+                        splitRight = splitRight && r.byBase == (share >= 0.5f);
+                        shareRead = shareRead && std::fabs(r.baseShare - share) < 1e-5f;
+                    }
+                    turnBase += r.byBase;
+                }
                 gloveHolding(gun, side, true, zero, glove);
                 const handmag::Result base = takeWith(frameOf(row, side), glove);
-                const bool ownRight = own.grabbed && !own.byBase && std::fabs(own.baseShare - 0.5f) >= 0.15f;
+                float middleHand[3], baseHand[3];
+                handAt(gun, side, false, middleHand);
+                handAt(gun, side, true, baseHand);
+                const float rise[3] = {middleHand[0] - baseHand[0], middleHand[1] - baseHand[1], middleHand[2] - baseHand[2]};
+                gloveHolding(gun, side, true, rise, glove);
+                const handmag::Result raised = takeWith(frameOf(row, side), glove);
+                const float risen = apart(middleHand, baseHand);
+                const bool raisedRight = risen <= 0.06f ? raised.grabbed && raised.byBase : !raised.byBase && asOff(raised, offTake(glove));
                 std::snprintf(what, sizeof(what),
-                              "g3: the %s, the %s hand: its middle grip's own place taken %d by its %s (the share %.2f%s); up the magazine (its fist's bottom %.0f mm up of the %.0f below the well) taken %d by its %s (%.2f)%s; slid down to the plate: taken all the way %d, the share never falling back %d, by its base just past the split %d (from %.1f of the way), at the plate by its %s (%.2f); the base grip's own place taken %d by its %s (%.2f)",
-                              row.name, side ? "right" : "left", own.grabbed, own.byBase ? "base" : "middle", own.baseShare, !own.byBase ? "" : ", NOT as it should be",
-                              highUp * 1000.0f, visible * 1000.0f, high.grabbed, high.byBase ? "base" : "middle", high.baseShare,
-                              high.grabbed ? "" : high.leverTaken && highOff.leverTaken ? " (the lever's knob nearer: its handle taken, as with magbase 0)" : "", taken, rising, splitRight, firstBase,
-                              atPlate.byBase ? "base" : "middle", atPlate.baseShare, base.grabbed, base.byBase ? "base" : "middle", base.baseShare);
-                Check(ownRight && highRight && taken && rising && splitRight && atPlate.grabbed && atPlate.byBase && atPlate.baseShare >= 0.99f && base.grabbed &&
-                          base.byBase && base.baseShare >= 0.999f,
+                              "g3: the %s, the %s hand: the middle grip's own place taken %d by its %s (the share %.2f); its turn slid down to the base grip's place: taken %d of 11, by its base %d, as with magbase 0 %d, its share all the way %d; at the base grip's place turned to the middle grip's turn: the share %.2f to %.2f, never rising %d, by its base %d of 11, just at or past the split %d, all those taken %d, the share read as measured %d; the base grip's own place taken %d by its %s (%.2f); its turn where the middle grip has the hand (%.1f cm off) taken %d by its %s, as it should be %d",
+                              row.name, side ? "right" : "left", own.grabbed, own.byBase ? "base" : "middle", ownShare, slidTaken, slidByBase, slidAsOff, slidShare, startShare,
+                              endShare, fell, turnBase, splitRight, allTaken, shareRead, base.grabbed, base.byBase ? "base" : "middle", base.baseShare, risen * 100.0f,
+                              raised.grabbed, raised.byBase ? "base" : "middle", raisedRight);
+                Check(ownRight && slidByBase == 0 && slidAsOff == 11 && slidShare == 11 && startShare >= 0.999f && endShare <= 0.001f && fell && splitRight && allTaken &&
+                          shareRead && turnBase >= 1 && base.grabbed && base.byBase && base.baseShare >= 0.999f && raisedRight,
                       what);
+
+                // g3c: whole pulls just either side of the split, the hand at the base grip's place turned toward the middle grip's (in hundredths of
+                // the way): the last turn by its base and the first past it, each taken, drawn down till it's out and carried off. What's drawn is one
+                // grip or the other, never between: every frame by the grip it was taken by, and out of the gun the magazine in the glove exactly as
+                // that grip's table has it (the first past the split by its middle, or not taken where the middle grip's own measure doesn't reach): by
+                // its base the glove as drawn, easing back to the hand (the review of 46d93e4), then the real one; by its middle the real one, as before.
+                int lastBase = -1;
+                for (int k = 0; k <= 100; ++k) {
+                    gloveTurning(gun, side, 0.01f * k, glove);
+                    if (handmag::BaseShare(gun, gunInverse, glove, side) < 0.5f)
+                        break;
+                    lastBase = k;
+                }
+                bool pulledRight[2] = {false, false};
+                char said[2][320] = {};
+                for (int which = 0; which < 2 && lastBase >= 0 && lastBase < 100; ++which) {
+                    gloveTurning(gun, side, 0.01f * (lastBase + which), glove);
+                    const float share = handmag::BaseShare(gun, gunInverse, glove, side);
+                    float off = 0.0f, inHand = 0.0f;
+                    const std::vector<handmag::Result> frames = wholePull(row, side, glove, which == 0, &off, &inHand);
+                    bool taken = false, chosen = false, latched = true, out = false;
+                    for (const handmag::Result& r : frames) {
+                        if (r.grabbed) {
+                            taken = true;
+                            chosen = r.byBase;
+                        }
+                        if (taken && (r.grabbed || r.holding))
+                            latched = latched && r.byBase == chosen;
+                        out = out || r.pulledOut;
+                    }
+                    pulledRight[which] = which == 0 ? taken && chosen && latched && out && off < 1e-5f && inHand < 1e-5f : !taken || (!chosen && latched && out && off < 1e-5f);
+                    char inHandSaid[80] = "";
+                    if (chosen)
+                        std::snprintf(inHandSaid, sizeof(inHandSaid), ", in the real glove once that's back on the hand (off %.1e)", inHand);
+                    if (taken)
+                        std::snprintf(said[which], sizeof(said[which]), "turned %.2f of the way (the share %.2f): taken by its %s, the same every frame %d, out %d, in the glove as drawn as its table has it %d (off %.1e)%s",
+                                      0.01f * (lastBase + which), share, chosen ? "base" : "middle", latched, out, off < 1e-5f, off, inHandSaid);
+                    else
+                        std::snprintf(said[which], sizeof(said[which]), "turned %.2f of the way (the share %.2f): not taken (the middle grip's own measure doesn't reach there), the seated one left",
+                                      0.01f * (lastBase + which), share);
+                }
+                std::snprintf(what, sizeof(what), "g3c: the %s, the %s hand, whole pulls either side of the split: %s; %s", row.name, side ? "right" : "left", said[0], said[1]);
+                Check(lastBase >= 0 && lastBase < 100 && pulledRight[0] && pulledRight[1], what);
             }
         }
 
         // g3b: taken at the base grip's place, either hand, its own turn, then pulled down and out: held by its base every frame, its glove on it as the
-        // base table has it (the AN-94).
+        // base table has it, the glove as drawn as it eases back to the hand (the review of 46d93e4), then the real one (the AN-94).
         for (int side = 0; side < 2; ++side) {
             handmag::Frame f = frame(an94, side);
             gloveHolding(an94, side, true, zero, f.glove);
@@ -2450,19 +2680,27 @@ int main() {
                 out = r.pulledOut;
                 heldByBase = heldByBase && r.byBase;
             }
+            float anchor[3], inHand = 0.0f;
+            int eased = 0;
+            palmPoint(side, anchor);
             for (int i = 0; i < 5; ++i) {
                 const float away[3] = {0.0f, -0.25f, 0.05f};
                 gloveHolding(an94, side, true, away, f.glove);
                 const handmag::Result r = handmag::Update(f);
                 float hold[12], expect[12];
-                handmag::HoldFor(an94, hold, side, true);
-                Compose(f.glove, hold, expect);
+                drawnMagazine(an94, side, true, f.glove, r, anchor, expect);
                 off = std::max(off, most(r.magPose, expect, 12));
+                eased += r.gloveBlend > 0.0f;
+                if (r.gloveBlend == 0.0f) {
+                    handmag::HoldFor(an94, hold, side, true);
+                    Compose(f.glove, hold, expect);
+                    inHand = std::max(inHand, most(r.magPose, expect, 12));
+                }
                 heldByBase = heldByBase && r.byBase && r.holding;
             }
-            std::snprintf(what, sizeof(what), "g3b: the AN-94's by the %s hand at the base grip's place: taken %d by its base %d (%.2f), pulled out %d, held by its base every frame %d, in the glove as the base table has it (off %.1e)",
-                          side ? "right" : "left", taken.grabbed, taken.byBase, taken.baseShare, out, heldByBase, off);
-            Check(taken.grabbed && taken.byBase && out && heldByBase && off < 1e-5f, what);
+            std::snprintf(what, sizeof(what), "g3b: the AN-94's by the %s hand at the base grip's place: taken %d by its base %d (%.2f), pulled out %d, held by its base every frame %d, in the glove as drawn as the base table has it (off %.1e; %d frames easing back to the hand), then in the real glove (off %.1e)",
+                          side ? "right" : "left", taken.grabbed, taken.byBase, taken.baseShare, out, heldByBase, off, eased, inHand);
+            Check(taken.grabbed && taken.byBase && out && heldByBase && off < 1e-5f && eased >= 1 && eased <= 3 && inHand < 1e-5f, what);
         }
 
         // g4: the magnet from the base grip: a fresh one by its base brought with its top 4 cm under the empty well's mouth, either hand: caught, home by
@@ -2487,7 +2725,7 @@ int main() {
             Check(caught && seated && flewByBase, what);
         }
 
-        // g5: the right's base grip is the left's mirror image: each of the twelve guns' tables, the right's hold the left's mirrored about the magazine's
+        // g5: the right's base grip is the left's mirror image: each of the thirteen guns' tables, the right's hold the left's mirrored about the magazine's
         // middle; its hand's middle there the left's mirrored across x = middle (to a micrometre).
         {
             float worst = 0.0f;
@@ -2503,36 +2741,40 @@ int main() {
                     wrong += std::string(wrong.empty() ? "" : ", ") + row.name;
                 worst = std::max(worst, d);
             }
-            std::snprintf(what, sizeof(what), "g5: the right's base grip the left's mirror image, the twelve guns: its hand's middle the left's mirrored, at worst %.1e m off%s%s", worst,
+            std::snprintf(what, sizeof(what), "g5: the right's base grip the left's mirror image, the thirteen guns: its hand's middle the left's mirrored, at worst %.1e m off%s%s", worst,
                           wrong.empty() ? "" : "; off: ", wrong.c_str());
             Check(wrong.empty(), what);
         }
 
-        // g6: the split from weapon.txt ("magbase 1 0.8"): the AN-94's middle grip slid down its magazine to a share of 0.6 is the middle's now, to 0.9
-        // the base's; "magbase 1" again: 0.5.
+        // g6: the split from weapon.txt ("magbase 1 0.8"): the AN-94's hand at the base grip's place turned toward the middle grip's till its share
+        // reads under 0.7 is the middle grip's now (taken or not as with magbase 0), till it reads under 0.95 still the base grip's; "magbase 1" again:
+        // 0.5.
         {
-            float glove[12], six[12] = {}, nine[12] = {};
-            bool haveSix = false, haveNine = false;
-            for (int k = 0; k <= 100 && !(haveSix && haveNine); ++k) {
-                gloveSlid(an94, 0, 0.01f * k, glove);
+            float glove[12], six[12] = {}, nine[12] = {}, sixShare = -1.0f, nineShare = -1.0f;
+            for (int k = 0; k <= 100; ++k) {
+                gloveTurning(an94, 0, 0.01f * k, glove);
                 const float s = handmag::BaseShare(an94, gunInverse, glove, 0);
-                if (!haveSix && s >= 0.6f) {
-                    std::memcpy(six, glove, sizeof(six));
-                    haveSix = true;
-                }
-                if (!haveNine && s >= 0.9f) {
+                if (nineShare < 0.0f && s < 0.95f) {
                     std::memcpy(nine, glove, sizeof(nine));
-                    haveNine = true;
+                    nineShare = s;
+                }
+                if (sixShare < 0.0f && s < 0.7f) {
+                    std::memcpy(six, glove, sizeof(six));
+                    sixShare = s;
                 }
             }
+            handmag::SetBaseGrip(false);
+            const handmag::Result offSix = takeSeated(an94, 0, six);
             handmag::SetBaseGrip(true, 0.8f);
             const handmag::Result a = takeSeated(an94, 0, six);
             const handmag::Result b = takeSeated(an94, 0, nine);
             const float split = handmag::BaseGripSplit();
             handmag::SetBaseGrip(true);
-            std::snprintf(what, sizeof(what), "g6: the split 0.8 (it reads %.2f): the share %.2f taken %d by its base %d; %.2f taken %d by its base %d; back to %.2f", split, a.baseShare, a.grabbed,
-                          a.byBase, b.baseShare, b.grabbed, b.byBase, handmag::BaseGripSplit());
-            Check(haveSix && haveNine && std::fabs(split - 0.8f) < 1e-6f && a.grabbed && !a.byBase && b.grabbed && b.byBase && handmag::BaseGripSplit() == 0.5f, what);
+            std::snprintf(what, sizeof(what), "g6: the split 0.8 (it reads %.2f): the share %.2f taken %d by its base %d (with magbase 0 taken %d); %.2f taken %d by its base %d; back to %.2f", split,
+                          sixShare, a.grabbed, a.byBase, offSix.grabbed, nineShare, b.grabbed, b.byBase, handmag::BaseGripSplit());
+            Check(sixShare >= 0.6f && nineShare >= 0.85f && std::fabs(split - 0.8f) < 1e-6f && !a.byBase && a.grabbed == offSix.grabbed && b.grabbed && b.byBase &&
+                      handmag::BaseGripSplit() == 0.5f,
+                  what);
         }
 
         // g7: what's latched goes with it: let go of (it falls), the gun changed, a hand-over, switched off: nothing held by its base after; a take after
@@ -2582,8 +2824,8 @@ int main() {
         // magazine, front grip squeezes taken): the eight squeezes of "the gun or the magazine" above on the AN-94, the Mk11 and the G3A3 as shipped (each
         // moved from the AN-94's by the gun's own grab, or its own front grip for the handguard's; the palm on the magazine turned as the gun's own middle
         // grip), the same with magbase on as off; and a palm up (the game's own hold on a handguard) every centimetre over the magazine and the handguard:
-        // taken just where it was with magbase off, but where the base grip's own take has it (the hand closing low on the magazine, 2.5 cm or more under
-        // the floor plate or under where the base grip has the hand, within 3.5 cm of it), never within 6 cm of the front grip.
+        // taken just where it was with magbase off, but where the base grip's own take has it (the hand's middle within 6 cm of where the base grip has
+        // it, under the floor plate, the palm turned within the split of the base grip's), never within 6 cm of the front grip.
         {
             struct Case {
                 const char* name;
@@ -2648,25 +2890,25 @@ int main() {
                             lost += takes[0] && !takes[1];
                             if (takes[1] && !takes[0]) {
                                 ++onlyOn;
-                                const float fromPlate[3] = {at[0] - gun.basePlate[0], at[1] - gun.basePlate[1], at[2] - gun.basePlate[2]};
-                                const bool underPlate = fromPlate[1] < -0.025f && std::sqrt(fromPlate[0] * fromPlate[0] + fromPlate[1] * fromPlate[1] + fromPlate[2] * fromPlate[2]) <= 0.09f;
-                                outside += !(underPlate || (apart(at, baseHand) <= 0.035f && at[1] - baseHand[1] < -0.025f));
+                                // (0.1 mm over the 6 cm: the module measures the hand's middle through the glove and the gun's pose, this the place
+                                // itself. The G3A3's base table fitted with no finger into another, 2026-12-09 night, put a place of this centimetre
+                                // grid 6.000 cm from its base grip's place, 0.06000 m to handmag and 0.06001 here: within reach, read past 1e-5.)
+                                outside += !(apart(at, baseHand) <= 0.06f + 1e-4f && handmag::BaseShare(gun, gunInverse, glove, 0) >= 0.5f);
                                 nearFront += apart(at, row->frontGrip) < 0.06f;
                             }
                         }
                 handmag::SetBaseGrip(true);
-                std::snprintf(what, sizeof(what), "g8: the %s, a palm up every cm over the magazine and the handguard (%d places): taken with magbase off %d, on %d; only on %d (elsewhere than under the plate or under the base grip's place %d, within 6 cm of the front grip %d); taken off but not on %d",
+                std::snprintf(what, sizeof(what), "g8: the %s, a palm up every cm over the magazine and the handguard (%d places): taken with magbase off %d, on %d; only on %d (elsewhere than within 6 cm of the base grip's place turned as it has it %d, within 6 cm of the front grip %d); taken off but not on %d",
                               row->name, tried, takenOff, takenOn, onlyOn, outside, nearFront, lost);
                 Check(lost == 0 && outside == 0 && nearFront == 0, what);
             }
             Reset();
         }
 
-        // g9: the regrip's squeeze left alone (Claims, for FreeHands) on each of the twelve with its base grip on, either hand: the hand's middle at that
-        // hand's pistol grip (the game's right palm, mirrored for the left), turned as the middle grip or the base grip has it, or (the left) palm up: not
-        // claimed and nothing taken there; the base grip's own place and turn: claimed, and taken by its base (Claims and Update agree on every glove). On
-        // the KH2002, the Mk11 and the Saiga 12K (the grip as it was kept: handmag::BaseOnPull false) the base grip's own place as with magbase 0, claimed
-        // and taken or neither, never by its base.
+        // g9: the regrip's squeeze left alone (Claims, for FreeHands) on each of the thirteen with its base grip on, either hand: the hand's middle at
+        // that hand's pistol grip (the game's right palm, mirrored for the left), turned as the middle grip or the base grip has it, or (the left) palm
+        // up: not claimed and nothing taken there; the base grip's own place and turn: claimed, and taken by its base (Claims and Update agree on every
+        // glove).
         {
             // (Fed first with the hand there and no squeeze; then Claims; then a fresh squeeze.)
             const auto squeezeAt = [&](const BaseRow& row, int side, const float* glove, const float* palm, bool& claimed) {
@@ -2701,68 +2943,42 @@ int main() {
                         else
                             gloveHolding(gun, side, true, zero, glove);
                         apply(glove, anchor, palm);
-                        bool claimed = false, claimedOff = false;
+                        bool claimed = false;
                         const handmag::Result r = squeezeAt(row, side, glove, palm, claimed);
                         const bool took = TookOnGun(r);
-                        bool ok = turn == 3 ? claimed && r.grabbed && r.byBase : !claimed && !took;
-                        if (turn == 3 && row.pullByMiddle) {
-                            handmag::SetBaseGrip(false);
-                            const handmag::Result off = squeezeAt(row, side, glove, palm, claimedOff);
-                            handmag::SetBaseGrip(true);
-                            ok = !r.byBase && claimed == claimedOff && SameResult(r, off);
-                        }
+                        const bool ok = turn == 3 ? claimed && r.grabbed && r.byBase : !claimed && !took;
                         if (!ok || claimed != took) {
                             char one[200];
-                            std::snprintf(one, sizeof(one), "%s%s %s %s: claimed %d, taken %d (by its base %d)%s", wrong.empty() ? "" : "; ", row.name, side ? "right" : "left",
+                            std::snprintf(one, sizeof(one), "%s%s %s %s: claimed %d, taken %d (by its base %d)", wrong.empty() ? "" : "; ", row.name, side ? "right" : "left",
                                           turn == 0 ? "at its pistol grip turned as the middle grip" : turn == 1 ? "at its pistol grip turned as the base grip" : turn == 2 ? "at its pistol grip palm up" : "at the base grip's place", claimed,
-                                          took, r.byBase, turn == 3 && row.pullByMiddle ? " (want: as with magbase 0, never by its base)" : "");
+                                          took, r.byBase);
                             wrong += one;
                         }
                     }
                 }
             }
-            std::snprintf(what, sizeof(what), "g9: the pistol grips left to the regrip on the twelve, either hand, turned as either grip (the left palm up too); the base grip's own place claimed and taken by its base (on the three whose middle grip is round the magazine's bottom: as with magbase 0): %s%s",
+            std::snprintf(what, sizeof(what), "g9: the pistol grips left to the regrip on the thirteen, either hand, turned as either grip (the left palm up too); the base grip's own place claimed and taken by its base: %s%s",
                           wrong.empty() ? "as it should be" : "WRONG: ", wrong.c_str());
             Check(wrong.empty(), what);
             Reset();
         }
 
-        // g10: the grip as it was is kept (the owner's rule, 2026-12-09; the review of int-1209: a hand closing just where the middle grip was fitted on
-        // the KH2002, the Saiga 12K and the Mk11 measured 0.67 to 1.00 of the way and was given the base grip). Which guns, found by handmag::BaseOnPull
-        // from the fitted places: the three this test names (pullByMiddle), the measure at the middle grip's own place as it was at or past one half on
-        // them and under it on the other nine; the same with the split tuned (magbase 1 0.2 and 1 0.8), none with magbase 0. On the three, either hand, a
-        // whole pull from five places (the middle grip's own, the base grip's own turned as it has it, the middle grip's slid down a third, two thirds and
-        // all the way to the floor plate): taken, drawn down till it's out, carried off, let go of; every frame's result the same, field by field, as
-        // with magbase 0, the middle grip's own place taken, every take by its middle (the share -1), out of the gun in the glove as the middle grip's
-        // table has it; a fresh one from the belly still by its base. On the nine, either hand: the share Update gives at the middle grip's own place,
-        // slid down to the plate in 11 steps and at the base grip's own place the measure as it was (the middle grip's taken 3.3 cm above the base
-        // grip's at least), by its base just where that's at or past the split: their split as before.
+        // g10: the grip as it was is kept (the owner's rule, 2026-12-09: the base grip is a second grip, the one he always had stays). Which guns offer
+        // the seated one by its base (handmag::BaseOnPull): all thirteen as fitted, the middle grip's own turn's share 0 on each (its palm on the
+        // magazine's side, the base grip's under the plate), the same with the split at 0.2 and 0.8, none with magbase 0. On each, either hand, a whole
+        // pull from the middle grip's own place (taken, drawn down till it's out, carried off, let go of): every frame as with magbase 0 but for the
+        // share the take reads (0 there, -1 with magbase 0), out of the gun in the glove as the middle grip's table has it. And a gun whose base grip
+        // isn't told apart from its middle grip by the turn (the AN-94 with its middle hold as its base hold too: BaseOnPull false): whole pulls from the
+        // middle grip's own place and slid 2, 4 and 6 cm down the magazine every frame as with magbase 0, the share -1; a fresh one from the belly still
+        // by its base.
         {
-            static constexpr float kFistBottom[3] = {0.5600f, 1.0692f, 0.1781f}, kBaseSpanLeast = 0.033f;  // (handmag.cpp's: the left glove's)
-            // The measure as it was, for that side's glove on the seated magazine: its fist's bottom up the magazine between where that side's two
-            // grips have it, 0 the middle grip's, 1 the base grip's, kept to 0 to 1.
-            const auto shareWas = [&](const handmag::Gun& gun, int side, const float* glove) {
-                const float q[3] = {side == 1 ? -kFistBottom[0] : kFistBottom[0], kFistBottom[1], kFistBottom[2]};
-                float place[2][3], at[3], fist[3];
-                for (int base = 0; base < 2; ++base) {
-                    float hold[12], toGun[12];
-                    handmag::HoldFor(gun, hold, side, base == 1);
-                    invert(hold, toGun);
-                    apply(toGun, q, place[base]);
-                }
-                apply(glove, q, at);
-                apply(gunInverse, at, fist);
-                const float low = handmag::UpMagazine(gun, place[1]), high = std::max(handmag::UpMagazine(gun, place[0]), low + kBaseSpanLeast);
-                return std::clamp((high - handmag::UpMagazine(gun, fist)) / (high - low), 0.0f, 1.0f);
-            };
-            // Which guns.
             {
-                std::string found, wrongRows;
-                int sameWithSplits = 0;
+                std::string offered;
+                int right = 0, sameWithSplits = 0;
                 for (const BaseRow& row : kBaseRows) {
                     float glove[12];
                     gloveHolding(*row.gun, 0, false, zero, glove);
-                    const float own = shareWas(*row.gun, 0, glove);
+                    const float own = handmag::BaseShare(*row.gun, gunInverse, glove, 0);
                     const bool onPull = handmag::BaseOnPull(*row.gun);
                     handmag::SetBaseGrip(true, 0.2f);
                     const bool low = handmag::BaseOnPull(*row.gun);
@@ -2772,138 +2988,232 @@ int main() {
                     const bool off = handmag::BaseOnPull(*row.gun);
                     handmag::SetBaseGrip(true);
                     sameWithSplits += low == onPull && high == onPull && !off;
+                    right += onPull && own >= 0.0f && own <= 0.5f - 0.15f;
                     char one[64];
-                    std::snprintf(one, sizeof(one), "%s%s (%.2f)", found.empty() ? "" : ", ", row.name, own);
-                    if (!onPull)
-                        found += one;
-                    if (onPull == row.pullByMiddle || onPull == (own >= 0.5f))
-                        wrongRows += std::string(wrongRows.empty() ? "" : ", ") + row.name;
+                    std::snprintf(one, sizeof(one), "%s%s %d (%.2f)", offered.empty() ? "" : ", ", row.name, onPull, own);
+                    offered += one;
                 }
-                std::snprintf(what, sizeof(what), "g10: the guns whose seated one is never taken by its base, found from the fitted places (the middle grip's own place's measure as it was at or past one half): %s; as this test names them: %s%s; the same with the split at 0.2 and 0.8, none with magbase 0: %d of 12",
-                              found.c_str(), wrongRows.empty() ? "yes" : "NO: ", wrongRows.c_str(), sameWithSplits);
-                Check(wrongRows.empty() && sameWithSplits == 12, what);
+                std::snprintf(what, sizeof(what), "g10: the seated one offered by its base (BaseOnPull), the middle grip's own turn's share beside: %s; %d of 13 as they should be; the same with the split at 0.2 and 0.8, none with magbase 0: %d of 13",
+                              offered.c_str(), right, sameWithSplits);
+                Check(right == 13 && sameWithSplits == 13, what);
             }
 
-            // On the three: whole pulls, as with magbase 0.
+            // Each: a whole pull from the middle grip's own place, as with magbase 0.
             for (const BaseRow& row : kBaseRows) {
-                if (!row.pullByMiddle)
-                    continue;
-                const handmag::Gun& gun = *row.gun;
                 for (int side = 0; side < 2; ++side) {
-                    // The five places: the middle grip's own, the base grip's own, the middle grip's slid down a third, two thirds, all the way to the plate.
-                    struct Start {
-                        bool base;
-                        float move[3];
-                    } starts[5] = {};
-                    starts[1].base = true;
-                    {
-                        float glove[12], fist[3];
-                        gloveHolding(gun, side, false, zero, glove);
-                        fistOn(glove, side, fist);
-                        for (int k = 1; k <= 3; ++k)
-                            for (int i = 0; i < 3; ++i)
-                                starts[1 + k].move[i] = (gun.basePlate[i] - fist[i]) * k / 3.0f;
+                    float glove[12], off = 0.0f;
+                    gloveHolding(*row.gun, side, false, zero, glove);
+                    handmag::SetBaseGrip(true);
+                    const std::vector<handmag::Result> on = wholePull(row, side, glove, false, &off);
+                    handmag::SetBaseGrip(false);
+                    const std::vector<handmag::Result> was = wholePull(row, side, glove, false, nullptr);
+                    handmag::SetBaseGrip(true);
+                    bool alike = on.size() == was.size(), taken = false, middle = true, out = false;
+                    for (size_t i = 0; alike && i < on.size(); ++i)
+                        alike = asOff(on[i], was[i]);
+                    for (const handmag::Result& r : on) {
+                        taken = taken || r.grabbed;
+                        middle = middle && !r.byBase;
+                        out = out || r.pulledOut;
                     }
-                    // A whole pull from there: the hand there, the squeeze, drawn down 4 mm a frame till it's out (40 at most), carried off five
-                    // frames, let go of; every frame's result. off: out of the gun, how far its pose is from the glove's as the middle grip's table has it.
-                    const auto pull = [&](const Start& s, float* off) {
-                        std::vector<handmag::Result> frames;
-                        Reset();
-                        handmag::Frame f = frameOf(row, side);
-                        frames.push_back(handmag::Update(f));
-                        gloveHolding(gun, side, s.base, s.move, f.glove);
-                        frames.push_back(handmag::Update(f));
-                        frames.push_back(handmag::Update(f));
-                        f.squeeze = 1.0f;
-                        frames.push_back(handmag::Update(f));
-                        bool out = false;
-                        for (int i = 1; i <= 40 && !out; ++i) {
-                            const float down[3] = {s.move[0], s.move[1] - 0.004f * i, s.move[2]};
-                            gloveHolding(gun, side, s.base, down, f.glove);
-                            frames.push_back(handmag::Update(f));
-                            out = frames.back().pulledOut;
-                        }
-                        float hold[12];
-                        handmag::HoldFor(gun, hold, side, false);
-                        for (int i = 0; i < 5; ++i) {
-                            const float away[3] = {s.move[0], s.move[1] - 0.25f, s.move[2] + 0.05f};
-                            gloveHolding(gun, side, s.base, away, f.glove);
-                            frames.push_back(handmag::Update(f));
-                            if (out && off) {
-                                float expect[12];
-                                Compose(f.glove, hold, expect);
-                                *off = std::max(*off, most(frames.back().magPose, expect, 12));
-                            }
-                        }
-                        f.squeeze = 0.0f;
-                        frames.push_back(handmag::Update(f));
-                        frames.push_back(handmag::Update(f));
-                        return frames;
-                    };
-                    int same = 0, taken = 0, byMiddle = 0, out = 0;
-                    bool ownTaken = false;
-                    float off = 0.0f;
-                    for (const Start& s : starts) {
+                    std::snprintf(what, sizeof(what), "g10: the %s, the %s hand: a whole pull from the middle grip's own place (%d frames): as with magbase 0 but for the share read %d, taken %d, by its middle every frame %d, out %d, out of the gun in the glove as the middle grip's table has it (off %.1e)",
+                                  row.name, side ? "right" : "left", static_cast<int>(on.size()), alike, taken, middle, out, off);
+                    Check(alike && taken && middle && out && off < 1e-5f, what);
+                }
+            }
+
+            // A gun fitted otherwise: the AN-94 with its middle hold as its base hold too.
+            {
+                const handmag::Gun same = handmag::WithBase(shipped::kAn94Mag, shipped::kAn94Mag.hold, shipped::kAn94Mag.fingers, shipped::kAn94Mag.basePlate);
+                const BaseRow sameRow{"AN-94, its middle hold its base hold too", &same, {kBaseRows[2].frontGrip[0], kBaseRows[2].frontGrip[1], kBaseRows[2].frontGrip[2]},
+                                      {kBaseRows[2].pistolGrip[0], kBaseRows[2].pistolGrip[1], kBaseRows[2].pistolGrip[2]}};
+                const bool onPull = handmag::BaseOnPull(same);
+                int alikeAll = 0, pulls = 0, takenAll = 0, minusOne = 0;
+                for (int side = 0; side < 2; ++side)
+                    for (int k = 0; k <= 3; ++k) {
+                        float glove[12];
+                        const float down[3] = {0.0f, -0.02f * k, 0.0f};
+                        gloveHolding(same, side, false, down, glove);
                         handmag::SetBaseGrip(true);
-                        const std::vector<handmag::Result> on = pull(s, &off);
+                        const std::vector<handmag::Result> on = wholePull(sameRow, side, glove, false, nullptr);
                         handmag::SetBaseGrip(false);
-                        const std::vector<handmag::Result> was = pull(s, nullptr);
+                        const std::vector<handmag::Result> was = wholePull(sameRow, side, glove, false, nullptr);
                         handmag::SetBaseGrip(true);
-                        bool alike = on.size() == was.size(), grabbed = false, middle = true, pulled = false;
+                        bool alike = on.size() == was.size(), taken = false, share = true;
                         for (size_t i = 0; alike && i < on.size(); ++i)
                             alike = SameResult(on[i], was[i]);
-                        for (const handmag::Result& r : on) {
+                        for (const handmag::Result& r : on)
                             if (r.grabbed) {
-                                grabbed = true;
-                                middle = middle && r.baseShare == -1.0f;
+                                taken = true;
+                                share = share && r.baseShare == -1.0f && !r.byBase;
                             }
-                            middle = middle && !r.byBase;
-                            pulled = pulled || r.pulledOut;
-                        }
-                        same += alike, taken += grabbed, byMiddle += grabbed && middle, out += pulled;
-                        if (&s == starts)
-                            ownTaken = grabbed && middle && pulled;
+                        ++pulls;
+                        alikeAll += alike;
+                        takenAll += taken;
+                        minusOne += share;
                     }
-                    // A fresh one from the belly: by its base.
-                    const handmag::Result fresh = takeFresh(gun, side, true);
-                    const bool freshBase = fresh.took && fresh.byBase && fresh.baseShare == -1.0f && handmag::BaseHeld();
-                    std::snprintf(what, sizeof(what),
-                                  "g10: the %s, the %s hand: whole pulls from 5 places (the middle grip's own, the base grip's own, the middle grip's slid down a third, two thirds, to the plate): frame by frame as with magbase 0 %d of 5, taken %d, by its middle %d, out %d, the middle grip's own place taken by its middle and out %d, out of the gun in the glove as the middle grip's table has it (off %.1e); a fresh one from the belly by its base %d",
-                                  row.name, side ? "right" : "left", same, taken, byMiddle, out, ownTaken, off, freshBase);
-                    Check(same == 5 && ownTaken && byMiddle == taken && off < 1e-5f && freshBase, what);
-                }
+                const handmag::Result fresh = takeFresh(same, 0, true);
+                const bool freshBase = fresh.took && fresh.byBase && fresh.baseShare == -1.0f && handmag::BaseHeld();
+                std::snprintf(what, sizeof(what), "g10: the AN-94 with its middle hold as its base hold too: offered by its base %d; whole pulls from the middle grip's place and slid 2, 4 and 6 cm down, either hand: as with magbase 0 frame by frame %d of %d (taken %d), by its middle with the share -1 %d; a fresh one from the belly by its base %d",
+                              onPull, alikeAll, pulls, takenAll, minusOne, freshBase);
+                Check(!onPull && alikeAll == pulls && takenAll >= 2 && minusOne == pulls && freshBase, what);
             }
+            Reset();
+        }
 
-            // On the nine: the share as it was, their split as before.
+        // g11: the hand's heading (the review of 46d93e4: the base grip's take measured only the way the palm faced, so a palm up under the plate was
+        // taken by its base at any heading, the forearm from the muzzle's side too; the glove was drawn at the base grip's heading on the gun, and as
+        // the magazine came free it went into the real hand in one frame, turned by all of the difference about nearly its own length). Each of the
+        // thirteen, either hand, the base grip's own glove at its place turned about its palm's normal through the hand's middle:
+        //   turned 40 degrees either way: taken by its base, drawn down 4 mm a frame till it's out and carried off: from the frame it came free on, the
+        //            magazine in the glove as drawn (easing back to the hand about its palm point) every frame, to 1e-5, then in the real glove; the
+        //            most it turns between two frames from where it was last drawn on the gun at most 0.4 of the whole turn to where the real hand
+        //            has it (it had been all of it in one frame); and with Frame::palm given at another point of the glove (the hand's middle), the
+        //            same about that point
+        //   the forearm from the muzzle's side (the review's reckoning: 110 to 155 degrees off on the thirteen): turned 110, 130, 155 and 180 degrees
+        //            either way, never taken by its base by Update, at the split 0.5, 0.2 or 0
+        {
+            // The base grip's glove at its place, turned so (radians) about its palm's normal through its hand's middle (the view's space).
+            const auto baseTurned = [&](const handmag::Gun& gun, int side, float angle, float* glove) {
+                float base[12];
+                gloveHolding(gun, side, true, zero, base);
+                const float palmIn[3] = {side == 1 ? 0.639f : -0.639f, -0.748f, -0.179f};
+                const float middleIn[3] = {side == 1 ? -kHandInGlove[0] : kHandInGlove[0], kHandInGlove[1], kHandInGlove[2]};
+                float n[3], p[3];
+                for (int i = 0; i < 3; ++i)
+                    n[i] = base[i * 4] * palmIn[0] + base[i * 4 + 1] * palmIn[1] + base[i * 4 + 2] * palmIn[2];
+                const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+                for (float& v : n)
+                    v /= length;
+                apply(base, middleIn, p);
+                const float c = std::cos(angle), sn = std::sin(angle), k = 1.0f - c;
+                float turn[12] = {c + k * n[0] * n[0],        k * n[0] * n[1] - sn * n[2], k * n[0] * n[2] + sn * n[1], 0,
+                                  k * n[1] * n[0] + sn * n[2], c + k * n[1] * n[1],        k * n[1] * n[2] - sn * n[0], 0,
+                                  k * n[2] * n[0] - sn * n[1], k * n[2] * n[1] + sn * n[0], c + k * n[2] * n[2],        0};
+                for (int i = 0; i < 3; ++i)
+                    turn[i * 4 + 3] = p[i] - (turn[i * 4] * p[0] + turn[i * 4 + 1] * p[1] + turn[i * 4 + 2] * p[2]);
+                Compose(turn, base, glove);
+            };
+            const auto turnOf = [](const float* a, const float* b) {
+                float trace = 0.0f;
+                for (int i = 0; i < 3; ++i)
+                    for (int j = 0; j < 3; ++j)
+                        trace += a[i * 4 + j] * b[i * 4 + j];
+                return std::acos(std::clamp((trace - 1.0f) * 0.5f, -1.0f, 1.0f)) * 180.0f / kPi;
+            };
+            int pulls = 0, pullsRight = 0, muzzleTried = 0, muzzleByBase = 0;
+            float worstOff = 0.0f, worstInHand = 0.0f, worstRatio = 0.0f, leastWhole = 1e9f, mostWhole = 0.0f;
+            std::string wrong;
             for (const BaseRow& row : kBaseRows) {
-                if (row.pullByMiddle)
-                    continue;
                 const handmag::Gun& gun = *row.gun;
                 for (int side = 0; side < 2; ++side) {
-                    int taken = 0, alike = 0, splitRight = 0;
-                    float worst = 0.0f;
-                    const auto at = [&](const float* glove) {
-                        const handmag::Result r = takeWith(frameOf(row, side), glove);
-                        if (!r.grabbed)
-                            return;
-                        const float was = shareWas(gun, side, glove);
-                        ++taken;
-                        worst = std::max(worst, std::fabs(r.baseShare - was));
-                        alike += std::fabs(r.baseShare - was) <= 1e-5f;
-                        splitRight += r.byBase == (r.baseShare >= 0.5f);
-                    };
-                    float glove[12];
-                    for (int k = 0; k <= 10; ++k) {
-                        gloveSlid(gun, side, 0.1f * k, glove);
-                        at(glove);
+                    for (int way = 0; way < 4; ++way) {
+                        const float angle = (way % 2 ? -40.0f : 40.0f) * kPi / 180.0f;
+                        const bool givePalm = way >= 2;
+                        float start[12], anchor[3], hold[12];
+                        baseTurned(gun, side, angle, start);
+                        if (givePalm)
+                            anchor[0] = side == 1 ? -kHandInGlove[0] : kHandInGlove[0], anchor[1] = kHandInGlove[1], anchor[2] = kHandInGlove[2];
+                        else
+                            palmPoint(side, anchor);
+                        handmag::HoldFor(gun, hold, side, true);
+                        Reset();
+                        handmag::Frame f = frameOf(row, side);
+                        const auto feed = [&](const float* glove) {
+                            std::memcpy(f.glove, glove, sizeof(f.glove));
+                            f.havePalm = givePalm;
+                            if (givePalm)
+                                apply(f.glove, anchor, f.palm);
+                            return handmag::Update(f);
+                        };
+                        feed(start);
+                        feed(start);
+                        f.squeeze = 1.0f;
+                        const handmag::Result taken = feed(start);
+                        float startOnGun[12];
+                        Compose(gunInverse, start, startOnGun);
+                        const auto movedBy = [&](const float* move, float* glove) {
+                            float on[12];
+                            std::memcpy(on, startOnGun, sizeof(on));
+                            for (int i = 0; i < 3; ++i)
+                                on[i * 4 + 3] += move[i];
+                            Compose(kGunPose, on, glove);
+                        };
+                        float lastOnGun[12] = {}, previous[12] = {}, glove[12];
+                        bool out = false, byBase = taken.byBase, haveLast = false;
+                        float off = 0.0f, inHand = 0.0f, step = 0.0f;
+                        std::memcpy(lastOnGun, taken.magPose, sizeof(lastOnGun));
+                        haveLast = taken.mag;
+                        for (int i = 1; i <= 40 && !out; ++i) {
+                            const float down[3] = {0.0f, -0.004f * i, 0.0f};
+                            movedBy(down, glove);
+                            const handmag::Result r = feed(glove);
+                            byBase = byBase && r.byBase;
+                            out = r.pulledOut;
+                            if (!out && r.mag) {
+                                std::memcpy(lastOnGun, r.magPose, sizeof(lastOnGun));
+                                haveLast = true;
+                            }
+                            if (out) {
+                                float expect[12];
+                                drawnMagazine(gun, side, true, f.glove, r, anchor, expect);
+                                off = std::max(off, most(r.magPose, expect, 12));
+                                step = std::max(step, turnOf(lastOnGun, r.magPose));
+                                std::memcpy(previous, r.magPose, sizeof(previous));
+                            }
+                        }
+                        float realHeld[12] = {};
+                        for (int i = 0; i < 6 && out; ++i) {
+                            const float away[3] = {0.0f, -0.25f, 0.05f};
+                            movedBy(away, glove);
+                            const handmag::Result r = feed(glove);
+                            byBase = byBase && r.byBase && r.holding;
+                            float expect[12];
+                            drawnMagazine(gun, side, true, f.glove, r, anchor, expect);
+                            off = std::max(off, most(r.magPose, expect, 12));
+                            step = std::max(step, turnOf(previous, r.magPose));
+                            std::memcpy(previous, r.magPose, sizeof(previous));
+                            Compose(f.glove, hold, realHeld);
+                            if (r.gloveBlend == 0.0f)
+                                inHand = std::max(inHand, most(r.magPose, realHeld, 12));
+                        }
+                        f.squeeze = 0.0f;
+                        feed(glove);
+                        const float whole = haveLast && out ? turnOf(lastOnGun, realHeld) : 0.0f;
+                        const float ratio = whole > 0.0f ? step / whole : 1.0f;
+                        const bool right = taken.grabbed && taken.byBase && byBase && out && off < 1e-5f && inHand < 1e-5f && ratio <= 0.4f;
+                        ++pulls;
+                        pullsRight += right;
+                        worstOff = std::max(worstOff, off), worstInHand = std::max(worstInHand, inHand), worstRatio = std::max(worstRatio, ratio);
+                        leastWhole = std::min(leastWhole, whole), mostWhole = std::max(mostWhole, whole);
+                        if (!right && wrong.size() < 600) {
+                            char one[260];
+                            std::snprintf(one, sizeof(one), "%s%s %s turned %+.0f%s: taken %d by its base %d (share %.2f), out %d, by its base throughout %d, off as drawn %.1e, in the hand %.1e, the most a frame %.1f of %.1f degrees",
+                                          wrong.empty() ? "" : "; ", row.name, side ? "right" : "left", angle * 180.0f / kPi, givePalm ? " (palm given)" : "", taken.grabbed, taken.byBase,
+                                          taken.baseShare, out, byBase, off, inHand, step, whole);
+                            wrong += one;
+                        }
                     }
-                    gloveHolding(gun, side, true, zero, glove);
-                    at(glove);
-                    std::snprintf(what, sizeof(what), "g10: the %s, the %s hand (BaseOnPull %d): the share at the middle grip's own place, slid down to the plate in 11 steps and at the base grip's own place as it was: %d of %d taken (at worst %.1e off), by its base just where it's at or past the split %d",
-                                  row.name, side ? "right" : "left", handmag::BaseOnPull(gun), alike, taken, worst, splitRight);
-                    Check(handmag::BaseOnPull(gun) && taken == 12 && alike == taken && splitRight == taken, what);
+                    // The forearm from the muzzle's side.
+                    const float splits[3] = {0.5f, 0.2f, 0.0f};
+                    for (float split : splits) {
+                        handmag::SetBaseGrip(true, split);
+                        for (float degrees : {110.0f, 130.0f, 155.0f, 180.0f})
+                            for (int sign = -1; sign <= 1; sign += 2) {
+                                float glove[12];
+                                baseTurned(gun, side, sign * degrees * kPi / 180.0f, glove);
+                                const handmag::Result r = takeWith(frameOf(row, side), glove);
+                                ++muzzleTried;
+                                muzzleByBase += r.byBase || handmag::BaseHeld();
+                            }
+                    }
+                    handmag::SetBaseGrip(true);
                 }
             }
+            std::snprintf(what, sizeof(what), "g11: the base grip's glove turned 40 degrees either way about its palm's normal, the thirteen, either hand, the palm point handmag's own or given (%d pulls): as they should be %d (taken by its base, out, the magazine in the glove as drawn to %.1e, then in the real one to %.1e, the most it turns a frame at worst %.2f of the whole turn, %.0f to %.0f degrees)%s%s; the forearm from the muzzle's side (110 to 180 degrees either way, the split 0.5, 0.2 and 0): by its base %d of %d",
+                          pulls, pullsRight, worstOff, worstInHand, worstRatio, leastWhole, mostWhole, wrong.empty() ? "" : "; WRONG: ", wrong.c_str(), muzzleByBase, muzzleTried);
+            Check(pullsRight == pulls && pulls == 13 * 2 * 4 && muzzleByBase == 0 && muzzleTried == 13 * 2 * 3 * 8, what);
+            handmag::SetBaseGrip(false);
             Reset();
         }
     }

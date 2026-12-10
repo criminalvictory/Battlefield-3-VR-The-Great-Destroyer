@@ -787,6 +787,9 @@ const Named kShipped[] = {
     {"magposes::kM16a4BaseFingers", magposes::kM16a4BaseFingers}, {"magposes::kM4a1BaseFingers", magposes::kM4a1BaseFingers},
     {"magposes::kMk11BaseFingers", magposes::kMk11BaseFingers}, {"magposes::kRpkBaseFingers", magposes::kRpkBaseFingers},
     {"magposes::kSaiga12kBaseFingers", magposes::kSaiga12kBaseFingers}, {"magposes::kUmp45BaseFingers", magposes::kUmp45BaseFingers},
+    // The AS Val's held by its base (lane-asvalmag-1209, 2026-12-09 evening): fitted with the twelve's refit (the magazine standing on the palm) at the
+    // glove's own width with the fingers whole, so rigid as fitted.
+    {"magposes::kAsValBaseFingers", magposes::kAsValBaseFingers},
     // Merged into int-1209 on 2026-12-09 after the refit, Comrades' street guns (lane-streetguns-1209): the F2000's, the SG 553's, the G36C's and the
     // P90's magazines and levers, fitted on their lane at the glove's own width with the fingers whole (tools/magfit.cpp with its width 1 and its slim
     // at 1, docs/research/street-guns.md 2.6), so rigid: drawn as fitted with the word or without, nothing to fit again (l9; tools/wholefit.cpp measures

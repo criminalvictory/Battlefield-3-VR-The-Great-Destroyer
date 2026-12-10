@@ -10,7 +10,7 @@
 //      gives the body's middle and radius, the spoon's line, the pin's axis and length and the ring's hole (kMesh, kOwed[0]);
 //   M. the game's own hold: weapon.txt "grenadeprobe 3" and "grenadethrow 0 50 14" (a dud with the game's delays, nobody in the headset): the M67's bone 0
 //      and the gloves' palm (bone 32) from the same frames, +0.45 to +0.90 s after the key, into build\m67\record.txt (kOwed[1]);
-//   then tools\grenadefit.exe on both meshes and the record: the hold seated by the owner's photos (build\designs\grenade_grip_photos\ball_01..04.jpg),
+//   then tools\grenadefit.exe on both meshes and the record: the hold seated as the owner's grip has it,
 //   every finger and the thumb closed onto the body, the left hand's mirror chosen by its ring check, written here with --rows (kOwed[2] to [4]).
 
 #include "handpose.h"
