@@ -18,6 +18,8 @@
 #include <cmath>
 #include <cstring>
 
+#include "gamebuild.h"
+
 namespace markermath {
 
 enum Layout { kRowVector, kColumnVector };
@@ -272,23 +274,23 @@ inline Reading HeadingReading(float game, const float* gameRows, int way, bool s
 }
 
 // The code markers.cpp hooks, as read in bf3.exe 1.6.0.0 (build\bf3_mem.exe; tools/eyefxtest.cpp checks them there): each hooked only where its first bytes
-// are these.
+// are these. (Addresses and bytes that build's, as in the comments: gamebuild.h gives the running build's own.)
 namespace code {
 // The 3D icons' per-frame update: push ebp; mov ebp,esp; and esp,-16; sub esp,0C4h; push ebx; mov ebx,ecx. __thiscall, three arguments (RET 0Ch at
 // 0x0094AD36): the view-projection (copied with rep movs at 0x0094AC25, its pointer handed on to each icon's placing at 0x0094AC92), and two more.
-constexpr unsigned kIconUpdate = 0x0094AB90;
+constexpr gamebuild::Va kIconUpdate = 0x0094AB90;
 constexpr unsigned char kIconUpdateStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0xC4, 0x00, 0x00, 0x00, 0x53, 0x8B, 0xD9};
-constexpr unsigned kIconUpdateRet = 0x0094AD36;  // C2 0C 00
+constexpr gamebuild::Va kIconUpdateRet = 0x0094AD36;  // C2 0C 00
 // The heading: push ebp; mov ebp,esp; and esp,-16; sub esp,50h; call 0x00938E30 (true: 0 returned, fldz). No arguments, its answer in st0 (plain RET at
 // 0x0093C274); the game camera [0x0238AADC] through 0x01098B20 (its world transform), the back row's x and z negated (fchs at 0x0093C25C, 0x0093C262) into
 // the arctangent's import (0x0127DE44).
-constexpr unsigned kHeading = 0x0093C230;
+constexpr gamebuild::Va kHeading = 0x0093C230;
 constexpr unsigned char kHeadingStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x83, 0xEC, 0x50, 0xE8};
-constexpr unsigned kHeadingRet = 0x0093C274;  // C3
+constexpr gamebuild::Va kHeadingRet = 0x0093C274;  // C3
 // Its only callers, all in the 3D icons' code (the review of 2e323f2; tools/eyefxtest.cpp c2 finds every call to it in bf3_mem.exe): 0x0094384A in
 // 0x009436B0 and 0x00943EE1 in 0x00943D40 (both called by the icons' update for each icon), 0x00945222 in 0x009451B0. No minimap or compass of its own turns
 // by it: "hudheading" changes what the icons' code works out from the heading, nothing else.
-constexpr unsigned kHeadingCallers[] = {0x0094384A, 0x00943EE1, 0x00945222};
+constexpr gamebuild::Va kHeadingCallers[] = {0x0094384A, 0x00943EE1, 0x00945222};
 }  // namespace code
 
 // Where a world point comes out through a matrix (x, y from -1 to 1 across the picture, and its w): false behind the eye.

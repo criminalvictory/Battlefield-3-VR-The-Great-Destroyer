@@ -13,6 +13,7 @@
 
 #include "camera.h"
 #include "config.h"
+#include "gamebuild.h"
 #include "globalpad.h"
 #include "log.h"
 
@@ -75,7 +76,8 @@ bool Active() {
 // XInput nor telling the game the devices changed brings it back. So when its list comes back with no controller, the
 // callback is called once more for one that isn't there, the check told it's an XInput device: the game makes its own
 // pad object for controller 0, on its own thread, in the middle of its own start-up.
-constexpr uintptr_t kPadCallback = 0x00FD93F0, kIsXInput = 0x00FC3010;
+// (Both, and their bytes, as the build the mod was made for has them: gamebuild.h gives the running build's own.)
+constexpr gamebuild::Va kPadCallback = 0x00FD93F0, kIsXInput = 0x00FC3010;
 constexpr size_t kManagerPads = 0x24;  // the manager's count of XInput pads (the callback's reference, +0x24)
 constexpr uint8_t kPadCallbackStart[] = {0x51, 0xA1, 0xC4, 0x39, 0x2E, 0x02, 0x53, 0x32, 0xDB};
 constexpr uint8_t kIsXInputStart[] = {0x81, 0xEC, 0x88, 0x00, 0x00, 0x00, 0x53, 0x56, 0x33, 0xDB};
@@ -91,19 +93,20 @@ bool __cdecl IsXInputOrOurs(const void* product) {
 }
 
 void AddController(void* callback, void* manager) {
-    if (reinterpret_cast<uintptr_t>(callback) != kPadCallback || !manager)
+    // (The game's own code calling: the build is judged now if it's still being judged, gamebuild.h; none known, nothing added.)
+    if (!gamebuild::Settle() || reinterpret_cast<uintptr_t>(callback) != kPadCallback || !manager)
         return;
     const int found = *reinterpret_cast<const int*>(static_cast<const char*>(manager) + kManagerPads);
     if (found > 0) {
         Log("Pad: the game found %d XInput controller%s as it started", found, found == 1 ? "" : "s");
         return;
     }
-    if (std::memcmp(callback, kPadCallbackStart, sizeof(kPadCallbackStart)) != 0 ||
-        std::memcmp(reinterpret_cast<const void*>(kIsXInput), kIsXInputStart, sizeof(kIsXInputStart)) != 0) {
+    if (!gamebuild::Same(gamebuild::Key(kPadCallback), kPadCallbackStart, static_cast<const uint8_t*>(callback), sizeof(kPadCallbackStart)) ||
+        !gamebuild::Same(gamebuild::Key(kIsXInput), kIsXInputStart, static_cast<const uint8_t*>(gamebuild::Ptr(kIsXInput)), sizeof(kIsXInputStart))) {
         Log("Pad: the game found no controller, and its code isn't as expected: none added (walking on W/A/S/D)");
         return;
     }
-    void* check = reinterpret_cast<void*>(kIsXInput);
+    void* check = gamebuild::Ptr(kIsXInput);
     if (MH_CreateHook(check, reinterpret_cast<void*>(&IsXInputOrOurs), reinterpret_cast<void**>(&g_isXInput)) != MH_OK ||
         MH_EnableHook(check) != MH_OK) {
         Log("Pad: the game found no controller, and one couldn't be added (walking on W/A/S/D)");
@@ -299,7 +302,7 @@ void KeepGlobalInput() {
         g_globalOn = false;
         return;
     }
-    if (s_proved == Proved::kNo)
+    if (s_proved == Proved::kNo || !gamebuild::Known())
         return;
     const uint32_t base = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
     const GuardedReader read;
@@ -314,9 +317,9 @@ void KeepGlobalInput() {
             if (++s_tries < 5)
                 return;  // (looked at again a second later, five times in all)
             s_proved = Proved::kNo;
-            Log("Pad: %s isn't as bf3.exe 1.6.0.0 has it (looked for at %08X): the game's pad setting left alone, the stick walks only with the "
+            Log("Pad: %s isn't as this bf3.exe has it (%s; looked for at %08X): the game's pad setting left alone, the stick walks only with the "
                 "game's window in front",
-                globalpad::ProofName(p.failed), p.at);
+                globalpad::ProofName(p.failed), gamebuild::Name(gamebuild::Current()), p.at);
             return;
         }
         s_proved = Proved::kYes;

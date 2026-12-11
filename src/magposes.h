@@ -75,8 +75,8 @@ namespace magposes {
 // The magazine standing on the palm by its floor plate, a second grip beside each one above (the owner's grip, 2026-12-09; fitted again that evening
 // after the first base grip of the day held it through the fist along the knuckles, the palm on its front: "the bottom of the magazine is on his
 // palm"): the palm under the plate facing up the magazine, the thumb up its left face, the fingers up its right, the forearm from behind and below;
-// tools/magfit.cpp base, each on its own gun's mesh. Used with the base grip on (handmag::SetBaseGrip: weapon.txt "magbase", on without the line since
-// 0.1.22; "magbase 0" off).
+// tools/magfit.cpp base, each on its own gun's mesh. Used with the base grip on (handmag::SetBaseGrip: weapon.txt "magbase 1"; off without the line
+// again since 0.1.23, on by default in 0.1.22).
 #include "magposes/an94_base.h"
 #include "magposes/rpk_base.h"
 #include "magposes/aek971_base.h"

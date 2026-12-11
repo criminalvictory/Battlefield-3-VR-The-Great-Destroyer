@@ -8,6 +8,7 @@
 
 #include "camera.h"
 #include "config.h"
+#include "gamebuild.h"
 #include "log.h"
 
 namespace {
@@ -15,17 +16,17 @@ namespace {
 // The campaign's own server (inside bf3.exe) lists its soldiers in a table, the one god.cpp finds
 // the player in. Each soldier points at its data, which points at its health module data, which
 // holds how long its body lies before it is removed (15 s for most, 30 s for the player).
-constexpr uintptr_t kServerEntities = 0x1EB8EE4;  // offsets in bf3.exe
+constexpr gamebuild::Rva kServerEntities = 0x1EB8EE4;  // offsets in bf3.exe (the build the mod was made for's: gamebuild.h gives the running one's)
 constexpr size_t kServerEntitySlots = 256;
-constexpr uintptr_t kServerSoldierType = 0x1CE1268;  // vtables, bf3.exe offsets
-constexpr uintptr_t kHealthModuleType = 0x1CC8A58;
+constexpr gamebuild::Rva kServerSoldierType = 0x1CE1268;  // vtables, bf3.exe offsets
+constexpr gamebuild::Rva kHealthModuleType = 0x1CC8A58;
 constexpr uintptr_t kSoldierData = 0x14;
 constexpr uintptr_t kHealthModule = 0xE8;  // in the soldier's data
 constexpr uintptr_t kTimeForCorpse = 0x08;  // in the health module data
 // Each soldier copies it at spawn into a component of its own (soldier +0x4E8, then +0x480), so
 // soldiers spawned before the data was changed (all of a level's first ones) need that copy too.
 constexpr uintptr_t kCopyHolder = 0x4E8;
-constexpr uintptr_t kCopyHolderType = 0x1CB46C0;  // its vtable, a bf3.exe offset
+constexpr gamebuild::Rva kCopyHolderType = 0x1CB46C0;  // its vtable, a bf3.exe offset
 constexpr uintptr_t kCopy = 0x480;
 
 uintptr_t ReadPointer(uintptr_t address) {
@@ -50,7 +51,7 @@ void Apply() {
     static ULONGLONG last = 0;
     const ULONGLONG now = GetTickCount64();
     const float seconds = config::Get().corpseSeconds;
-    if (seconds <= 0.0f || now - last < 1000)
+    if (seconds <= 0.0f || now - last < 1000 || !gamebuild::Known())
         return;
     last = now;
     const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));

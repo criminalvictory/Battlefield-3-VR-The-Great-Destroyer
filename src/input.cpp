@@ -22,6 +22,7 @@
 #include "config.h"
 #include "ejectkey.h"
 #include "freetune.h"
+#include "gamebuild.h"
 #include "god.h"
 #include "grenades.h"
 #include "hands.h"
@@ -2010,9 +2011,9 @@ void WatchPoseFrame() {
                 g_poseBase + poseread::kSoldierVtable, poseread::kSoldierPhysics, g_poseBase + poseread::kPhysicsVtable, poseread::kTarget, poseread::kCurrent,
                 poseread::kAllowed, poseread::kProofs);
         else
-            Log("Stance: %s isn't as bf3.exe 1.6.0.0 has it (looked for at %08X): the soldier's pose isn't read this run; the right stick's crouch and prone go "
-                "by the mod's belief (a sprint forward, a jump and a new soldier stand it)",
-                poseread::ProofName(p.failed), p.at);
+            Log("Stance: %s isn't as this bf3.exe has it (%s; looked for at %08X): the soldier's pose isn't read this run; the right stick's crouch and "
+                "prone go by the mod's belief (a sprint forward, a jump and a new soldier stand it)",
+                poseread::ProofName(p.failed), gamebuild::Name(gamebuild::Current()), p.at);
     }
     if (g_poseProved != PoseProved::kYes) {
         g_pose = poseread::Pose{};

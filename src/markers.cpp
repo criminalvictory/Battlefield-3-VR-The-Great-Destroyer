@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "gamebuild.h"
 #include "log.h"
 #include "markermath.h"
 #include "views.h"
@@ -197,7 +198,7 @@ float __fastcall HeadingHook(void* ecx, void* edx) {
 
 // ---- The hooks ----
 struct HookOne {
-    unsigned at;
+    gamebuild::Va at;
     const unsigned char* start;
     size_t size;
     void* detour;
@@ -208,9 +209,10 @@ struct HookOne {
     bool saidMissing = false;
 };
 
-bool SameCode(unsigned at, const unsigned char* bytes, size_t size) {
+// bytes: the build the mod was made for's (the running build's own at its own place: gamebuild::Same).
+bool SameCode(const gamebuild::Va& at, const unsigned char* bytes, size_t size) {
     unsigned char now[16] = {};
-    return size <= sizeof(now) && camera::SafeRead(at, now, size) && std::memcmp(now, bytes, size) == 0;
+    return size <= sizeof(now) && camera::SafeRead(at, now, size) && gamebuild::Same(gamebuild::Key(at), bytes, now, size);
 }
 
 void Try(HookOne& h) {
@@ -223,18 +225,19 @@ void Try(HookOne& h) {
         // Not there yet (bf3.exe decrypts itself at start-up), or another version of the game: said once, then looked at again quietly.
         if (now - h.firstTry > 30000 && !h.saidMissing) {
             h.saidMissing = true;
-            Log("%s: the game's code at %08X isn't as read in bf3.exe 1.6.0.0: not hooked", h.name, h.at);
+            Log("%s: the game's code at %08X isn't as the mod read it in this bf3.exe (%s): not hooked", h.name, static_cast<unsigned>(h.at),
+                gamebuild::Name(gamebuild::Current()));
         }
         return;
     }
     h.done = true;
     void* target = reinterpret_cast<void*>(static_cast<uintptr_t>(h.at));
     if (MH_CreateHook(target, h.detour, h.original) != MH_OK || MH_EnableHook(target) != MH_OK) {
-        Log("%s: could not hook %08X", h.name, h.at);
+        Log("%s: could not hook %08X", h.name, static_cast<unsigned>(h.at));
         *h.original = nullptr;
         return;
     }
-    Log("%s: hooked (%08X)", h.name, h.at);
+    Log("%s: hooked (%08X)", h.name, static_cast<unsigned>(h.at));
 }
 
 HookOne g_iconHook{markermath::code::kIconUpdate, markermath::code::kIconUpdateStart, sizeof(markermath::code::kIconUpdateStart),
@@ -247,6 +250,8 @@ HookOne g_headingHook{markermath::code::kHeading, markermath::code::kHeadingStar
 namespace markers {
 
 void Update() {
+    if (!gamebuild::Known())  // a bf3.exe the mod has no table for: nothing hooked
+        return;
     const int icons = g_iconMode.load(std::memory_order_relaxed), heading = g_headingMode.load(std::memory_order_relaxed);
     if (icons > 0)
         Try(g_iconHook);

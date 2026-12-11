@@ -27,12 +27,13 @@
 #include <cstdint>
 #include <cstring>
 
+#include "gamebuild.h"
 #include "poseread.h"  // (its pattern match, word read and type name: the same proofs)
 
 namespace seatread {
 
 // The local player, as god.cpp reads it (measured long ago: god mode and the stance read it every frame).
-constexpr uint32_t kClientGameContext = 0x1F80B58;  // bf3.exe's image base taken off
+constexpr gamebuild::Rva kClientGameContext = 0x1F80B58;  // bf3.exe's image base taken off (the build the mod was made for's: gamebuild.h)
 constexpr uint32_t kPlayerManager = 0x30, kLocalPlayer = 0xBC, kPlayerSoldier = 0x3D8;
 
 // One place in the game's memory the reader needs: measured or not, and where it must come from.
@@ -42,7 +43,8 @@ struct Offset {
     bool measured;
     uint32_t value;
 };
-// One piece of the game's code that bears a place out (its bytes at its address, the image base taken off).
+// One piece of the game's code that bears a place out (its bytes at its address, the image base taken off: both as the build the mod was made for
+// has them, the running build's own by gamebuild.h when it's proved).
 struct Code {
     const char* name;
     const char* from;
@@ -147,13 +149,17 @@ Proofs Prove(const Reader& read, uint32_t base, const Layout& l) {
         p.unmeasured = true;
         return p;
     }
-    for (int i = 0; i < l.codeCount && i < kCodeMost; ++i)
-        if (!poseread::Matches(read, base + l.code[i].at, l.code[i].bytes)) {
+    for (int i = 0; i < l.codeCount && i < kCodeMost; ++i) {
+        // (At the running build's own place, with its own bytes: none in a build the mod has no table for.)
+        const uint32_t at = base + gamebuild::MapRva(gamebuild::Current(), l.code[i].at);
+        const char* bytes = gamebuild::Pattern(l.code[i].at + gamebuild::kImageBase, l.code[i].bytes);
+        if (!bytes || !poseread::Matches(read, at, bytes)) {
             p.failed = l.code[i].name;
             p.from = l.code[i].from;
-            p.at = base + l.code[i].at;
+            p.at = at;
             return p;
         }
+    }
     p.ok = true;
     return p;
 }

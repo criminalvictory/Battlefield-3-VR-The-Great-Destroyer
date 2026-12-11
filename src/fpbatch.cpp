@@ -146,7 +146,8 @@ void Install() {
     int failed = -1;
     if (!fpbatch::CodeAsRead(Read, &failed)) {
         g_failed = true;
-        Log("FP batches: the game's code isn't as read at %08X (%s): the probe stays off, nothing hooked", failed >= 0 ? fpbatch::kCode[failed].at : 0u,
+        Log("FP batches: the game's code isn't as read at %08X (%s): the probe stays off, nothing hooked",
+            failed >= 0 ? static_cast<unsigned>(fpbatch::kCode[failed].at) : 0u,
             failed >= 0 ? fpbatch::kCode[failed].what : "?");
         return;
     }
@@ -188,7 +189,8 @@ void SetEnabled(bool on) {
         Log("FP batches: the probe on (weapon.txt fpbatchlog 1): the game's camera set (%08X) hooked for its two calls from the first-person batch camera "
             "(%08X: the view's own first-person camera, returning to %08X, and the transform made relative to the batch's origin, returning to %08X), "
             "the game's code as read at %d places; a line a second for each kind of batch, with the draws made with its camera",
-            fpbatch::kSetter, fpbatch::kBatchCamera, fpbatch::kAbsReturn, fpbatch::kRelReturn, fpbatch::kCodeCount);
+            static_cast<unsigned>(fpbatch::kSetter), static_cast<unsigned>(fpbatch::kBatchCamera), static_cast<unsigned>(fpbatch::kAbsReturn),
+            static_cast<unsigned>(fpbatch::kRelReturn), fpbatch::kCodeCount);
     else
         Log("FP batches: the probe off: the hook turned off, nothing of it runs");
 }
@@ -232,6 +234,8 @@ void SetLog(bool on) {
 }
 
 void OnFrame() {
+    if (!gamebuild::Known())  // a bf3.exe the mod has no table for: nothing hooked
+        return;
     const bool wanted = g_wanted.load(std::memory_order_relaxed);
     if (wanted && !g_made && !g_failed)
         Install();

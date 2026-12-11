@@ -46,7 +46,8 @@
 //   l2, l3  the review's fixes of 2026-12-02 that only the game runs, read from the same tree: src\grenades.cpp (a drop only steered, a test's dud
 //           made or no throw, the dud put back only where the M67's data still names it, no throw mid-way through the launcher's shot or a reload,
 //           the hands stale by frames, the probe's written numbers and gravity) and src\hands.cpp (every module leaves a grenade's hand alone)
-//   g1      every offset of the game's data grenade.h writes or reads, against bf3_mem.exe's own reflection (build\bf3_mem.exe; SKIP without it)
+//   g1      every offset of the game's data grenade.h writes or reads, against bf3_mem.exe's own reflection (build\bf3_mem.exe; SKIP without it);
+//           g1b the same against the 2026-12-10 update's (build\bf3_mem_20261210_update.exe): the offsets one for both builds
 // The grenade in the hand and the instant throw (src/grenadedraw.h, grenaderows.h, m67rows.h; docs/research/grenade-hand.md):
 //   p5-p8   grenades.txt's words for it: their defaults, none of them doing anything with grenades 0, each read, the refusals, instant by steer (and
 //           refused with steer 0), the hands' view forced only by a throw's own copy drawn, late and lead, visual and deploy only with the instant copy
@@ -1871,11 +1872,13 @@ int Offset(const std::vector<Field>& fields, const char* name, uint32_t* type = 
         }
     return -1;
 }
-void RowReflection() {
+void RowReflection(const char* file, const char* id) {
     ImageFile m;
+    char path[128];
+    std::snprintf(path, sizeof(path), "build\\%s", file);
     {
         FILE* f = nullptr;
-        if (fopen_s(&f, "build\\bf3_mem.exe", "rb") == 0 && f) {
+        if (fopen_s(&f, path, "rb") == 0 && f) {
             std::fseek(f, 0, SEEK_END);
             const long size = std::ftell(f);
             std::fseek(f, 0, SEEK_SET);
@@ -1888,7 +1891,9 @@ void RowReflection() {
         }
     }
     if (m.bytes.size() < 0x2000000) {
-        Skip("g1", "no build\\bf3_mem.exe (bf3.exe 1.6.0.0 decrypted) from the project folder: the offsets against the game's own reflection not checked");
+        char why[200];
+        std::snprintf(why, sizeof(why), "no %s (a bf3.exe decrypted) from the project folder: the offsets against the game's own reflection not checked", path);
+        Skip(id, why);
         return;
     }
     using namespace grenade::data;
@@ -1963,8 +1968,10 @@ void RowReflection() {
     }
     const int n = static_cast<int>(sizeof(wants) / sizeof(wants[0]));
     const bool types = TypeName(m, shotType) == "ShotConfigData" && TypeName(m, logicType) == "FireLogicData" && TypeName(m, holdType) == "HoldAndReleaseData";
-    Report("g1", "every offset of the game's data grenade.h writes or reads, against bf3_mem.exe's own reflection (FiringFunctionData's Shot and FireLogic, "
-                 "HoldAndRelease, the projectile's data, the grenade's, WeaponFiringData's)",
+    char what[300];
+    std::snprintf(what, sizeof(what), "every offset of the game's data grenade.h writes or reads, against %s's own reflection (FiringFunctionData's Shot and "
+                  "FireLogic, HoldAndRelease, the projectile's data, the grenade's, WeaponFiringData's)", file);
+    Report(id, what,
            right == n && types && firing && projectile && grenadeData && weaponFiring,
            "%d of %d as grenade.h has them%s%s; Shot at +0x%X (%s), FireLogic at +0x%X (%s), HoldAndRelease at +0x%X (%s)", right, n, wrong.empty() ? "" : ": ",
            wrong.c_str(), shot, TypeName(m, shotType).c_str(), logic, TypeName(m, logicType).c_str(), hold, TypeName(m, holdType).c_str());
@@ -3746,7 +3753,8 @@ int main() {
     RowSource();
     RowSourceFixes();
     RowSourceHand();
-    RowReflection();
+    RowReflection("bf3_mem.exe", "g1");
+    RowReflection("bf3_mem_20261210_update.exe", "g1b");
     std::printf("%d of %d checks failed%s\n", g_failed, g_counted, g_skipped ? " (some skipped)" : "");
     return g_failed;
 }

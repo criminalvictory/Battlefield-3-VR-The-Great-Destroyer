@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "gamebuild.h"
 #include "log.h"
 #include "pad.h"
 #include "qte.h"
@@ -48,8 +49,8 @@ bool GlobalValid(uint32_t global) {
     return global >= g_base && global < g_imageEnd && !(global & 3);
 }
 
-// The game's image by its headers: its size, and its code (the executable sections). Headers that can't be read or make no sense: 1.6.0.0's
-// own numbers (its .text; an address found there is still checked like any other).
+// The game's image by its headers: its size, and its code (the executable sections). Headers that can't be read or make no sense: the running
+// build's own numbers (its .text, gamebuild.h's kInfo; an address found there is still checked like any other).
 void Image() {
     const GameReader read;
     IMAGE_DOS_HEADER dos{};
@@ -75,11 +76,12 @@ void Image() {
         }
     }
     if (!g_codeCount) {
-        g_imageEnd = g_base + 0x208A000;
+        g_imageEnd = g_base + 0x208A000;  // (both builds' size)
         g_code[0].begin = g_base + 0x1000;
-        g_code[0].end = g_base + 0x1AF0000;
+        g_code[0].end = g_base + gamebuild::kInfo[gamebuild::Current()].codeEndRva;
         g_codeCount = 1;
-        Log("QTE: the game's headers gave no code section: 1.6.0.0's own (%08X-%08X) is taken", g_code[0].begin, g_code[0].end);
+        Log("QTE: the game's headers gave no code section: %s's own (%08X-%08X) is taken", gamebuild::Name(gamebuild::Current()), g_code[0].begin,
+            g_code[0].end);
     }
 }
 
@@ -98,13 +100,14 @@ bool Found() {
             return false;
         }
         Image();
-        // Where bf3.exe 1.6.0.0 has the signature, first: there, it's the only candidate (the code's other find is another manager's).
+        // Where this bf3.exe has the signature (gamebuild.h), first: there, it's the only candidate (the code's other find is another manager's).
         uint8_t code[qtelist::kSignatureSize] = {};
         if (read(g_base + qtelist::kSignatureAt, code, sizeof(code)) && qtelist::SignatureAt(code) && GlobalValid(qtelist::SignatureGlobal(code))) {
             qtelist::AddCandidate(g_candidates, qtelist::SignatureGlobal(code), g_base + qtelist::kSignatureAt);
             g_find = Find::kPicking;
-            Log("QTE: the trigger manager's signature is in the game's code where 1.6.0.0 has it (%08X): its pointer at %08X, taken once the manager's type bears it out",
-                g_base + qtelist::kSignatureAt, g_candidates.global[0]);
+            Log("QTE: the trigger manager's signature is in the game's code where this bf3.exe has it (%08X): its pointer at %08X, taken once the manager's type "
+                "bears it out",
+                static_cast<unsigned>(g_base + qtelist::kSignatureAt), g_candidates.global[0]);
         } else {
             g_codeAt = 0;
             g_unread = 0;
@@ -112,7 +115,7 @@ bool Found() {
             g_scan.at = g_code[0].begin;
             g_scan.end = g_code[0].end;
             g_find = Find::kScanning;
-            Log("QTE: the trigger manager's signature isn't where 1.6.0.0 has it: the game's code (%d section%s from %08X) is looked through, a megabyte a frame",
+            Log("QTE: the trigger manager's signature isn't where this bf3.exe has it: the game's code (%d section%s from %08X) is looked through, a megabyte a frame",
                 g_codeCount, g_codeCount == 1 ? "" : "s", g_code[0].begin);
         }
     }
@@ -129,9 +132,9 @@ bool Found() {
             return false;
         }
         const int finds = g_candidates.count;
-        qtelist::AddCandidate(g_candidates, g_base + qtelist::kManagerGlobal, 0);  // (1.6.0.0's address too, as one more to be borne out)
+        qtelist::AddCandidate(g_candidates, g_base + qtelist::kManagerGlobal, 0);  // (this build's address too, as one more to be borne out)
         g_find = Find::kPicking;
-        Log("QTE: the game's code looked through (%d pages unread): the signature found %d time%s; with 1.6.0.0's address %d place%s to try, the one "
+        Log("QTE: the game's code looked through (%d pages unread): the signature found %d time%s; with this bf3.exe's address %d place%s to try, the one "
             "leading to the manager's type is taken",
             g_unread, finds, finds == 1 ? "" : "s", g_candidates.count, g_candidates.count == 1 ? "" : "s");
     }
@@ -144,7 +147,7 @@ bool Found() {
                 "presses what the game's live triggers await",
                 g_global, g_candidates.found[pick]);
         else
-            Log("QTE: the trigger manager's pointer is at %08X (1.6.0.0's address; no signature led to it), borne out by the manager's type: a fresh "
+            Log("QTE: the trigger manager's pointer is at %08X (this bf3.exe's address; no signature led to it), borne out by the manager's type: a fresh "
                 "squeeze of either grip presses what the game's live triggers await",
                 g_global);
         return true;
@@ -313,9 +316,9 @@ void ProveFights() {
             "CountDownEntity %08X, the connected bus %08X, LogicPrefabBlueprint %08X): a fist fight's open prompt is read from its gates",
             qtefight::kProofs, g_fightTypes.gate, g_fightTypes.select, g_fightTypes.count, g_fightTypes.bus, g_fightTypes.prefab);
     else
-        Log("QTE fight: %s isn't as bf3.exe 1.6.0.0 has it (looked for at %08X): the fights' reader is off for this run; a fist fight's six quick-time "
+        Log("QTE fight: %s isn't as this bf3.exe has it (%s; looked for at %08X): the fights' reader is off for this run; a fist fight's six quick-time "
             "triggers press nothing, never a guess (the single quick-time events are answered as before)",
-            qtefight::ProofName(p.failed), p.at);
+            qtefight::ProofName(p.failed), gamebuild::Name(gamebuild::Current()), p.at);
 }
 
 void SayFightEvents(const qtefight::Frame& f, bool fightsOn) {
@@ -542,6 +545,8 @@ namespace qtewatch {
 
 Frame Update(bool scripted, bool fights, unsigned barred, bool ride) {
     Frame frame;
+    if (!gamebuild::Known())  // a bf3.exe the mod has no table for: nothing of the game's read (said once at the start)
+        return frame;
     const bool found = Found();
     if (g_base && g_proved == Proved::kNotYet)
         ProveFights();  // (once a run, as soon as the game's image is known)
@@ -611,6 +616,8 @@ Frame Update(bool scripted, bool fights, unsigned barred, bool ride) {
 bool FireDown(bool* read) {
     if (read)
         *read = false;
+    if (!gamebuild::Known())
+        return false;
     const uint32_t base = g_base ? g_base : static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
     if (!base)
         return false;

@@ -37,20 +37,23 @@
 #include <cstring>
 #include <type_traits>
 
+#include "gamebuild.h"
+
 namespace fpbatch {
 
 // ---- The game's code ----
+// (Its addresses and bytes as the build the mod was made for has them, as everywhere above: gamebuild.h gives the running build's own.)
 
-constexpr uint32_t kSetter = 0x006BBFC0;              // the camera block's transform set
-constexpr uint32_t kBatchCamera = 0x010181B0;         // the first-person batch's camera
-constexpr uint32_t kRelReturn = 0x01018422;           // after the set of the transform made relative to the batch's origin
-constexpr uint32_t kAbsReturn = 0x010183BA;           // after the set of the view's own first-person camera
-constexpr uint32_t kBatchCameraReturn = 0x0101AD79;   // where 0x010181B0 returns to in its one caller
+constexpr gamebuild::Va kSetter = 0x006BBFC0;              // the camera block's transform set
+constexpr gamebuild::Va kBatchCamera = 0x010181B0;         // the first-person batch's camera
+constexpr gamebuild::Va kRelReturn = 0x01018422;           // after the set of the transform made relative to the batch's origin
+constexpr gamebuild::Va kAbsReturn = 0x010183BA;           // after the set of the view's own first-person camera
+constexpr gamebuild::Va kBatchCameraReturn = 0x0101AD79;   // where 0x010181B0 returns to in its one caller
 
 // Every place the probe goes by, as read: the hook is made only if each is so in the running game (code bytes, as the decrypted image has
 // them; the setter whole, so nothing else has patched it; the one number the origin is tested against).
 struct Code {
-    uint32_t at;
+    gamebuild::Va at;
     const char* bytes;  // hex, a space between bytes
     const char* what;
 };
@@ -117,13 +120,15 @@ inline size_t ParseHex(const char* text, uint8_t* out, size_t most) {
     return n;
 }
 
-// Whether every place of kCode reads so, by read(at, out, size) (guarded); the first that doesn't, in failed.
+// Whether every place of kCode reads so in the running build (its own bytes at its own places: gamebuild::Pattern; none in a build the mod has
+// no table for), by read(at, out, size) (guarded); the first that doesn't, in failed.
 template <class Read>
 bool CodeAsRead(Read&& read, int* failed = nullptr) {
     for (int i = 0; i < kCodeCount; ++i) {
         uint8_t want[kCodeMost], now[kCodeMost];
-        const size_t n = ParseHex(kCode[i].bytes, want, sizeof(want));
-        if (!n || !read(kCode[i].at, now, n) || std::memcmp(want, now, n) != 0) {
+        const char* bytes = gamebuild::Pattern(gamebuild::Key(kCode[i].at), kCode[i].bytes);
+        const size_t n = bytes ? ParseHex(bytes, want, sizeof(want)) : 0;
+        if (!n || !read(static_cast<uint32_t>(kCode[i].at), now, n) || std::memcmp(want, now, n) != 0) {
             if (failed)
                 *failed = i;
             return false;

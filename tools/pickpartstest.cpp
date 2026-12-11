@@ -20,7 +20,8 @@
 //   T8  the entry the game draws (011BB9D0's two passes)
 //   T9  alignment: every matrix handed to the game 16-byte aligned; a misaligned one refused, never handed on
 //   T10 what each switch value draws; parts 2 one sight on one pickup
-//   T11 the real tables against build\bf3_mem.exe when it's there
+//   T11 the real tables against build\bf3_mem.exe when it's there; T11b against build\bf3_mem_20261210_update.exe (the 2026-12-10 update), each row
+//       at that build's own place with its own hash, bytes and word (gamebuild.h); in each, the class test's getters looked for by their form
 //   T12 the collector's rules: slot 47's test, the kinds it draws from a stand-in, a stand-in's every byte, the light's handle, the entry the pose is
 //       taken from, a row written and read (a row being written refused), a row's holds (the row written meanwhile: none), the call slots
 //   T13 the collector hooked (the game's own collector the test's, reading each element as the game's does): parts 1 passes through; parts 3 hands
@@ -1849,15 +1850,16 @@ void T14() {
     Check(Live() == 0 && g_rowsLive == 0, "T14", "all gone: nothing live, no row");
 }
 
-void T11() {
+// The real tables against one build's image beside the test (SKIP without it), each row at that build's own place with its own hash, bytes and word.
+void T11One(const wchar_t* file, gamebuild::Build build, const char* id) {
     wchar_t self[MAX_PATH];
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     std::wstring image = self;
-    image = image.substr(0, image.find_last_of(L'\\') + 1) + L"bf3_mem.exe";
+    image = image.substr(0, image.find_last_of(L'\\') + 1) + file;
     FILE* f = nullptr;
     _wfopen_s(&f, image.c_str(), L"rb");
     if (!f) {
-        std::printf("SKIP T11 the real tables against bf3_mem.exe: not beside the test\n");
+        std::printf("SKIP %s the real tables against %ls: not beside the test\n", id, file);
         return;
     }
     fseek(f, 0, SEEK_END);
@@ -1866,55 +1868,44 @@ void T11() {
     std::vector<uint8_t> img(static_cast<size_t>(size));
     fread(img.data(), 1, img.size(), f);
     fclose(f);
+    gamebuild::Set(build);
     auto at = [&](uintptr_t va, size_t n) -> const uint8_t* {
         return va >= 0x400000 && va - 0x400000 + n <= img.size() ? img.data() + (va - 0x400000) : nullptr;
     };
     int codes = 0, bytes = 0, words = 0;
     for (const pickparts::Code& c : pickparts::kCode)
-        if (const uint8_t* p = at(c.at, c.size); p && pickparts::Fnv(p, c.size) == c.fnv)
+        if (const uint8_t* p = at(c.at, c.size); p && pickparts::Fnv(p, c.size) == gamebuild::Fnv(gamebuild::Key(c.at), c.size, c.fnv))
             ++codes;
         else
-            std::printf("      not as read in bf3_mem.exe: %s\n", c.what);
+            std::printf("      not as read in %ls: %s\n", file, c.what);
     for (const pickparts::Bytes& b : pickparts::kBytes)
-        if (const uint8_t* p = at(b.at, b.size); p && std::memcmp(p, b.bytes, b.size) == 0)
+        if (const uint8_t* p = at(b.at, b.size); p && gamebuild::Same(gamebuild::Key(b.at), b.bytes, p, b.size))
             ++bytes;
         else
-            std::printf("      not as read in bf3_mem.exe: %s\n", b.what);
+            std::printf("      not as read in %ls: %s\n", file, b.what);
     for (const pickparts::Word& w : pickparts::kWords) {
-        uint32_t v = 0;
+        uint32_t v = 0, is = 0;
         if (const uint8_t* p = at(w.at, w.size)) {
             std::memcpy(&v, p, w.size);
-            if (v == w.value) {
+            if (gamebuild::Word(gamebuild::Key(w.at), w.value, is) && v == is) {
                 ++words;
                 continue;
             }
         }
-        std::printf("      not as read in bf3_mem.exe: %s\n", w.what);
+        std::printf("      not as read in %ls: %s\n", file, w.what);
     }
-    char what[200];
-    snprintf(what, sizeof(what), "the DLL's own tables against build\\bf3_mem.exe: %d of %d functions, %d of %d byte rows, %d of %d words as read", codes,
-             static_cast<int>(std::size(pickparts::kCode)), bytes, static_cast<int>(std::size(pickparts::kBytes)), words,
+    char what[300];
+    snprintf(what, sizeof(what), "the DLL's own tables against build\\%ls (%s): %d of %d functions, %d of %d byte rows, %d of %d words as read", file,
+             gamebuild::Name(build), codes, static_cast<int>(std::size(pickparts::kCode)), bytes, static_cast<int>(std::size(pickparts::kBytes)), words,
              static_cast<int>(std::size(pickparts::kWords)));
     Check(codes == static_cast<int>(std::size(pickparts::kCode)) && bytes == static_cast<int>(std::size(pickparts::kBytes)) &&
               words == static_cast<int>(std::size(pickparts::kWords)),
-          "T11", what);
-    // The getters the class test reads are of that form in the image: WeaponRegularSocketObjectData's and the mesh assets' (their types at 023F5084
-    // and 023D1AF0, whose class ids the ranges at 023F5098 and 023D1B04 start with), in the ctr section, each the first slot of a vtable in the
-    // read-only data.
-    const uint8_t objectGetter[] = {0xB8, 0x84, 0x50, 0x3F, 0x02, 0xC3}, meshGetter[] = {0xB8, 0xF0, 0x1A, 0x3D, 0x02, 0xC3};
-    const uint8_t* og = at(0x01FAD150, 6);
-    const uint8_t* mg = at(0x01F21440, 6);
-    const uint8_t* ov = at(0x021B60FC, 4);
-    const uint8_t* mv = at(0x02092B1C, 4);
-    uint32_t ovf = 0, mvf = 0;
-    if (ov)
-        std::memcpy(&ovf, ov, 4);
-    if (mv)
-        std::memcpy(&mvf, mv, 4);
-
-    Check(og && mg && std::memcmp(og, objectGetter, 6) == 0 && std::memcmp(mg, meshGetter, 6) == 0 && ovf == 0x01FAD150 && mvf == 0x01F21440, "T11",
-          "the type getters of the game's form, each named in the read-only data");
-    // ... and the section they're in is code: what ImageRanges takes from the headers as the second code range.
+          id, what);
+    // The section the class test's getters are in, ctr: what ImageRanges takes from the headers as the second code range; and where each section is.
+    struct Section {
+        uint32_t from, to, flags;
+    };
+    std::vector<Section> all;
     uint32_t peAt = 0, ctrFrom = 0, ctrTo = 0, ctrFlags = 0;
     uint16_t sections = 0, optional = 0;
     if (const uint8_t* h = at(0x40003C, 4))
@@ -1924,12 +1915,71 @@ void T11() {
     if (const uint8_t* h = at(0x400000 + peAt + 20, 2))
         std::memcpy(&optional, h, 2);
     for (int i = 0; i < sections && i < 64; ++i)
-        if (const uint8_t* s = at(0x400000 + peAt + 24 + optional + 40 * i, 40); s && std::memcmp(s, "ctr\0\0\0\0\0", 8) == 0) {
-            uint32_t size = 0, va = 0;
-            std::memcpy(&size, s + 8, 4), std::memcpy(&va, s + 12, 4), std::memcpy(&ctrFlags, s + 36, 4);
-            ctrFrom = 0x400000 + va, ctrTo = ctrFrom + size;
+        if (const uint8_t* s = at(0x400000 + peAt + 24 + optional + 40 * i, 40)) {
+            uint32_t vsize = 0, va = 0, flags = 0;
+            std::memcpy(&vsize, s + 8, 4), std::memcpy(&va, s + 12, 4), std::memcpy(&flags, s + 36, 4);
+            all.push_back({0x400000 + va, 0x400000 + va + vsize, flags});
+            if (std::memcmp(s, "ctr\0\0\0\0\0", 8) == 0)
+                ctrFrom = 0x400000 + va, ctrTo = ctrFrom + vsize, ctrFlags = flags;
         }
-    Check(ctrFrom <= 0x01F21440 && 0x01FAD150 < ctrTo && (ctrFlags & 0x20000000), "T11", "the getters' section, ctr, is executable code in the headers");
+    const auto flagsAt = [&](uint32_t va) -> uint32_t {
+        for (const Section& s : all)
+            if (va >= s.from && va < s.to)
+                return s.flags;
+        return 0;
+    };
+    // The getters the class test reads are of that form in the image: WeaponRegularSocketObjectData's and the mesh assets' (their types 0x14 before
+    // the ranges whose class ids the class test reads: 023F5084 and 023D1AF0 in the original build, the ranges at 023F5098 and 023D1B04), each in
+    // ctr, the first slot of a vtable in data that isn't code; one getter so named each. Looked for by that form (B8 <its type> C3) in the image.
+    const auto getter = [&](uint32_t type, uint32_t& code, uint32_t& vtable) {
+        uint8_t form[6] = {0xB8, 0, 0, 0, 0, 0xC3};
+        std::memcpy(form + 1, &type, 4);
+        int named = 0;
+        for (uint32_t va = ctrFrom; va + 6 <= ctrTo; ++va) {
+            const uint8_t* p = at(va, 6);
+            if (!p || std::memcmp(p, form, 6) != 0)
+                continue;
+            for (size_t o = 0; o + 4 <= img.size(); o += 4) {
+                uint32_t word = 0;
+                std::memcpy(&word, img.data() + o, 4);
+                if (word == va && !(flagsAt(0x400000 + static_cast<uint32_t>(o)) & 0x20000000)) {
+                    ++named, code = va, vtable = 0x400000 + static_cast<uint32_t>(o);
+                    break;
+                }
+            }
+        }
+        return named == 1;
+    };
+    // A type info's name: its data's first word.
+    const auto typeName = [&](uint32_t type) -> std::string {
+        uint32_t data = 0, name = 0;
+        const uint8_t* p = at(type, 4);
+        if (!p)
+            return "";
+        std::memcpy(&data, p, 4);
+        if (!(p = at(data, 4)))
+            return "";
+        std::memcpy(&name, p, 4);
+        const uint8_t* s = at(name, 1);
+        return s ? std::string(reinterpret_cast<const char*>(s), strnlen(reinterpret_cast<const char*>(s), img.size() - (name - 0x400000))) : "";
+    };
+    const uint32_t objectType = static_cast<uint32_t>(gamebuild::MapVa(build, 0x023F5098)) - 0x14,
+                   meshType = static_cast<uint32_t>(gamebuild::MapVa(build, 0x023D1B04)) - 0x14;
+    uint32_t og = 0, ov = 0, mg = 0, mv = 0;
+    const bool objectFound = getter(objectType, og, ov), meshFound = getter(meshType, mg, mv);
+    // In the original build where they were read: 01FAD150 in the vtable at 021B60FC, 01F21440 in the one at 02092B1C.
+    const bool original = build != gamebuild::kOriginal || (og == 0x01FAD150 && ov == 0x021B60FC && mg == 0x01F21440 && mv == 0x02092B1C);
+    snprintf(what, sizeof(what), "the type getters of the game's form, each named in data that isn't code: WeaponRegularSocketObjectData's at %08X (its "
+             "vtable %08X), the mesh assets' at %08X (%08X); the types so named (\"%s\", \"%s\")", og, ov, mg, mv, typeName(objectType).c_str(),
+             typeName(meshType).c_str());
+    Check(objectFound && meshFound && original && typeName(objectType) == "WeaponRegularSocketObjectData" && typeName(meshType) == "MeshAsset", id, what);
+    Check(ctrFrom <= std::min(og, mg) && std::max(og, mg) < ctrTo && (ctrFlags & 0x20000000), id, "the getters' section, ctr, is executable code in the headers");
+    gamebuild::Set(gamebuild::kOriginal);
+}
+
+void T11() {
+    T11One(L"bf3_mem.exe", gamebuild::kOriginal, "T11");
+    T11One(L"bf3_mem_20261210_update.exe", gamebuild::kUpdate1210, "T11b");
 }
 
 }  // namespace

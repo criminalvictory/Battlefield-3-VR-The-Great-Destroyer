@@ -27,7 +27,8 @@
 //   t8  its holster (holster.h): the AT4 in slot 0 with the Mk11 in slot 1 (the scene's kit on Swordbreaker): behind the neck, the Mk11 at the left
 //       shoulder; with no secondary: the left shoulder
 //   t9  the game's use (SKIP without build\bf3_mem.exe): every row pickups.cpp checks it by (its code's FNV-1a 64, its bytes, its words) as the image
-//       has them, and each row word for word in src/pickups.cpp
+//       has them, and each row word for word in src/pickups.cpp; t9b the same rows against build\bf3_mem_20261210_update.exe (the 2026-12-10
+//       update), each at that build's own place with its own hash, bytes and word (gamebuild.h)
 //   t10 its rocket's start (src/at4shot.h, SKIP without build\survey\AT4R_R10_scan.txt): the roof's dump of its FiringFunctionData is its own; the
 //       same with the SMAW's, the RPG-7's or the enemies' RPG-7's numbers, or another class, never; its start as last written there, never another's
 //   t10b the SMAW's alike (skin.cpp's ClearLauncherSpread, its writer and its putting back): the roof's two exact matches the AT4's and the
@@ -1181,33 +1182,37 @@ int main(int argc, char** argv) {
               what);
     }
 
-    // ---- t9: the game's use against the image ----
-    {
+    // ---- t9: the game's use against the image; t9b: against the 2026-12-10 update's, by its own places and values (gamebuild.h) ----
+    for (const gamebuild::Build build : {gamebuild::kOriginal, gamebuild::kUpdate1210}) {
+        const bool original = build == gamebuild::kOriginal;
+        const char* const file = original ? "bf3_mem.exe" : "bf3_mem_20261210_update.exe";
+        const char* const id = original ? "t9" : "t9b";
         Image image;
-        if (!image.Load(dir + "\\bf3_mem.exe")) {
-            Skip("t9 the game's use (bf3_mem.exe not there)");
-        } else {
-            const std::string pickups = ReadText("src\\pickups.cpp");
-            int code = 0, bytes = 0, words = 0, written = 0;
-            for (const CodeRow& r : kUseCode) {
-                std::vector<uint8_t> b(r.size);
-                code += image.Read(r.at, b.data(), b.size()) && Fnv(b.data(), b.size()) == r.fnv;
-                written += !pickups.empty() && pickups.find(r.text) != std::string::npos;
-            }
-            for (const BytesRow& r : kUseBytes) {
-                std::vector<uint8_t> b(r.size);
-                bytes += image.Read(r.at, b.data(), b.size()) && std::memcmp(b.data(), r.bytes, r.size) == 0;
-            }
-            for (const WordRow& r : kUseWords) {
-                uint32_t v = 0;
-                words += image.Read(r.at, &v, r.size) && v == r.value;
-                written += !pickups.empty() && pickups.find(r.text) != std::string::npos;
-            }
-            const int codes = static_cast<int>(std::size(kUseCode)), byteRows = static_cast<int>(std::size(kUseBytes)), wordRows = static_cast<int>(std::size(kUseWords));
-            std::snprintf(what, sizeof(what), "t9 the game's use as bf3_mem.exe has it: %d of %d pieces of code by their FNV-1a 64, %d of %d runs of bytes, %d of %d words; %d of %d rows word for word in src\\pickups.cpp",
-                          code, codes, bytes, byteRows, words, wordRows, written, codes + wordRows);
-            Check(code == codes && bytes == byteRows && words == wordRows && written == codes + wordRows, what);
+        if (!image.Load(dir + "\\" + file)) {
+            std::snprintf(what, sizeof(what), "%s the game's use (%s not there)", id, file);
+            Skip(what);
+            continue;
         }
+        const std::string pickups = ReadText("src\\pickups.cpp");
+        int code = 0, bytes = 0, words = 0, written = 0;
+        for (const CodeRow& r : kUseCode) {
+            std::vector<uint8_t> b(r.size);
+            code += image.Read(gamebuild::MapVa(build, r.at), b.data(), b.size()) && Fnv(b.data(), b.size()) == gamebuild::Fnv(build, r.at, r.size, r.fnv);
+            written += !pickups.empty() && pickups.find(r.text) != std::string::npos;
+        }
+        for (const BytesRow& r : kUseBytes) {
+            std::vector<uint8_t> b(r.size);
+            bytes += image.Read(gamebuild::MapVa(build, r.at), b.data(), b.size()) && gamebuild::Same(build, r.at, r.bytes, b.data(), r.size);
+        }
+        for (const WordRow& r : kUseWords) {
+            uint32_t v = 0, is = 0;
+            words += image.Read(gamebuild::MapVa(build, r.at), &v, r.size) && gamebuild::Word(build, r.at, r.value, is) && v == is;
+            written += !pickups.empty() && pickups.find(r.text) != std::string::npos;
+        }
+        const int codes = static_cast<int>(std::size(kUseCode)), byteRows = static_cast<int>(std::size(kUseBytes)), wordRows = static_cast<int>(std::size(kUseWords));
+        std::snprintf(what, sizeof(what), "%s the game's use as %s has it (%s): %d of %d pieces of code by their FNV-1a 64, %d of %d runs of bytes, %d of %d words; %d of %d rows word for word in src\\pickups.cpp",
+                      id, file, gamebuild::Name(build), code, codes, bytes, byteRows, words, wordRows, written, codes + wordRows);
+        Check(code == codes && bytes == byteRows && words == wordRows && written == codes + wordRows, what);
     }
 
     // ---- t10: its rocket's start written in its own firing data alone (at4shot.h), against the roof's dump ----

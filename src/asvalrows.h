@@ -148,7 +148,7 @@ inline constexpr double kPullFrom = 5.031, kPullTo = 5.156, kLetGo = 5.266, kHom
 // or from below (by the hand's approach). Its hands FITTED from its own recordings (tools/magfit.cpp on them, given the Marines' gloves' records by
 // tools/dimagloves.cpp): on the magazine its tactical reload's hand while still seated (grip, 4.56 to 5.55 s), on the knob its empty reload's (vanilla,
 // 5.03 to 5.27 s), a fist from below (under).
-// Its base grip (Gun::baseHold, with the base grip on as every gun's: weapon.txt "magbase", on without the line since 0.1.22; only while this row is the
+// Its base grip (Gun::baseHold, with the base grip on as every gun's: weapon.txt "magbase 1", off without the line again since 0.1.23; only while this row is the
 // mod's, "asval 1"): the magazine standing on the palm by its floor plate, fitted on its own shape by tools/magfit.cpp base (src/magposes/asval_base.h,
 // 2026-12-09 evening).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},

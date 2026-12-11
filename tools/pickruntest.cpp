@@ -5,7 +5,8 @@
 // called directly. Each check prints PASS or FAIL, then the totals; the exit code is the number failed. Its pickups.txt is in a folder of its own
 // under the temp folder, never beside the DLL.
 //   R1  Verify: as read: the line, then the hook; a byte changed in a function, a call site, a float: off for the session, said once, nothing
-//       hooked; no level: nothing looked at. The real tables against build\bf3_mem.exe when it's there
+//       hooked; no level: nothing looked at. The real tables against build\bf3_mem.exe when it's there, and against
+//       build\bf3_mem_20261210_update.exe (the 2026-12-10 update; R1b), each row at that build's own place with its own hash, bytes and word
 //   R2  the hook: in right after the checks (unless off); "off" (pickups.txt, bf3vr.ini): never, and the hook once in passes straight through
 //   R3  a soldier that isn't the player's (another address; the same address with another data pointer): straight through, nothing published
 //   R4  the tick: the slots' triples, names, counts and words; the game's target with flag 4 clear, none with it set; published every tick; the
@@ -737,6 +738,60 @@ void Rebase(uint32_t entity) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 
+// The DLL's own tables against one build's image beside the test (SKIP without it), each row at that build's own place with its own hash, bytes and word.
+void RealTables(const wchar_t* file, gamebuild::Build build, const char* id) {
+    wchar_t self[MAX_PATH];
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    std::wstring image = self;
+    image = image.substr(0, image.find_last_of(L'\\') + 1) + file;
+    FILE* f = nullptr;
+    _wfopen_s(&f, image.c_str(), L"rb");
+    if (!f) {
+        std::printf("SKIP %s the real tables against %ls: not beside the test\n", id, file);
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    const long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    std::vector<uint8_t> img(static_cast<size_t>(size));
+    fread(img.data(), 1, img.size(), f);
+    fclose(f);
+    gamebuild::Set(build);
+    auto at = [&](uintptr_t va, size_t n) -> const uint8_t* {
+        return va >= 0x400000 && va - 0x400000 + n <= img.size() ? img.data() + (va - 0x400000) : nullptr;
+    };
+    int codes = 0, bytes = 0, words = 0;
+    for (const pickups::Code& c : pickups::kCode)
+        if (const uint8_t* p = at(c.at, c.size); p && pickups::Fnv(p, c.size) == gamebuild::Fnv(gamebuild::Key(c.at), c.size, c.fnv))
+            ++codes;
+        else
+            std::printf("      not as read in %ls: %s\n", file, c.what);
+    for (const pickups::Bytes& b : pickups::kBytes)
+        if (const uint8_t* p = at(b.at, b.size); p && gamebuild::Same(gamebuild::Key(b.at), b.bytes, p, b.size))
+            ++bytes;
+        else
+            std::printf("      not as read in %ls: %s\n", file, b.what);
+    for (const pickups::Word& w : pickups::kWords) {
+        uint32_t v = 0, is = 0;
+        if (const uint8_t* p = at(w.at, w.size)) {
+            std::memcpy(&v, p, w.size);
+            if (gamebuild::Word(gamebuild::Key(w.at), w.value, is) && v == is) {
+                ++words;
+                continue;
+            }
+        }
+        std::printf("      not as read in %ls: %s\n", file, w.what);
+    }
+    char what[300];
+    snprintf(what, sizeof(what), "the DLL's own tables against build\\%ls (%s): %d of %d functions, %d of %d byte rows, %d of %d words as read", file,
+             gamebuild::Name(build), codes, static_cast<int>(std::size(pickups::kCode)), bytes, static_cast<int>(std::size(pickups::kBytes)), words,
+             static_cast<int>(std::size(pickups::kWords)));
+    Check(codes == static_cast<int>(std::size(pickups::kCode)) && bytes == static_cast<int>(std::size(pickups::kBytes)) &&
+              words == static_cast<int>(std::size(pickups::kWords)),
+          id, what);
+    gamebuild::Set(gamebuild::kOriginal);
+}
+
 void R1() {
     Scene();
     Put<uint32_t>(g_worldCell, 0);  // no level yet
@@ -776,52 +831,9 @@ void R1() {
               "R1", what);
     }
 
-    // The real tables, against the image they were read from.
-    wchar_t self[MAX_PATH];
-    GetModuleFileNameW(nullptr, self, MAX_PATH);
-    std::wstring image = self;
-    image = image.substr(0, image.find_last_of(L'\\') + 1) + L"bf3_mem.exe";
-    FILE* f = nullptr;
-    _wfopen_s(&f, image.c_str(), L"rb");
-    if (!f) {
-        std::printf("SKIP R1 the real tables against bf3_mem.exe: not beside the test\n");
-        return;
-    }
-    fseek(f, 0, SEEK_END);
-    const long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    std::vector<uint8_t> img(static_cast<size_t>(size));
-    fread(img.data(), 1, img.size(), f);
-    fclose(f);
-    auto at = [&](uintptr_t va) -> const uint8_t* { return va >= 0x400000 && va - 0x400000 < img.size() ? img.data() + (va - 0x400000) : nullptr; };
-    int codes = 0, bytes = 0, words = 0;
-    for (const pickups::Code& c : pickups::kCode)
-        if (const uint8_t* p = at(c.at); p && c.at - 0x400000 + c.size <= img.size() && pickups::Fnv(p, c.size) == c.fnv)
-            ++codes;
-        else
-            std::printf("      not as read in bf3_mem.exe: %s\n", c.what);
-    for (const pickups::Bytes& b : pickups::kBytes)
-        if (const uint8_t* p = at(b.at); p && std::memcmp(p, b.bytes, b.size) == 0)
-            ++bytes;
-        else
-            std::printf("      not as read in bf3_mem.exe: %s\n", b.what);
-    for (const pickups::Word& w : pickups::kWords) {
-        uint32_t v = 0;
-        if (const uint8_t* p = at(w.at)) {
-            std::memcpy(&v, p, w.size);
-            if (v == w.value) {
-                ++words;
-                continue;
-            }
-        }
-        std::printf("      not as read in bf3_mem.exe: %s\n", w.what);
-    }
-    char what[200];
-    snprintf(what, sizeof(what), "the DLL's own tables against build\\bf3_mem.exe: %d of %d functions, %d of %d byte rows, %d of %d words as read", codes,
-             static_cast<int>(std::size(pickups::kCode)), bytes, static_cast<int>(std::size(pickups::kBytes)), words, static_cast<int>(std::size(pickups::kWords)));
-    Check(codes == static_cast<int>(std::size(pickups::kCode)) && bytes == static_cast<int>(std::size(pickups::kBytes)) &&
-              words == static_cast<int>(std::size(pickups::kWords)),
-          "R1", what);
+    // The real tables, against the images they were read from (the original build's) and mapped to (the 2026-12-10 update's).
+    RealTables(L"bf3_mem.exe", gamebuild::kOriginal, "R1");
+    RealTables(L"bf3_mem_20261210_update.exe", gamebuild::kUpdate1210, "R1b");
 }
 
 void R2() {

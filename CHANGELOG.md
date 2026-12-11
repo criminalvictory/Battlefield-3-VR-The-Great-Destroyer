@@ -4,6 +4,40 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-11: BF3 VR 0.1.23-prealpha, the mod repaired after EA's Battlefield 3 update (stage: pre-alpha, experimental)
+
+**EA's update of Battlefield 3 on December 10, 2026 broke the mod, and 0.1.23 repairs it.** If your Battlefield 3 has updated since
+December 10 (Steam updates it by itself), 0.1.22 and every version before it no longer work with it: the game starts and the headset
+connects, but the mod can't find the level, so there's no VR view and no gun in your hands. Download 0.1.23, unzip it into a new
+folder and start from there.
+
+**What happened**
+
+- The update (Steam build 27127625) rebuilt the game's program, `bf3.exe`. It's still version 1.6.0.0 and the same game, and none of
+  its data layouts changed, but almost all of its code moved to new places.
+- The mod finds the game's camera, soldier, guns, controls and scripted scenes at fixed places in that code, so after the update it
+  found none of them.
+
+**What 0.1.23 does**
+
+- Every place the mod uses in the game, 1,132 of them, was found again in the updated game, and each one was then checked a second
+  time on its own, against both versions of the game. None was missing.
+- The mod tells the two versions of `bf3.exe` apart as it starts and uses the right places for each, so 0.1.23 works on the updated
+  game and on the game as it was before the update. `build\launch.log` and "BF3 VR report.txt" say which one it found.
+- If the game is updated again to a version the mod doesn't know, the mod switches off everything that reads the game and says so in
+  its log and report ("bf3.exe build not known"): the game can't crash because of it, and the headset still starts. A new release of
+  the mod will then be needed.
+- Tried on the updated game in Operation Guillotine: the level, the guns in your slots, your stance, both eyes drawn at 72 frames a
+  second, and the mod's own in-game self-test (the game aiming where the gun points, the view staying still while the gun turns,
+  turning with the stick, the HUD in both eyes, the gun let go of and taken up again): all passed, as they did before the update.
+- The README and the release page now link the project's Ko-fi page, for anyone who'd like to support the work on the mod.
+
+**Also changed**
+
+- **The magazine held by its base is off again for everyone** (it was on by default in 0.1.22). It needs more work and comes back
+  in the polishing stage. Magazines are held by their middle, as before 0.1.22; `magbase 1` on a line of its own in
+  `build\weapon.txt` still turns it on, for anyone who'd like to try it as it is.
+
 ## 2026-12-10: BF3 VR 0.1.22-prealpha, a fresh magazine standing on your palm by its base (stage: pre-alpha, experimental)
 
 The first download since 0.1.21, with one change: the magazine held by its base, off in 0.1.21 unless you turned it on, is now on for

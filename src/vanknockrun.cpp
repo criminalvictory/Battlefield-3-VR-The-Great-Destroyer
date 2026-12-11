@@ -4,7 +4,8 @@
 // thread), so the mod's throw is made there, as the window opens, by the game's own handler (MinHook's way past the hook, as the game's own call goes):
 // nothing of the mod's runs on the game's thread but these two, a few guarded reads, and that one call. The render thread: the word, the hooks put on,
 // the soldier handed to the game's thread, the log (the game's thread notes, the render thread says). Every address is a VA in build\bf3_mem.exe (bf3.exe
-// 1.6.0.0, never relocated: the game always loads at 0x400000, as pickups.cpp and footsteps.cpp take it), read 2026-12-03.
+// 1.6.0.0, never relocated: the game always loads at 0x400000, as pickups.cpp and footsteps.cpp take it), read 2026-12-03. (Every address, byte, hash
+// and word here is that build's: gamebuild.h gives the running build's own.)
 
 #include "vanknockrun.h"
 
@@ -21,6 +22,7 @@
 #include "aim.h"
 #include "camera.h"
 #include "depth3d.h"
+#include "gamebuild.h"
 #include "god.h"
 #include "input.h"
 #include "log.h"
@@ -32,16 +34,16 @@ namespace {
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // The game's.
 
-constexpr uintptr_t kSyncVt = 0x0213C400;        // ClientEventSyncEntity's vtable (slot 0 00F86EF0: its type 023E97C8, class 0x1E0)
-constexpr uintptr_t kSyncEvent = 0x00F932C0;     // its event handler (slot 4): In (0xA23A0E7C) calls 00F89250, the sync told to the server
-constexpr uintptr_t kSignalVt = 0x02149460;      // ClientAnimationSignalEntity's vtable (slot 0 01090390: its type 023EB0F0, class 0x1CD)
-constexpr uintptr_t kSignalEvent = 0x010A8510;   // its event handler (slot 4): 0x19E2EA8D calls 01097740 (its Ant handles, from its data's Signal and
-                                                 // game states), then 010A6790 with 1 (010A6620: the animatables linked to it, the player's soldier;
-                                                 // the signal queued on each, and with Reset its reset): the event read only for its id (+4)
-constexpr uintptr_t kSignalDataVt = 0x021B0A94;  // AnimationSignalEntityData's vtable (slot 0 01FA0ED0: its type 023F2FFC)
-constexpr uintptr_t kSyncDataVt = 0x021B5D28;    // EventSyncEntityData's (slot 0 01FAE5F0: its type 023F57D4)
-constexpr uintptr_t kBusVt = 0x020793A8;         // the connected EntityBus's (qtefight.h kBusType)
-constexpr uintptr_t kSoldierVt = 0x020E1268;     // the server's soldier (pickups.cpp's soldierVt, god.cpp's kServerSoldierType)
+constexpr gamebuild::Va kSyncVt = 0x0213C400;        // ClientEventSyncEntity's vtable (slot 0 00F86EF0: its type 023E97C8, class 0x1E0)
+constexpr gamebuild::Va kSyncEvent = 0x00F932C0;     // its event handler (slot 4): In (0xA23A0E7C) calls 00F89250, the sync told to the server
+constexpr gamebuild::Va kSignalVt = 0x02149460;      // ClientAnimationSignalEntity's vtable (slot 0 01090390: its type 023EB0F0, class 0x1CD)
+constexpr gamebuild::Va kSignalEvent = 0x010A8510;   // its event handler (slot 4): 0x19E2EA8D calls 01097740 (its Ant handles, from its data's Signal and
+                                                     // game states), then 010A6790 with 1 (010A6620: the animatables linked to it, the player's soldier;
+                                                     // the signal queued on each, and with Reset its reset): the event read only for its id (+4)
+constexpr gamebuild::Va kSignalDataVt = 0x021B0A94;  // AnimationSignalEntityData's vtable (slot 0 01FA0ED0: its type 023F2FFC)
+constexpr gamebuild::Va kSyncDataVt = 0x021B5D28;    // EventSyncEntityData's (slot 0 01FAE5F0: its type 023F57D4)
+constexpr gamebuild::Va kBusVt = 0x020793A8;         // the connected EntityBus's (qtefight.h kBusType)
+constexpr gamebuild::Va kSoldierVt = 0x020E1268;     // the server's soldier (pickups.cpp's soldierVt, god.cpp's kServerSoldierType)
 
 // Every entity: +0x0C its bus, +0x10 its data. A bus: +0x14 its flags (bits 29-30 its realm, 0 the client's), +0x1C its entities, +0x30 its compiled
 // info, whose +0x6C/+0x70 is the client's target table (data pointers, each once): an entity's place in it is its place in the entities (the bus's
@@ -54,7 +56,7 @@ constexpr uint32_t kEntityTransform = 0x1C, kEntityFlags = 8;
 
 // Every piece of the game's code this goes through, byte for byte, or by its FNV-1a 64.
 struct Bytes {
-    uintptr_t at;
+    gamebuild::Va at;
     const uint8_t* bytes;
     uint32_t size;
     const char* what;
@@ -86,7 +88,7 @@ constexpr Bytes kBytes[] = {
     {0x00551870, kGetEntityBytes, sizeof(kGetEntityBytes), "the bus's getEntity (its layout)"},
 };
 struct Code {
-    uintptr_t at;
+    gamebuild::Va at;
     uint32_t size;
     uint64_t fnv;
     const char* what;
@@ -97,20 +99,20 @@ constexpr Code kCode[] = {
     {0x010A6620, 356, 0x4F24F19CBD9F1E55ull, "the signal's animatables from its link"},
 };
 struct Word {
-    uintptr_t at;
+    gamebuild::Va at;
     uint32_t value;
     const char* what;
 };
 constexpr Word kWords[] = {
-    {kSyncVt + 0x00, 0x00F86EF0, "the event sync's slot 0 (its type)"},
-    {kSyncVt + 0x10, kSyncEvent, "the event sync's slot 4 (its event handler)"},
-    {kSignalVt + 0x00, 0x01090390, "the animation signal's slot 0 (its type)"},
-    {kSignalVt + 0x10, kSignalEvent, "the animation signal's slot 4 (its event handler)"},
+    {kSyncVt.old + 0x00, 0x00F86EF0, "the event sync's slot 0 (its type)"},
+    {kSyncVt.old + 0x10, kSyncEvent.old, "the event sync's slot 4 (its event handler)"},
+    {kSignalVt.old + 0x00, 0x01090390, "the animation signal's slot 0 (its type)"},
+    {kSignalVt.old + 0x10, kSignalEvent.old, "the animation signal's slot 4 (its event handler)"},
     {0x023E97C8 + 0x14, 0x01E001E0, "the event sync's class id"},
     {0x023EB0F0 + 0x14, 0x01CD01CD, "the animation signal's class id"},
     {kSignalDataVt, 0x01FA0ED0, "the animation signal data's slot 0"},
     {kSyncDataVt, 0x01FAE5F0, "the event sync data's slot 0"},
-    {kBusVt + 16 * 4, 0x00551870, "the bus's slot 16 (its getEntity)"},
+    {kBusVt.old + 16 * 4, 0x00551870, "the bus's slot 16 (its getEntity)"},
     {kSoldierVt, 0x00AB78B0, "the server soldier's slot 0"},
 };
 
@@ -362,28 +364,28 @@ uint64_t Fnv(const uint8_t* p, uint32_t n) {
     return h;
 }
 
-// Every check of the game's code and data; the first that fails, named (null: all as read).
+// Every check of the game's code and data, each as the running build has it (gamebuild.h); the first that fails, named (null: all as read).
 const char* FirstWrong() {
     for (const Bytes& b : kBytes) {
         uint8_t now[128];
-        if (b.size > sizeof(now) || !camera::SafeRead(b.at, now, b.size) || std::memcmp(now, b.bytes, b.size) != 0)
+        if (b.size > sizeof(now) || !camera::SafeRead(b.at, now, b.size) || !gamebuild::Same(gamebuild::Key(b.at), b.bytes, now, b.size))
             return b.what;
     }
     for (const Code& c : kCode) {
         uint8_t now[512];
-        if (c.size > sizeof(now) || !camera::SafeRead(c.at, now, c.size) || Fnv(now, c.size) != c.fnv)
+        if (c.size > sizeof(now) || !camera::SafeRead(c.at, now, c.size) || Fnv(now, c.size) != gamebuild::Fnv(gamebuild::Key(c.at), c.size, c.fnv))
             return c.what;
     }
     for (const Word& w : kWords) {
-        uint32_t now = 0;
-        if (!Read32(w.at, now) || now != w.value)
+        uint32_t now = 0, is = 0;
+        if (!Read32(w.at, now) || !gamebuild::Word(gamebuild::Key(w.at), w.value, is) || now != is)
             return w.what;
     }
     return nullptr;
 }
 
 void Hook() {
-    if (g_hooked || g_failed)
+    if (g_hooked || g_failed || !gamebuild::Known())  // (a bf3.exe the mod has no table for: never hooked; said once at the start)
         return;
     if (const char* wrong = FirstWrong()) {
         g_failed = true;
@@ -392,13 +394,13 @@ void Hook() {
     }
     void* syncOriginal = nullptr;
     void* signalOriginal = nullptr;
-    if (MH_CreateHook(reinterpret_cast<void*>(kSyncEvent), reinterpret_cast<void*>(&SyncHook), &syncOriginal) != MH_OK || !syncOriginal) {
+    if (MH_CreateHook(gamebuild::Ptr(kSyncEvent), reinterpret_cast<void*>(&SyncHook), &syncOriginal) != MH_OK || !syncOriginal) {
         g_failed = true;
         Log("Van knock-back: the event sync's handler couldn't be hooked: the game's own knock-back only");
         return;
     }
-    if (MH_CreateHook(reinterpret_cast<void*>(kSignalEvent), reinterpret_cast<void*>(&SignalHook), &signalOriginal) != MH_OK || !signalOriginal) {
-        MH_RemoveHook(reinterpret_cast<void*>(kSyncEvent));
+    if (MH_CreateHook(gamebuild::Ptr(kSignalEvent), reinterpret_cast<void*>(&SignalHook), &signalOriginal) != MH_OK || !signalOriginal) {
+        MH_RemoveHook(gamebuild::Ptr(kSyncEvent));
         g_failed = true;
         Log("Van knock-back: the animation signal's handler couldn't be hooked: the game's own knock-back only");
         return;
@@ -406,9 +408,9 @@ void Hook() {
     g_syncOriginal = reinterpret_cast<EventFn>(syncOriginal);
     g_signalOriginal = reinterpret_cast<EventFn>(signalOriginal);
     // The signal's first: a sync's In never finds its hook's original unset.
-    if (MH_EnableHook(reinterpret_cast<void*>(kSignalEvent)) != MH_OK || MH_EnableHook(reinterpret_cast<void*>(kSyncEvent)) != MH_OK) {
-        MH_DisableHook(reinterpret_cast<void*>(kSyncEvent));
-        MH_DisableHook(reinterpret_cast<void*>(kSignalEvent));
+    if (MH_EnableHook(gamebuild::Ptr(kSignalEvent)) != MH_OK || MH_EnableHook(gamebuild::Ptr(kSyncEvent)) != MH_OK) {
+        MH_DisableHook(gamebuild::Ptr(kSyncEvent));
+        MH_DisableHook(gamebuild::Ptr(kSignalEvent));
         g_failed = true;
         Log("Van knock-back: the hooks couldn't be turned on: the game's own knock-back only");
         return;

@@ -4,7 +4,8 @@
 // swap. The render thread: build\pickups.txt, the checks of the game's code and the hook, this frame's copies of what the game's thread published,
 // the swaps said and told to ammo, the requests, the log.
 // Every address is a VA in bf3_mem.exe (bf3.exe 1.6, not relocated: the game has always loaded at 0x400000), read 2026-11-06 and again 2026-11-12;
-// they're all in one table (g_at), so tools/pickruntest.cpp can point them at memory and functions of its own.
+// they're all in one table (g_at), so tools/pickruntest.cpp can point them at memory and functions of its own. (bf3_mem.exe's, as every address,
+// byte, hash and word here: the running build's own are gamebuild.h's, which g_at takes at the first frame, MapAddresses, and the checks go by.)
 
 #include "pickups.h"
 
@@ -25,6 +26,7 @@
 #include "ammo.h"
 #include "camera.h"
 #include "config.h"
+#include "gamebuild.h"
 #include "god.h"
 #include "hands.h"
 #include "log.h"
@@ -50,6 +52,15 @@ struct Addresses {
 };
 Addresses g_at;  // the image's (the game has always loaded at 0x400000; footsteps.cpp and ground.cpp use VAs likewise)
 constexpr uintptr_t kImageBase = 0x00400000;
+// The same as the build the mod was made for has them: the keys of the running build's own (gamebuild.h), which g_at takes at the first frame
+// (MapAddresses; the image's ranges are read from its own headers).
+constexpr Addresses kOriginalAt{};
+constexpr uintptr_t Addresses::*kAddressFields[] = {
+    &Addresses::serverWorld, &Addresses::serverWorldVt, &Addresses::clientWorld, &Addresses::clientWorldVt, &Addresses::pickupVt,
+    &Addresses::clientPickupVt, &Addresses::componentVt, &Addresses::soldierVt, &Addresses::firingVt, &Addresses::dropDataVt,
+    &Addresses::placedDataVt, &Addresses::pickupType, &Addresses::clientPickupType, &Addresses::update, &Addresses::take, &Addresses::allow,
+    &Addresses::check, &Addresses::useVt, &Addresses::use};
+static_assert((sizeof(kAddressFields) / sizeof(kAddressFields[0]) + 4) * sizeof(uintptr_t) == sizeof(Addresses), "every address mapped");
 
 // Layouts, as read in the code (the take reads a content entry so at 008AB9D7-008ABBB4; a slot's name so at 00A6D7DB).
 constexpr uint32_t kWorldLists = 0x820, kWorldListsEnd = 0x824, kWorldFirstClass = 0x834;  // EntityWorld: {first segment, creator} by classId - first
@@ -71,7 +82,7 @@ constexpr uint32_t kMeshSetMin = 0x10, kMeshSetMax = 0x20, kMeshSetName = 0x58;
 
 // Every piece of the game's code it goes through, as bf3_mem.exe has it: the FNV-1a 64 of its bytes.
 struct Code {
-    uintptr_t at;
+    gamebuild::Va at;
     uint32_t size;
     uint64_t fnv;
     const char* what;
@@ -104,7 +115,7 @@ constexpr uint8_t kGates[] = {0x8B, 0xF9, 0x8B, 0x47, 0x10, 0x8D, 0x88, 0x04, 0x
                               0x00, 0x00, 0x8B, 0x01, 0x8B, 0x50, 0x10, 0xFF, 0xD2, 0x84, 0xC0, 0x0F, 0x85, 0xDC, 0x00, 0x00, 0x00};
 static_assert(sizeof(kGates) == 74);
 struct Bytes {
-    uintptr_t at;
+    gamebuild::Va at;
     const uint8_t* bytes;
     uint32_t size;
     const char* what;
@@ -120,7 +131,7 @@ constexpr Bytes kBytes[] = {
 };
 // The data it goes by: four vtable slots, the three class ids, four floats (their bits).
 struct Word {
-    uintptr_t at;
+    gamebuild::Va at;
     uint32_t value;
     uint32_t size;  // 2 or 4
     const char* what;
@@ -410,14 +421,22 @@ uint64_t Fnv(const uint8_t* bytes, size_t size) {
     return h;
 }
 
+// (Each check as the running build has it, at its own place: gamebuild.h. Never in a build the mod has no table for.)
 bool SameHash(const Code& c) {
     uint8_t now[4096];
-    return c.size <= sizeof(now) && camera::SafeRead(c.at, now, c.size) && Fnv(now, c.size) == c.fnv;
+    return c.size <= sizeof(now) && camera::SafeRead(c.at, now, c.size) && Fnv(now, c.size) == gamebuild::Fnv(gamebuild::Key(c.at), c.size, c.fnv);
 }
 
-bool SameBytes(uintptr_t at, const uint8_t* bytes, size_t size) {
+// key: where the build the mod was made for has those bytes.
+bool SameBytes(uintptr_t at, uint32_t key, const uint8_t* bytes, size_t size) {
     uint8_t now[128];
-    return size <= sizeof(now) && camera::SafeRead(at, now, size) && std::memcmp(now, bytes, size) == 0;
+    return size <= sizeof(now) && camera::SafeRead(at, now, size) && gamebuild::Same(key, bytes, now, size);
+}
+bool SameBytes(const gamebuild::Va& at, const uint8_t* bytes, size_t size) { return SameBytes(at, gamebuild::Key(at), bytes, size); }
+
+bool SameWord(const Word& w) {
+    uint32_t value = 0, is = 0;
+    return camera::SafeRead(w.at, &value, w.size) && gamebuild::Word(gamebuild::Key(w.at), w.value, is) && value == is;
 }
 
 // A text whose pointer is at `at`, cut to kName - 1 letters ("" when there's none).
@@ -1835,6 +1854,8 @@ bool ImageRanges() {
 void VerifyUse();
 
 bool Verify() {
+    if (!gamebuild::Known())  // a bf3.exe the mod has no table for: never verified, nothing hooked (said once at the start)
+        return false;
     // A level first: the server's world set and as read (the same one odd three times running: off).
     uint32_t world = 0, vtable = 0;
     if (!Read32(g_at.serverWorld, world) || !world)
@@ -1875,8 +1896,7 @@ bool Verify() {
     }
     for (int i = 0; i < g_checks.wordRows; ++i) {
         const Word& w = g_checks.words[i];
-        uint32_t value = 0;
-        if (!camera::SafeRead(w.at, &value, w.size) || value != w.value) {
+        if (!SameWord(w)) {
             snprintf(why, sizeof(why), "%s (%u bytes at %08X)", w.what, w.size, static_cast<unsigned>(w.at));
             Fail(why);
             return false;
@@ -1898,8 +1918,7 @@ bool Verify() {
 bool ChecksPass(const Checks& c, bool code, char* why, size_t size) {
     for (int i = 0; i < c.wordRows; ++i) {
         const Word& w = c.words[i];
-        uint32_t value = 0;
-        if (!camera::SafeRead(w.at, &value, w.size) || value != w.value) {
+        if (!SameWord(w)) {
             snprintf(why, size, "%s (%u bytes at %08X)", w.what, w.size, static_cast<unsigned>(w.at));
             return false;
         }
@@ -1942,7 +1961,7 @@ void VerifyUse() {
 
 bool HookOne() {
     char why[160];
-    if (!SameBytes(g_at.update, kUpdateStart, sizeof(kUpdateStart))) {
+    if (!SameBytes(g_at.update, kOriginalAt.update, kUpdateStart, sizeof(kUpdateStart))) {
         snprintf(why, sizeof(why), "its interaction update's start isn't as read any more (at %08X)", static_cast<unsigned>(g_at.update));
         Fail(why);
         return false;
@@ -2279,7 +2298,25 @@ void FileTake(ULONGLONG now) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 
+// g_at as the running build has it (gamebuild.h), at the first frame the build is known, before anything of the game's is read; false till then
+// (and for good in a bf3.exe the mod has no table for: nothing of the game's read, said once at the start). (pickruntest points it at its own.)
+bool MapAddresses() {
+#ifndef BF3VR_PICKUPS_TEST
+    static bool s_mapped = false;
+    if (s_mapped)
+        return true;
+    if (!gamebuild::Known())
+        return false;
+    for (uintptr_t Addresses::*field : kAddressFields)
+        g_at.*field = gamebuild::MapVa(gamebuild::Current(), static_cast<uint32_t>(kOriginalAt.*field));
+    s_mapped = true;
+#endif
+    return true;
+}
+
 void OnFrame() {
+    if (!MapAddresses())
+        return;
     const ULONGLONG now = GetTickCount64();
     ReadTestFile(now);
     UpdatePolicy();

@@ -17,9 +17,9 @@
 //       controls): taken by its own handler, never by a word earlier in the chain found in what follows (skipped where the sources have no "seatarms")
 //   w7  the base grip's switch (the magazine held by its base, lane-magbase-1209): "magbase 0" (magazines held only the old way), "magbase 1" and
 //       "magbase 1 <split>" taken by its own handler (skipped where the sources have no "magbase")
-//   w8  the base grip's default, on since 0.1.22 (the owner tried it in the headset and asked for it in the download): skin.cpp's read with no
-//       "magbase" line on ("int magBase = 1;"), its reset with no weapon.txt on ("handmag::SetBaseGrip(true, 0.5f);"), the word alone on (its handler
-//       sets 1 before it reads the number), and none of them written off (skipped where the sources have no "magbase")
+//   w8  the base grip's default, off again since 0.1.23 (the owner, 2026-12-11: "it needs more work", for the polishing stage; on in 0.1.22):
+//       skin.cpp's read with no "magbase" line off ("int magBase = 0;"), its reset with no weapon.txt off ("handmag::SetBaseGrip(false, 0.5f);"),
+//       neither written on, and the word alone still on (its handler sets 1 before it reads the number) (skipped where the sources have no "magbase")
 // Usage: weaponwordstest   (from the project folder: it reads src\skin.cpp, tools\weaponkeep.ps1 and tools\gamesounds.cpp)
 // The exit code is the number of failed checks.
 
@@ -386,11 +386,11 @@ void RowMagBaseDefault(const std::string& code) {
         return;
     }
     const auto has = [&](const char* text) { return code.find(text) != std::string::npos; };
-    const bool read = has("    int magBase = 1;") && !has("int magBase = 0;");
-    const bool reset = has("handmag::SetBaseGrip(true, 0.5f);") && !has("handmag::SetBaseGrip(false, 0.5f);");
+    const bool read = has("    int magBase = 0;") && !has("int magBase = 1;");
+    const bool reset = has("handmag::SetBaseGrip(false, 0.5f);") && !has("handmag::SetBaseGrip(true, 0.5f);");
     const bool alone = has("magBase = 1;\n            sscanf_s(mb + 7, \"%d %f\", &magBase, &magBaseSplit);");
-    Report("w8", "the base grip on by default since 0.1.22: skin.cpp's read with no line, its reset with no weapon.txt, the word alone", read && reset && alone,
-           "the read's default on %d, the reset on %d, the word alone on %d", read, reset, alone);
+    Report("w8", "the base grip off by default again since 0.1.23: skin.cpp's read with no line off, its reset with no weapon.txt off, the word alone on",
+           read && reset && alone, "the read's default off %d, the reset off %d, the word alone on %d", read, reset, alone);
 }
 
 }  // namespace

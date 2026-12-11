@@ -2,7 +2,8 @@
 // fpbatch.cpp runs them), without the game.
 //   1  the game's code: every place the probe goes by parses; against build\bf3_mem.exe (beside this program, SKIP without it) each is as
 //      read; the calls made from them: 0x0101841D and 0x010183B5 call the setter and return to kRelReturn and kAbsReturn, 0x0101AD74 calls
-//      the batch camera and returns to kBatchCameraReturn; the setter's one way out is ret 4 (one argument on the stack, as the stub takes it)
+//      the batch camera and returns to kBatchCameraReturn; the setter's one way out is ret 4 (one argument on the stack, as the stub takes it);
+//      the same against build\bf3_mem_20261210_update.exe (the 2026-12-10 update) by its own places and bytes (gamebuild.h), 1e-1g
 //   2  a call read from a made-up stack, frame, view entry, ViewDesc and batch: the transform less the origin and the view's own camera,
 //      everything as put there; each way of not being the batch camera's frame refused alone (its return, EBX, ECX, the matrix, memory not
 //      there); a list longer than kept; a view with no name
@@ -121,27 +122,18 @@ bool LoadFile(const std::wstring& path, std::vector<uint8_t>& out) {
 
 constexpr uint32_t kBase = 0x400000;  // bf3_mem.exe: the decrypted image saved as it lies in memory (a VA less this is its offset)
 
-void Code() {
-    int parsed = 0;
-    char bad[256] = "";
-    for (int i = 0; i < fpbatch::kCodeCount; ++i) {
-        uint8_t b[fpbatch::kCodeMost];
-        if (fpbatch::ParseHex(fpbatch::kCode[i].bytes, b, sizeof(b)))
-            ++parsed;
-        else
-            std::snprintf(bad + std::strlen(bad), sizeof(bad) - std::strlen(bad), " %08X", fpbatch::kCode[i].at);
-    }
-    uint8_t probe[4];
-    const bool refuses = !fpbatch::ParseHex("55 8", probe, sizeof(probe)) && !fpbatch::ParseHex("55 8G", probe, sizeof(probe)) &&
-                         !fpbatch::ParseHex("55 8B EC 83 E4", probe, sizeof(probe)) && fpbatch::ParseHex("55 8b", probe, sizeof(probe)) == 2;
-    Report("1a", "every place the probe goes by parses (and a list that isn't one is refused)", parsed == fpbatch::kCodeCount && refuses, "%d of %d%s%s",
-           parsed, fpbatch::kCodeCount, bad, refuses ? "" : "; a bad list taken");
-
+// The places against one build's real code (its image beside the test; SKIP without it), each by that build's own place and bytes.
+void RealCode(const wchar_t* file, gamebuild::Build build, const char* idCode, const char* idCalls, const char* idRet) {
     std::vector<uint8_t> image;
-    if (!LoadFile(OwnFolder() + L"bf3_mem.exe", image) || image.size() < 0x2000000) {
-        Skip("1b", "no build\\bf3_mem.exe beside the test: the places against the real code not checked");
+    char name[64];
+    std::snprintf(name, sizeof(name), "%ls", file);
+    if (!LoadFile(OwnFolder() + file, image) || image.size() < 0x2000000) {
+        char why[160];
+        std::snprintf(why, sizeof(why), "no build\\%s beside the test: the places against its real code not checked", name);
+        Skip(idCode, why);
         return;
     }
+    gamebuild::Set(build);
     const auto read = [&](uint32_t at, void* out, size_t n) {
         if (at < kBase || at - kBase + n > image.size())
             return false;
@@ -150,8 +142,9 @@ void Code() {
     };
     int failed = -1;
     const bool all = fpbatch::CodeAsRead(read, &failed);
-    Report("1b", "against the real code (build\\bf3_mem.exe, bf3.exe 1.6.0.0 decrypted): every place as read", all, "%s%s",
-           all ? "all as read" : "not as read at ", all ? "" : fpbatch::kCode[failed].what);
+    char what[200];
+    std::snprintf(what, sizeof(what), "against the real code (build\\%s, %s): every place as read", name, gamebuild::Name(build));
+    Report(idCode, what, all, "%s%s", all ? "all as read" : "not as read at ", all ? "" : fpbatch::kCode[failed].what);
     // A call's target and where it returns to, from its E8 and rel32.
     const auto call = [&](uint32_t at, uint32_t& target) {
         uint8_t b[5] = {};
@@ -162,22 +155,46 @@ void Code() {
         target = at + 5 + static_cast<uint32_t>(rel);
         return true;
     };
+    // (The calls 5 bytes before where they return: 0x0101841D, 0x010183B5 and 0x0101AD74 in the original build, the update's own in it.)
+    const uint32_t relCall = static_cast<uint32_t>(fpbatch::kRelReturn) - 5, absCall = static_cast<uint32_t>(fpbatch::kAbsReturn) - 5,
+                   cameraCall = static_cast<uint32_t>(fpbatch::kBatchCameraReturn) - 5;
     uint32_t relTarget = 0, absTarget = 0, cameraTarget = 0;
-    const bool calls = call(0x0101841D, relTarget) && call(0x010183B5, absTarget) && call(0x0101AD74, cameraTarget);
-    Report("1c", "the calls made from them: the setter from 0x0101841D and 0x010183B5, returning to kRelReturn and kAbsReturn; the batch camera from "
-                 "0x0101AD74, returning to kBatchCameraReturn",
-           calls && relTarget == fpbatch::kSetter && absTarget == fpbatch::kSetter && cameraTarget == fpbatch::kBatchCamera &&
-               0x0101841D + 5 == fpbatch::kRelReturn && 0x010183B5 + 5 == fpbatch::kAbsReturn && 0x0101AD74 + 5 == fpbatch::kBatchCameraReturn,
-           "targets %08X %08X %08X", relTarget, absTarget, cameraTarget);
+    const bool calls = call(relCall, relTarget) && call(absCall, absTarget) && call(cameraCall, cameraTarget);
+    const bool original = build != gamebuild::kOriginal || (relCall == 0x0101841D && absCall == 0x010183B5 && cameraCall == 0x0101AD74);
+    Report(idCalls, "the calls made from them: the setter from 0x0101841D and 0x010183B5 (the build's own), returning to kRelReturn and kAbsReturn; "
+                    "the batch camera from 0x0101AD74, returning to kBatchCameraReturn",
+           calls && original && relTarget == fpbatch::kSetter && absTarget == fpbatch::kSetter && cameraTarget == fpbatch::kBatchCamera,
+           "calls at %08X %08X %08X, targets %08X %08X %08X", relCall, absCall, cameraCall, relTarget, absTarget, cameraTarget);
     // The setter's code from its start to its first int3 padding: one ret, a ret 4 (C2 04 00), at its end.
     uint8_t setter[0x70] = {};
-    read(fpbatch::kSetter, setter, sizeof(setter));
+    read(static_cast<uint32_t>(fpbatch::kSetter), setter, sizeof(setter));
     int rets = 0, at = -1;
     for (int i = 0; i + 2 < static_cast<int>(sizeof(setter)) && setter[i] != 0xCC; ++i)
         if (setter[i] == 0xC2 && setter[i + 1] == 0x04 && setter[i + 2] == 0x00)
             ++rets, at = i;
-    Report("1d", "the setter's one way out is ret 4 (one argument on the stack: the stub's), at its end", rets == 1 && at == 0x67 && setter[0x6A] == 0xCC,
+    Report(idRet, "the setter's one way out is ret 4 (one argument on the stack: the stub's), at its end", rets == 1 && at == 0x67 && setter[0x6A] == 0xCC,
            "%d ret 4 at +0x%X", rets, at);
+    gamebuild::Set(gamebuild::kOriginal);
+}
+
+void Code() {
+    int parsed = 0;
+    char bad[256] = "";
+    for (int i = 0; i < fpbatch::kCodeCount; ++i) {
+        uint8_t b[fpbatch::kCodeMost];
+        if (fpbatch::ParseHex(fpbatch::kCode[i].bytes, b, sizeof(b)))
+            ++parsed;
+        else
+            std::snprintf(bad + std::strlen(bad), sizeof(bad) - std::strlen(bad), " %08X", static_cast<unsigned>(fpbatch::kCode[i].at));
+    }
+    uint8_t probe[4];
+    const bool refuses = !fpbatch::ParseHex("55 8", probe, sizeof(probe)) && !fpbatch::ParseHex("55 8G", probe, sizeof(probe)) &&
+                         !fpbatch::ParseHex("55 8B EC 83 E4", probe, sizeof(probe)) && fpbatch::ParseHex("55 8b", probe, sizeof(probe)) == 2;
+    Report("1a", "every place the probe goes by parses (and a list that isn't one is refused)", parsed == fpbatch::kCodeCount && refuses, "%d of %d%s%s",
+           parsed, fpbatch::kCodeCount, bad, refuses ? "" : "; a bad list taken");
+
+    RealCode(L"bf3_mem.exe", gamebuild::kOriginal, "1b", "1c", "1d");
+    RealCode(L"bf3_mem_20261210_update.exe", gamebuild::kUpdate1210, "1e", "1f", "1g");
 }
 
 // ------------------------------------------------------------------ 2 a call read ------------------------------------------------------------------

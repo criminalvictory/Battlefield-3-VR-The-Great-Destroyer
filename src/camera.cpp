@@ -19,6 +19,7 @@
 #include <mutex>
 #include <vector>
 
+#include "gamebuild.h"
 #include "headtest.h"
 #include "log.h"
 #include "mountseat.h"
@@ -69,11 +70,21 @@ int g_writersLogged = 0;
 // rebuilt every frame. Its FOV comes from the game camera's view at bf3.exe+1F8B480 (same
 // layout), itself rewritten every frame: a write test found that changing bf3.exe+1F8B4F8 changes
 // the render view's FOV. The campaign renders 55 degrees whatever the menu says.
-constexpr uintptr_t kFovSource = 0x1F8B4F8;    // bf3.exe offset
+constexpr gamebuild::Rva kFovSource = 0x1F8B4F8;  // bf3.exe offset (the build the mod was made for's: gamebuild.h gives the running one's)
 constexpr uintptr_t kFovFromTransform = 0x48;  // a view's FOV pair, relative to its transform
 constexpr uintptr_t kProjectionFromTransform = 0x2C0;
 std::atomic<float> g_renderFov{0.0f};          // radians, 0 = the game's own
-uintptr_t g_fovSource = 0;                     // absolute, set by StartWatch
+// Where the game keeps its FOV (absolute): the running build's place once gamebuild.h knows the build, 0 till then (and in a bf3.exe it has no
+// table for).
+uintptr_t FovSource() {
+    static std::atomic<uintptr_t> s_at{0};
+    uintptr_t at = s_at.load(std::memory_order_relaxed);
+    if (!at && gamebuild::Known()) {
+        at = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + kFovSource;
+        s_at.store(at, std::memory_order_relaxed);
+    }
+    return at;
+}
 // A breakpoint on the source never fired (its writer may be a thread hidden from debug
 // registers), and the source code is wrapped on disk. The render and cull views, though, are
 // filled by one block copy each frame, transform first, FOV after. With the wider view on, their
@@ -938,7 +949,7 @@ void LogWatch() {
     constexpr float kDeg = 57.29578f;
     auto fromScale = [](float scale) { return scale > 0.0f ? 2.0f * std::atan(1.0f / scale) * kDeg : 0.0f; };
     float source = 0.0f, view[2] = {}, cull[2] = {}, scale = 0.0f, firstPerson[2] = {}, firstScale = 0.0f;
-    camera::SafeRead(g_fovSource, &source, sizeof(source));
+    camera::SafeRead(FovSource(), &source, sizeof(source));
     if (uintptr_t render = g_slots[0].load()) {
         camera::SafeRead(render + kFovFromTransform, view, sizeof(view));
         camera::SafeRead(render + kProjectionFromTransform, &scale, sizeof(scale));
@@ -969,9 +980,12 @@ bool SafeRead(uintptr_t address, void* out, size_t size) {
 }
 
 bool Resolve(const config::CameraPointer& pointer, uintptr_t& address) {
-    if (!pointer.base)
+    // The ini's base, an offset from bf3.exe as the build the mod was made for has it (the shipped bf3vr.ini's) or as the finder saved it in this
+    // one: the running build's (gamebuild.h; 0 in a build the mod has no table for, so nothing is read).
+    const uintptr_t base = pointer.base ? gamebuild::IniBase(static_cast<uint32_t>(pointer.base)) : 0;
+    if (!base)
         return false;
-    address = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + pointer.base;
+    address = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + base;
     for (uintptr_t offset : pointer.offsets) {
         uintptr_t next = 0;
         if (!SafeRead(address, &next, sizeof(next)) || !next)
@@ -1006,7 +1020,6 @@ void Probe() {
 }
 
 void StartWatch() {
-    g_fovSource = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + kFovSource;
     AddVectoredExceptionHandler(1, OnException);
     if (HANDLE t = CreateThread(nullptr, 0, WatchThread, nullptr, 0, nullptr))
         CloseHandle(t);
@@ -1806,12 +1819,14 @@ bool ProjectionDepth(float& nearPlane, float& depthScale) {
 
 float SourceFov() {
     float fov = 0.0f;
-    return g_fovSource && SafeRead(g_fovSource, &fov, sizeof(fov)) && LooksLikeFov(fov) ? fov : 0.0f;
+    const uintptr_t at = FovSource();
+    return at && SafeRead(at, &fov, sizeof(fov)) && LooksLikeFov(fov) ? fov : 0.0f;
 }
 
 float SourceFovRaw() {
     float fov = 0.0f;
-    return g_fovSource && SafeRead(g_fovSource, &fov, sizeof(fov)) ? fov : 0.0f;
+    const uintptr_t at = FovSource();
+    return at && SafeRead(at, &fov, sizeof(fov)) ? fov : 0.0f;
 }
 
 float RenderedFov() {

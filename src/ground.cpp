@@ -18,6 +18,7 @@
 #include <mutex>
 
 #include "camera.h"
+#include "gamebuild.h"
 #include "log.h"
 #include "stood.h"
 
@@ -30,21 +31,22 @@ using ground::Source;
 using ground::What;
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
-// The game's, read in bf3_mem.exe (bf3.exe 1.6, not relocated; the floor study and its check, 2026-11-05).
+// The game's, read in bf3_mem.exe (bf3.exe 1.6, not relocated; the floor study and its check, 2026-11-05). Its addresses, bytes and hashes here are
+// that build's, as all the numbers in the comments: gamebuild.h gives the running build's own.
 
 // The client's world, one for each level (0x860 bytes): its pointer is set by its constructor alone (00F93C58); the seven other stores to it all write
 // 0, each in one of this world's own destructors once it has put its vtables back (00F897A0, 00F92B93, 00F942B9, 00F942FC, 00FAB71E, 00FABCC0,
 // 00FAC062): a pointer that isn't 0 is a whole world. Its vtable, the ray caster it has at +0x840 (whose first slot, 0119A0B0, is its own copy of the
 // cast by an interface: it walks the lists itself and never calls the cast), and at +0x844 the lists of what's where that a ray is tested against. The
 // client level's update reads its world at +0xC0 (00F9848D).
-constexpr uintptr_t kWorldAt = 0x023813A0;
-constexpr uint32_t kWorldVtable = 0x0213C578, kCasterVtable = 0x0213C570, kCasterFirst = 0x0119A0B0;
+constexpr gamebuild::Va kWorldAt = 0x023813A0;
+constexpr gamebuild::Va kWorldVtable = 0x0213C578, kCasterVtable = 0x0213C570, kCasterFirst = 0x0119A0B0;
 constexpr uint32_t kCasterAt = 0x840, kListsAt = 0x844, kLevelWorldAt = 0xC0;
 
 // The cast: thiscall on the world, ret 1Ch: (a name it never reads, plain, from, to, the hit, the flags, things to leave out or null); al 1 if it hit.
 // plain 1 is the plain way (0 adds the client soldier's hit boxes and forces the detail meshes, 011CCC80, 011CCC94). from and to are read with movaps
 // (01779639, 01199AFD): 16-byte aligned, w 0.
-constexpr uintptr_t kCastAt = 0x01199980;
+constexpr gamebuild::Va kCastAt = 0x01199980;
 // The lists' flush: thiscall on them, one byte, ret 4: what's been queued for them put in, under their own lock (+0x20). The client level's update
 // (00F98470, ret 14h) has it done every frame inside its physics step (01882690, called from 00F985A2 alone), once the step has waited for the last
 // step's jobs (018826AD-01882745) and before it starts the new step's (01882C18-01882DD5): it comes back to 018827AD. With no physics the update flushes
@@ -53,12 +55,12 @@ constexpr uintptr_t kCastAt = 0x01199980;
 // of the next flush (0177ECA7, 017741E0: the stop at 017741F7, the wait at 01774201-0177420B): the casts here run beside those, as the game's own casts on
 // this thread do (readers, by all that's been read of them). With the physics paused ([esi+240h] 0, 01882753) the step returns at 0188276E without a
 // flush: nothing's cast then (groundat 0).
-constexpr uintptr_t kFlushAt = 0x0177EC70, kStepFlushBack = 0x018827AD, kLevelFlushBack = 0x00F985CC;
-constexpr uintptr_t kLevelUpdateAt = 0x00F98470;
+constexpr gamebuild::Va kFlushAt = 0x0177EC70, kStepFlushBack = 0x018827AD, kLevelFlushBack = 0x00F985CC;
+constexpr gamebuild::Va kLevelUpdateAt = 0x00F98470;
 
 // Every piece of the game's code it goes through, as bf3_mem.exe has it: the FNV-1a 64 of its bytes.
 struct Code {
-    uintptr_t at;
+    gamebuild::Va at;
     uint32_t size;
     uint64_t fnv;
     const char* what;
@@ -78,7 +80,7 @@ constexpr uint8_t kLevelStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x8B, 0x4
 constexpr uint8_t kStepFlushCall[] = {0x8B, 0x4D, 0x10, 0x6A, 0x01, 0xE8, 0xC3, 0xC4, 0xEF, 0xFF};
 constexpr uint8_t kLevelFlushCall[] = {0x8B, 0x96, 0xC0, 0x00, 0x00, 0x00, 0x8B, 0x8A, 0x44, 0x08, 0x00, 0x00, 0x6A, 0x01, 0xE8, 0xA4, 0x66, 0x7E, 0x00};
 struct Bytes {
-    uintptr_t at;
+    gamebuild::Va at;
     const uint8_t* bytes;
     uint32_t size;
     const char* what;
@@ -87,10 +89,10 @@ constexpr Bytes kBytes[] = {
     {kCastAt, kCastStart, sizeof(kCastStart), "the ray cast's start"},
     {kFlushAt, kFlushStart, sizeof(kFlushStart), "the flush's start"},
     {kLevelUpdateAt, kLevelStart, sizeof(kLevelStart), "the level update's start"},
-    {kStepFlushBack - sizeof(kStepFlushCall), kStepFlushCall, sizeof(kStepFlushCall), "the physics step's call of the flush"},
-    {kLevelFlushBack - sizeof(kLevelFlushCall), kLevelFlushCall, sizeof(kLevelFlushCall), "the level update's own call of the flush"},
+    {kStepFlushBack.old - static_cast<uint32_t>(sizeof(kStepFlushCall)), kStepFlushCall, sizeof(kStepFlushCall), "the physics step's call of the flush"},
+    {kLevelFlushBack.old - static_cast<uint32_t>(sizeof(kLevelFlushCall)), kLevelFlushCall, sizeof(kLevelFlushCall), "the level update's own call of the flush"},
 };
-static_assert(kCode[0].at == kCastAt);  // the census looks at the cast's whole again before each count
+static_assert(kCode[0].at.old == kCastAt.old);  // the census looks at the cast's whole again before each count
 
 // The census's alone (the probe's count of the game's own casts by thread): the caster's own copy of the cast, by its interface (0119A0B0, slot 0 of the
 // caster at the world's +0x840): thiscall on the caster, ret 18h: (a name it never reads, from, to, the hit, the flags, things to leave out or null); al 1
@@ -134,7 +136,7 @@ constexpr uint32_t kDefaultFlags = 0xB5, kCoarseFlags = 0x34;
 // The physics entities by their vtables (each one's getType names it): what a hit was, and how long a ray that hit it is kept (what doesn't move, long;
 // what may move or break, a moment: its ray is cast again when it's asked for after that, so a car driving off leaves nothing on the air).
 struct Kind {
-    uint32_t vtable;
+    gamebuild::Va vtable;
     What what;
     ULONGLONG keepMs;
     const char* name;
@@ -155,7 +157,7 @@ constexpr ULONGLONG kUnknownKeepMs = 1000, kNothingKeepMs = 1500;
 // which writes its own, 02082810, at 005CEDAD) and the moving one's (0060B8C9, which writes 020841B8 straight after), and its destructor (005C5070) writes
 // it back first thing (005C5076) before it lets the body go; nothing else in bf3_mem.exe has it. A hit carrying it is an entity being built or taken
 // apart while we cast, the very race the casting point is there to rule out: neither remembered nor answered (kOdd), and said once in the log.
-constexpr uint32_t kHalfMadeVtable = 0x02082388;
+constexpr gamebuild::Va kHalfMadeVtable = 0x02082388;
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Its own numbers.
@@ -353,14 +355,15 @@ uint64_t Fnv(const uint8_t* bytes, size_t size) {
     return h;
 }
 
+// (Each as the running build has it, at its own place: gamebuild.h. Never in a build the mod has no table for.)
 bool SameHash(const Code& c) {
     uint8_t now[1024];
-    return c.size <= sizeof(now) && camera::SafeRead(c.at, now, c.size) && Fnv(now, c.size) == c.fnv;
+    return c.size <= sizeof(now) && camera::SafeRead(c.at, now, c.size) && Fnv(now, c.size) == gamebuild::Fnv(gamebuild::Key(c.at), c.size, c.fnv);
 }
 
-bool SameBytes(uintptr_t at, const uint8_t* bytes, size_t size) {
+bool SameBytes(const gamebuild::Va& at, const uint8_t* bytes, size_t size) {
     uint8_t now[32];
-    return size <= sizeof(now) && camera::SafeRead(at, now, size) && std::memcmp(now, bytes, size) == 0;
+    return size <= sizeof(now) && camera::SafeRead(at, now, size) && gamebuild::Same(gamebuild::Key(at), bytes, now, size);
 }
 
 bool Finite3(const float* v) {
@@ -445,7 +448,8 @@ void ForgetLocked() {
 Result CastGuarded(uint32_t world, uint32_t flags, const Vec4* from, const Vec4* to, GameHit* hit, DWORD& fault, bool& stackLost) {
     DWORD code = 0;
     __try {
-        return reinterpret_cast<CastFn>(kCastAt)(reinterpret_cast<void*>(world), nullptr, "bf3vr ground", 1, from, to, hit, flags, nullptr) ? kHitIt : kMissed;
+        return reinterpret_cast<CastFn>(gamebuild::Ptr(kCastAt))(reinterpret_cast<void*>(world), nullptr, "bf3vr ground", 1, from, to, hit, flags, nullptr) ? kHitIt
+                                                                                                                                                       : kMissed;
     } __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
         fault = code;
         if (code == EXCEPTION_STACK_OVERFLOW && !_resetstkoflw())
@@ -966,7 +970,7 @@ bool Verify() {
 
 // One of the game's functions hooked, its first bytes looked at again just before (nothing else of the mod's hooks these). original is set before the
 // hook goes on: the game's thread may come through straight away.
-bool HookOne(uintptr_t at, const uint8_t* start, size_t size, void* detour, void** original, const char* what) {
+bool HookOne(const gamebuild::Va& at, const uint8_t* start, size_t size, void* detour, void** original, const char* what) {
     char why[160];
     if (!SameBytes(at, start, size)) {
         snprintf(why, sizeof(why), "%s isn't as read any more (at %08X)", what, static_cast<unsigned>(at));
@@ -974,14 +978,14 @@ bool HookOne(uintptr_t at, const uint8_t* start, size_t size, void* detour, void
         return false;
     }
     void* trampoline = nullptr;
-    if (MH_CreateHook(reinterpret_cast<void*>(at), detour, &trampoline) != MH_OK || !trampoline) {
+    if (MH_CreateHook(gamebuild::Ptr(at), detour, &trampoline) != MH_OK || !trampoline) {
         snprintf(why, sizeof(why), "%s couldn't be hooked", what);
         Fail(why);
         return false;
     }
     *original = trampoline;
-    if (MH_EnableHook(reinterpret_cast<void*>(at)) != MH_OK) {
-        MH_RemoveHook(reinterpret_cast<void*>(at));
+    if (MH_EnableHook(gamebuild::Ptr(at)) != MH_OK) {
+        MH_RemoveHook(gamebuild::Ptr(at));
         *original = nullptr;
         snprintf(why, sizeof(why), "%s's hook couldn't be turned on", what);
         Fail(why);
@@ -1047,7 +1051,7 @@ bool CensusOn(CensusHook& h) {
         return true;
     if (h.broken)
         return false;
-    void* const at = reinterpret_cast<void*>(h.code->at);
+    void* const at = gamebuild::Ptr(h.code->at);
     const char* failed = nullptr;
     if (!SameBytes(h.code->at, h.start, h.size) || !SameHash(*h.code)) {
         failed = "its code isn't as read";
@@ -1075,7 +1079,7 @@ bool CensusOn(CensusHook& h) {
 void CensusOff(CensusHook& h) {
     if (!h.on)
         return;
-    if (MH_DisableHook(reinterpret_cast<void*>(h.code->at)) != MH_OK) {
+    if (MH_DisableHook(gamebuild::Ptr(h.code->at)) != MH_OK) {
         Log("Ground: the census's hook on %s couldn't be turned off: left on, counting nothing (tried again after the next count)", h.what);
         return;
     }
@@ -1559,13 +1563,13 @@ void OnFrame() {
         g_halfMadeSaid = true;
         Log("Ground: warning: a ray hit an entity half built or half taken apart (entity %08X, vtable %08X: PhysicsEntity's own, there only while one is "
             "being built or taken apart): the game was changing its world while it cast. That ray's not used; said once, however many more",
-            entity, kHalfMadeVtable);
+            entity, static_cast<unsigned>(kHalfMadeVtable));
     }
     const int probe = g_probe.load(std::memory_order_relaxed);
     // A count of the game's own casts ends at its 10 s, or as soon as the probe or ground goes off, its hooks off with it.
     if (g_counting.load(std::memory_order_relaxed) && (probe <= 0 || !g_on.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed)))
         EndCount(now, probe <= 0 ? "the probe went off" : "ground's off");
-    if (!g_on.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed))
+    if (!g_on.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed) || !gamebuild::Known())  // (a bf3.exe the mod has no table for: no rays)
         return;
     WatchWorld();
     const bool inUse = g_wanted.load(std::memory_order_relaxed) && Age(now, g_lastAsked.load(std::memory_order_relaxed)) < kInUseMs;

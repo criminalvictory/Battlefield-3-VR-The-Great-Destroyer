@@ -1,7 +1,7 @@
 # A magazine held by its base: the second magazine grip
 
 Built 2026-12-09 on lane-magbase-1209 (from 1594f33). **Part 1 was built for twelve guns (thirteen since section 14); only the M4A1's has been tried in the
-headset, on 2026-12-10 (section 16).** Everything below was checked outside the game, against the game's own meshes dumped earlier (the main checkout's
+headset, on 2026-12-10 (section 16). Off by default again since 0.1.23 (section 17).** Everything below was checked outside the game, against the game's own meshes dumped earlier (the main checkout's
 `build` folder, read only). Part 2 (the M416) waits for Part 1 to pass in the headset (section 10).
 
 **Remade the same evening (lane-asvalmag-1209, section 14):** the owner saw the first base grip and said it was modelled
@@ -884,3 +884,12 @@ with `asval 0` is the game's own, with no row of the mod's.
 - **magbasetest b7**: handmag's own start off before any `SetBaseGrip`, as before (its text now says a player's default
   is skin.cpp's).
 - Every `build\*test.exe` but xrtest and playtest, from the worktree's root: 109 run, 109 pass.
+
+## 17. Off by default again (0.1.23, 2026-12-11)
+
+The owner, 2026-12-11, as 0.1.23 went out: "I would remove the base magazine hold for now.. it needs more work and I'm not too
+worried about it so turn it off for everyone including me.. we'll work on that later in the polishing stage". So the default is
+off again, as in 0.1.21: skin.cpp's read with no line `int magBase = 0;`, its reset with no weapon.txt
+`handmag::SetBaseGrip(false, 0.5f);`. "magbase 1" still turns it on, with the thirteen tables as they are; nothing else of it
+changed. weaponwordstest w8 now holds the default off; heldmagtest g12 and magbasetest b7 turn it on and off as each check says, as
+before. The owner's own weapon.txt says "magbase 0". It comes back in the polishing stage.

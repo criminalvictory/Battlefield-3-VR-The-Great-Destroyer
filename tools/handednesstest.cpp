@@ -43,7 +43,7 @@
 //       (fireHand, armed, spent, the events), never the side that let go
 //   D2  handmag::Update with the hand at work changed while the last one has something (the AN-94's magazine): the old side's let-go on the switch
 //       frame, the new side's from the next, its held grip taking nothing till it opens; the base grip (lane-magbase-1209, the AN-94 with its base
-//       tables as skin.cpp has it, "magbase" on, the default since 0.1.22): a fresh one from the belly and the seated one taken low are held by
+//       tables as skin.cpp has it, "magbase 1" on, as 0.1.22's default was): a fresh one from the belly and the seated one taken low are held by
 //       their base in the old hand (Result::byBase, BaseHeld), dropped at the switch (BaseHeld false from the switch frame, no byBase on the new
 //       side's frames) and the new hand's own take its own: by the middle where it closes at the middle grip's place, by the base where it closes
 //       at the base grip's
@@ -1556,7 +1556,7 @@ void RowsD() {
     }
     {
         std::string said;
-        // (The base grip on, as every player has it with no "magbase" line: on by default since 0.1.22; handmag's own start is off.)
+        // (The base grip on, as a player with "magbase 1" has it: off by default again since 0.1.23, on in 0.1.22; handmag's own start is off.)
         handmag::SetBaseGrip(true);
         const bool a = HandOver(1, true, false, false, said), b = HandOver(0, false, false, false, said);
         const bool c = HandOver(0, false, true, false, said), d = HandOver(1, false, true, true, said), e = HandOver(0, true, false, true, said);

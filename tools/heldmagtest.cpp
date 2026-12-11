@@ -26,7 +26,7 @@
 #include "../src/sg553rows.h"
 #include "../src/g36crows.h"
 #include "../src/p90rows.h"
-// And the rows skin.cpp ships with no base table, for g12 (the base grip on by default since 0.1.22 never reaches them): the SCAR-H's, the MP7's and
+// And the rows skin.cpp ships with no base table, for g12 (the base grip, with "magbase 1" on, never reaches them): the SCAR-H's, the MP7's and
 // the belt boxes' (the street guns' above).
 #include "../src/scarhrows.h"
 #include "../src/mp7rows.h"
@@ -293,7 +293,7 @@ constexpr float kMk11FrontGrip[3] = {0.012f, -0.041f, 0.612f};
 constexpr float kUmpNotchKnob[3] = {0.0125f, 0.0797f, 0.506f};
 
 // The eleven guns of skin.cpp with the base grip (the owner, 2026-12-09: the magazine standing on the palm by its floor plate; weapon.txt "magbase",
-// on without the line since 0.1.22), their rows as skin.cpp has them (copied: the base grip's checks run on the rows shipped), and the Saiga 12K's and the AS Val's
+// "magbase 1"; off without the line again since 0.1.23), their rows as skin.cpp has them (copied: the base grip's checks run on the rows shipped), and the Saiga 12K's and the AS Val's
 // (saiga12krows::kMag and asvalrows::kMag themselves). With their own front grips and the left's pistol grips (skin.cpp kHeldKinds: the game's left
 // palms, and its right palms mirrored).
 namespace shipped {
@@ -2097,7 +2097,7 @@ int main() {
         agree("SG 553", sg553rows::kMag, sg553rows::kLeftPalm, 0, 2000, 24u);
         agree("G36C", g36crows::kMag, g36crows::kLeftPalm, 0, 2000, 25u);
         agree("P90", p90rows::kMag, p90rows::kLeftPalm, 0, 2000, 26u);
-        // The guns with the base grip as shipped, on (weapon.txt "magbase", on without the line since 0.1.22; the guns above ran with it off,
+        // The guns with the base grip as shipped, on (weapon.txt "magbase 1"; off without the line again since 0.1.23; the guns above ran with it off,
         // handmag's own start, as "magbase 0"): its own take, round where it has the hand under the floor plate, as Claims has it too.
         handmag::SetBaseGrip(true);
         for (const BaseRow& row : kBaseRows) {
@@ -2111,7 +2111,7 @@ int main() {
     }
 
     // ---- The base grip (the owner, 2026-12-09: the magazine standing on the palm by its floor plate; Gun::baseHold, handmag::SetBaseGrip: on
-    // without a "magbase" line in weapon.txt since 0.1.22, "magbase 0" off; handmag's own start off, the checks above with it off; here it's
+    // with "magbase 1" in weapon.txt, off without the line again since 0.1.23; handmag's own start off, the checks above with it off; here it's
     // switched on and off as each check says) ----
     {
         char what[1600];
@@ -2475,7 +2475,7 @@ int main() {
                               took, seated);
                 Check(sameOff && sameOn && out == 1 && took == 1 && seated == 1, what);
             }
-            // g12: the base grip on by default since 0.1.22 ("magbase 0" the old way): a gun whose row has no base table holds its magazines exactly as
+            // g12: the base grip on ("magbase 1"; on by default in 0.1.22 only): a gun whose row has no base table holds its magazines exactly as
             // with the grip off. The rows skin.cpp ships with none: the SCAR-H's, the Comrades street guns' (each the mod's only with its word), the
             // belt boxes' (the M240's as this test has it). Never offered it, with the grip on: BaseFromBelly and BaseOnPull false, BaseShare -1 at the
             // middle grip's own turn and at a palm up under the magazine, BaseTakes false there; and g1's scripted run (the seated one taken and

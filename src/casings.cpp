@@ -38,6 +38,7 @@
 
 #include "ammo.h"
 #include "camera.h"
+#include "gamebuild.h"
 #include "gunshaders.h"
 #include "log.h"
 #include "loose.h"
@@ -478,7 +479,7 @@ constexpr UINT kLearnStamp = 16;           // bytes of the readback's own stamp 
 constexpr uint32_t kLearnWait = 3, kLearnStall = 120;  // frames
 constexpr int kLearnTries = 6;
 constexpr ULONGLONG kWatchMs = 2000, kOffMs = 20000;  // casings in view this long and never hosted: the mod's off this long
-constexpr uintptr_t kWorldAt = 0x023813A0;  // the client's world, one for each level (ground.cpp:36)
+constexpr gamebuild::Va kWorldAt = 0x023813A0;  // the client's world, one for each level (ground.cpp:36; the build the mod was made for's: gamebuild.h)
 constexpr float kIdentity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
 
 std::atomic<int> g_mode{0};

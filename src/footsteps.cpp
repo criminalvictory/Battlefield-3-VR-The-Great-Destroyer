@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "gamebuild.h"
 #include "log.h"
 
 namespace {
@@ -16,7 +17,7 @@ namespace {
 // each checked by its first bytes (read from bf3_mem.exe, the footsteps study 2026-11-05). The handler is every sound entity's, so the count is of step events to any
 // soldier's sound: the player's come from the first-person walk's two tags, the other soldiers' from their sound component (by foot contact while their animation runs, by a
 // timer of 3 to 5 a second each while the game has it switched off out of the picture: dozens of soldiers out of view read as hundreds of steps a second, which is the game's own).
-constexpr uintptr_t kTagAt = 0x010A6CD0, kEventAt = 0x00665DD0;
+constexpr gamebuild::Va kTagAt = 0x010A6CD0, kEventAt = 0x00665DD0;  // (the build the mod was made for's, as all here: gamebuild.h gives the running one's)
 constexpr uint8_t kTagStart[] = {0x83, 0xEC, 0x08, 0x56, 0x57, 0x8B, 0xF9, 0x0F, 0xB6, 0x47, 0x1C};
 constexpr uint8_t kEventStart[] = {0x83, 0xEC, 0x1C, 0x53, 0x55, 0x56, 0x8B, 0xF1};
 // The first-person walk and run's two step tags, the step events they send the footsteps, its start and stop (the soldier's data).
@@ -29,7 +30,7 @@ constexpr uint32_t kStartEvent = 0xE6810570u, kStopEvent = 0xFB4D5CB9u;
 // for "switch off" at 0x525780, alike but for one byte; two more kinds are written in line and cannot be reached. A view swung onto a field of soldiers and kept bodies in a
 // tenth of a second asked for more than 96 switch-ons in one update: the 97th landed on the count itself, the next write went wild, and the game stopped (bf3.exe+12575C,
 // 2026-11-12). Each asker asks again at the manager's next update while it still wants the change, so a push turned away is a soldier animated one update later.
-constexpr uintptr_t kPushOnAt = 0x00525740, kPushOffAt = 0x00525780;
+constexpr gamebuild::Va kPushOnAt = 0x00525740, kPushOffAt = 0x00525780;
 constexpr uint8_t kPushStart[] = {0x8B, 0x54, 0x24, 0x08, 0x56, 0x8B, 0x74, 0x24, 0x08, 0x57, 0x8D, 0xB9, 0xC0, 0x06, 0x00, 0x00};
 
 using TagFn = uintptr_t(__fastcall*)(void* self, void* edx, void* unused, int32_t tag);
@@ -114,9 +115,10 @@ __declspec(naked) void PushOffHook() {
 }
 #endif
 
-bool SameCode(uintptr_t at, const uint8_t* code, size_t size) {
+// code: the build the mod was made for's bytes (the running build's own at its place: gamebuild::Same).
+bool SameCode(const gamebuild::Va& at, const uint8_t* code, size_t size) {
     uint8_t now[16];
-    return size <= sizeof(now) && camera::SafeRead(at, now, size) && std::memcmp(now, code, size) == 0;
+    return size <= sizeof(now) && camera::SafeRead(at, now, size) && gamebuild::Same(gamebuild::Key(at), code, now, size);
 }
 
 // The list's guard: always, and on its own (it doesn't wait for the count's hooks or go by their checks).
@@ -129,11 +131,11 @@ void Guard() {
         Log("Animation list: the game's code isn't as read: not guarded");
         return;
     }
-    if (MH_CreateHook(reinterpret_cast<void*>(kPushOnAt), reinterpret_cast<void*>(&PushOnHook), &g_pushOn) != MH_OK ||
-        MH_CreateHook(reinterpret_cast<void*>(kPushOffAt), reinterpret_cast<void*>(&PushOffHook), &g_pushOff) != MH_OK ||
-        MH_EnableHook(reinterpret_cast<void*>(kPushOnAt)) != MH_OK || MH_EnableHook(reinterpret_cast<void*>(kPushOffAt)) != MH_OK) {
-        MH_DisableHook(reinterpret_cast<void*>(kPushOnAt));
-        MH_DisableHook(reinterpret_cast<void*>(kPushOffAt));
+    if (MH_CreateHook(gamebuild::Ptr(kPushOnAt), reinterpret_cast<void*>(&PushOnHook), &g_pushOn) != MH_OK ||
+        MH_CreateHook(gamebuild::Ptr(kPushOffAt), reinterpret_cast<void*>(&PushOffHook), &g_pushOff) != MH_OK ||
+        MH_EnableHook(gamebuild::Ptr(kPushOnAt)) != MH_OK || MH_EnableHook(gamebuild::Ptr(kPushOffAt)) != MH_OK) {
+        MH_DisableHook(gamebuild::Ptr(kPushOnAt));
+        MH_DisableHook(gamebuild::Ptr(kPushOffAt));
         Log("Animation list: couldn't be guarded");
         return;
     }
@@ -153,22 +155,22 @@ void Count() {
     }
     void* tagOriginal = nullptr;
     void* eventOriginal = nullptr;
-    if (MH_CreateHook(reinterpret_cast<void*>(kTagAt), reinterpret_cast<void*>(&TagHook), &tagOriginal) != MH_OK) {
+    if (MH_CreateHook(gamebuild::Ptr(kTagAt), reinterpret_cast<void*>(&TagHook), &tagOriginal) != MH_OK) {
         g_countFailed = true;
         Log("Footsteps: the animation's tags couldn't be hooked");
         return;
     }
-    if (MH_CreateHook(reinterpret_cast<void*>(kEventAt), reinterpret_cast<void*>(&EventHook), &eventOriginal) != MH_OK) {
-        MH_RemoveHook(reinterpret_cast<void*>(kTagAt));
+    if (MH_CreateHook(gamebuild::Ptr(kEventAt), reinterpret_cast<void*>(&EventHook), &eventOriginal) != MH_OK) {
+        MH_RemoveHook(gamebuild::Ptr(kTagAt));
         g_countFailed = true;
         Log("Footsteps: the sounds' events couldn't be hooked");
         return;
     }
     g_tag = reinterpret_cast<TagFn>(tagOriginal);
     g_event = reinterpret_cast<EventFn>(eventOriginal);
-    if (MH_EnableHook(reinterpret_cast<void*>(kTagAt)) != MH_OK || MH_EnableHook(reinterpret_cast<void*>(kEventAt)) != MH_OK) {
-        MH_DisableHook(reinterpret_cast<void*>(kTagAt));
-        MH_DisableHook(reinterpret_cast<void*>(kEventAt));
+    if (MH_EnableHook(gamebuild::Ptr(kTagAt)) != MH_OK || MH_EnableHook(gamebuild::Ptr(kEventAt)) != MH_OK) {
+        MH_DisableHook(gamebuild::Ptr(kTagAt));
+        MH_DisableHook(gamebuild::Ptr(kEventAt));
         g_countFailed = true;
         Log("Footsteps: the hooks couldn't be turned on");
         return;
@@ -187,6 +189,8 @@ void SetLog(bool on) {
 }
 
 void OnFrame() {
+    if (!gamebuild::Known())  // a bf3.exe the mod has no table for: nothing hooked
+        return;
     Guard();
     const bool wanted = g_wanted.load(std::memory_order_relaxed);
     if (wanted)

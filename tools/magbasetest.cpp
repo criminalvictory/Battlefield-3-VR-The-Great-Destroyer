@@ -29,7 +29,7 @@
 //       further off rigid than the middle grip's own tables
 //   b7  handmag's own start, before weapon.txt's first read (no handmag::SetBaseGrip yet): BaseGripOn false and on every gun BaseFromBelly and
 //       BaseOnPull false and BaseShare -1, the middle grip alone, as before the base grip, so a test that links handmag alone has the old way unless
-//       it turns the grip on. (A player's is skin.cpp's read: on with no "magbase" line since 0.1.22, set at the first frame; "magbase 0" off.)
+//       it turns the grip on. (A player's is skin.cpp's read: off with no "magbase" line again since 0.1.23, set at the first frame; "magbase 1" on.)
 //   b8  no finger into another (the owner, the night of 2026-12-09, on the base grip's picture: "the orange finger is clipping through the red
 //       thumb", the index through the thumb seen from the gun's left): each finger's skin a solid (magbase::BuildSkins: the glove's own faces of
 //       that finger, closed at the palm), every other finger's skin measured into it every 1.5 mm (magbase::FingersInto), no further than
@@ -562,7 +562,7 @@ void RowWithout(const Row& row) {
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    // b7 first: nothing has switched the grip on yet (handmag's own start; skin.cpp's read turns it on with no "magbase" line since 0.1.22).
+    // b7 first: nothing has switched the grip on yet (handmag's own start; skin.cpp's read leaves it off with no "magbase" line again since 0.1.23).
     {
         const bool on = handmag::BaseGripOn();
         int offered = 0;
@@ -574,7 +574,7 @@ int main(int argc, char** argv) {
             offered += handmag::BaseFromBelly(gun) || handmag::BaseOnPull(gun) || handmag::BaseShare(gun, identity, base, 0) != -1.0f;
         }
         Report("b7", "every gun", !on && offered == 0,
-               "handmag's own start, before weapon.txt's first read (no SetBaseGrip yet; a player's default is on since 0.1.22, skin.cpp's): the base grip on %d; offered on %d of %d guns (a fresh one from the belly, the seated one, or a share measured)", on,
+               "handmag's own start, before weapon.txt's first read (no SetBaseGrip yet; a player's default is off again since 0.1.23, skin.cpp's): the base grip on %d; offered on %d of %d guns (a fresh one from the belly, the seated one, or a share measured)", on,
                offered, static_cast<int>(sizeof(kRows) / sizeof(kRows[0])));
     }
     std::string dir = argc > 1 ? argv[1] : "build";

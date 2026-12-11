@@ -3,6 +3,11 @@ project(bf3vr C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# A class handed to a variadic function (Log, printf) is an error: src/gamebuild.h's game addresses (gamebuild::Va, gamebuild::Rva) would print the
+# build the mod was made for's number, not the running build's.
+if(MSVC)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/we4840>)
+endif()
 # The C runtime built in (/MT), so the mod, the injector and the tools run on any PC without Microsoft's VC++
 # redistributable installed. The OpenXR loader's own build asks for the DLL runtime for a static loader: set back below.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -104,8 +109,10 @@ add_library(bf3vr SHARED
     src/log.cpp
     src/launchreport.cpp
     src/xrcheck.cpp
-    src/keybind.cpp)
-target_compile_definitions(bf3vr PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+    src/keybind.cpp
+    src/gamebuild.cpp)
+# BF3VR_GAMEBUILD_DETECT: nothing of the game's is read at a fixed place till dllmain's Start has told the running bf3.exe's build (src/gamebuild.h).
+target_compile_definitions(bf3vr PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX BF3VR_GAMEBUILD_DETECT)
 target_link_libraries(bf3vr PRIVATE openxr_loader minhook d3d11 dxgi d3dcompiler xaudio2 ole32)
 
 # The commit the DLL is built from, named at every build (tools/buildinfo.cmake writes build\generated\buildinfo.h only when it changed): the DLL's
@@ -213,7 +220,7 @@ target_link_libraries(leverfingerstest PRIVATE OpenXR::headers)
 # The base grip's thirteen tables (the magazine standing on the palm by its floor plate, src/magposes/<gun>_base.h, tools/magfit.cpp base) held to the
 # owner's grip and each gun's own meshes and shape: the palm touching the magazine and the fingers on it, the plate on the palm's middle, the magazine
 # square to the palm, the forearm from the player's side, clear of the gun, the take, either hand, sound numbers, handmag's own start off (a player's
-# default is skin.cpp's: on since 0.1.22, "magbase 0" off).
+# default is skin.cpp's: off again since 0.1.23, "magbase 1" on; on in 0.1.22).
 # "magbasetest <folder with the dumps>" (read only); without them the mesh checks are skipped.
 add_executable(magbasetest tools/magbasetest.cpp src/handmag.cpp src/pouch.cpp src/handpose.cpp src/gunshape.cpp src/log.cpp)
 target_compile_definitions(magbasetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
@@ -759,6 +766,16 @@ target_compile_definitions(handleruntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # passed straight on, the registers and the stack kept); the time.
 add_executable(fpbatchtest tools/fpbatchtest.cpp)
 target_compile_definitions(fpbatchtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The mod's table of bf3.exe's builds (src/gamebuild.h and src/gamebuild1210.h, header only) against the two images it was made from (build\bf3_mem.exe,
+# the original build, and build\bf3_mem_20261210_update.exe, the 2026-12-10 update: beside the test, SKIP without them): Judge telling each apart
+# and refusing doctored ones; every address of the update's table on the same kind of thing as the original's (its code decoded side by side by
+# MinHook's hde32, the addresses in it aside; a vtable's type, a field record, a type's name, a string, an import, a constant, a global's alignment)
+# and as often referred to by the code; every byte check, hash and word as each image has it; the ini's bases; the lookups for each build and for
+# one not known; the time.
+add_executable(gamebuildtest tools/gamebuildtest.cpp ${minhook_SOURCE_DIR}/src/hde/hde32.c)
+target_compile_definitions(gamebuildtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(gamebuildtest PRIVATE ${minhook_SOURCE_DIR}/src)
 
 # The M249 (Operation Swordbreaker), offline: skin.cpp's own rows for it (src/m249rows.h) against its mesh dumps (build\mesh_24291_2808_*, 2808_0,
 # 987_27099, the gloves' 13755_15051), its shape (build\guns\m249.bin) and its recordings (build\survey\M249_*.bin, M240_*.bin), skipped without them;

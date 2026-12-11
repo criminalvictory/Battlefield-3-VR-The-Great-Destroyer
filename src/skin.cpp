@@ -1678,7 +1678,7 @@ void ReadWeaponSelection() {
         g_g36c.store(g36crows::kOnByDefault, std::memory_order_relaxed);  // (the G36C as with no line: g36crows::kOnByDefault)
         g_p90.store(p90rows::kOnByDefault, std::memory_order_relaxed);  // (the P90 as with no line: p90rows::kOnByDefault)
         vanknock::SetOn(true);  // (Swordbreaker's van knock-back as with no line: "vanknock" on since the owner's try of 2026-12-03)
-        handmag::SetBaseGrip(true, 0.5f);  // (the base grip as with no line: "magbase" on, the default since 0.1.22)
+        handmag::SetBaseGrip(false, 0.5f);  // (the base grip as with no line: "magbase" off again since 0.1.23: the owner, 2026-12-11, "it needs more work", for the polishing stage)
         // The file back with the write time it had (a Recycle Bin restore, a copy or move that keeps it) is read again: its lines were let go of above
         // (the review of the fix of finding 5: a weapon.txt with "scopegov 1" deleted and restored so stayed unread, the guard only watching, nothing said).
         lastWrite = {};
@@ -2007,8 +2007,8 @@ void ReadWeaponSelection() {
     int leftLikeRight = leftlike::kDefault ? 1 : 0;                         // "leftlikeright": the left glove posed as the right one is, on unless a line says 0
     int gearCarry = 1;                                                      // "gearcarry": ... drawn in them, on unless a line says otherwise
     int vanKnock = 1;  // "vanknock": Swordbreaker's van knock-back over both cars' whole outline (vanknock.h), on unless a line says otherwise ("vanknock 0"; the owner approved it in the headset 2026-12-03)
-    int magBase = 1;   // "magbase": magazines held standing on the palm by their base too (handmag.h SetBaseGrip), on unless a line says "magbase 0" (the
-                       // default since 0.1.22; off in 0.1.21, while it was fitted again)
+    int magBase = 0;   // "magbase": magazines held standing on the palm by their base too (handmag.h SetBaseGrip), off unless a line says "magbase 1" (off
+                       // again since 0.1.23, the owner 2026-12-11: "it needs more work", for the polishing stage; on by default in 0.1.22 only)
     float magBaseSplit = 0.5f;  // ... "magbase 1 0.6": the split
     bool vanKnockBurst = false;  // ... "vanknock 1 burst": with the eyes' pictures through each throw (a test's)
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
@@ -3540,10 +3540,10 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        // The base grip (on without the line, the default since 0.1.22): a fresh one from the belly held standing on the palm by its floor plate, and the
-        // seated one so when the hand closes on it palm up under its plate, its forearm from where that grip's comes; "magbase 0" holds magazines only the
-        // old way, by their middle; "magbase 1" (the word alone too) as with no line; "magbase 1 <split>" tunes how near the hand's turn must be to that
-        // grip's (BaseShare's share; 0.5: the palm about 56 degrees off it, the heading about 81). Applied after the lines.
+        // The base grip (off without the line again since 0.1.23, as in 0.1.21: magazines held only the old way, by their middle; on by default in 0.1.22):
+        // "magbase 1" (the word alone too) holds a fresh one from the belly standing on the palm by its floor plate, and the seated one so when the hand
+        // closes on it palm up under its plate, its forearm from where that grip's comes; "magbase 0" as with no line; "magbase 1 <split>" tunes how near
+        // the hand's turn must be to that grip's (BaseShare's share; 0.5: the palm about 56 degrees off it, the heading about 81). Applied after the lines.
         if (const char* mb = weaponwords::WordAt(line, "magbase")) {
             magBase = 1;
             sscanf_s(mb + 7, "%d %f", &magBase, &magBaseSplit);
@@ -4018,15 +4018,15 @@ void ReadWeaponSelection() {
     if (!std::isfinite(magBaseSplit))
         magBaseSplit = 0.5f;
     magBaseSplit = std::clamp(magBaseSplit, 0.0f, 1.0f);
-    // (Said only when it changes: so at the first read with it on, the default, handmag's own start being off till then; with "magbase 0" from the start,
-    // nothing at the first read.)
+    // (Said only when it changes: with no line, the default since 0.1.23, nothing at the first read, handmag's own start being off too; with "magbase 1",
+    // at the first read.)
     if (handmag::BaseGripOn() != (magBase != 0) || handmag::BaseGripSplit() != magBaseSplit) {
         handmag::SetBaseGrip(magBase != 0, magBaseSplit);
         Log("Magazines: %s (weapon.txt magbase %d %.2f%s)", magBase != 0 ? "a fresh one from the belly held standing on the palm by its floor plate, the seated one "
                                                                            "so when the hand closes on it palm up under its plate, turned as that grip has it, by its middle otherwise"
                                                                          : "held only the old way, by the middle",
             magBase != 0 ? 1 : 0, magBaseSplit,
-            magBase == 0 ? "; with no line, the default since 0.1.22, by their base too" : magBaseSplit == 0.5f ? ", or no line: the default since 0.1.22" : "");
+            magBase != 0 ? "" : ", or no line: the default since 0.1.23; \"magbase 1\" holds them by their base too");
     }
     fpbatch::SetLog(fpBatchLog != 0);
     grenades::SetProbe(grenadeProbe);  // (said only when it changes)

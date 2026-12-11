@@ -26,7 +26,8 @@
 //   g  the seat's reader on a made-up memory image: the shipped layout (measured by Uprising's run, R3) refused where the game's getters aren't, a
 //      made-up one read: on foot, the gunner's seat, a passenger's, not a vehicle, the entry or the data wrong (still a vehicle's seat, never a gun's),
 //      unreadable memory; its proofs each broken; the shipped way to the name (the mesh's, the NameSid) (g7); against the game's own code in
-//      build\bf3_mem.exe (g8: beside the test or in the folder's build\, skipped without it)
+//      build\bf3_mem.exe (g8: beside the test or in the folder's build\, skipped without it), and in build\bf3_mem_20261210_update.exe (g8b: the
+//      2026-12-10 update, by its own places, gamebuild.h)
 //   Uprising's run of 2026-12-02 (docs/research/mounted_gun.md 11, 12):
 //   r1, r2, r6, r11, r12  the Humvee's 13 measured rows, its needs, the reader's measured layout, the rows against each other, telling a seat by its place
 //   s5, s13  the shipped rows with the switch (weapon.txt mountgun) off and on: the truck's seat as before, the Humvee's the gun at its climb-in's end
@@ -2526,20 +2527,36 @@ void Reader() {
         // getters at 0x00812E00, 0x00812D90 and 0x00812D80 (+0x3D8's, the third of the layout's proofs since the review of lane-mount50-1202) borne out,
         // and the vtables R3 named by their getType: 0x02148040 ClientVehicleEntity, 0x021BDEA8 VehicleEntityData, 0x02142C28 ClientPlayerEntryComponent,
         // 0x0214BD40 ClientSoldierEntity (what +0x3D8 is on foot).
-        FileImage real;
-        if (LoadFile(OwnFolder() + L"bf3_mem.exe", real.bytes) || LoadFile(L"build\\bf3_mem.exe", real.bytes)) {
-            const seatread::Proofs p = seatread::Prove(real, kBase, seatread::kLayout);
-            const bool vehicle = poseread::TypeNamed(real, 0x02148040, "ClientVehicleEntity"), data = poseread::TypeNamed(real, 0x021BDEA8, "VehicleEntityData"),
-                       entry = poseread::TypeNamed(real, 0x02142C28, "ClientPlayerEntryComponent"), soldier = poseread::TypeNamed(real, 0x0214BD40, "ClientSoldierEntity");
-            const bool third = poseread::Matches(real, 0x00812D80, "8B 81 D8 03 00 00 C3") && seatread::kLayout.codeCount == 3 &&
-                               seatread::kLayout.code[2].at == 0x412D80 && seatread::kLayout.controlled.value == 0x3D8;
-            Report("g8", "the shipped layout against the game's own code (bf3_mem.exe): its three getters borne out, the vtables R3 named by their type names",
-                   p.ok && vehicle && data && entry && soldier && third, "proofs %s%s%s; ClientVehicleEntity %s, VehicleEntityData %s, ClientPlayerEntryComponent %s, "
-                   "ClientSoldierEntity %s; +0x3D8's getter among the proofs %s",
-                   p.ok ? "borne out" : "NOT: ", p.ok ? "" : (p.failed ? p.failed : "?"), "", vehicle ? "yes" : "NO", data ? "yes" : "NO", entry ? "yes" : "NO",
-                   soldier ? "yes" : "NO", third ? "yes" : "NO");
-        } else {
-            Skip("g8", "no bf3_mem.exe beside the test or in the folder's build\\: the layout against the game's code not checked");
+        // g8b: the same in the 2026-12-10 update's image, each place its own (gamebuild.h); ClientPlayerEntryComponent's vtable isn't in its table (the
+        // mod reads it nowhere), so not looked for there.
+        for (const gamebuild::Build build : {gamebuild::kOriginal, gamebuild::kUpdate1210}) {
+            const bool original = build == gamebuild::kOriginal;
+            const wchar_t* const file = original ? L"bf3_mem.exe" : L"bf3_mem_20261210_update.exe";
+            const char* const id = original ? "g8" : "g8b";
+            FileImage real;
+            if (LoadFile(OwnFolder() + file, real.bytes) || LoadFile(std::wstring(L"build\\") + file, real.bytes)) {
+                gamebuild::Set(build);
+                const seatread::Proofs p = seatread::Prove(real, kBase, seatread::kLayout);
+                const auto at = [&](uint32_t va) { return gamebuild::MapVa(build, va); };
+                const bool vehicle = poseread::TypeNamed(real, at(0x02148040), "ClientVehicleEntity"),
+                           data = poseread::TypeNamed(real, at(0x021BDEA8), "VehicleEntityData"),
+                           entry = !original || poseread::TypeNamed(real, 0x02142C28, "ClientPlayerEntryComponent"),
+                           soldier = poseread::TypeNamed(real, at(0x0214BD40), "ClientSoldierEntity");
+                const bool third = poseread::Matches(real, at(0x00812D80), "8B 81 D8 03 00 00 C3") && seatread::kLayout.codeCount == 3 &&
+                                   seatread::kLayout.code[2].at == 0x412D80 && seatread::kLayout.controlled.value == 0x3D8;
+                char what[300];
+                std::snprintf(what, sizeof(what), "the shipped layout against the game's own code (%ls, %s): its three getters borne out, the vtables R3 named by "
+                              "their type names%s", file, gamebuild::Name(build), original ? "" : " (all but ClientPlayerEntryComponent's, not in its table)");
+                Report(id, what, p.ok && vehicle && data && entry && soldier && third, "proofs %s%s%s; ClientVehicleEntity %s, VehicleEntityData %s, "
+                       "ClientPlayerEntryComponent %s, ClientSoldierEntity %s; +0x3D8's getter among the proofs %s",
+                       p.ok ? "borne out" : "NOT: ", p.ok ? "" : (p.failed ? p.failed : "?"), "", vehicle ? "yes" : "NO", data ? "yes" : "NO",
+                       original ? (entry ? "yes" : "NO") : "not looked for", soldier ? "yes" : "NO", third ? "yes" : "NO");
+                gamebuild::Set(gamebuild::kOriginal);
+            } else {
+                char why[200];
+                std::snprintf(why, sizeof(why), "no %ls beside the test or in the folder's build\\: the layout against the game's code not checked", file);
+                Skip(id, why);
+            }
         }
     }
 }

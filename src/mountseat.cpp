@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "gamebuild.h"
 #include "god.h"
 #include "input.h"
 #include "log.h"
@@ -304,8 +305,8 @@ void Frame() {
                 seatread::kLayout.data.value, seatread::kLayout.codeCount,
                 FixSaid(static_cast<mountgun::FixSeats>(g_seatFix.load(std::memory_order_relaxed))));
         else if (!p.unmeasured)
-            Log("Mounted gun: %s isn't as bf3.exe 1.6.0.0 has it (looked for at %08X): the seat isn't read this run, the vehicles' seats work as before", p.failed,
-                p.at);
+            Log("Mounted gun: %s isn't as this bf3.exe has it (%s; looked for at %08X): the seat isn't read this run, the vehicles' seats work as before",
+                p.failed, gamebuild::Name(gamebuild::Current()), p.at);
     }
     mountgun::SeatRead read;
     seatread::Seat s;

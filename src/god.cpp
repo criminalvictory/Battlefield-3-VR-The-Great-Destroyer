@@ -8,6 +8,7 @@
 
 #include "camera.h"
 #include "config.h"
+#include "gamebuild.h"
 #include "log.h"
 
 namespace {
@@ -32,11 +33,11 @@ uintptr_t ReadPointer(uintptr_t address) {
 // and only catches up when the server sends a hit, so both are written. Both copies point at the
 // soldier's data, whose maximum health the game measures the hurt look against: raising it keeps
 // the screen clean and makes even a big blast in one frame survivable.
-constexpr uintptr_t kClientGameContext = 0x1F80B58;  // offsets in bf3.exe
-constexpr uintptr_t kServerEntities = 0x1EB8EE4;     // a table of the server's entities
+constexpr gamebuild::Rva kClientGameContext = 0x1F80B58;  // offsets in bf3.exe (the build the mod was made for's: gamebuild.h gives the running one's)
+constexpr gamebuild::Rva kServerEntities = 0x1EB8EE4;     // a table of the server's entities
 constexpr size_t kServerEntitySlots = 256;
-constexpr uintptr_t kServerSoldierType = 0x1CE1268;  // vtables, bf3.exe offsets
-constexpr uintptr_t kSoldierDataType = 0x1DB0CC8;
+constexpr gamebuild::Rva kServerSoldierType = 0x1CE1268;  // vtables, bf3.exe offsets
+constexpr gamebuild::Rva kSoldierDataType = 0x1DB0CC8;
 constexpr uintptr_t kSoldierData = 0x14;
 constexpr uintptr_t kHealth = 0x20;
 constexpr uintptr_t kMaxHealth = 0xEC;  // in the soldier's data
@@ -50,6 +51,8 @@ uintptr_t g_raisedData = 0;
 float g_originalMax = 0.0f;
 
 uintptr_t ClientSoldier(uintptr_t base) {
+    if (!gamebuild::Known())  // a bf3.exe the mod has no table for: no soldier, nothing written
+        return 0;
     uintptr_t context = ReadPointer(base + kClientGameContext);
     uintptr_t players = context ? ReadPointer(context + 0x30) : 0;
     uintptr_t player = players ? ReadPointer(players + 0xBC) : 0;

@@ -7,6 +7,7 @@
 
 #include "camera.h"
 #include "config.h"
+#include "gamebuild.h"
 #include "log.h"
 
 // The game's side (bf3.exe 1.6, not relocated, read in the memory image). The shader system (one object, its address kept at 0x02356C90) holds the frame's block at +60h, its settings in use at
@@ -18,12 +19,13 @@ namespace framemem {
 
 namespace {
 
-constexpr uintptr_t kHolder = 0x02356C90, kEndFrameSlot = 0x020981D0;
-constexpr uintptr_t kEndFrameAt = 0x00696CD0, kSettingsAt = 0x0069AE80, kGameFreeAt = 0x00418290;
+// (Its addresses and bytes, here and above, as the build the mod was made for has them: gamebuild.h gives the running build's own.)
+constexpr gamebuild::Va kHolder = 0x02356C90, kEndFrameSlot = 0x020981D0;
+constexpr gamebuild::Va kEndFrameAt = 0x00696CD0, kSettingsAt = 0x0069AE80, kGameFreeAt = 0x00418290;
 
 // Everything this rests on, as the running game has it: nothing is hooked, read or changed unless every one of these is as it was read.
 struct Code {
-    uintptr_t at;
+    gamebuild::Va at;
     size_t size;
     uint8_t bytes[16];
     const char* what;
@@ -71,7 +73,7 @@ void* Take(uint32_t bytes) { return VirtualAlloc(nullptr, bytes, MEM_RESERVE | M
 void GiveBack(void* buffer) { VirtualFree(buffer, 0, MEM_RELEASE); }
 
 // As the block's own destructor gives its buffer back (0x00503D90): the allocators' free, with the block's allocator.
-void GameFree(uint32_t allocator, uint32_t buffer) { reinterpret_cast<GameFreeFn>(kGameFreeAt)(At<void>(allocator), nullptr, At<void>(buffer)); }
+void GameFree(uint32_t allocator, uint32_t buffer) { reinterpret_cast<GameFreeFn>(gamebuild::Ptr(kGameFreeAt))(At<void>(allocator), nullptr, At<void>(buffer)); }
 
 void Space(uint32_t* freeMb, uint32_t* largestMb) {
     SYSTEM_INFO info;
@@ -196,7 +198,7 @@ void __fastcall SettingsHook(uint8_t* self, void* edx) {
 const Code* NotAsRead() {
     for (const Code& code : kCode) {
         uint8_t now[16];
-        if (!camera::SafeRead(code.at, now, code.size) || std::memcmp(now, code.bytes, code.size) != 0)
+        if (!camera::SafeRead(code.at, now, code.size) || !gamebuild::Same(gamebuild::Key(code.at), code.bytes, now, code.size))
             return &code;
     }
     static constexpr Code kSlot = {kEndFrameSlot, 4, {}, "the shader system's table (+28h)"};
@@ -220,7 +222,8 @@ void Install() {
         Log("Frame memory: left as the game has it ([world] frame_memory_mb=0): nothing hooked, nothing measured");
         return;
     }
-    const auto endFrameAt = reinterpret_cast<void*>(kEndFrameAt), settingsAt = reinterpret_cast<void*>(kSettingsAt);
+    void* const endFrameAt = gamebuild::Ptr(kEndFrameAt);
+    void* const settingsAt = gamebuild::Ptr(kSettingsAt);
     void* endFrame = nullptr;
     void* settings = nullptr;
     if (MH_CreateHook(settingsAt, reinterpret_cast<void*>(&SettingsHook), &settings) != MH_OK) {
@@ -249,6 +252,8 @@ void Install() {
 }  // namespace
 
 void OnFrame() {
+    if (!gamebuild::Known())  // a bf3.exe the mod has no table for: nothing hooked, nothing measured
+        return;
     Install();
     const ULONGLONG now = GetTickCount64();
     if (now - g_lastLine < 1000)

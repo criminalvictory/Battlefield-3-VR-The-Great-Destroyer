@@ -10,7 +10,8 @@
 // of its own (a seqlock), and frees an instance only once the row is written without it and no collector's call holds it. The destructor frees
 // them first, with the game's own pair (010158A0, 00425930), only while the scene and the allocator are the ones they were made with (else forgotten,
 // counted). The render thread reads only: the census in the log, the counts. Every address is a VA in bf3_mem.exe; they're all in one table (g_at),
-// so tools/pickpartstest.cpp can point them at memory and functions of its own.
+// so tools/pickpartstest.cpp can point them at memory and functions of its own. (bf3_mem.exe's, as every address and byte here: the running build's
+// own are gamebuild.h's, which g_at takes before anything is read, MapAddresses, and the checks below go by.)
 
 #include "pickparts.h"
 
@@ -25,8 +26,10 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 #include "camera.h"
+#include "gamebuild.h"
 #include "log.h"
 #include "pickpartsrules.h"
 
@@ -49,6 +52,15 @@ struct Addresses {
 };
 Addresses g_at;
 constexpr uintptr_t kImageBase = 0x00400000;
+// The same as the build the mod was made for has them: the keys of the running build's own (gamebuild.h), which g_at takes before anything of the
+// game's is read or hooked (MapAddresses; the image's ranges are read from its own headers).
+constexpr Addresses kOriginalAt{};
+constexpr uintptr_t Addresses::*kAddressFields[] = {
+    &Addresses::build, &Addresses::move, &Addresses::gone, &Addresses::collect, &Addresses::pose, &Addresses::alloc, &Addresses::construct,
+    &Addresses::enter, &Addresses::place, &Addresses::leave, &Addresses::release, &Addresses::poseOf, &Addresses::scene, &Addresses::lights,
+    &Addresses::clientWorld, &Addresses::clientWorldVt, &Addresses::clientPickupVt, &Addresses::clientPickupType, &Addresses::socketObjectRange,
+    &Addresses::meshRange};
+static_assert(sizeof(kAddressFields) / sizeof(kAddressFields[0]) * sizeof(uintptr_t) + sizeof(Image) == sizeof(Addresses), "every address mapped");
 
 // A client pickup's (00854B50, 00856330): its data (UseWeaponMesh at +0x9D, its own mesh at +0x7C), the holder of its allocator and world
 // ([[+0x10]+4]: +0x34 the allocator 00545DC0 reads, +0x38 the world 0101AA90 is given), its body instance, its transform.
@@ -68,7 +80,7 @@ constexpr uint32_t kWorldLists = 0x820, kWorldListsEnd = 0x824, kWorldFirstClass
 constexpr int kMostSegments = 64;
 
 struct Code {
-    uintptr_t at;
+    gamebuild::Va at;
     uint32_t size;
     uint64_t fnv;
     const char* what;
@@ -133,7 +145,7 @@ constexpr uint8_t kGoneStart[] = {0x53, 0x55, 0x56, 0x8B, 0xF1, 0x8B, 0x9E, 0x10
 constexpr uint8_t kCollectStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0x84, 0x00, 0x00, 0x00};
 constexpr uint8_t kContentCall[] = {0x8B, 0x4F, 0xB4, 0x80, 0xB9, 0x9D, 0x00, 0x00, 0x00, 0x00, 0x74, 0x08, 0x8D, 0x4F, 0xA0, 0xE8, 0x35, 0xBF, 0xFF, 0xFF};
 struct Bytes {
-    uintptr_t at;
+    gamebuild::Va at;
     const uint8_t* bytes;
     uint32_t size;
     const char* what;
@@ -147,7 +159,7 @@ constexpr Bytes kBytes[] = {
 };
 // The data it goes by: the client pickup's vtable slots, the field records of the gun's data (their offsets), the getters' forms, the empty name.
 struct Word {
-    uintptr_t at;
+    gamebuild::Va at;
     uint32_t value;
     uint32_t size;  // 1, 2 or 4
     const char* what;
@@ -1140,12 +1152,28 @@ bool ImageRanges() {
     return g_at.image.codeTo > g_at.image.codeFrom && g_at.image.rdataTo > g_at.image.rdataFrom;
 }
 
+// g_at as the running build has it (gamebuild.h), once, before anything of it is read, called or hooked. (pickpartstest points it at its own.)
+void MapAddresses() {
+    static bool s_mapped = false;
+    if (std::exchange(s_mapped, true))
+        return;
+    for (uintptr_t Addresses::*field : kAddressFields)
+        g_at.*field = gamebuild::MapVa(gamebuild::Current(), static_cast<uint32_t>(kOriginalAt.*field));
+}
+
 bool Verify() {
     char why[200];
     static uint8_t s_now[4096];  // (the render thread alone)
+    if (!gamebuild::Known())  // a bf3.exe the mod has no table for: never verified, nothing hooked (said once at the start)
+        return false;
+#ifndef BF3VR_PICKUPS_TEST
+    MapAddresses();
+#endif
+    // (Each check as the running build has it, at its own place: gamebuild.h.)
     for (int i = 0; i < g_checks.codes; ++i) {
         const Code& c = g_checks.code[i];
-        if (c.size > sizeof(s_now) || !kRead.Bytes(static_cast<uint32_t>(c.at), s_now, c.size) || Fnv(s_now, c.size) != c.fnv) {
+        if (c.size > sizeof(s_now) || !kRead.Bytes(static_cast<uint32_t>(c.at), s_now, c.size) ||
+            Fnv(s_now, c.size) != gamebuild::Fnv(gamebuild::Key(c.at), c.size, c.fnv)) {
             snprintf(why, sizeof(why), "%s (%u bytes at %08X)", c.what, c.size, static_cast<unsigned>(c.at));
             Fail(why);
             return false;
@@ -1153,7 +1181,7 @@ bool Verify() {
     }
     for (int i = 0; i < g_checks.byteRows; ++i) {
         const Bytes& b = g_checks.bytes[i];
-        if (b.size > sizeof(s_now) || !kRead.Bytes(static_cast<uint32_t>(b.at), s_now, b.size) || std::memcmp(s_now, b.bytes, b.size) != 0) {
+        if (b.size > sizeof(s_now) || !kRead.Bytes(static_cast<uint32_t>(b.at), s_now, b.size) || !gamebuild::Same(gamebuild::Key(b.at), b.bytes, s_now, b.size)) {
             snprintf(why, sizeof(why), "%s (%u bytes at %08X)", b.what, b.size, static_cast<unsigned>(b.at));
             Fail(why);
             return false;
@@ -1161,8 +1189,8 @@ bool Verify() {
     }
     for (int i = 0; i < g_checks.wordRows; ++i) {
         const Word& w = g_checks.words[i];
-        uint32_t value = 0;
-        if (!kRead.Bytes(static_cast<uint32_t>(w.at), &value, w.size) || value != w.value) {
+        uint32_t value = 0, is = 0;
+        if (!kRead.Bytes(static_cast<uint32_t>(w.at), &value, w.size) || !gamebuild::Word(gamebuild::Key(w.at), w.value, is) || value != is) {
             snprintf(why, sizeof(why), "%s (%u bytes at %08X)", w.what, w.size, static_cast<unsigned>(w.at));
             Fail(why);
             return false;
@@ -1182,22 +1210,27 @@ bool Verify() {
 bool HookAll() {
     const struct {
         uintptr_t at;
+        uintptr_t key;  // where the build the mod was made for has it (its bytes' key: gamebuild.h)
         const uint8_t* start;
         uint32_t size;
         void* detour;
         void** original;
         const char* what;
     } hooks[] = {
-        {g_at.build, kBuildStart, sizeof(kBuildStart), reinterpret_cast<void*>(&BuildHook), reinterpret_cast<void**>(&g_build), "the builder"},
-        {g_at.move, kMoveStart, sizeof(kMoveStart), reinterpret_cast<void*>(&MoveHook), reinterpret_cast<void**>(&g_moveOriginal), "setTransform"},
-        {g_at.gone, kGoneStart, sizeof(kGoneStart), reinterpret_cast<void*>(&GoneHook), reinterpret_cast<void**>(&g_goneOriginal), "the destructor"},
-        {g_at.collect, kCollectStart, sizeof(kCollectStart), reinterpret_cast<void*>(&CollectHook), reinterpret_cast<void**>(&g_collectOriginal),
-         "the collector"},
+        {g_at.build, kOriginalAt.build, kBuildStart, sizeof(kBuildStart), reinterpret_cast<void*>(&BuildHook), reinterpret_cast<void**>(&g_build),
+         "the builder"},
+        {g_at.move, kOriginalAt.move, kMoveStart, sizeof(kMoveStart), reinterpret_cast<void*>(&MoveHook), reinterpret_cast<void**>(&g_moveOriginal),
+         "setTransform"},
+        {g_at.gone, kOriginalAt.gone, kGoneStart, sizeof(kGoneStart), reinterpret_cast<void*>(&GoneHook), reinterpret_cast<void**>(&g_goneOriginal),
+         "the destructor"},
+        {g_at.collect, kOriginalAt.collect, kCollectStart, sizeof(kCollectStart), reinterpret_cast<void*>(&CollectHook),
+         reinterpret_cast<void**>(&g_collectOriginal), "the collector"},
     };
     char why[160];
     for (const auto& h : hooks) {
         uint8_t now[16] = {};
-        if (g_checks.byteRows && (!kRead.Bytes(static_cast<uint32_t>(h.at), now, h.size) || std::memcmp(now, h.start, h.size) != 0)) {
+        if (g_checks.byteRows &&
+            (!kRead.Bytes(static_cast<uint32_t>(h.at), now, h.size) || !gamebuild::Same(static_cast<uint32_t>(h.key), h.start, now, h.size))) {
             snprintf(why, sizeof(why), "%s's start isn't as read any more (at %08X)", h.what, static_cast<unsigned>(h.at));
             Fail(why);
             return false;
@@ -1233,7 +1266,8 @@ bool HookAll() {
             return false;
         }
     g_hooked.store(true);
-    Log("Pickups: parts: hooked the builder of a dropped gun's body, its setTransform, its destructor and the pickup renderer's collector (00797FF0)");
+    Log("Pickups: parts: hooked the builder of a dropped gun's body, its setTransform, its destructor and the pickup renderer's collector (%08X)",
+        static_cast<unsigned>(gamebuild::MapVa(gamebuild::Current(), static_cast<uint32_t>(kOriginalAt.collect))));  // (the running build's place)
     return true;
 }
 

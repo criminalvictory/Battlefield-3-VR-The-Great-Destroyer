@@ -30,20 +30,23 @@
 #include <cstdint>
 #include <cstring>
 
+#include "gamebuild.h"
+
 namespace globalpad {
 
 // ------------------------------------------------- the constants (bf3.exe's image base taken off) -------------------------------------------------
-constexpr uint32_t kSettingsGlobal = 0x1EE39C4;   // [0x022E39C4]: the game's ClientSettings
-constexpr uint32_t kSettingsManager = 0x1EED35C;  // [0x022ED35C]: the settings manager the getter is asked on
-constexpr uint32_t kGetter = 0x9EB60;             // 0x0049EB60: the manager's settings object by type
-constexpr uint32_t kClassInfo = 0x1FF7F90;        // ClientSettings' type info
-constexpr uint32_t kClassData = 0x1FF68F8;        // ... its data: name, flags and size, module, alignment and field count, base, ..., fields
-constexpr uint32_t kFields = 0x2031450;           // ... its field records
-constexpr uint32_t kFieldRecord = 0x20316D8;      // UseGlobalGamePadInput's record
-constexpr uint32_t kFieldName = 0x1DB9B78;        // "UseGlobalGamePadInput"
-constexpr uint32_t kBoolType = 0x1FC2400;         // Boolean's type info
-constexpr uint32_t kVtable = 0x1DBAB20;           // ClientSettings' vtable
-constexpr uint32_t kGetFocusSlot = 0x1FBDECC;     // the import of USER32's GetFocus
+// (As the build the mod was made for has them, every address above too: gamebuild.h gives the running build's own, its site patterns too.)
+constexpr gamebuild::Rva kSettingsGlobal = 0x1EE39C4;   // [0x022E39C4]: the game's ClientSettings
+constexpr gamebuild::Rva kSettingsManager = 0x1EED35C;  // [0x022ED35C]: the settings manager the getter is asked on
+constexpr gamebuild::Rva kGetter = 0x9EB60;             // 0x0049EB60: the manager's settings object by type
+constexpr gamebuild::Rva kClassInfo = 0x1FF7F90;        // ClientSettings' type info
+constexpr gamebuild::Rva kClassData = 0x1FF68F8;        // ... its data: name, flags and size, module, alignment and field count, base, ..., fields
+constexpr gamebuild::Rva kFields = 0x2031450;           // ... its field records
+constexpr gamebuild::Rva kFieldRecord = 0x20316D8;      // UseGlobalGamePadInput's record
+constexpr gamebuild::Rva kFieldName = 0x1DB9B78;        // "UseGlobalGamePadInput"
+constexpr gamebuild::Rva kBoolType = 0x1FC2400;         // Boolean's type info
+constexpr gamebuild::Rva kVtable = 0x1DBAB20;           // ClientSettings' vtable
+constexpr gamebuild::Rva kGetFocusSlot = 0x1FBDECC;     // the import of USER32's GetFocus
 constexpr uint32_t kField = 0x8A;                 // UseGlobalGamePadInput's byte
 constexpr uint32_t kRecordFlags = kField << 16;   // the record's flags word: the offset in its high half, no flags
 constexpr uint32_t kClassSize = 0x9C;
@@ -51,7 +54,7 @@ constexpr uint32_t kRecordSize = 12;
 
 // The four places that read it (Site): where each starts (mov eax,[global]), its bytes with ?? for the addresses in it, and where in it each address is.
 struct Site {
-    uint32_t at;
+    gamebuild::Rva at;
     const char* bytes;
     uint8_t global1, global2;  // the cached pointer: read, and written after the getter
     uint8_t manager;           // the settings manager
@@ -157,8 +160,9 @@ struct Proofs {
 
 template <class Reader>
 bool SiteOk(const Reader& read, uint32_t base, const Site& s) {
-    const uint32_t at = base + s.at;
-    if (!Matches(read, at, s.bytes))
+    const uint32_t at = static_cast<uint32_t>(base + s.at);
+    const char* bytes = gamebuild::Pattern(gamebuild::Key(s.at), s.bytes);  // the running build's own (none in a build the mod has no table for)
+    if (!bytes || !Matches(read, at, bytes))
         return false;
     bool ok[6] = {};
     const uint32_t g1 = Word(read, at + s.global1, &ok[0]), g2 = Word(read, at + s.global2, &ok[1]);

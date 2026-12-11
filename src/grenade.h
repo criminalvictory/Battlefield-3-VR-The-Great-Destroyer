@@ -48,6 +48,7 @@
 #include <vector>
 
 #include "ammozone.h"
+#include "gamebuild.h"
 #include "holster.h"
 
 namespace grenade {
@@ -65,7 +66,7 @@ constexpr float kSeenAtLetGo = 0.05f;
 // ---- The game's data (bf3.exe 1.6.0.0, 32-bit), each offset from bf3_mem.exe's own reflection (tools/grenadetest.cpp g1 reads them back) ----
 namespace data {
 constexpr uint32_t kStateData = 0x94, kPrimaryFire = 0x08;   // a weapon's firing state -> its WeaponFiringData -> its FiringFunctionData (at4shot.h's)
-constexpr uint32_t kFiringVtable = 0x021C2A68;               // FiringFunctionData's (the image is never relocated: at4shot.h)
+constexpr gamebuild::Va kFiringVtable = 0x021C2A68;          // FiringFunctionData's (the image is never relocated: at4shot.h; the running build's by gamebuild.h)
 constexpr uint32_t kCountLoaded = 0xF4, kCountSpare = 0xF8;  // in the firing state (ammo.cpp's)
 // In the FiringFunctionData: its Shot (ShotConfigData, 0x60 long) at +0x60, its FireLogic (FireLogicData) at +0xC0.
 constexpr uint32_t kStart = 0x60, kDirection = 0x70, kSpeed = 0x80;  // Shot.InitialPosition, InitialDirection, InitialSpeed (each a Vec3, 16 bytes)

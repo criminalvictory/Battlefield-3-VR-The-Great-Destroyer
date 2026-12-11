@@ -157,7 +157,7 @@ struct Gun {
     // palm of his hand as like a stabilizer"; a second grip beside hold): the plate on the palm's middle, the palm under it facing up the magazine's
     // axis, the thumb up its left side and the fingers up its right round its lower part, the forearm from behind and below (tools/magfit.cpp "base",
     // src/magposes/<gun>_base.h): from the gun's frame with it seated to the gloves' bind space, and the glove's bones. With the base grip on
-    // (SetBaseGrip: weapon.txt "magbase", on without the line since 0.1.22, "magbase 0" off) a fresh one from the belly is held so, and the seated one
+    // (SetBaseGrip: weapon.txt "magbase 1"; off without the line again since 0.1.23, on by default in 0.1.22) a fresh one from the belly is held so, and the seated one
     // so when the hand closes on it turned as this grip has it (its palm's way and its heading, BaseShare) under its plate (BaseTakes). Null: none, hold
     // alone as before, whether the grip is on or off.
     const float* baseHold = nullptr;
@@ -323,8 +323,8 @@ void BeltReset();
 void HoldFor(const Gun& gun, float* hold, int side = 0, bool base = false);
 // Where that side's glove is to hold a magazine at magPose (tests).
 void GloveFor(const Gun& gun, const float* magPose, float* glove, int side = 0, bool base = false);
-// weapon.txt "magbase" (on without the line since 0.1.22, after the owner tried it in the headset; off in 0.1.21 while it was fitted again; "magbase 0"
-// off; skin.cpp's read sets it at the first frame, off here till then): a fresh magazine from the belly held standing on the palm by its floor plate,
+// weapon.txt "magbase" (off without the line again since 0.1.23, the owner 2026-12-11: "it needs more work", for the polishing stage; on by default
+// in 0.1.22 only; "magbase 1" on; skin.cpp's read sets it at the first frame, off here till then): a fresh magazine from the belly held standing on the palm by its floor plate,
 // the seated one so when the hand closes on it turned as that grip has it, under its plate, and by its middle otherwise (split: BaseShare at or past
 // which the turn is the base grip's; 0.5: the palm about 56 degrees off the base grip's, the heading about 81). Off: held only the old way, bit for bit.
 // Only a gun with a base table (Gun::baseHold) is ever held so: every other one, on or off, as before. Read at a take; a magazine already in the hand

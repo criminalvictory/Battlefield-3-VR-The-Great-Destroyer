@@ -12,6 +12,7 @@
 #include "d3d11_hook.h"
 #include "exitguard.h"
 #include "framemem.h"
+#include "gamebuild.h"
 #include "input.h"
 #include "keybindfile.h"
 #include "launchreport.h"
@@ -58,20 +59,20 @@ volatile DWORD g_presentThread = 0;
 //   pop esi / pop edi / add esp,8 / ret 8
 constexpr unsigned char kPartsWalk[] = {0x8B, 0x10, 0x83, 0xBA, 0x98, 0x00, 0x00, 0x00, 0x00, 0x74, 0x0F, 0x83, 0xC0,
                                         0x04, 0x3B, 0xC1, 0x75, 0xEE, 0x5E, 0x5F, 0x83, 0xC4, 0x08, 0xC2, 0x08, 0x00};
-constexpr uintptr_t kPartsWalks[] = {0x134E5F0, 0x134E6A0};
+constexpr gamebuild::Rva kPartsWalks[] = {0x134E5F0, 0x134E6A0};  // (as the original build has them: gamebuild.h gives the running one's)
 constexpr uintptr_t kPartsWalkOut = 0x12;
 
 bool SkipTornWalk(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD* e = info->ExceptionRecord;
-    if (e->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || e->NumberParameters < 2 || e->ExceptionInformation[0] != 0)
+    if (e->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || e->NumberParameters < 2 || e->ExceptionInformation[0] != 0 || !gamebuild::Known())
         return false;
     const auto game = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     const auto at = reinterpret_cast<uintptr_t>(e->ExceptionAddress);
-    for (uintptr_t walk : kPartsWalks) {
+    for (const gamebuild::Rva& walk : kPartsWalks) {
         const uintptr_t start = game + walk;
         if (at != start && at != start + 2)  // the list's element, or the part's field
             continue;
-        if (std::memcmp(reinterpret_cast<const void*>(start), kPartsWalk, sizeof(kPartsWalk)) != 0)
+        if (!gamebuild::Same(gamebuild::Key(walk), kPartsWalk, reinterpret_cast<const uint8_t*>(start), sizeof(kPartsWalk)))
             return false;
         CONTEXT* c = info->ContextRecord;
         static LONG s_skips = 0;
@@ -110,13 +111,13 @@ constexpr unsigned char kNoNodePath[] = {0x8B, 0x54, 0x24, 0x28, 0x8B, 0x02, 0x6
                                          0x50, 0x8D, 0x44, 0x24, 0x34, 0x50, 0xE8, 0xF5, 0xF5, 0xFB, 0xFF, 0x8B,
                                          0x08, 0x8B, 0x44, 0x24, 0x30, 0x83, 0xC4, 0x10, 0x89, 0x4C, 0x24, 0x10,
                                          0x89, 0x08, 0x5F, 0x5E, 0x5D, 0x5B, 0x83, 0xC4, 0x0C, 0xC2, 0x0C, 0x00};
-constexpr uintptr_t kNodeCallsAt = 0xADF011, kNodeReturns[] = {0xADF023, 0xADF037}, kNoNodeAt = 0xADEFC4;
+constexpr gamebuild::Rva kNodeCallsAt = 0xADF011, kNodeReturns[] = {0xADF023, 0xADF037}, kNoNodeAt = 0xADEFC4;
 
 bool SkipFreedNode(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD* e = info->ExceptionRecord;
     CONTEXT* c = info->ContextRecord;
     if (e->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || c->Eip != 0 || e->NumberParameters < 2 ||
-        e->ExceptionInformation[0] != 8)
+        e->ExceptionInformation[0] != 8 || !gamebuild::Known())
         return false;  // only a call to address 0
     const auto game = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     DWORD returnTo = 0;
@@ -127,8 +128,8 @@ bool SkipFreedNode(EXCEPTION_POINTERS* info) {
     }
     if (returnTo != game + kNodeReturns[0] && returnTo != game + kNodeReturns[1])
         return false;
-    if (std::memcmp(reinterpret_cast<const void*>(game + kNodeCallsAt), kNodeCalls, sizeof(kNodeCalls)) != 0 ||
-        std::memcmp(reinterpret_cast<const void*>(game + kNoNodeAt), kNoNodePath, sizeof(kNoNodePath)) != 0)
+    if (!gamebuild::Same(gamebuild::Key(kNodeCallsAt), kNodeCalls, reinterpret_cast<const uint8_t*>(game + kNodeCallsAt), sizeof(kNodeCalls)) ||
+        !gamebuild::Same(gamebuild::Key(kNoNodeAt), kNoNodePath, reinterpret_cast<const uint8_t*>(game + kNoNodeAt), sizeof(kNoNodePath)))
         return false;
     static LONG s_skips = 0;
     const LONG skips = InterlockedIncrement(&s_skips);
@@ -146,21 +147,23 @@ bool SkipFreedNode(EXCEPTION_POINTERS* info) {
 // on both views' threads at once, a page was null: 8580h was read as a matrix and the game died, the user walking and firing, nothing else in the log. It's taken then as the code takes an emitter with no transform: its own way, 19h on, the stack as it is. The code, as the running game has it:
 //   test eax,eax / je +15h / movaps xmm0,[eax] / movaps [ebx+10h],xmm0 / movaps xmm0,[eax+10h] / movaps [ebx+20h],xmm0 / movaps xmm0,[eax+20h] / jmp +20h
 constexpr unsigned char kEmitterTransform[] = {0x85, 0xC0, 0x74, 0x15, 0x0F, 0x28, 0x00, 0x0F, 0x29, 0x43, 0x10, 0x0F, 0x28, 0x40, 0x10, 0x0F, 0x29, 0x43, 0x20, 0x0F, 0x28, 0x40, 0x20, 0xEB, 0x20};
-constexpr uintptr_t kEmitterTransformAt = 0x14843BE, kEmitterRead = 4, kEmitterNone = 0x19;
+constexpr gamebuild::Rva kEmitterTransformAt = 0x14843BE;
+constexpr uintptr_t kEmitterRead = 4, kEmitterNone = 0x19;
 
 bool SkipEmitterTransform(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD* e = info->ExceptionRecord;
     CONTEXT* c = info->ContextRecord;
-    if (e->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || e->NumberParameters < 2 || e->ExceptionInformation[0] != 0)
+    if (e->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || e->NumberParameters < 2 || e->ExceptionInformation[0] != 0 || !gamebuild::Known())
         return false;
     const auto game = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     const uintptr_t start = game + kEmitterTransformAt;
-    if (reinterpret_cast<uintptr_t>(e->ExceptionAddress) != start + kEmitterRead || c->Eax >= 0x10000 || std::memcmp(reinterpret_cast<const void*>(start), kEmitterTransform, sizeof(kEmitterTransform)) != 0)
+    if (reinterpret_cast<uintptr_t>(e->ExceptionAddress) != start + kEmitterRead || c->Eax >= 0x10000 ||
+        !gamebuild::Same(gamebuild::Key(kEmitterTransformAt), kEmitterTransform, reinterpret_cast<const uint8_t*>(start), sizeof(kEmitterTransform)))
         return false;
     static LONG s_skips = 0;
     const LONG skips = InterlockedIncrement(&s_skips);
     if (skips <= 5 || (skips & (skips - 1)) == 0)
-        Log("Crash guard: bf3.exe+%X an emitter's transform on a page that isn't there (it asked for %08X) on thread %u%s: taken as if it had none (%ld so far)", static_cast<unsigned>(kEmitterTransformAt + kEmitterRead), c->Eax, GetCurrentThreadId(),
+        Log("Crash guard: bf3.exe+%X an emitter's transform on a page that isn't there (it asked for %08X) on thread %u%s: taken as if it had none (%ld so far)", static_cast<unsigned>(start - game + kEmitterRead), c->Eax, GetCurrentThreadId(),
             GetCurrentThreadId() == g_presentThread ? ", the render thread" : "", skips);
     c->Eip = static_cast<DWORD>(start + kEmitterNone);
     return true;
@@ -294,6 +297,15 @@ DWORD WINAPI Start(LPVOID) {
         BF3VR_COMMIT_SHORT, BF3VR_COMMIT_DATE[0] ? " of " : "", BF3VR_COMMIT_DATE, BF3VR_COMMIT_DIRTY ? ", with changes not committed" : "");
     Log("Start: the single-player campaign (%s): the mod goes in", g_start.c_str());
     launchreport::Begin();
+    // Which bf3.exe this is, before anything reads the game (gamebuild.h): its PE stamp at once, borne out by its code at five places on a thread of
+    // its own (the game decrypts its code as it starts; up to 60 s), while the start goes on as ever; every feature that reads the game waits for
+    // it. A build the mod has no table for: every game read at a fixed place stays off, said in one line; VR starts all the same.
+    gamebuild::Begin(60000, [](bool known, const char* line) {
+        if (known)
+            launchreport::Line("%s", line);
+        else
+            launchreport::Warn("%s", line);
+    });
     config::Load(g_module);
     // Other programs loading themselves from the game's folder, named in the launch report ([general] folder_report: conflicts.h).
     launchreport::GameFolder(config::Get().folderReport);

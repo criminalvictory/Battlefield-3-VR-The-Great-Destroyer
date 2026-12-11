@@ -19,17 +19,18 @@
 #include <cstdint>
 #include <cstring>
 
+#include "gamebuild.h"
 #include "qte.h"
 
 namespace qtelist {
 
-// Offsets in bf3.exe (its image base 0x400000 taken off).
-constexpr uint32_t kManagerType = 0x1D40E18;  // vtables
-constexpr uint32_t kEntityType = 0x1D403A0;
-constexpr uint32_t kDataType = 0x1DBDD5C;
-constexpr uint32_t kSignatureAt = 0xBD9F46;    // where the signature was found (looked at first; the whole code section otherwise)
-constexpr uint32_t kManagerGlobal = 0x1F84F7C;  // where it pointed (tried only if the signature isn't found, and trusted only by the manager's vtable)
-constexpr uint32_t kGameContext = 0x1F80B58;   // the client's game context: +0x30 the players, +0xBC the local one, +0x3E0 its input state
+// Offsets in bf3.exe (its image base 0x400000 taken off), as the build the mod was made for has them: gamebuild.h gives the running build's own.
+constexpr gamebuild::Rva kManagerType = 0x1D40E18;    // vtables
+constexpr gamebuild::Rva kEntityType = 0x1D403A0;
+constexpr gamebuild::Rva kDataType = 0x1DBDD5C;
+constexpr gamebuild::Rva kSignatureAt = 0xBD9F46;     // where the signature was found (looked at first; the whole code section otherwise)
+constexpr gamebuild::Rva kManagerGlobal = 0x1F84F7C;  // where it pointed (tried only if the signature isn't found, and trusted only by the manager's vtable)
+constexpr gamebuild::Rva kGameContext = 0x1F80B58;    // the client's game context: +0x30 the players, +0xBC the local one, +0x3E0 its input state
 
 // The code that reads the manager's global: mov ecx,[global]; test ecx,ecx; jnz +41; push edi; push 10h; push 4Ch; mov ecx,...
 constexpr int kSignatureSize = 16;
@@ -136,7 +137,7 @@ struct Types {
     uint32_t manager = 0, entity = 0, data = 0;
 };
 inline Types TypesAt(uint32_t base) {
-    return Types{base + kManagerType, base + kEntityType, base + kDataType};
+    return Types{static_cast<uint32_t>(base + kManagerType), static_cast<uint32_t>(base + kEntityType), static_cast<uint32_t>(base + kDataType)};
 }
 
 struct Trigger {

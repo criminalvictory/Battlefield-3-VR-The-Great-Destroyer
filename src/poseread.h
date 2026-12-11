@@ -41,31 +41,34 @@
 #include <cstdint>
 #include <cstring>
 
+#include "gamebuild.h"
+
 namespace poseread {
 
 // ------------------------------------------------- the constants (bf3.exe's image base taken off) -------------------------------------------------
-constexpr uint32_t kSoldierVtable = 0x1D4BD40;  // ClientSoldierEntity's
-constexpr uint32_t kPhysicsVtable = 0x1C7FBD8;  // CharacterPhysicsEntity's
-constexpr uint32_t kDataVtable = 0x1C7E564;     // CharacterPhysicsData's
+// (As the build the mod was made for has them, every address above too, and the code's bytes below: gamebuild.h gives the running build's own.)
+constexpr gamebuild::Rva kSoldierVtable = 0x1D4BD40;  // ClientSoldierEntity's
+constexpr gamebuild::Rva kPhysicsVtable = 0x1C7FBD8;  // CharacterPhysicsEntity's
+constexpr gamebuild::Rva kDataVtable = 0x1C7E564;     // CharacterPhysicsData's
 // The layouts.
 constexpr uint32_t kSoldierPhysics = 0x164;  // ClientSoldierEntity -> its CharacterPhysicsEntity
 constexpr uint32_t kCurrent = 0x7C, kTarget = 0x80, kTimer = 0x84, kAllowed = 0x90, kData = 0xB4;
 constexpr uint32_t kDataChangeInTransition = 0x4C;  // CharacterPhysicsData's AllowPoseChangeDuringTransition (a byte)
 // The code that bears them out.
-constexpr uint32_t kPhysicsCtor = 0x192E47;      // its constructor: the vtable, +0x60..+0x74 cleared, +0x7C and +0x80 standing, +0x84 0.0
-constexpr uint32_t kGetPose = 0x187450;          // its getPose: +0x80
-constexpr uint32_t kGetCurrentPose = 0x187440;   // its getCurrentPose: +0x7C
-constexpr uint32_t kSetPose = 0x191D30;          // setPose(pose, ...): +0x7C and +0x80 against the pose asked for, +0xB4's +0x4C
-constexpr uint32_t kSetPoseAllowed = 0x191DAA;   // ... the constraints at +0x90 asked
-constexpr uint32_t kSetPoseWrite = 0x191E6F;     // ... +0x80 written with the pose asked for
-constexpr uint32_t kAllowedTest = 0x1FF1F0;      // the constraints' test: the byte at +pose
-constexpr uint32_t kSoldierMove = 0xC517F1;      // the client soldier's movement: its +0xF0 part handed on, then +0x164 read
-constexpr uint32_t kMovePhysics = 0xDF886E;      // the soldier's input update: the physics from its part's +0x74
-constexpr uint32_t kSoldierCtor = 0xCD9FD5;      // the client soldier's constructor storing its physics at +0x164
-constexpr uint32_t kInputGetPose = 0xDF705F;     // the pose input: its toggles from getPose (+0x80)
-constexpr uint32_t kInputCrouch = 0xDF713A;      // ... CrouchAction (the mapping's +0x0C) pressed
-constexpr uint32_t kInputCrouchRule = 0xDF7163;  // ... crouched: up (to standing); else down (to crouched)
-constexpr uint32_t kInputProne = 0xDF7175;       // ... EIAProne (14) pressed, on the ground: prone -> standing; else prone
+constexpr gamebuild::Rva kPhysicsCtor = 0x192E47;      // its constructor: the vtable, +0x60..+0x74 cleared, +0x7C and +0x80 standing, +0x84 0.0
+constexpr gamebuild::Rva kGetPose = 0x187450;          // its getPose: +0x80
+constexpr gamebuild::Rva kGetCurrentPose = 0x187440;   // its getCurrentPose: +0x7C
+constexpr gamebuild::Rva kSetPose = 0x191D30;          // setPose(pose, ...): +0x7C and +0x80 against the pose asked for, +0xB4's +0x4C
+constexpr gamebuild::Rva kSetPoseAllowed = 0x191DAA;   // ... the constraints at +0x90 asked
+constexpr gamebuild::Rva kSetPoseWrite = 0x191E6F;     // ... +0x80 written with the pose asked for
+constexpr gamebuild::Rva kAllowedTest = 0x1FF1F0;      // the constraints' test: the byte at +pose
+constexpr gamebuild::Rva kSoldierMove = 0xC517F1;      // the client soldier's movement: its +0xF0 part handed on, then +0x164 read
+constexpr gamebuild::Rva kMovePhysics = 0xDF886E;      // the soldier's input update: the physics from its part's +0x74
+constexpr gamebuild::Rva kSoldierCtor = 0xCD9FD5;      // the client soldier's constructor storing its physics at +0x164
+constexpr gamebuild::Rva kInputGetPose = 0xDF705F;     // the pose input: its toggles from getPose (+0x80)
+constexpr gamebuild::Rva kInputCrouch = 0xDF713A;      // ... CrouchAction (the mapping's +0x0C) pressed
+constexpr gamebuild::Rva kInputCrouchRule = 0xDF7163;  // ... crouched: up (to standing); else down (to crouched)
+constexpr gamebuild::Rva kInputProne = 0xDF7175;       // ... EIAProne (14) pressed, on the ground: prone -> standing; else prone
 
 constexpr const char* kPhysicsCtorBytes =
     "C7 06 ?? ?? ?? ?? 89 5E 60 89 5E 64 89 5E 68 89 5E 6C 89 5E 74 89 5E 7C 89 9E 80 00 00 00 F3 0F 11 86 84 00 00 00";
@@ -190,9 +193,11 @@ bool ProveOne(const Reader& read, uint32_t base, int i, uint32_t* at) {
         where = vtable;
         return TypeNamed(read, vtable, want);
     };
-    const auto bytes = [&](uint32_t code, const char* pattern) {
-        where = code;
-        return Matches(read, code, pattern);
+    // (Each piece of code at the running build's own place, with its own bytes: gamebuild.h. None in a build the mod has no table for.)
+    const auto bytes = [&](const gamebuild::Rva& code, const char* pattern) {
+        where = static_cast<uint32_t>(base + code);
+        const char* own = gamebuild::Pattern(gamebuild::Key(code), pattern);
+        return own && Matches(read, where, own);
     };
     bool ok = false;
     switch (i) {
@@ -200,23 +205,22 @@ bool ProveOne(const Reader& read, uint32_t base, int i, uint32_t* at) {
     case 1: ok = named(base + kPhysicsVtable, "CharacterPhysicsEntity"); break;
     case 2: ok = named(base + kDataVtable, "CharacterPhysicsData"); break;
     case 3: {
-        where = base + kPhysicsCtor;
         bool got = false;
-        ok = Matches(read, where, kPhysicsCtorBytes) && Word(read, where + 2, &got) == base + kPhysicsVtable && got;
+        ok = bytes(kPhysicsCtor, kPhysicsCtorBytes) && Word(read, where + 2, &got) == base + kPhysicsVtable && got;
         break;
     }
-    case 4: ok = bytes(base + kGetPose, kGetPoseBytes); break;
-    case 5: ok = bytes(base + kGetCurrentPose, kGetCurrentPoseBytes); break;
-    case 6: ok = bytes(base + kSetPose, kSetPoseBytes); break;
-    case 7: ok = bytes(base + kSetPoseAllowed, kSetPoseAllowedBytes); break;
-    case 8: ok = bytes(base + kSetPoseWrite, kSetPoseWriteBytes); break;
-    case 9: ok = bytes(base + kAllowedTest, kAllowedTestBytes); break;
-    case 10: ok = bytes(base + kSoldierMove, kSoldierMoveBytes); break;
-    case 11: ok = bytes(base + kMovePhysics, kMovePhysicsBytes); break;
-    case 12: ok = bytes(base + kSoldierCtor, kSoldierCtorBytes); break;
-    case 13: ok = bytes(base + kInputGetPose, kInputGetPoseBytes); break;
-    case 14: ok = bytes(base + kInputCrouch, kInputCrouchBytes) && bytes(base + kInputCrouchRule, kInputCrouchRuleBytes); break;
-    case 15: ok = bytes(base + kInputProne, kInputProneBytes); break;
+    case 4: ok = bytes(kGetPose, kGetPoseBytes); break;
+    case 5: ok = bytes(kGetCurrentPose, kGetCurrentPoseBytes); break;
+    case 6: ok = bytes(kSetPose, kSetPoseBytes); break;
+    case 7: ok = bytes(kSetPoseAllowed, kSetPoseAllowedBytes); break;
+    case 8: ok = bytes(kSetPoseWrite, kSetPoseWriteBytes); break;
+    case 9: ok = bytes(kAllowedTest, kAllowedTestBytes); break;
+    case 10: ok = bytes(kSoldierMove, kSoldierMoveBytes); break;
+    case 11: ok = bytes(kMovePhysics, kMovePhysicsBytes); break;
+    case 12: ok = bytes(kSoldierCtor, kSoldierCtorBytes); break;
+    case 13: ok = bytes(kInputGetPose, kInputGetPoseBytes); break;
+    case 14: ok = bytes(kInputCrouch, kInputCrouchBytes) && bytes(kInputCrouchRule, kInputCrouchRuleBytes); break;
+    case 15: ok = bytes(kInputProne, kInputProneBytes); break;
     default: break;
     }
     if (at)

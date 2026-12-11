@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "gamebuild.h"
 #include "headmove.h"
 #include "skin.h"
 #include "input.h"
@@ -23,7 +24,8 @@ namespace {
 // Within a camera block: FOV pair +0x48, aspect +0x58. The first-person views the player's own arms,
 // gun and legs are drawn with aren't made from that block (both eyes' come from one camera, the
 // weapon camera's; turned, the body still moved with the head): skin.cpp turns those as they're uploaded.
-constexpr uintptr_t kBuildViews = 0x01018E70;
+// (Every address here is bf3.exe 1.6.0.0's, and the code's bytes: gamebuild.h gives the running build's own.)
+constexpr gamebuild::Va kBuildViews = 0x01018E70;
 constexpr uint8_t kBuildViewsStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0x74, 0x0E, 0x00, 0x00};
 constexpr size_t kViewSize = 0x1100;
 constexpr size_t kMainCamera = 0x30, kCullCamera = 0x4B0, kFirstPersonCamera = 0x930, kCameraSize = 0x480;
@@ -32,8 +34,8 @@ constexpr size_t kViewport = 0x10;  // x, y, width, height (int32 each)
 
 // GameRenderSettings, as the view builder reads it: [[bf3.exe+1F84D78]+0x3C], recognised by its
 // vtable; SplitScreenTestViewCount at +0x40 (BF3's type tables).
-constexpr uintptr_t kSettingsOwner = 0x02384D78;
-constexpr uintptr_t kSettingsVtable = 0x02138E50;
+constexpr gamebuild::Va kSettingsOwner = 0x02384D78;
+constexpr gamebuild::Va kSettingsVtable = 0x02138E50;
 constexpr size_t kViewCount = 0x40;
 
 using BuildViewsFn = void(__fastcall*)(void* self, void* edx, void* source, uint32_t* count, uint8_t* views);
@@ -433,10 +435,10 @@ void __fastcall BuildViewsHook(void* self, void* edx, void* source, uint32_t* co
 // The view builder hooked once its code is there (bf3.exe decrypts itself at start-up).
 void Hook() {
     uint8_t start[sizeof(kBuildViewsStart)];
-    if (!camera::SafeRead(kBuildViews, start, sizeof(start)) ||
-        std::memcmp(start, kBuildViewsStart, sizeof(start)) != 0)
+    if (!gamebuild::Known() || !camera::SafeRead(kBuildViews, start, sizeof(start)) ||
+        !gamebuild::Same(gamebuild::Key(kBuildViews), kBuildViewsStart, start, sizeof(start)))
         return;
-    void* target = reinterpret_cast<void*>(kBuildViews);
+    void* target = gamebuild::Ptr(kBuildViews);
     if (MH_CreateHook(target, reinterpret_cast<void*>(&BuildViewsHook), reinterpret_cast<void**>(&g_buildViews)) !=
             MH_OK ||
         MH_EnableHook(target) != MH_OK) {

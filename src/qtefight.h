@@ -25,33 +25,35 @@
 #include <cstdio>
 #include <cstring>
 
+#include "gamebuild.h"
 #include "qte.h"
 #include "qtelist.h"
 
 namespace qtefight {
 
 // ------------------------------------------------- the constants (bf3.exe's image base taken off) -------------------------------------------------
-constexpr uint32_t kGateType = 0x1C7ACA0;        // EventGateEntity's vtable
-constexpr uint32_t kSelectType = 0x1C7A840;      // SelectEventEntity's
-constexpr uint32_t kCountType = 0x1C7A640;       // CountDownEntity's
-constexpr uint32_t kBusType = 0x1C793A8;         // the connected EntityBus's (0x3C bytes: a blueprint with connections; its getType gives 0)
-constexpr uint32_t kGateDataType = 0x1C77658;    // EventGateEntityData's
-constexpr uint32_t kSelectDataType = 0x1C77CF8;  // SelectEventEntityData's
-constexpr uint32_t kCountDataType = 0x1C773D4;   // CountDownEntityData's
-constexpr uint32_t kPrefabType = 0x1C77DBC;      // LogicPrefabBlueprint's
-constexpr uint32_t kRegistryGlobal = 0x1F4F4EC;  // the client's bus registry, by network id (tools/qtepeek.cpp's walk only)
+// (As the build the mod was made for has them, every address above too, and the code's bytes below: gamebuild.h gives the running build's own.)
+constexpr gamebuild::Rva kGateType = 0x1C7ACA0;        // EventGateEntity's vtable
+constexpr gamebuild::Rva kSelectType = 0x1C7A840;      // SelectEventEntity's
+constexpr gamebuild::Rva kCountType = 0x1C7A640;       // CountDownEntity's
+constexpr gamebuild::Rva kBusType = 0x1C793A8;         // the connected EntityBus's (0x3C bytes: a blueprint with connections; its getType gives 0)
+constexpr gamebuild::Rva kGateDataType = 0x1C77658;    // EventGateEntityData's
+constexpr gamebuild::Rva kSelectDataType = 0x1C77CF8;  // SelectEventEntityData's
+constexpr gamebuild::Rva kCountDataType = 0x1C773D4;   // CountDownEntityData's
+constexpr gamebuild::Rva kPrefabType = 0x1C77DBC;      // LogicPrefabBlueprint's
+constexpr gamebuild::Rva kRegistryGlobal = 0x1F4F4EC;  // the client's bus registry, by network id (tools/qtepeek.cpp's walk only)
 // The code that bears them out.
-constexpr uint32_t kGateEvent = 0x1621D0;     // EventGateEntity's event handler (its vtable's slot 4): Open writes 1 at +0x14, Close 0
-constexpr uint32_t kGateCtor = 0x168E4A;      // its constructor: the vtable, +0x14 the data's Default
-constexpr uint32_t kSelectEvent = 0x171670;   // SelectEventEntity's handler
-constexpr uint32_t kSelectWrite = 0x171756;   // ... its write of the selected event's index at +0x14
-constexpr uint32_t kCountEvent = 0x161170;    // CountDownEntity's handler: CountDownOne takes one off +0x14
-constexpr uint32_t kCountCtor = 0x1672CA;     // its constructor: the vtable, +0x14 the data's StartValue
-constexpr uint32_t kBusCtor = 0x1551E5;       // the connected bus's constructor's vtable write
-constexpr uint32_t kBusGetEntity = 0x151870;  // its getEntity (vtable slot 16): +0x14 the realm, +0x30 the info, +0x6C the table, +0x1C the entities
-constexpr uint32_t kInfoCtor = 0x153AE5;      // the compiled info's constructor: +0x68 the blueprint, +0x6C/+0x70 the client target table
-constexpr uint32_t kTriggerCtor = 0xBCCBB9;   // the input trigger's constructor: +0x0C its bus, +0x10 its data
-constexpr uint32_t kRegistryCode = 0x1527C5;  // code reading the bus registry's pointer (at +2)
+constexpr gamebuild::Rva kGateEvent = 0x1621D0;     // EventGateEntity's event handler (its vtable's slot 4): Open writes 1 at +0x14, Close 0
+constexpr gamebuild::Rva kGateCtor = 0x168E4A;      // its constructor: the vtable, +0x14 the data's Default
+constexpr gamebuild::Rva kSelectEvent = 0x171670;   // SelectEventEntity's handler
+constexpr gamebuild::Rva kSelectWrite = 0x171756;   // ... its write of the selected event's index at +0x14
+constexpr gamebuild::Rva kCountEvent = 0x161170;    // CountDownEntity's handler: CountDownOne takes one off +0x14
+constexpr gamebuild::Rva kCountCtor = 0x1672CA;     // its constructor: the vtable, +0x14 the data's StartValue
+constexpr gamebuild::Rva kBusCtor = 0x1551E5;       // the connected bus's constructor's vtable write
+constexpr gamebuild::Rva kBusGetEntity = 0x151870;  // its getEntity (vtable slot 16): +0x14 the realm, +0x30 the info, +0x6C the table, +0x1C the entities
+constexpr gamebuild::Rva kInfoCtor = 0x153AE5;      // the compiled info's constructor: +0x68 the blueprint, +0x6C/+0x70 the client target table
+constexpr gamebuild::Rva kTriggerCtor = 0xBCCBB9;   // the input trigger's constructor: +0x0C its bus, +0x10 its data
+constexpr gamebuild::Rva kRegistryCode = 0x1527C5;  // code reading the bus registry's pointer (at +2)
 
 constexpr const char* kGateEventBytes =
     "8B 54 24 04 8B 42 04 3D 02 73 59 00 74 ?? 3D 53 88 AC 0C 74 ?? 3D B1 BE 83 7C 75 ?? C6 41 14 01 C2 04 00 C6 41 14 00 C2 04 00";
@@ -121,16 +123,16 @@ struct Types {
 };
 inline Types TypesAt(uint32_t base) {
     Types t;
-    t.gate = base + kGateType;
-    t.select = base + kSelectType;
-    t.count = base + kCountType;
-    t.bus = base + kBusType;
-    t.gateData = base + kGateDataType;
-    t.selectData = base + kSelectDataType;
-    t.countData = base + kCountDataType;
-    t.prefab = base + kPrefabType;
-    t.trigger = base + qtelist::kEntityType;
-    t.triggerData = base + qtelist::kDataType;
+    t.gate = static_cast<uint32_t>(base + kGateType);
+    t.select = static_cast<uint32_t>(base + kSelectType);
+    t.count = static_cast<uint32_t>(base + kCountType);
+    t.bus = static_cast<uint32_t>(base + kBusType);
+    t.gateData = static_cast<uint32_t>(base + kGateDataType);
+    t.selectData = static_cast<uint32_t>(base + kSelectDataType);
+    t.countData = static_cast<uint32_t>(base + kCountDataType);
+    t.prefab = static_cast<uint32_t>(base + kPrefabType);
+    t.trigger = static_cast<uint32_t>(base + qtelist::kEntityType);
+    t.triggerData = static_cast<uint32_t>(base + qtelist::kDataType);
     return t;
 }
 
@@ -265,34 +267,40 @@ bool ProveOne(const Reader& read, uint32_t base, int i, uint32_t* at) {
         where = vtable;
         return TypeName(read, vtable, name, sizeof(name)) && std::strcmp(name, want) == 0;
     };
-    const auto slot = [&](uint32_t vtable, int index, uint32_t function, const char* pattern) {
+    // (Each piece of code at the running build's own place, with its own bytes: gamebuild.h. None in a build the mod has no table for.)
+    const auto own = [](const gamebuild::Rva& code, const char* pattern) { return gamebuild::Pattern(gamebuild::Key(code), pattern); };
+    const auto slot = [&](uint32_t vtable, int index, const gamebuild::Rva& code, const char* pattern) {
         where = vtable;
         bool got = false;
-        return Word(read, vtable + 4u * static_cast<uint32_t>(index), &got) == function && got && Matches(read, function, pattern);
+        const uint32_t function = static_cast<uint32_t>(base + code);
+        const char* bytes = own(code, pattern);
+        return bytes && Word(read, vtable + 4u * static_cast<uint32_t>(index), &got) == function && got && Matches(read, function, bytes);
     };
-    const auto ctor = [&](uint32_t code, const char* pattern, uint32_t vtable) {
-        where = code;
+    const auto ctor = [&](const gamebuild::Rva& code, const char* pattern, uint32_t vtable) {
+        where = static_cast<uint32_t>(base + code);
         bool got = false;
-        return Matches(read, code, pattern) && Word(read, code + 2, &got) == vtable && got;
+        const char* bytes = own(code, pattern);
+        return bytes && Matches(read, where, bytes) && Word(read, where + 2, &got) == vtable && got;
     };
-    const auto bytes = [&](uint32_t code, const char* pattern) {
-        where = code;
-        return Matches(read, code, pattern);
+    const auto bytes = [&](const gamebuild::Rva& code, const char* pattern) {
+        where = static_cast<uint32_t>(base + code);
+        const char* text = own(code, pattern);
+        return text && Matches(read, where, text);
     };
     bool ok = false;
     switch (i) {
     case 0: ok = named(t.gate, "EventGateEntity"); break;
-    case 1: ok = slot(t.gate, 4, base + kGateEvent, kGateEventBytes); break;
-    case 2: ok = ctor(base + kGateCtor, kGateCtorBytes, t.gate); break;
+    case 1: ok = slot(t.gate, 4, kGateEvent, kGateEventBytes); break;
+    case 2: ok = ctor(kGateCtor, kGateCtorBytes, t.gate); break;
     case 3: ok = named(t.select, "SelectEventEntity"); break;
-    case 4: ok = slot(t.select, 4, base + kSelectEvent, kSelectEventBytes) && bytes(base + kSelectWrite, kSelectWriteBytes); break;
+    case 4: ok = slot(t.select, 4, kSelectEvent, kSelectEventBytes) && bytes(kSelectWrite, kSelectWriteBytes); break;
     case 5: ok = named(t.count, "CountDownEntity"); break;
-    case 6: ok = slot(t.count, 4, base + kCountEvent, kCountEventBytes); break;
-    case 7: ok = ctor(base + kCountCtor, kCountCtorBytes, t.count); break;
-    case 8: ok = ctor(base + kBusCtor, kBusCtorBytes, t.bus); break;
-    case 9: ok = slot(t.bus, 16, base + kBusGetEntity, kBusGetEntityBytes); break;
-    case 10: ok = bytes(base + kInfoCtor, kInfoCtorBytes); break;
-    case 11: ok = bytes(base + kTriggerCtor, kTriggerCtorBytes); break;
+    case 6: ok = slot(t.count, 4, kCountEvent, kCountEventBytes); break;
+    case 7: ok = ctor(kCountCtor, kCountCtorBytes, t.count); break;
+    case 8: ok = ctor(kBusCtor, kBusCtorBytes, t.bus); break;
+    case 9: ok = slot(t.bus, 16, kBusGetEntity, kBusGetEntityBytes); break;
+    case 10: ok = bytes(kInfoCtor, kInfoCtorBytes); break;
+    case 11: ok = bytes(kTriggerCtor, kTriggerCtorBytes); break;
     case 12: ok = named(t.gateData, "EventGateEntityData"); break;
     case 13: ok = named(t.selectData, "SelectEventEntityData"); break;
     case 14: ok = named(t.countData, "CountDownEntityData"); break;
@@ -300,9 +308,8 @@ bool ProveOne(const Reader& read, uint32_t base, int i, uint32_t* at) {
     case 16: ok = named(t.triggerData, "PlayerInputTriggerEntityData"); break;
     case 17: ok = named(t.trigger, "ClientPlayerInputTriggerEntity"); break;
     case 18: {
-        where = base + kRegistryCode;
         bool got = false;
-        ok = Matches(read, where, kRegistryBytes) && Word(read, where + 2, &got) == base + kRegistryGlobal && got;
+        ok = bytes(kRegistryCode, kRegistryBytes) && Word(read, where + 2, &got) == base + kRegistryGlobal && got;
         break;
     }
     default: break;
@@ -326,7 +333,7 @@ Proofs Prove(const Reader& read, uint32_t base, bool registry = false) {
         }
     }
     if (registry)
-        p.global = base + kRegistryGlobal;
+        p.global = static_cast<uint32_t>(base + kRegistryGlobal);
     p.ok = true;
     return p;
 }

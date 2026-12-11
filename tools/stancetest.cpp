@@ -16,7 +16,8 @@
 //   10 a fist fight's prompt: nothing pressed; a cutscene: nothing pressed
 //   11 the rules: every pose to every pose by KeyFor's one key (the game's AfterKey)
 //   12 the reader on a made-up image: a soldier read; every check failing alone, named; never a fault
-//   13 the proofs: on a made-up image each broken alone; against the real code (build\bf3_mem.exe beside the test, SKIP without it)
+//   13 the proofs: on a made-up image each broken alone; against the real code (build\bf3_mem.exe beside the test, SKIP without it); 13u against
+//      build\bf3_mem_20261210_update.exe (the 2026-12-10 update), by its own places and bytes (gamebuild.h)
 //   14 the time (said last)
 //   15 the review of 7b43fdf (2026-11-19): held down then up at once, out of prone then down at once (without the read the next key waits for the
 //      game's change to end, kProneGap: it was refused in it and the belief parted); a scripted moment's one press a gesture, never two; a scripted
@@ -1040,8 +1041,13 @@ void Proofs() {
         Report("13a", "the proofs on a made-up image: all borne out; each broken alone fails alone, named", all.ok && alone == poseread::kProofs,
                "all %s; %d of %d broken alone found%s", all.ok ? "borne out" : poseread::ProofName(all.failed), alone, poseread::kProofs, wrong);
     }
+  for (const gamebuild::Build build : {gamebuild::kOriginal, gamebuild::kUpdate1210}) {
+    const bool original = build == gamebuild::kOriginal;
+    const wchar_t* const file = original ? L"bf3_mem.exe" : L"bf3_mem_20261210_update.exe";
+    const char* const id = original ? "13b" : "13u";
     FileImage real;
-    if (LoadFile(OwnFolder() + L"bf3_mem.exe", real.bytes) && real.bytes.size() >= 0x2000000) {
+    if (LoadFile(OwnFolder() + file, real.bytes) && real.bytes.size() >= 0x2000000) {
+        gamebuild::Set(build);
         int borne = 0;
         char notBorne[512] = "";
         for (int i = 0; i < poseread::kProofs; ++i) {
@@ -1052,11 +1058,16 @@ void Proofs() {
                 std::snprintf(notBorne + std::strlen(notBorne), sizeof(notBorne) - std::strlen(notBorne), " %d %s (%08X)", i, poseread::ProofName(i), at);
         }
         const poseread::Proofs p = poseread::Prove(real, kBase);
-        Report("13b", "the real code (build\\bf3_mem.exe, bf3.exe 1.6.0.0 decrypted): every one of the reader's constants borne out", p.ok && borne == poseread::kProofs,
-               "%d of %d borne out%s", borne, poseread::kProofs, notBorne);
+        char what[300];
+        std::snprintf(what, sizeof(what), "the real code (build\\%ls, %s decrypted): every one of the reader's constants borne out", file, gamebuild::Name(build));
+        Report(id, what, p.ok && borne == poseread::kProofs, "%d of %d borne out%s", borne, poseread::kProofs, notBorne);
+        gamebuild::Set(gamebuild::kOriginal);
     } else {
-        Skip("13b", "no build\\bf3_mem.exe beside the test: the constants against the real code not checked");
+        char why[200];
+        std::snprintf(why, sizeof(why), "no build\\%ls beside the test: the constants against the real code not checked", file);
+        Skip(id, why);
     }
+  }
 }
 
 // ------------------------------------------------------------- 15 the review's cases -------------------------------------------------------------

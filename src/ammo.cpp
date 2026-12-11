@@ -13,6 +13,7 @@
 #include "bulletspeed.h"
 #include "camera.h"
 #include "config.h"
+#include "gamebuild.h"
 #include "god.h"
 #include "grenade.h"
 #include "gunprofile.h"
@@ -43,7 +44,7 @@ namespace {
 // 23:13: table slot 7 instead of 5). The list is where the train's pistol was found by on 2026-10-31.
 constexpr uintptr_t kWeaponHandler = 0x4EC, kWeaponSlots = 0x40, kWeaponFiring = 0x128;
 constexpr int kRifleSlot = 0, kLauncherSlot = 5;
-constexpr uintptr_t kFiringType = 0x1DAD810;  // vtable, bf3.exe offset
+constexpr gamebuild::Rva kFiringType = 0x1DAD810;  // vtable, bf3.exe offset (the build the mod was made for's: gamebuild.h gives the running one's)
 constexpr uintptr_t kLoaded = 0xF4;
 constexpr uintptr_t kSpare = 0xF8;
 
@@ -700,7 +701,7 @@ void UpdateBullets() {
 // (011CFD90) writes the new slot there and the old one at +8. The object is known by either of its two vtables. -1 if it isn't there, can't be read,
 // or names no slot of the list. unknownType: the vtable of an object there of neither kind (a level whose weapons keep it otherwise), else 0.
 constexpr uintptr_t kSwitching = 0x68, kCurrentSlot = 4;
-constexpr uintptr_t kSwitchingTypes[2] = {0x1DACB04, 0x1DACAF4};  // vtables, bf3.exe offsets
+constexpr gamebuild::Rva kSwitchingTypes[2] = {0x1DACB04, 0x1DACAF4};  // vtables, bf3.exe offsets
 int ReadGameSlot(uintptr_t& unknownType) {
     const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     const uintptr_t soldier = god::PlayerServerSoldier();

@@ -11,6 +11,7 @@
 
 #include "camera.h"
 #include "framemem.h"
+#include "gamebuild.h"
 #include "gputime.h"
 #include "log.h"
 #include "scopeglare.h"
@@ -27,12 +28,13 @@ std::atomic<bool> g_drawing{false};
 
 namespace {
 
-constexpr uintptr_t kFactory = 0x017C7F10, kDispatchAt = 0x017C7F70, kRenderAt = 0x017CA330, kFrameAt = 0x017C8540, kPostAt = 0x0068F600, kLightsAt = 0x017B3F30, kViewSetupAt = 0x017C22D0, kDestroyAt = 0x017C7B70;
-constexpr uint32_t kRendererVtable = 0x02238B48;
+// (Every address here is the build the mod was made for's, and the code's bytes below: gamebuild.h gives the running build's own.)
+constexpr gamebuild::Va kFactory = 0x017C7F10, kDispatchAt = 0x017C7F70, kRenderAt = 0x017CA330, kFrameAt = 0x017C8540, kPostAt = 0x0068F600, kLightsAt = 0x017B3F30, kViewSetupAt = 0x017C22D0, kDestroyAt = 0x017C7B70;
+constexpr gamebuild::Va kRendererVtable = 0x02238B48;
 // The entity renderers by their vtables: its own occlusion, and the world's light bounce, which is global, aren't shared; the terrain's is watched.
-constexpr uint32_t kOcclusionVtable = 0x02237778, kBounceVtable = 0x02238728, kTerrainVtable = 0x020D3574;
-constexpr uintptr_t kDeviceHolder = 0x023577D4;
-constexpr uintptr_t kDeviceBack = 0x017BBD50;
+constexpr gamebuild::Va kOcclusionVtable = 0x02237778, kBounceVtable = 0x02238728, kTerrainVtable = 0x020D3574;
+constexpr gamebuild::Va kDeviceHolder = 0x023577D4;
+constexpr gamebuild::Va kDeviceBack = 0x017BBD50;
 
 constexpr uint8_t kDispatchStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x83, 0xEC, 0x64, 0x53, 0x56, 0x57};
 constexpr uint8_t kFrameStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0xB8, 0x74, 0xA8, 0x00, 0x00, 0xE8};
@@ -168,7 +170,7 @@ std::atomic<int> g_shareMask{0x1E};
 // first eye's terrain, made this frame for a wider view round the same place. Its particles likewise: a renderer of its own drew them as flat cards (the user, 2026-11-05: "it's all squares"), so it
 // draws the first eye's, made for the same place and facing the same way. Each borrowed renderer's place in the two lists.
 struct Borrowed {
-    uint32_t vtable;
+    gamebuild::Va vtable;
     const char* name;
     int first = -1, second = -1;
     std::atomic<uint32_t> kept{0}, seen{0};  // the last frame's entries, for the log
@@ -192,14 +194,14 @@ T Read(uintptr_t at) {
     return v;
 }
 
-bool SameCode(uintptr_t at, const uint8_t* code, size_t size) {
+bool SameCode(const gamebuild::Va& at, const uint8_t* code, size_t size) {
     uint8_t now[16];
-    return size <= sizeof(now) && camera::SafeRead(at, now, size) && std::memcmp(now, code, size) == 0;
+    return size <= sizeof(now) && camera::SafeRead(at, now, size) && gamebuild::Same(gamebuild::Key(at), code, now, size);
 }
 
 // Which of the eyes' entity renderers it shares, by what they are, not where they sit in the list (another level's may be in another order): the bit of each in weapon.txt "scopeviewshare".
 constexpr struct {
-    uint32_t vtable;
+    gamebuild::Va vtable;
     int bit;
 } kShareable[] = {{0x02238760, 1}, {0x020D3574, 2}, {0x02246040, 3}, {0x022463D4, 4}};
 
@@ -253,8 +255,9 @@ bool OwnSettings(uint8_t* second) {
     uint8_t* shared = *reinterpret_cast<uint8_t**>(second + 0x8988);
     if (!shared)
         return false;
-    auto clone = reinterpret_cast<CloneFn>(0x00450060);
-    auto release = reinterpret_cast<ReleaseFn>(0x00448320);
+    constexpr gamebuild::Va kCloneAt = 0x00450060, kReleaseAt = 0x00448320;
+    auto clone = reinterpret_cast<CloneFn>(static_cast<uintptr_t>(kCloneAt));
+    auto release = reinterpret_cast<ReleaseFn>(static_cast<uintptr_t>(kReleaseAt));
     uint8_t* own = clone(shared, nullptr, *reinterpret_cast<void**>(second + 0x14), nullptr, nullptr);
     if (!own)
         return false;
@@ -424,7 +427,7 @@ void KeepBlurPasses(uint8_t* eyes) {
 }
 
 bool Create(uint8_t* first, int size) {
-    uint8_t* device = *reinterpret_cast<uint8_t**>(kDeviceHolder);
+    uint8_t* device = *static_cast<uint8_t**>(gamebuild::Ptr(kDeviceHolder));
     if (!device)
         return false;
     RendererParams params{};
@@ -436,7 +439,7 @@ bool Create(uint8_t* first, int size) {
     void* const wasBack = *reinterpret_cast<void**>(device + 0x314);
     LARGE_INTEGER t0, t1;
     QueryPerformanceCounter(&t0);
-    uint8_t* second = reinterpret_cast<FactoryFn>(kFactory)(*reinterpret_cast<void**>(first + 0x14), &params);
+    uint8_t* second = reinterpret_cast<FactoryFn>(static_cast<uintptr_t>(kFactory))(*reinterpret_cast<void**>(first + 0x14), &params);
     // The device's callback goes to the newest renderer: back to the eyes'.
     *reinterpret_cast<void**>(device + 0x310) = wasFirst;
     *reinterpret_cast<void**>(device + 0x314) = wasBack;
@@ -462,10 +465,11 @@ bool Create(uint8_t* first, int size) {
         using EmittersFn = void*(__fastcall*)(void* self, void*, void* allocator, void* settings);
         using GetterFn = void*(__fastcall*)(void* self, void*);
         using AddFn = void(__fastcall*)(void* self, void*, void* renderer);
-        uint8_t* owner = *reinterpret_cast<uint8_t**>(0x02384D78);
+        constexpr gamebuild::Va kOwnerAt = 0x02384D78, kAllocAt = 0x0041BE10, kEmittersAt = 0x0187E300;
+        uint8_t* owner = *static_cast<uint8_t**>(gamebuild::Ptr(kOwnerAt));
         void* settings = owner ? reinterpret_cast<GetterFn>(reinterpret_cast<uint32_t*>(*reinterpret_cast<uint32_t*>(owner))[0x38 / 4])(owner, nullptr) : nullptr;
-        void* memory = settings ? reinterpret_cast<AllocFn>(0x0041BE10)(allocator, nullptr, 0x1E550, 16) : nullptr;
-        void* emitters = memory ? reinterpret_cast<EmittersFn>(0x0187E300)(memory, nullptr, allocator, settings) : nullptr;
+        void* memory = settings ? reinterpret_cast<AllocFn>(static_cast<uintptr_t>(kAllocAt))(allocator, nullptr, 0x1E550, 16) : nullptr;
+        void* emitters = memory ? reinterpret_cast<EmittersFn>(static_cast<uintptr_t>(kEmittersAt))(memory, nullptr, allocator, settings) : nullptr;
         if (emitters) {
             reinterpret_cast<AddFn>(reinterpret_cast<uint32_t*>(*reinterpret_cast<uint32_t*>(second))[0x20 / 4])(second, nullptr, emitters);
             Log("Scope view: its own particles' renderer at %08X", reinterpret_cast<uintptr_t>(emitters));
@@ -677,14 +681,15 @@ void __fastcall DispatchHook(uint8_t* self, void*, RenderParams* params, Handle*
             own.descs = g_desc;
             own.dt = own.dt2 = 0.0f;
             Handle a, b;
-            const auto init = reinterpret_cast<HandleInitFn>(0x009E6000);
+            constexpr gamebuild::Va kHandleInitAt = 0x009E6000, kWaitAt = 0x00473C00;
+            const auto init = reinterpret_cast<HandleInitFn>(static_cast<uintptr_t>(kHandleInitAt));
             init(&a, nullptr);
             init(&b, nullptr);
             const uint32_t usedBefore = framemem::Used();
             g_inSecondDispatch.store(true, std::memory_order_release);
             ApplyOwnFlares(g_second);  // (weapon.txt "scopeglare 2": its own lens flares, copied into its live settings by this dispatch)
             g_dispatch(g_second, nullptr, &own, &a, &b);
-            const auto wait = reinterpret_cast<WaitFn>(0x00473C00);
+            const auto wait = reinterpret_cast<WaitFn>(static_cast<uintptr_t>(kWaitAt));
             wait(&b);
             wait(&a);
             g_inSecondDispatch.store(false, std::memory_order_release);
@@ -847,14 +852,14 @@ bool HookOne(uintptr_t at, void* detour, void** original, const char* name) {
 }
 
 void Hook() {
-    if (g_hooked || g_hookFailed)
+    if (g_hooked || g_hookFailed || !gamebuild::Known())  // (a bf3.exe the mod has no table for: never hooked; said once at the start)
         return;
     if (!SameCode(kDispatchAt, kDispatchStart, sizeof(kDispatchStart)) || !SameCode(kFrameAt, kFrameStart, sizeof(kFrameStart)) || !SameCode(kRenderAt, kRenderStart, sizeof(kRenderStart)) ||
         !SameCode(kPostAt, kPostStart, sizeof(kPostStart)) || !SameCode(kLightsAt, kLightsStart, sizeof(kLightsStart)) || !SameCode(kViewSetupAt, kViewSetupStart, sizeof(kViewSetupStart)) ||
         !SameCode(kDestroyAt, kDestroyStart, sizeof(kDestroyStart)) || !SameCode(kFactory, kFactoryStart, sizeof(kFactoryStart)))
         return;  // the code isn't there yet (it's decrypted at start-up), or it's another version: then never
     QueryPerformanceFrequency(&g_ticksPerSecond);
-    g_render = reinterpret_cast<RenderFn>(kRenderAt);
+    g_render = reinterpret_cast<RenderFn>(static_cast<uintptr_t>(kRenderAt));
     const bool ok = HookOne(kFrameAt, reinterpret_cast<void*>(&FrameHook), reinterpret_cast<void**>(&g_frame), "the frame's passes") &&
                     HookOne(kPostAt, reinterpret_cast<void*>(&PostHook), reinterpret_cast<void**>(&g_post), "the post") &&
                     HookOne(kLightsAt, reinterpret_cast<void*>(&LightsHook), reinterpret_cast<void**>(&g_lights), "the lights") &&
@@ -863,7 +868,7 @@ void Hook() {
                     HookOne(kDispatchAt, reinterpret_cast<void*>(&DispatchHook), reinterpret_cast<void**>(&g_dispatch), "the dispatch");
     // The borrowed renderers' own dispatches, passed over for its view: here with the rest, at start-up, not in the middle of a level's frame. Each checked by its first bytes; one that isn't as read
     // stays unhooked, and its renderer then isn't shared (ShareRenderers).
-    constexpr uintptr_t kBorrowedAt[2] = {0x009C5690, 0x01884A50};
+    constexpr gamebuild::Va kBorrowedAt[2] = {0x009C5690, 0x01884A50};
     static constexpr uint8_t kBorrowedStart[2][12] = {{0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0xA4, 0x07, 0x00, 0x00}, {0x83, 0xEC, 0x4C, 0x53, 0x55, 0x56, 0x8B, 0xF1, 0xC7, 0x86, 0x40, 0xE5}};
     void* const detours[2] = {reinterpret_cast<void*>(&TerrainDispatchHook), reinterpret_cast<void*>(&ParticlesDispatchHook)};
     for (int k = 0; ok && k < 2; ++k) {
@@ -876,12 +881,12 @@ void Hook() {
             continue;
         }
         void* original = nullptr;
-        if (MH_CreateHook(reinterpret_cast<void*>(kBorrowedAt[k]), detours[k], &original) != MH_OK) {
+        if (MH_CreateHook(gamebuild::Ptr(kBorrowedAt[k]), detours[k], &original) != MH_OK) {
             Log("Scope view: the %s' dispatch couldn't be hooked: not borrowed", g_borrowed[k].name);
             continue;
         }
-        if (MH_EnableHook(reinterpret_cast<void*>(kBorrowedAt[k])) != MH_OK) {
-            MH_RemoveHook(reinterpret_cast<void*>(kBorrowedAt[k]));
+        if (MH_EnableHook(gamebuild::Ptr(kBorrowedAt[k])) != MH_OK) {
+            MH_RemoveHook(gamebuild::Ptr(kBorrowedAt[k]));
             Log("Scope view: the %s' dispatch couldn't be hooked: not borrowed", g_borrowed[k].name);
             continue;
         }

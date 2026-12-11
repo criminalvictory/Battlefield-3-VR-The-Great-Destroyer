@@ -26,6 +26,7 @@
 //   c1  the code the hooks need, as the game has it (bf3_mem.exe in that folder: SKIP without it): the icons' update and the heading, their first bytes,
 //       their returns, the heading's game camera and its two negations
 //   c2  the heading's only ways in: its three calls, all in the 3D icons' code (no jump, no pointer to it)
+//   c3, c4  the same against bf3_mem_20261210_update.exe (the 2026-12-10 update), by its own places and bytes (gamebuild.h)
 //   t   the time
 // Usage: eyefxtest [<folder with ps\ and bf3_mem.exe>]   (build by default, from the project's folder; the exit code is the number of failed checks)
 
@@ -1049,10 +1050,11 @@ void SkyRaysDraw() {
 }
 
 // ---- c: the code the hooks need ----
-void GameCode(const std::string& folder) {
+// In one build's image (file in the folder; SKIP without it), each place and its bytes as that build has them (gamebuild.h).
+void GameCode(const std::string& folder, const char* file, gamebuild::Build build, const char* idCode, const char* idWays) {
     FILE* f = nullptr;
     std::vector<uint8_t> image;
-    if (fopen_s(&f, (folder + "\\bf3_mem.exe").c_str(), "rb") == 0 && f) {
+    if (fopen_s(&f, (folder + "\\" + file).c_str(), "rb") == 0 && f) {
         uint8_t chunk[1 << 16];
         size_t n;
         while ((n = fread(chunk, 1, sizeof(chunk), f)) > 0)
@@ -1060,26 +1062,42 @@ void GameCode(const std::string& folder) {
         fclose(f);
     }
     if (image.size() < 0x2000000) {
-        Skip("c1", "no bf3_mem.exe in the folder (bf3.exe 1.6.0.0 decrypted): the hooked code not checked");
+        char why[160];
+        std::snprintf(why, sizeof(why), "no %s in the folder (%s decrypted): the hooked code not checked", file, gamebuild::Name(build));
+        Skip(idCode, why);
         return;
     }
+    gamebuild::Set(build);
     const auto at = [&](unsigned va, const uint8_t* bytes, size_t n) {
         const size_t o = va - 0x400000u;
         return o + n <= image.size() && std::memcmp(&image[o], bytes, n) == 0;
     };
+    // (The build's own bytes for the original's, gamebuild.h: the first bytes the hooks check.)
+    const auto own = [&](const gamebuild::Va& va, const uint8_t* bytes, size_t n) {
+        uint8_t is[64];
+        return n <= sizeof(is) && gamebuild::BytesOf(gamebuild::Key(va), bytes, is, n) && at(static_cast<unsigned>(va), is, n);
+    };
     namespace code = markermath::code;
-    const uint8_t retIcons[] = {0xC2, 0x0C, 0x00}, ret[] = {0xC3}, camera[] = {0x8B, 0x0D, 0xDC, 0xAA, 0x38, 0x02}, fchs[] = {0xD9, 0xE0},
-                  atan[] = {0xE8};  // (a call: to 0x0127DE44, the arctangent's import)
-    const bool icons = at(code::kIconUpdate, code::kIconUpdateStart, sizeof(code::kIconUpdateStart)) && at(code::kIconUpdateRet, retIcons, 3);
-    const bool heading = at(code::kHeading, code::kHeadingStart, sizeof(code::kHeadingStart)) && at(code::kHeadingRet, ret, 1) && at(0x0093C248, camera, 6) &&
-                         at(0x0093C25C, fchs, 2) && at(0x0093C262, fchs, 2) && at(0x0093C264, atan, 1);
-    // The call's target: 0x0093C264 + 5 + rel32 = 0x0127DE44.
+    // The heading's game camera, its negations and the arctangent's call, at +0x18, +0x2C, +0x32 and +0x34 from its start (0x0093C248, 0x0093C25C,
+    // 0x0093C262 and 0x0093C264 in the original build); the camera and the import each the build's own.
+    const unsigned heading0 = static_cast<unsigned>(code::kHeading), gameCamera = gamebuild::MapVa(build, 0x0238AADC),
+                   arctangent = gamebuild::MapVa(build, 0x0127DE44);
+    uint8_t camera[] = {0x8B, 0x0D, 0, 0, 0, 0};
+    std::memcpy(camera + 2, &gameCamera, 4);
+    const uint8_t retIcons[] = {0xC2, 0x0C, 0x00}, ret[] = {0xC3}, fchs[] = {0xD9, 0xE0}, atan[] = {0xE8};  // (a call: to the arctangent's import)
+    const bool icons = own(code::kIconUpdate, code::kIconUpdateStart, sizeof(code::kIconUpdateStart)) && at(static_cast<unsigned>(code::kIconUpdateRet), retIcons, 3);
+    const bool places = gamebuild::MapVa(build, 0x0093C25C) == heading0 + 0x2C && gamebuild::MapVa(build, 0x0093C262) == heading0 + 0x32;
+    const bool heading = own(code::kHeading, code::kHeadingStart, sizeof(code::kHeadingStart)) && at(static_cast<unsigned>(code::kHeadingRet), ret, 1) &&
+                         at(heading0 + 0x18, camera, 6) && at(heading0 + 0x2C, fchs, 2) && at(heading0 + 0x32, fchs, 2) && at(heading0 + 0x34, atan, 1) && places;
+    // The call's target: its place + 5 + rel32 = the arctangent's import.
     int32_t rel = 0;
-    std::memcpy(&rel, &image[0x0093C265 - 0x400000], 4);
-    const unsigned target = 0x0093C264u + 5u + static_cast<unsigned>(rel);
-    Report("c1", "the icons' update (first bytes, RET 0Ch) and the heading (first bytes, RET, the game camera [0x0238AADC], two negations, the arctangent's call) as read",
-           icons && heading && target == 0x0127DE44u, "icons %s, heading %s, its call to %08X", icons ? "as read" : "NOT as read", heading ? "as read" : "NOT as read",
-           target);
+    std::memcpy(&rel, &image[heading0 + 0x35 - 0x400000], 4);
+    const unsigned target = heading0 + 0x34u + 5u + static_cast<unsigned>(rel);
+    char what[300];
+    std::snprintf(what, sizeof(what), "%s: the icons' update (first bytes, RET 0Ch) and the heading (first bytes, RET, the game camera [%08X], two negations, the "
+                  "arctangent's call) as read", file, gameCamera);
+    Report(idCode, what, icons && heading && target == arctangent, "icons %s, heading %s, its call to %08X", icons ? "as read" : "NOT as read",
+           heading ? "as read" : "NOT as read", target);
     // c2: every way into the heading in the game's image: a call or a jump to it, or its address written whole (a pointer to it): only the three calls of
     // kHeadingCallers, all in the 3D icons' code (the review of 2e323f2: "hudheading" turns no minimap or compass of its own).
     std::vector<unsigned> calls, jumps, pointers;
@@ -1087,19 +1105,23 @@ void GameCode(const std::string& folder) {
         const unsigned va = 0x400000u + static_cast<unsigned>(o);
         int32_t r = 0;
         std::memcpy(&r, &image[o + 1], 4);
-        if ((image[o] == 0xE8 || image[o] == 0xE9) && va + 5u + static_cast<unsigned>(r) == code::kHeading)
+        if ((image[o] == 0xE8 || image[o] == 0xE9) && va + 5u + static_cast<unsigned>(r) == heading0)
             (image[o] == 0xE8 ? calls : jumps).push_back(va);
         uint32_t whole = 0;
         std::memcpy(&whole, &image[o], 4);
-        if (whole == code::kHeading)
+        if (whole == heading0)
             pointers.push_back(va);
     }
-    const bool three = calls.size() == std::size(code::kHeadingCallers) && std::equal(calls.begin(), calls.end(), std::begin(code::kHeadingCallers));
+    const bool three = calls.size() == std::size(code::kHeadingCallers) &&
+                       std::equal(calls.begin(), calls.end(), std::begin(code::kHeadingCallers),
+                                  [](unsigned call, const gamebuild::Va& caller) { return call == static_cast<unsigned>(caller); });
     char said[200];
     std::snprintf(said, sizeof(said), "%zu calls (%08X %08X %08X), %zu jumps, %zu pointers", calls.size(), calls.size() > 0 ? calls[0] : 0u, calls.size() > 1 ? calls[1] : 0u,
                   calls.size() > 2 ? calls[2] : 0u, jumps.size(), pointers.size());
-    Report("c2", "the heading's only ways in: the three calls of kHeadingCallers (0x0094384A, 0x00943EE1, 0x00945222, the 3D icons' code), no jump, no pointer to it",
-           three && jumps.empty() && pointers.empty(), "%s", said);
+    std::snprintf(what, sizeof(what), "%s: the heading's only ways in: the three calls of kHeadingCallers (0x0094384A, 0x00943EE1, 0x00945222 in the original build, "
+                  "the 3D icons' code), no jump, no pointer to it", file);
+    Report(idWays, what, three && jumps.empty() && pointers.empty(), "%s", said);
+    gamebuild::Set(gamebuild::kOriginal);
 }
 
 }  // namespace
@@ -1115,7 +1137,8 @@ int main(int argc, char** argv) {
     GameShaders(folder);
     SkyVertexShader();
     SkyRaysDraw();
-    GameCode(folder);
+    GameCode(folder, "bf3_mem.exe", gamebuild::kOriginal, "c1", "c2");
+    GameCode(folder, "bf3_mem_20261210_update.exe", gamebuild::kUpdate1210, "c3", "c4");
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     Report("t", "the time", ms < 60000.0, "%.0f ms", ms);
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);

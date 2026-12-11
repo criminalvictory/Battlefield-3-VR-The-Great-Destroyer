@@ -4,6 +4,7 @@
 //   3  against the real code (build\bf3_mem.exe beside the test, SKIP without it): every proof borne out; UseGlobalGamePadInput among ClientSettings'
 //      own fields (by walking them); the import the first three places call is USER32's GetFocus (the fourth asks no focus) (the original import table); the setting off in the
 //      dump's own ClientSettings can't be read there (heap, not in the image): the look says so, never a fault
+//   3e-3h the same against build\bf3_mem_20261210_update.exe (the 2026-12-10 update), by its own places and bytes (gamebuild.h)
 //   4  the time a look takes
 // Usage: globalpadtest
 // The exit code is the number of failed checks.
@@ -301,12 +302,17 @@ bool ImportAt(const FileImage& m, uint32_t slotVa, std::string& dll, std::string
     return false;
 }
 
-void Real() {
+// Against one build's real code (its image beside the test; SKIP without it), each constant that build's own (gamebuild.h). ids: its four checks'.
+void Real(const wchar_t* file, gamebuild::Build build, const char* const (&ids)[4]) {
     FileImage real;
-    if (!LoadFile(OwnFolder() + L"bf3_mem.exe", real.bytes) || real.bytes.size() < 0x2000000) {
-        Skip("3a", "no build\\bf3_mem.exe beside the test: the constants against the real code not checked");
+    char fileName[64], what[300];
+    std::snprintf(fileName, sizeof(fileName), "%ls", file);
+    if (!LoadFile(OwnFolder() + file, real.bytes) || real.bytes.size() < 0x2000000) {
+        std::snprintf(what, sizeof(what), "no build\\%s beside the test: the constants against its real code not checked", fileName);
+        Skip(ids[0], what);
         return;
     }
+    gamebuild::Set(build);
     int borne = 0;
     char notBorne[512] = "";
     for (int i = 0; i < globalpad::kProofs; ++i) {
@@ -317,9 +323,9 @@ void Real() {
             std::snprintf(notBorne + std::strlen(notBorne), sizeof(notBorne) - std::strlen(notBorne), " %d %s (%08X)", i, globalpad::ProofName(i), at);
     }
     const globalpad::Proofs p = globalpad::Prove(real, kBase);
-    Report("3a", "the real code (build\\bf3_mem.exe, bf3.exe 1.6.0.0 decrypted): every constant borne out (the field record, ClientSettings' type and "
-                 "vtable, the four places)",
-           p.ok && borne == globalpad::kProofs, "%d of %d borne out%s", borne, globalpad::kProofs, notBorne);
+    std::snprintf(what, sizeof(what), "the real code (build\\%s, %s decrypted): every constant borne out (the field record, ClientSettings' type and "
+                  "vtable, the four places)", fileName, gamebuild::Name(build));
+    Report(ids[0], what, p.ok && borne == globalpad::kProofs, "%d of %d borne out%s", borne, globalpad::kProofs, notBorne);
     // ClientSettings' fields walked: UseGlobalGamePadInput among them, at the record the constants name, a Boolean at +0x8A.
     uint32_t data = 0, fields = 0;
     uint8_t count = 0;
@@ -339,17 +345,19 @@ void Real() {
             flags = r[1];
         }
     }
-    Report("3b", "ClientSettings' own fields walked: UseGlobalGamePadInput one of them, the record the constants name, at +0x8A",
+    Report(ids[1], "ClientSettings' own fields walked: UseGlobalGamePadInput one of them, the record the constants name, at +0x8A",
            index >= 0 && record == kBase + globalpad::kFieldRecord && (flags >> 16) == globalpad::kField && named == count,
            "%d fields, all named: %s; it is the %dth at %08X, +0x%X", count, named == count ? "yes" : "no", index + 1, record, flags >> 16);
     std::string dll, name;
     const bool found = ImportAt(real, kBase + globalpad::kGetFocusSlot, dll, name);
-    Report("3c", "the import the first three places call (FF 15 [023BDECC]; the fourth asks no focus) is USER32's GetFocus (the original import table)",
+    Report(ids[2], "the import the first three places call (FF 15 [023BDECC], the build's own; the fourth asks no focus) is USER32's GetFocus (the original "
+                   "import table)",
            found && _stricmp(dll.c_str(), "USER32.dll") == 0 && name == "GetFocus", "%s!%s", found ? dll.c_str() : "?", found ? name.c_str() : "?");
     // The dump's own ClientSettings pointer is a heap address, not in the image: the look can't read the object (a type miss), never a fault.
     const globalpad::Look l = globalpad::Read(real, kBase);
-    Report("3d", "a look on the image alone (its ClientSettings is on the heap, not in it): not read, nothing to write", !l.ok && !globalpad::Wants(l),
+    Report(ids[3], "a look on the image alone (its ClientSettings is on the heap, not in it): not read, nothing to write", !l.ok && !globalpad::Wants(l),
            "%s (the pointer %08X)", globalpad::MissName(l.miss), l.settings);
+    gamebuild::Set(gamebuild::kOriginal);
 }
 
 void Time() {
@@ -374,7 +382,8 @@ void Time() {
 int main() {
     Proofs();
     Looks();
-    Real();
+    Real(L"bf3_mem.exe", gamebuild::kOriginal, {"3a", "3b", "3c", "3d"});
+    Real(L"bf3_mem_20261210_update.exe", gamebuild::kUpdate1210, {"3e", "3f", "3g", "3h"});
     Time();
     std::printf("\n%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;

@@ -32,7 +32,8 @@
 //      squeeze doesn't climb; never a key the game didn't await
 //   19 the time
 // The fist fights (src/qtefight.h, build\designs\qte_fights.md: all six quick-time triggers live, the prompt's one key read from the prefab's gates):
-//   20 the proofs of every constant: against the real code (build\bf3_mem.exe beside the test; SKIP without it), on a made-up image each broken alone
+//   20 the proofs of every constant: against the real code (build\bf3_mem.exe beside the test; SKIP without it), on a made-up image each broken alone;
+//      20u the same real-code proofs against build\bf3_mem_20261210_update.exe (the 2026-12-10 update), by its own places and bytes (gamebuild.h)
 //   21 the attach on a made-up fight's bus as the game builds it: passing; every check failing alone, named; the name unreadable; no trigger (the walk);
 //      a state that wouldn't read each frame: no attach, said once, never lost frame after frame
 //   22 each frame's gates: each prompt alone, a press or a mash; two prompts, a lone wrong gate, another's: nothing; a switch caught halfway in every
@@ -986,7 +987,7 @@ struct Image {
 
 constexpr uint32_t kBase = 0x400000;
 const qtelist::Types kTypes = qtelist::TypesAt(kBase);
-constexpr uint32_t kGlobal = kBase + qtelist::kManagerGlobal;
+const uint32_t kGlobal = static_cast<uint32_t>(kBase + qtelist::kManagerGlobal);  // (the original build's: the made-up image's are all its)
 constexpr uint32_t kMgr = 0xE72867C0u;
 
 // The bus the triggers made next are given (+0x0C): 0 (none, as 1-19 have them), or a level's bus (18 done again through the fights' reader).
@@ -2047,8 +2048,13 @@ std::wstring OwnFolder() {
 }
 
 void Proofs() {
+  for (const gamebuild::Build build : {gamebuild::kOriginal, gamebuild::kUpdate1210}) {
+    const bool original = build == gamebuild::kOriginal;
+    const wchar_t* const file = original ? L"bf3_mem.exe" : L"bf3_mem_20261210_update.exe";
+    const char* const id = original ? "20a" : "20u";
     FileImage real;
-    if (LoadFile(OwnFolder() + L"bf3_mem.exe", real.bytes) && real.bytes.size() >= 0x2000000) {
+    if (LoadFile(OwnFolder() + file, real.bytes) && real.bytes.size() >= 0x2000000) {
+        gamebuild::Set(build);
         int borne = 0;
         char notBorne[256] = "";
         for (int i = 0; i <= qtefight::kProofs; ++i) {
@@ -2064,14 +2070,19 @@ void Proofs() {
         qtefight::TypeName(real, kBase + qtelist::kManagerType, managerName, sizeof(managerName));
         uint8_t sig[qtelist::kSignatureSize] = {};
         const bool signature = real(kBase + qtelist::kSignatureAt, sig, sizeof(sig)) && qtelist::SignatureAt(sig) && qtelist::SignatureGlobal(sig) == kBase + qtelist::kManagerGlobal;
-        Report("20a", "the real code (build\\bf3_mem.exe, bf3.exe 1.6.0.0 decrypted): every one of the reader's 18 constants borne out, and the registry's; qtelist's "
-                      "signature where 1.6.0.0 has it",
-               p.ok && borne == qtefight::kProofs + 1 && p.global == kBase + qtefight::kRegistryGlobal && signature,
+        char what[300];
+        std::snprintf(what, sizeof(what), "the real code (build\\%ls, %s decrypted): every one of the reader's 18 constants borne out, and the registry's; "
+                      "qtelist's signature where that build has it", file, gamebuild::Name(build));
+        Report(id, what, p.ok && borne == qtefight::kProofs + 1 && p.global == kBase + qtefight::kRegistryGlobal && signature,
                "%d of %d borne out%s%s, the registry's pointer at %08X, the signature %d (the manager's getType: %s)", borne, qtefight::kProofs + 1,
                notBorne[0] ? "; not:" : "", notBorne, p.global, signature, managerName[0] ? managerName : "no name");
+        gamebuild::Set(gamebuild::kOriginal);
     } else {
-        Skip("20a", "no build\\bf3_mem.exe beside the test: the constants against the real code not checked");
+        char why[200];
+        std::snprintf(why, sizeof(why), "no build\\%ls beside the test: the constants against the real code not checked", file);
+        Skip(id, why);
     }
+  }
     Image m;
     std::map<uint32_t, uint32_t> names;
     ProofImage(m, names);

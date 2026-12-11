@@ -142,9 +142,9 @@ float g_wayMove[3] = {};    // the hand's move from where it took it, last frame
 // a table's hold), not at the game's own place: on its way off, in the hand, and home again should it go back in; not a fresh one from the belly.
 bool g_takeOwn = false;
 float g_takeHold[12] = {};
-// The base grip (Gun::baseHold; SetBaseGrip, weapon.txt "magbase"): switched on (on without the line since 0.1.22, "magbase 0" off: skin.cpp's read sets
-// it, and its reset with no weapon.txt, at the first frame, before any level; off here till then, so a test that links this module alone has the old way
-// unless it turns it on), and the share of the turn from the middle grip's to the base grip's past which a take of the seated one is by its base; and
+// The base grip (Gun::baseHold; SetBaseGrip, weapon.txt "magbase"): switched on (off without the line again since 0.1.23, on by default in 0.1.22; "magbase 1"
+// on: skin.cpp's read sets it, and its reset with no weapon.txt, at the first frame, before any level; off here till then, so a test that links this
+// module alone has the old way unless it turns it on), and the share of the turn from the middle grip's to the base grip's past which a take of the seated one is by its base; and
 // whether the magazine of this take is held by its base (from its take until it's home, let go of or gone: false whenever nothing is held).
 std::atomic<bool> g_baseOn{false};
 std::atomic<float> g_baseSplit{0.5f};

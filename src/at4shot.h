@@ -20,9 +20,11 @@
 #include <cstdint>
 #include <cstring>
 
+#include "gamebuild.h"
+
 namespace at4shot {
 
-constexpr uint32_t kFiringVtable = 0x021C2A68;                          // FiringFunctionData's (bf3.exe 1.6's image: fixed)
+constexpr gamebuild::Va kFiringVtable = 0x021C2A68;                     // FiringFunctionData's (bf3.exe 1.6's image: fixed; the running build's by gamebuild.h)
 constexpr uint32_t kShotAt = 0x60, kRateAt = 0x120, kReloadAt = 0x13C;  // in it: its ShotConfigData, RateOfFire, ReloadTime
 constexpr uint32_t kFiringBytes = 0x140;                                // read from its start: through its ReloadTime
 constexpr uint32_t kStateData = 0x94, kPrimaryFire = 0x08;              // a weapon's firing state -> its WeaponFiringData -> its FiringFunctionData
