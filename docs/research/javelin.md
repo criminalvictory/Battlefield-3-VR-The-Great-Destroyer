@@ -6,7 +6,9 @@ before: section 4; the shipped `gun Javelin 0`: section 2 and R7). Read from the
 weapon.txt words that are off without their lines; without them the Javelin and the standalone M320 are the game's own, as before this lane.
 Section 8 is lane-javelin-1209's first build (2026-12-09, after the owner's plaza run with the game's own Javelin): the weapon picks, the lock
 by the tube and its log lines, for every player; none of it run in the game either. Section 10 is its second build, the same day: the held
-Javelin's own loose body, its collision shape and free hands for it (behind `javelinbyhand`, off by default till filmed: 8.9).
+Javelin's own loose body, its collision shape and free hands for it (behind `javelinbyhand`, off by default till filmed: 8.9). Section 11 is
+lane-cluscope-1211's (2026-12-11): the held Javelin's CLU eyepiece shows the second renderer's own picture at the game's 1.43, and the aim
+goes along the CLU's line while it does (weapon.txt `cluscope`); not run in the game either.
 The mortar carried at the start is in [m224-carry.md](m224-carry.md); the level's survey is [missions/guillotine.md](missions/guillotine.md)
 (section 9 sums this lane up; its section 8 is the kit's guns, the SCAR-H's lane).
 
@@ -54,7 +56,7 @@ Sources, as tagged below:
 - **The row.** `skin.cpp`'s `kHeldKinds` row, opt-in by its own word (`HeldKind::optIn` `kOptInJavelin`, `KindOn`): its body 22698 from 72, its depth pass,
   frame bone 0, its sights' line the tube's axis while the mod draws no CLU picture (`up` -14.93, `right` 0.025, through the front opening's
   middle: the game aims, and so locks, along the tube the player sees and points; section 8.3), the CLU's (`up` -0.66, `right` 0.50, the launcher
-  turned to look along the aim through its CLU) once a CLU picture lands (javelin.h `kCluPicture`; it was the CLU's till 2026-12-09), its
+  turned to look along the aim through its CLU) while its CLU shows its own picture (live since 2026-12-11: section 11; it was the CLU's till 2026-12-09), its
   muzzle the tube's front opening, the rear end cap as its "port". Its two lenses (72/0) are drawn with it from its first draw (`kHeldParts`).
 - **The hold is the game's own.** The launcher rig moves the game's arms whole with the launcher, so both gloves are on its two handgrips as
   the game's own first-person animation (wabsAT) has them, never the SMAW's hold. Only where the whole is placed is the mod's: the game's own
@@ -135,7 +137,8 @@ Sources, as tagged below:
 - **Only while the game's aim is the tube's line** (since 2026-12-09, section 8.3): the game locks along the look the mod writes, so the
   no-zoom lock is withheld while no hand holds it, while the look is the head's, while the tube lies past the aim's limit and while no look is
   written, and given again 250 ms after. Its lines: the lock given, withheld and given again, each press of Fire, each launch (section 8.4).
-- **What the player sees.** The game's own lock is the zoomed CLU's picture (its 4.9x view, the reticle sheet, the lock's box) and its tones.
+- **What the player sees.** The game's own lock is the zoomed CLU's picture (its 1.43x view: 11.2, the "4.9x" here before was its weapon pass's
+  ZoomRenderFov misread; its HUD's reticle, the lock's box) and its tones. Since 2026-12-11 the held CLU's eyepiece has its own picture (section 11).
   Unzoomed, as built: the CLU drawn on the launcher, unmagnified, and the game's own lock tones (if the game plays them unzoomed: unproven,
   section 8.5's M2).
   The project's second renderer gives magnified scopes their own picture ("every magnified scope", the owner's rule): the CLU's would go on its
@@ -674,6 +677,8 @@ line: as `javelinbyhand`); the two new words (`javelinlockwatch`, `pickpress`) d
   4. Whether the game draws anything of the lock inside the zoomed CLU during a lock (run with M1).
   5. The reticle's texture is offline already: `build\gamemesh\fgm148_scopezoom_1p_mesh`.
   Then those lines out. Once a CLU picture lands, `kCluPicture` true puts the held aim back on the CLU's line (javelintest j1 holds both).
+  (2026-12-11: built without these measures, section 11: the power from the data's zoom level, plain marks, the line live through `CluOn`;
+  `kCluPicture` is gone.)
 
 ### 8.6 The frame drop of 06:34-06:36: not the lock
 
@@ -883,7 +888,7 @@ line: as `javelinbyhand`); the two new words (`javelinlockwatch`, `pickpress`) d
 
 ## 9. Tests
 
-- `tools\javelintest.cpp` (86 checks with section 6's mesh dumps, 80 before the review of 2026-12-09, 78 before build 2; j1's mesh skipped
+- `tools\javelintest.cpp` (95 checks with section 6's mesh dumps since section 11's j11, 86 before it, 80 before the review of 2026-12-09, 78 before build 2; j1's mesh skipped
   on a tree without them; 59 before 2026-12-09):
   j1 the mesh (one bone; the lenses; the CLU's line; the tube's line from its axis, `kTubeUp`, `kTubeRight`, `kTubeSights`; the held aim line
   the tube's while no CLU picture, the two lines 14.27 degrees apart, past the lock's 5-degree cone: section 8.3; the tube's seven clean
@@ -1054,10 +1059,174 @@ Everything below is measured offline; what only the game shows is R-5's (8.8).
 - Its drop on the plaza's real ground (slopes, rubble, stairs) is loose's ray casts, never run with it: R-5 films it. On a slope or a
   step it rests too only with its middle over what it touches; one caught still off its support stays awake (and costs its step, about
   7 us a frame) till it falls or is taken, never put to rest there.
-- The first draw by the left (R2's palms, 8.9's precondition), the CLU picture, the reload by hand (section 2).
+- The first draw by the left (R2's palms, 8.9's precondition), the CLU picture (built 2026-12-11: section 11), the reload by hand (section 2).
 - The design's 6.3 (c), the left's place in a switch's first frames by its own grip, isn't built: the block it names (hands.cpp, "The other
   pose at the same grip point": the launcher pose's place while the M416 is in the left) never meets the Javelin on Guillotine, whose kit has
   no M416. A switch from a held gun (the M4A1, the 870) into the left hand is placed by the gun before's grip until free hands' profile is
   the Javelin's (its first frame or frames), as every held gun's switch is; it can show only once a draw lands in the left (R2's palms).
 - The lines "let go of the Javelin's pistol grip: it falls" and "picked the Javelin up ...: by its pistol grip" say "pistol grip" for its own
   grip (the old lines' words, kept for every gun).
+
+## 11. The CLU's own picture (lane-cluscope-1211, 2026-12-11)
+
+After his plaza run of 2026-12-09 the owner held the Javelin and found its CLU "not even usable": held, the game never shows its zoomed
+CLU view, so the eyepiece showed nothing. This build gives the eyepiece the second renderer's own picture, as every magnified scope has
+(the owner's rule of 2026-11-05), and makes 8.3's choice of the aim line live. Behind `javelinbyhand` (off by default till filmed: 8.9);
+with `javelinbyhand 0`, and for every other gun, nothing changes. **Nothing here has run in the game.**
+
+### 11.1 What was built
+
+- **The lens** (skin.cpp's DrawHeldPart): in a hand, the Javelin's glass draw (72/0: both its lenses; the objective, at the CLU's far end,
+  is behind its body from an eye at the eyepiece) is drawn as a lens, as a held scope's glass is (ScopeLens, scopezoom::Begin). The lens
+  lies along the CLU's line: javelin.h's `CluFrame` (its axes the rows of `gunprofile::SightsTurn(kCluUp, kCluRight)`, so its z is the
+  line through both lenses' middles; its origin the eyepiece's middle) put on the frame's bone, at power **1.43**, with the mod's plain
+  marks (11.2). The second renderer (scopeview.cpp) draws along that line, one at a time as ever. While it has no picture for an eye
+  (`scopeview 0`, its first two dispatches of a raise, the frame-rate guard with `scopegov 1`, a crowded frame memory) the lens magnifies
+  the eye's own picture instead and the body and its depth pass are drawn with a window where the line goes (ScopeWindow, DrawWithWindow,
+  as a held scope's body), then its copies and shells as its draw has them.
+- **A lens under 1.5 that magnifies all the same** (scopezoom.h's `Lens::magnified`, `scopeview::NoteLens`'s last word,
+  `scopegov::Seen::magnified`): every rule that took "magnified" as "a power over 1.5" (scopezoom's own picture, scopeview's eye rule and
+  `LensLookedLocked`, scopegov's `StepView` on and faint) takes the word too. Only the CLU sets it; every other lens's rules are as they
+  were (false by default; scopegovtest G14). The shader's dark rim and vignette start at 1.2 (`lensaxes::kReflexBelow`), so the CLU has
+  them as any scope.
+- **The aim line, live** (javelin.h's `kCluPicture` is gone). The row keeps the tube's line (`kUp` -14.93, `kRight` 0.025, `kSights` its
+  front opening's middle); skin.cpp's `HeldUp`, `RowRight` and `RowSights` give the CLU's instead (`kCluUp` -0.66, `kCluRight` 0.50,
+  `kCluSights`) while `javelin::CluOn` holds, so hands.cpp turns the launcher to look along the aim through its CLU, and the game's look,
+  and so its lock, go along the line through the picture's middle. Switching turns the launcher 14.27 degrees about the hand's grip: with
+  the picture on, its tube points 14.27 degrees above the aim (the game's own model: section 1).
+- **The rule** (`javelin::CluOn`, skin.cpp's `CluPictureOn`): `javelinbyhand` on, `cluscope` not 0, `scopepower` over 1 (`scopepower 0`
+  turns every held sight's lens off, this one too).
+- **weapon.txt `cluscope`**: with no line, or `cluscope 1`, on whenever `javelinbyhand` is; `cluscope 0` off, the aim the tube's exactly as
+  before. Read live where it stands alone (`weaponwords::WordAt`, after `javelinlockwatch` in the reader's chain).
+- **The lines** (`build\bf3vr.log`): "Javelin: its CLU with its own picture while it's held with javelinbyhand, its aim the CLU's line
+  (weapon.txt cluscope 1 | no cluscope line)" or "Javelin: its CLU without its own picture, its aim the tube's line as before (weapon.txt
+  cluscope 0)" when the word changes; "Javelin: its CLU picture on: its eyepiece shows the world along the CLU's line, magnified 1.43 as the
+  game's own Javelin view (field of view 40 of 55), a centre cross and the seek box's corners (5 degrees); the aim and its lock along the
+  CLU's line (weapon.txt cluscope 0: off)" as it starts in the hands; "Javelin: its CLU picture off (out of the hands | weapon.txt cluscope 0
+  | javelinbyhand 0 | weapon.txt scopepower 0: no lens on any sight)[: the aim and its lock along the tube's line, as before]" half a second
+  after it stops; once, at the first lens, "Scope: the Javelin CLU's plain marks made: a centre cross and the seek box's corners (5 degrees
+  off its line), reaching 0.0890". The scope view's own lines as for any scope ("Scope view: on: the lens N pixels across, M off its line,
+  power 1.43, eye E", "Scope view: off", and its once-a-second cost line).
+
+### 11.2 Where every number came from
+
+| What | Value | From |
+| --- | --- | --- |
+| Its power | **1.43**: tan(27.5) / tan(20) = 1.4302 (`kCluPower`) | bp: FGM148_SP's AimingController `Aim_NoAssist_AT` zooms to its ZoomLevel `DefaultATSights`, FieldOfView 40, AllowFieldOfViewScaling False, no modifiers; the unzoomed view its RenderFov 55. The rule every scope's power follows: the ACOG's `4_0xZoom` 17.2 gives 3.44, the Mk11's `8_0xZoom` 8.7 6.84, the M98B's `12_0xZoom` 5.8 10.28 (javelintest j11 holds the rule to the powers the mod draws them at: acog.h's, skin.cpp's rows and its scope default, m98brows.h's; the 40 itself only against `build\gamedata\DefaultATSights.txt`, the public dump's zoom level copied flat as g3a3sighttest's are, skipped without it: no copy is here) |
+| Not 4.9 | Section 1's "its 4.9x view" was tan(27.5) / tan(6), from **ZoomRenderFov 12**: the first-person weapon pass's field of view while zoomed (the zoomed CLU model filling the view), not the world's (m98brows.h has the M98B's marks at ZoomRenderFov 15 and its world at 5.8) | bp |
+| The glass | the eyepiece's ring: middle (0.1338, -0.1069, 0.4995) on the frame, 1.98 cm round: the middle and radius of the ring of 8 vertices in the glass draw 72/0 (`kEyepiece`, `kEyepieceRadius`) | mesh (`fgm148_sp_1p_mesh`; javelintest j1 holds it within 0.3 mm) |
+| Its line | 0.66 degrees above the frame's z, 0.50 right of it: the line through the eyepiece's and the objective's ring middles (`kCluUp`, `kCluRight`); the lens's z that line within 0.001 degrees, put on the aim by the hands' turn (`CluFrame`) | mesh (j1, j11) |
+| The game's own reticle | the zoomed CLU model's material FGM148_HUD, a shader graph with no texture parameter, on a plane drawn with 30 indices at 7680. **Not taken**: no picture to bake as the other scopes' marks are (scopemarks.h) | mesh (`fgm148_scopezoom_1p_mesh`), bp |
+| The seek box's corners | tan(5 degrees) = 0.0875 of slope off the line: the lock's AcceptanceAngle 5 (LockingControllerData) | bp (javelin.h's header) |
+| The marks | clumarks.h, the mod's own: a cross from 4 to 28 mrad off the middle, the corners' arms 22 mrad; each line a light middle 1.0 mrad across (1.5 in the picture's linear light: 0.3 drawn five times, as the lens draws every mark) with a dark edge of 0.5 mrad each side; in the world's slope, as every scope's marks | choice |
+| Their map | 512 x 512 RGBA8 and its 9 smaller levels (each the mean of the one before), reaching 0.089 of slope (the lens shader's layout: u = 0.5 + x k, v = 0.5 - y k, k = 0.5 / (0.089 x 1.02)); made once on the CPU, an immutable texture (scopezoom.cpp's `CluMap`), at the first frame they're waiting, wherever their map stands among the sights' (`clumarks::WantedNow`: a sight still waiting for the game's sheet never holds them back) | j11 |
+| The lock's state | **none drawn**: its fields aren't measured (`kLockFieldsMeasured` false; 8.7's M1 sets them); the game's own tracking and locked tones tell it | 8.5, 8.7 |
+
+### 11.3 Not measured
+
+- **Its cost.** The second renderer is about 1.8 ms with the ACOG (measured in the game); the CLU's is never run. At 1.43 its picture is
+  the widest any scope asks for (fitted to the lens up to a slope of 0.45: about 17.5 degrees of the world each side, the ACOG's 7.5), so
+  more of the plaza goes into it: it may cost more. Its pixels are the same (`scopeview`'s size, 720 by default), one renderer at a time.
+  The marks: a 512 x 512 map and its levels (about 1.4 MB), made once at the first lens, nothing after.
+- **That the game keeps its lock along the CLU's line** once the look is written along it. 8.3 built and the owner's run proved the lock
+  with the look along the tube's line; along the CLU's it is the same write of the look, 14.27 degrees lower on the launcher.
+- **That AcceptanceAngle is the angle off the line** (the seek box's half-width). If it is the whole cone's, the corners belong at 2.5
+  degrees: the box is a guide, nothing reads it.
+- **How the marks look**: their light (1.5) and widths are chosen, never seen in the headset.
+- **The missile's way out of the tube**: it leaves along the look plus its data's 6.8 degrees, so with the picture on it leaves the tube's
+  mouth about 7.5 degrees below the tube's axis (section 1's "Held": 8 before 2026-12-09), then homes on what it locked.
+- **The zoomed eye** (`kEyeMeasured` false) isn't needed for the picture (the lens works from wherever the eye is). An eye nearer than about 1.5 cm to the eyepiece at a raise gets the magnified eye's own picture,
+  not its own (scopegov's size cap, 1.35 of slope: 1.98 / 1.35 = 1.47 cm); 2 cm back (the eyecup's rim, `kEyecupBack` 0.48) is clear of it.
+- **The lock's words** ("the tube N degrees right of where the head looks, past the aim's limit") say "the tube" for the aim line, which is
+  the CLU's while the picture is on.
+- **The objective**: the same glass draw, so it is drawn as the lens too; from in front of the launcher it shows nothing (the lens shows
+  nothing seen from its far side), where the game drew its glass.
+
+### 11.4 The film runbook (the main session, nobody in the headset, only while the owner isn't playing)
+
+- **Before.** The game closed; the lane's DLL installed in `build\` (the one it replaces kept as `bf3vr.HHMM.dll`); the owner's live save,
+  weapon.txt and pickups.txt backed up (8.8 R-0); `build\saves\og_PassageDoorSave_2026-12-09` (the plaza checkpoint of 2026-12-09) put in as
+  the live save. weapon.txt: `javelinbyhand 1` and `javelinlock 1` (his file has both), **no `cluscope` line**, `standin 1 0 0`,
+  `forceheadless 1`, god mode on; `scopeview` as it is (never 0). Launch through Steam (PLAY CAMPAIGN) and resume.
+- **The take** as 8.8 R-1 and R-2 (`xhold 2` at the dead Javelin team, `pickpress launcher`). Expect "Javelin: its CLU picture on: ..." as
+  it comes into the hands, and once "Scope: the Javelin CLU's plain marks made: ..., reaching 0.0890".
+- **The eye at the eyepiece**, 2.5 cm behind its glass on the CLU's line: `build\guntools\aligneye.ps1 -EyeX 0.134 -Y -0.107 -Z 0.475
+  -Start 0.03,0.13,0.31` (its start from javelin.h's stand-in right palm, worked out here and never run; a palm learned in play moves it a
+  few cm, and the tool's four rounds move the hold by the log's "Held gun: the eye on the gun in hand" line). Expect "Scope view: on: the
+  lens N pixels across, M off its line, power 1.43, eye E". Then `burstnow 1 1`, alone. **Film**: the eyepiece holds the plaza at 1.43 (a
+  T-90 in it about 1.4 times as big as just beside the CLU), the light cross in its middle with its dark edges, the four corners; the
+  CLU's body whole round it (no window: the picture is the second renderer's).
+- **The lock along the CLU's line.** The soldier turned onto a T-90 (`walk.ps1 -Yaw y -Seconds 0`, as 8.8's M1), the stand-in's line as
+  aligned: 8.4's lock lines and the game's own tracking and locked tones (M2's capture). A launch headless needs the look 45 degrees down
+  or more (`inputrules::FilmPullHeldOff`, as in 8.8): only a T-90 that far below, aligned again with `-Pitch -45`; then held 3 s and
+  `filmtrigger 0.15 1 1`: "Javelin: a round gone from slot 5 (0 left in it, the game's own count): its kick and buzz", "Javelin: launched
+  (the game's own Javelin, slot 5: its count 1 -> 0, N s after the last press; ...)" and the hit, `burstnow 8 4` from the press for its way
+  out of the tube (11.3); then `filmtrigger 0`. Otherwise the launch is the owner's.
+- **Live off and on.** `cluscope 0` written: "Javelin: its CLU without its own picture, its aim the tube's line as before (weapon.txt
+  cluscope 0)" at the read, "Scope view: off", and half a second later "Javelin: its CLU picture off (weapon.txt cluscope 0): the aim and
+  its lock along the tube's line, as before"; `burstnow 1 1`: the launcher turned 14.27 degrees nose down in the hands, the eyepiece the
+  game's glass again. The line taken out: "Javelin: its CLU with its own picture while it's held with javelinbyhand, its aim the CLU's line
+  (no cluscope line)", then "Javelin: its CLU picture on: ...".
+- **Its cost.** Through all of it, the scope view's once-a-second line ("Scope view: N dispatches, X ms each on the client thread; M drawn,
+  Y ms each on the render thread; ...") with the picture on, against the ACOG's (about 1.8 ms), and the "Frame timing" lines at 72.
+- **After.** The stand-in's and the tool's lines out, the owner's live save and files put back (8.8 R-7).
+
+### 11.5 What the owner checks in the headset
+
+1. Take the Javelin and look through its sight's eyepiece: the plaza a little bigger in it (1.43 times), a light cross in the middle and
+   four corners round it.
+2. Put the cross on a tank and hold it there: the game's tracking tone, then its locked tone; fire, and it hits.
+3. Say whether the picture is the right size, sharp enough, and the cross easy to see by day and by night.
+4. If anything about it is wrong, `cluscope 0` in weapon.txt puts the Javelin back as it was (aim with the tube).
+
+### 11.6 Tests
+
+- javelintest j11 (11 checks, 1 skipped): the power from the data's 40 and 55; the 40 against `build\gamedata\DefaultATSights.txt` (skipped
+  without it); the same rule against the powers the mod draws the ACOG, the Mk11 and the M98B at (acog.h, skin.cpp's rows and its scope
+  default, m98brows.h; the ACOG's 17.2 g3a3sights.h's, which g3a3sighttest holds to the game's data); `CluOn`'s rule; `CluFrame`
+  against `SightsTurn` and the lenses' line, put on the aim; the marks' map (a clear middle, the cross's light arms and dark edges, the
+  corners at 5 degrees, nothing past them, symmetric) and its levels; the lens shader's layout word for word; skin.cpp's word, the live
+  line, the lens and window, the lines; the marks wanted whenever they're waiting (`clumarks::WantedNow` on maps standing either way
+  round a sight waiting for the sheet, made, failed; OnFrame takes it); no `kCluPicture` left. j1's choice check rewritten for the live
+  line (the row the tube's). 91 checks, 2 skipped (section 6's mesh dumps, the zoom level's dump); 97 with the mesh dumps, 98 with both.
+- scopegovtest G14 (4 checks): the CLU's lens (1.43 with the word) on at the second dispatch, kept on, off as a magnified sight's; without
+  the word never on; the word false by default; scopeview.cpp and scopezoom.cpp take it word for word. 36 checks.
+- Every other `build\*test.exe` (but xrtest and playtest) as before.
+
+### 11.7 The review of 6c9b111 (2026-12-11): two minor findings, both put right
+
+1. **The CLU's marks held back.** scopezoom.cpp's OnFrame made only the first map waiting. A sight's marks wait for the game's sheet
+   of markings (never failed while it isn't there, tried again each frame), so with the sheet never captured and such a sight's lens
+   drawn first in a session (the SCAR-H's ACOG in Guillotine's kit), the CLU's map stood behind it for good: no cross and no corners in
+   the CLU, though they need no sheet. Now `clumarks::WantedNow`: the CLU's marks whenever they're waiting, wherever their map stands;
+   the other sights' the first waiting, as before the CLU (and no longer a frame later when the CLU's map came first). j11 holds both.
+2. **j11's "same rule" proved nothing.** It compared numbers typed into the test with numbers typed into the test. It now holds the
+   rule to the powers the mod draws the other scopes at: acog.h's 3.44 (skin.cpp's ACOG row's and its scope default too) from
+   g3a3sights.h's 17.2 (g3a3sighttest holds that to the game's data), the Mk11's row's 6.84 from its 8.7 (no constant of it in the
+   source), m98brows.h's 10.28 (its row's) from its 5.8. The Javelin's 40 comes from the public dump, and no copy of its zoom level is
+   here: j11 checks it against `build\gamedata\DefaultATSights.txt` (the zoom level's file, copied flat as g3a3sighttest's are) once
+   it is put there, and skips it till then.
+
+### 11.8 Filmed, tried, and on for everyone (2026-12-11, 0.1.24)
+
+- **The film** (the owner away, his own SAMSITESAVE checkpoint, the stand-in and `forceheadless 1`): the Javelin taken at 2.3 m with
+  `xhold 2`, `pickpress launcher`, then 11.4's aligneye run (its final stand-in `0.039 0.140 0.303`): "Scope view: on: the lens 1459
+  pixels across, 14 off its line, power 1.43, eye 1". Through the eyepiece the plaza magnified, the centre cross and the seek box's
+  four corners plain against the night. Its cost: 0.35 ms a frame on the client thread and about 0.9 ms on the render thread (the
+  ACOG's 1.8), the frame 13.9 ms, 72 a second. `cluscope 0` took the picture away live ("Scope view: off", "its CLU picture off
+  (weapon.txt cluscope 0): the aim and its lock along the tube's line, as before") and its line taken out put it back. From 19:45 to
+  21:03 no "the lock withheld" line: the lock given along the CLU's line all through.
+- **The lock and launch stay the owner's** (section 7.5's rule, and 11.4): a headless run can't show a lock. With
+  `kLockFieldsMeasured` false nothing in the log says "locked"; only a launch does (FireOnlyWhenLockedOn), and the film's pull is held
+  off unless the look is 45 degrees down. The stand-in's yaw turns the hand and the aim, not the picture shown (that one re-based at
+  each stand-in start), so a sweep across the plaza from the roof needs the stick's turn, which headless has none of.
+- **The owner's try** (23:35, the Steam Frame, his own weapon.txt with `javelinbyhand 1`): taken with the right grip at 23:36:01, its
+  CLU picture on at once, the scope view on and off with each raise of the eyepiece to the eye (the lens 163 to 2493 pixels across;
+  "an eyepiece pressed close" once), Fire at 23:36:17 with the lock given 7.0 s, "a round gone from slot 5": locked, as it fires only
+  locked. The owner: "It hit".
+- **On by default since 0.1.24** (`javelin::kByHandByDefault`): no `javelinbyhand` line holds it in the hands, its lock with no zoom
+  as javelinbyhand, its CLU's picture as before (`cluscope`). `javelinbyhand 0` gives the game's own Javelin back; `cluscope 0` the
+  sight without its picture, the aim along the tube. skin.cpp's read and its start take the default; weapon.txt gone, the three words
+  go back to it with the others. javelintest j12 holds the default and where it's read.
+- Not tried in the headset yet: the plaza's second and third T-90s, the Javelin in the left hand (free hands' tests hold it), and the
+  first lines a player's log gets with no line (none: the default said only when a line changes it, as every word's).

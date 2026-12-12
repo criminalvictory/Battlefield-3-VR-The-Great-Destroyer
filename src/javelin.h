@@ -93,15 +93,48 @@ constexpr float kTubeAboveSights = 14.27f;  // degrees the tube points above the
 constexpr float kTubeUp = -14.93f;
 constexpr float kTubeRight = 0.025f;
 constexpr float kTubeSights[3] = {-0.0038f, 0.1259f, 0.8653f};
-// The held Javelin's aim line (HeldKind::up, ::right, ::sights: what the game aims, and so locks, along), a choice (the review of 2026-12-09): the
-// tube's axis while the mod draws no CLU picture, since a VR player can only point the tube he sees (along the CLU's line the aim would sit 14.3
-// degrees below the tube, far outside the lock's 5-degree cone); the CLU's line once a CLU picture lands (kCluPicture: the scope-glare lane's follow-up,
-// docs/research/javelin.md section 8).
-constexpr bool kCluPicture = false;
-constexpr float kUp = kCluPicture ? kCluUp : kTubeUp;
-constexpr float kRight = kCluPicture ? kCluRight : kTubeRight;
-constexpr float kSights[3] = {kCluPicture ? kCluSights[0] : kTubeSights[0], kCluPicture ? kCluSights[1] : kTubeSights[1],
-                              kCluPicture ? kCluSights[2] : kTubeSights[2]};
+// The held Javelin's aim line (HeldKind::up, ::right, ::sights: what the game aims, and so locks, along), a choice (the review of 2026-12-09), live
+// since 2026-12-11: the CLU's line while its eyepiece shows the CLU's own picture (CluOn below: the line through the picture's middle, so what's in its
+// middle is what the lock looks at); the tube's axis otherwise, as before (these three, the row's), since a VR player with no picture in the CLU can only
+// point the tube he sees (along the CLU's line the aim would sit 14.3 degrees below the tube, far outside the lock's 5-degree cone). skin.cpp's
+// HeldUp, RowRight and RowSights choose between the two each frame.
+constexpr float kUp = kTubeUp;
+constexpr float kRight = kTubeRight;
+constexpr float kSights[3] = {kTubeSights[0], kTubeSights[1], kTubeSights[2]};
+
+// ---- The CLU's own picture (weapon.txt "cluscope"; docs/research/javelin.md section 11) ----
+// While the Javelin is held (javelinbyhand), the CLU's eyepiece shows the second renderer's own picture (scopeview.cpp) on the game's own glass draw
+// (kGlassCount at kGlassStart: the eyepiece's 8-sided ring, kEyepiece, kEyepieceRadius), along the CLU's line, magnified as the game's own Javelin view.
+// Its power, as every other scope's is found: FGM148_SP's AimingController (Aim_NoAssist_AT) zooms to its ZoomLevel DefaultATSights, FieldOfView 40
+// (AllowFieldOfViewScaling False, no modifiers), from the unzoomed 55 (its RenderFov, the game's view): tan(27.5) / tan(20) = 1.43. (The ACOG's 4_0xZoom
+// FieldOfView 17.2 gives its 3.44, the Mk11's 8_0xZoom 8.7 its 6.84, the M98B's 12_0xZoom 5.8 its 10.28: the same rule.) Its ZoomRenderFov 12 is the
+// first-person weapon pass's field of view while zoomed (the zoomed CLU model, fgm148_scopezoom_1p_mesh, filling the view), not the world's: the "about
+// 4.9x" (tan(27.5) / tan(6)) an earlier note took from it was that misreading.
+constexpr float kUnzoomedFov = 55.0f;  // degrees: FGM148_SP's RenderFov
+constexpr float kCluFov = 40.0f;       // degrees: its zoom level DefaultATSights's FieldOfView
+constexpr float kCluPower = 1.4302f;   // tan(kUnzoomedFov / 2) / tan(kCluFov / 2): javelintest j11 holds it to them
+// The CLU's own reticle is drawn by its zoomed model's HUD material (Weapons/FGM148/FGM148_HUD, a shader graph with no texture) on a plane of that
+// model, not from the game's sheet of scope markings the other scopes' marks are taken from: so its glass carries plain marks of the mod's own
+// (clumarks.h). Its lock's progress isn't read (kLockFieldsMeasured below): nothing of the lock is drawn on the glass, the game's own tones tell it.
+// The rule, each frame: the Javelin's row on (byHand: "javelinbyhand"), its picture not turned off (cluScope: weapon.txt "cluscope", -1 with no line,
+// on whenever the row is; "cluscope 0" off), and the magnifying on (scopePower over 1: "scopepower 0" turns every held sight's lens off). Then the
+// lens is drawn and the aim goes along the CLU's line; else neither, and the aim is the tube's, exactly as before.
+inline bool CluOn(int cluScope, bool byHand, float scopePower) { return byHand && cluScope != 0 && scopePower > 1.0f; }
+// The CLU's lens on the Javelin's frame (3x4, rows "rotation | translation" as the mod's matrices): its axes (columns: x, y, z) the rows of
+// gunprofile::SightsTurn(kCluUp, kCluRight), the frame whose z is the CLU's line (at4shot::SightsLineOnFrame's), so its z goes along the aim once the
+// hands turn the gun by the CLU's line; its origin the eyepiece's middle. skin.cpp puts it on the frame's bone for the lens and its window.
+inline void CluFrame(float out[12]) {
+    const float u = kCluUp * 3.14159265f / 180.0f, a = kCluRight * 3.14159265f / 180.0f;
+    const float x[3] = {std::cos(a), 0.0f, std::sin(a)};
+    const float y[3] = {-std::sin(u) * std::sin(a), std::cos(u), std::sin(u) * std::cos(a)};
+    const float z[3] = {-std::cos(u) * std::sin(a), -std::sin(u), std::cos(u) * std::cos(a)};
+    for (int i = 0; i < 3; ++i) {
+        out[i * 4] = x[i];
+        out[i * 4 + 1] = y[i];
+        out[i * 4 + 2] = z[i];
+        out[i * 4 + 3] = kEyepiece[i];
+    }
+}
 
 // The point the left hand's places are mirrored across (gunprofile.h's handgrips): the CLU's middle between its grips.
 constexpr float kGripsMiddleX = 0.1375f;
@@ -193,8 +226,12 @@ inline int GivenAfter(int written, int keptAfter) {
 }
 
 // ---- When: the lock and the start the mod's, or the game's own ----
-// weapon.txt: "javelinbyhand 1" the Javelin held in the hands (the row, off without the line); "javelinlock 1" its lock by the held launcher's aim with
-// no zoom, whether the mod holds it or the game draws it; "javelinlock 0" never; no "javelinlock" line: as javelinbyhand.
+// weapon.txt: "javelinbyhand 1" the Javelin held in the hands (the row; on without the line since 0.1.24, kByHandByDefault); "javelinbyhand 0" the
+// game's own Javelin, as before it; "javelinlock 1" its lock by the held launcher's aim with no zoom, whether the mod holds it or the game draws it;
+// "javelinlock 0" never; no "javelinlock" line: as javelinbyhand.
+// On for every player since 0.1.24: the owner's try of 2026-12-11 23:36 in Guillotine's plaza, held by hand and aimed through its CLU's own picture
+// (section 11 of docs/research/javelin.md), locked, fired and hit a T-90 ("It hit"); his run of 2026-12-09 had locked and hit by the tube.
+inline constexpr bool kByHandByDefault = true;
 inline bool LockOn(int lockLine, bool byHand) {
     return lockLine > 0 || (lockLine < 0 && byHand);
 }

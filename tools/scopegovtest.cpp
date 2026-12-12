@@ -28,6 +28,10 @@
 //   G13 weapon.txt's scopegov line taken away (the review of d32a39b, finding 5; skin.cpp's reader and scopeview.cpp's SetGovernor, word for word): with
 //       no line at a read, or no file, the guard only watches again (its hold let go and said; silent when nothing changes); the file deleted and put
 //       back with its old write time (a Recycle Bin restore) read again, its line with it (the no-file read forgets the last write time)
+//   G14 a lens magnified under 1.5 by its own word (Seen::magnified: the Javelin's CLU, 1.43, 2026-12-11): on at the second dispatch as a magnified
+//       sight's, kept on as one, off as one (no lens noted past 120 ms); the same lens without the word never on (unmagnified, as every lens under 1.5
+//       always was); the word false by default (every other lens's rules as they were); scopeview.cpp and scopezoom.cpp take it so (NoteLens's eye
+//       rule, LensLookedLocked, Wanted's Seen, Begin's own picture: word for word)
 // Usage: scopegovtest (from the project's folder)
 
 #include <cmath>
@@ -461,6 +465,52 @@ int main() {
                           inBlock, once);
             Check(inBlock && once, "G13", what);
         }
+    }
+    // ---- G14: a lens magnified under 1.5 by its own word (the Javelin's CLU) ----
+    {
+        // The CLU's eyepiece (1.98 cm in radius) with the eye 2.5 cm behind it on its line, at its power 1.43.
+        const auto cluAt = [](float d, bool magnified, unsigned long long ageMs = 0) {
+            scopegov::Seen s;
+            s.ageMs = ageMs;
+            s.power = 1.4302f;
+            s.radius = kFocal * 0.0198f / d;
+            s.off = 0.0f;
+            s.focal = kFocal;
+            s.back = -d;
+            s.magnified = magnified;
+            return s;
+        };
+        View clu;
+        unsigned long long t = 10000;
+        const Turn on = Run(clu, t, 2, cluAt(0.025f, true));
+        const Turn kept = Run(clu, t, 500, cluAt(0.025f, true));
+        const Turn gone = Gap(clu, t, 150, cluAt(0.025f, true));
+        Check(on.what == Turned::kOn && on.at == 2 && kept.what == Turned::kNo && gone.what == Turned::kOff && gone.at == 9, "G14",
+              "the Javelin's CLU (1.43, magnified by its own word), the eye 2.5 cm behind its eyepiece: on at the second dispatch, kept on 500 dispatches, "
+              "off with no lens noted past 120 ms (at the dispatch 126 ms on), as a magnified sight's");
+        View plain;
+        unsigned long long u = 10000;
+        const Turn never = Run(plain, u, 100, cluAt(0.025f, false));
+        const scopegov::Seen fresh;
+        Check(never.what == Turned::kNo && !plain.on && !fresh.magnified, "G14",
+              "the same lens without the word: never on, 100 dispatches (unmagnified, as every lens under 1.5 always was); the word false by default");
+        View held;
+        unsigned long long h = 10000;
+        Run(held, h, 2, cluAt(0.025f, true));
+        const Turn faint = Run(held, h, kSmallRun + 1, cluAt(0.025f, false));
+        Check(faint.what == Turned::kOff && faint.at == kSmallRun + 1, "G14",
+              "on for the CLU, its word gone (the lens a plain 1.43 again): off after 37 dispatches running, as any lens unmagnified");
+        const std::string view = ReadText("src\\scopeview.cpp"), zoom = ReadText("src\\scopezoom.cpp");
+        const bool takes =
+            !view.empty() && !zoom.empty() && view.find("    seen.magnified = line.magnified;") != std::string::npos &&
+            view.find("(power <= 1.5f && !magnified && (line.power > 1.5f || line.magnified))") != std::string::npos &&
+            view.find("    line.magnified = magnified;\n") != std::string::npos &&
+            view.find("now - line.when <= kLensGone && (line.power > 1.5f || line.magnified) && line.radius >= 55.0f") != std::string::npos &&
+            zoom.find("lens.haveView && (lens.power > 1.5f || lens.magnified) && scopeview::PictureFrom(") != std::string::npos &&
+            zoom.find("std::hypot(atFar[0] - atLens[0], atFar[1] - atLens[1]), lens.power, focal,\n                                lens.magnified);") != std::string::npos;
+        Check(takes, "G14", view.empty() || zoom.empty() ? "scopeview.cpp and scopezoom.cpp (not read: run from the project's folder)"
+                                                         : "scopeview.cpp and scopezoom.cpp take the word: Wanted's Seen, NoteLens's eye rule and its line, "
+                                                           "LensLookedLocked, Begin's own picture and its note of the lens (word for word)");
     }
     std::printf("%d checks, %d failed\n", g_counted, g_failed);
     return g_failed;

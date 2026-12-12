@@ -75,6 +75,7 @@
 #include "footsteps.h"
 #include "fpbatch.h"
 #include "camera.h"
+#include "clumarks.h"
 #include "effects.h"
 #include "g3a3sights.h"
 #include "grenade.h"
@@ -1615,18 +1616,28 @@ std::atomic<bool> g_p90{p90rows::kOnByDefault};
 // (docs/research/scar-h.md 10.3, r870.md 7.2). Off without the line (the line taken away, off again at the next read): such a gun's reload is then the
 // game's own.
 std::atomic<bool> g_unfitted{false};
-// weapon.txt "javelinbyhand 1": Operation Guillotine's FGM-148 Javelin held in the hands (javelin.h's row: from the game's own files, never run in the
-// game). Off without the line: the game's own Javelin, as before it. Its own loose body (64 hull points) and shape give it free hands: either hand,
-// let go, taken up, the left shoulder by hand. A test word till that is filmed (docs/research/javelin.md 8.9 has the line that turns it on).
+// weapon.txt "javelinbyhand": Operation Guillotine's FGM-148 Javelin held in the hands (javelin.h's row, from the game's own files). On without the
+// line since 0.1.24 (javelin::kByHandByDefault: the owner's try of 2026-12-11, held, aimed through its CLU's own picture, locked, fired and hit);
+// "javelinbyhand 0": the game's own Javelin, as before it. Its own loose body (64 hull points) and shape give it free hands: either hand, let go,
+// taken up, the left shoulder by hand.
 // "javelinlock 1": its lock by the aim with no zoom (its unzoomed slot given its zoomed radar lock while it's in the hands, put back half a second
-// after), whether the mod holds it or the game draws it; "javelinlock 0" never; no "javelinlock" line (-1): as javelinbyhand. docs/research/javelin.md
-// says what the Guillotine run proves before either goes on by default.
-std::atomic<bool> g_javelinByHand{false};
+// after), whether the mod holds it or the game draws it; "javelinlock 0" never; no "javelinlock" line (-1): as javelinbyhand (so on without the
+// line too since 0.1.24). docs/research/javelin.md sections 8 and 11.
+std::atomic<bool> g_javelinByHand{javelin::kByHandByDefault};
 std::atomic<int> g_javelinLock{-1};
 // weapon.txt "javelinlockwatch 1": the Javelin's lock watch (M1 of docs/research/javelin.md section 8: the objects holding its lock's data found once a
 // stretch and their changes logged while it's the game's weapon; log lines only, nothing written). Off without the line; never in the owner's or a
 // release's weapon.txt.
 std::atomic<bool> g_javelinLockWatch{false};
+// weapon.txt "cluscope": the Javelin's CLU with its own picture (javelin.h's CluOn, clumarks.h, docs/research/javelin.md section 11): with no line (-1)
+// or "cluscope 1", its eyepiece shows the second renderer's picture along the CLU's line, magnified as the game's own Javelin view (1.43), whenever
+// "javelinbyhand" is on, and the aim (and the lock) goes along that line; "cluscope 0": neither, the aim the tube's, exactly as before. Read live.
+std::atomic<int> g_cluScope{-1};
+// The Javelin's CLU picture wanted now (javelin.h's rule: its row on, its picture not turned off, the magnifying on). Any thread.
+bool CluPictureOn() {
+    return javelin::CluOn(g_cluScope.load(std::memory_order_relaxed), g_javelinByHand.load(std::memory_order_relaxed),
+                          g_scopePower.load(std::memory_order_relaxed));
+}
 // weapon.txt "m320alone 1": the standalone M320 (Guillotine's pickup: Weapons/Gadgets/M320/M320 in slot 0 or 1) held in the hands (m320alone.h's row:
 // from the game's own files, never run in the game; its count and its reload the game's). Off without the line: the game's own, as before it.
 std::atomic<bool> g_m320Alone{false};
@@ -1679,6 +1690,9 @@ void ReadWeaponSelection() {
         g_p90.store(p90rows::kOnByDefault, std::memory_order_relaxed);  // (the P90 as with no line: p90rows::kOnByDefault)
         vanknock::SetOn(true);  // (Swordbreaker's van knock-back as with no line: "vanknock" on since the owner's try of 2026-12-03)
         handmag::SetBaseGrip(false, 0.5f);  // (the base grip as with no line: "magbase" off again since 0.1.23: the owner, 2026-12-11, "it needs more work", for the polishing stage)
+        g_javelinByHand.store(javelin::kByHandByDefault, std::memory_order_relaxed);  // (the Javelin held by hand as with no line: on since 0.1.24)
+        g_javelinLock.store(-1, std::memory_order_relaxed);  // (its lock with no zoom as with no line: as javelinbyhand)
+        g_cluScope.store(-1, std::memory_order_relaxed);  // (its CLU's own picture as with no line: with javelinbyhand)
         // The file back with the write time it had (a Recycle Bin restore, a copy or move that keeps it) is read again: its lines were let go of above
         // (the review of the fix of finding 5: a weapon.txt with "scopegov 1" deleted and restored so stayed unread, the guard only watching, nothing said).
         lastWrite = {};
@@ -1786,15 +1800,19 @@ void ReadWeaponSelection() {
     //                        leftliketest l13) ("leftlikeright 1", the default with no line: the left glove posed as the right one is, the
     //                        palm and forearm the glove's own width, the fingers their whole width, every fitted hand without the widening it
     //                        was made with; read live; leftlike.h, hands.cpp)
-    //   "javelinbyhand 1"    the FGM-148 Javelin (Guillotine's plaza) held in the hands, the game's own arms on it, placed by
-    //                        its rest learned in play ("javelinbyhand 0", the default: the game's own, as before; javelin.h). A
-    //                        test word till filmed: free hands by its own body (either hand, let go, taken up, the left
-    //                        shoulder by hand); out of the owner's and players' weapon.txt till then (javelin.md 8.9)
+    //   "javelinbyhand 0"    the game's own FGM-148 Javelin (Guillotine's plaza), as before; no line or "javelinbyhand 1" (on
+    //                        by default since 0.1.24, javelin.h's kByHandByDefault): held in the hands, the game's own arms
+    //                        on it, placed by its rest learned in play; free hands by its own body (either hand, let go,
+    //                        taken up, the left shoulder by hand)
     //   "javelinlock 1"      its lock by the aim with no zoom (its unzoomed slot given its zoomed radar lock while it's in
     //                        the hands and the game's aim is the tube's line, put back after) whether the mod holds it or the
     //                        game draws it; "javelinlock 0" the game's own (zoomed only); no line: as javelinbyhand (javelin.h)
     //   "javelinlockwatch 1" its lock's live state watched: the objects holding its lock's data found once a stretch, their
     //                        changes logged (M1 of docs/research/javelin.md section 8; log lines only, off without the line)
+    //   "cluscope 0"         the Javelin's CLU without its own picture, its aim the tube's line as before; no line or
+    //                        "cluscope 1": its eyepiece shows the world magnified as the game's Javelin view (1.43) along
+    //                        the CLU's line, the aim (and the lock) along that line, whenever "javelinbyhand" is on; read
+    //                        live (javelin.h's CluOn, docs/research/javelin.md section 11)
     //   "pickpress launcher" a test's press of a pick ("rifle", "swap", "y" alike) through the buttons' own, only with the
     //                        stand-in on, neither controller tracked and the game in front (input.cpp; written once, taken out)
     //   "m320alone 1"        the standalone M320 (Guillotine's pickup) held in the hands, its count and reload the game's
@@ -1971,8 +1989,10 @@ void ReadWeaponSelection() {
     int p90 = p90rows::kOnByDefault ? 1 : 0;  // "p90": its default (p90rows::kOnByDefault) unless a line says otherwise (the
                                               // line taken away, the default again)
     int unfitted = 0;                       // "unfitted": a reload by hand with unfitted hands worked for a test, off unless a line says otherwise (likewise)
-    int javelinByHand = 0, javelinLock = -1;  // "javelinbyhand", "javelinlock": the Javelin the mod's, and its lock with no zoom (-1: as javelinbyhand)
+    int javelinByHand = javelin::kByHandByDefault ? 1 : 0, javelinLock = -1;  // "javelinbyhand" (on with no line since 0.1.24), "javelinlock": the
+                                              // Javelin the mod's, and its lock with no zoom (-1: as javelinbyhand)
     int javelinLockWatch = 0;                 // "javelinlockwatch": its lock's holders watched (M1), off unless a line says otherwise
+    int cluScope = -1;                        // "cluscope": the CLU's own picture (-1: no line, with javelinbyhand)
     int m320Alone = 0;                        // "m320alone": the standalone M320 the mod's, off unless a line says otherwise (likewise)
     int m98b = 0;                           // "m98b": the M98B the mod's, off unless a line says otherwise (likewise)
     // "filmscreen 1 [metres away] [metres across]": the game's films on a screen in the room (filmwatch.h), off unless a line says otherwise
@@ -3327,6 +3347,14 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        // "cluscope 0": the Javelin's CLU without its own picture, its aim the tube's (g_cluScope; the word where it stands alone).
+        if (const char* jc = weaponwords::WordAt(line, "cluscope")) {
+            cluScope = 1;
+            sscanf_s(jc + 8, "%d", &cluScope);
+            cluScope = cluScope != 0 ? 1 : 0;
+            line = next;
+            continue;
+        }
         // "m320alone 1": the standalone M320 held in the hands (g_m320Alone; the word where it stands alone).
         if (const char* ma = weaponwords::WordAt(line, "m320alone")) {
             m320Alone = 1;
@@ -4180,9 +4208,9 @@ void ReadWeaponSelection() {
                        "player's)"
                      : "has the game's own reload (unfitted 0, or no line)");
     if (g_javelinByHand.exchange(javelinByHand != 0) != (javelinByHand != 0))
-        Log("Javelin: %s", javelinByHand ? "held in the hands (weapon.txt javelinbyhand 1: the game's own arms on it, its rest learned in play; never run in the "
-                                           "game before: docs/research/javelin.md)"
-                                         : "the game's own, as before it (javelinbyhand 0, or no line)");
+        Log("Javelin: %s", javelinByHand ? "held in the hands (no javelinbyhand line, on by default since 0.1.24, or javelinbyhand 1: the game's own arms on "
+                                           "it, its rest learned in play; docs/research/javelin.md)"
+                                         : "the game's own, as before it (weapon.txt javelinbyhand 0)");
     if (g_javelinLock.exchange(javelinLock) != javelinLock)
         Log("Javelin: its lock %s", javelinLock > 0    ? "by the aim with no zoom whenever it's in the hands (weapon.txt javelinlock 1)"
                                     : javelinLock == 0 ? "the game's own: zoomed only (weapon.txt javelinlock 0)"
@@ -4191,6 +4219,10 @@ void ReadWeaponSelection() {
         Log("Javelin: its lock watch %s", javelinLockWatch ? "on (weapon.txt javelinlockwatch 1: the objects holding its lock's data found once a stretch "
                                                              "in the hands, their changes logged; log lines only)"
                                                            : "off (javelinlockwatch 0, or no line)");
+    if (g_cluScope.exchange(cluScope) != cluScope)
+        Log("Javelin: its CLU %s", cluScope == 0 ? "without its own picture, its aim the tube's line as before (weapon.txt cluscope 0)"
+                                   : cluScope > 0 ? "with its own picture while it's held with javelinbyhand, its aim the CLU's line (weapon.txt cluscope 1)"
+                                                  : "with its own picture while it's held with javelinbyhand, its aim the CLU's line (no cluscope line)");
     if (g_m320Alone.exchange(m320Alone != 0) != (m320Alone != 0))
         Log("M320: the standalone one %s", m320Alone ? "held in the hands (weapon.txt m320alone 1: its rest learned in play, its count and reload the game's; "
                                                        "never run in the game before: docs/research/javelin.md, the M320's section)"
@@ -11669,6 +11701,35 @@ void JavelinWatchFrame(bool current, int slot, ULONGLONG now) {
 // start's writer wants it (javelin::SeekNext: afresh after 15 s out of the hands or in a new life, a load may have moved it). Its launches and the
 // trigger's presses said (javelin::ShotsNext); with weapon.txt "javelinlockwatch 1", its lock's holders watched (JavelinWatchFrame), and once its lock's
 // fields are measured (javelin.h kLockFieldsMeasured) for every player: its lock made and lost said, its tones where the game plays none (kModTones).
+// The Javelin's CLU picture said as it starts (at once) and as it stops (after half a second without it, so a frame's gap says nothing), with why
+// (JavelinFrame, Update's thread).
+void CluPictureFrame(bool held, bool byHand, ULONGLONG now) {
+    static bool s_on = false;
+    static ULONGLONG s_offSince = 0;
+    if (held && CluPictureOn()) {
+        s_offSince = 0;
+        if (!s_on) {
+            s_on = true;
+            Log("Javelin: its CLU picture on: its eyepiece shows the world along the CLU's line, magnified %.2f as the game's own Javelin view (field of "
+                "view %.0f of %.0f), a centre cross and the seek box's corners (5 degrees); the aim and its lock along the CLU's line (weapon.txt cluscope 0: "
+                "off)", javelin::kCluPower, javelin::kCluFov, javelin::kUnzoomedFov);
+        }
+        return;
+    }
+    if (!s_on)
+        return;
+    if (!s_offSince)
+        s_offSince = now ? now : 1;
+    if (now - s_offSince < 500)
+        return;
+    s_on = false;
+    s_offSince = 0;
+    const bool word = !byHand || g_cluScope.load(std::memory_order_relaxed) == 0 || g_scopePower.load(std::memory_order_relaxed) <= 1.0f;
+    Log("Javelin: its CLU picture off (%s)%s", !byHand ? "javelinbyhand 0" : g_cluScope.load(std::memory_order_relaxed) == 0 ? "weapon.txt cluscope 0"
+                                                : word ? "weapon.txt scopepower 0: no lens on any sight" : "out of the hands",
+        word && held ? ": the aim and its lock along the tube's line, as before" : "");
+}
+
 void JavelinFrame() {
     RestoreJavelinShot();
     const int lockLine = g_javelinLock.load(std::memory_order_relaxed);
@@ -11680,6 +11741,7 @@ void JavelinFrame() {
     const bool held = skin::JavelinHeld();
     const bool inHands = byHand && lockLine < 0 ? held : held || current;
     const ULONGLONG now = GetTickCount64();
+    CluPictureFrame(held, byHand, now);  // (its CLU's own picture said as it starts and stops)
     // The lock by the tube: wanted only while the game's aim is the tube's line (withheld at once or after 400 ms by its reason, given again after 250 ms).
     bool byTube = true;
     javelin::TubeIn tube;
@@ -12718,9 +12780,10 @@ constexpr HeldKind kHeldKinds[] = {
      scarhrows::kStandInReload},
     // The FGM-148 Javelin (Operation Guillotine's plaza; read from the game's own files, NOT measured in play: javelin.h, docs/research/javelin.md): one
     // bone, rigid; its body 72 indices in (after its two lenses), its depth pass from 22770. Its sights' line javelin.h's choice: the tube's axis (14.93
-    // degrees above z) while no CLU picture is drawn, the CLU's line once one is (kCluPicture: the review of 2026-12-09, a VR player points the tube he
-    // sees), its muzzle the tube's front opening, its ejection port's place the rear end cap (the back blast). Its palms a stand-in
-    // (its two handgrips' middles 2 cm behind them) till the game's own rest is learned in play; no zoomed eye. Only with weapon.txt "javelinbyhand 1".
+    // degrees above z, the row's) while no CLU picture is drawn, the CLU's line while one is (live: HeldUp, RowRight, RowSights; the review of 2026-12-09,
+    // with no picture a VR player points the tube he sees), its muzzle the tube's front opening, its ejection port's place the rear end cap (the back
+    // blast). Its palms a stand-in (its two handgrips' middles 2 cm behind them) till the game's own rest is learned in play; no zoomed eye. Only with
+    // weapon.txt "javelinbyhand 1".
     {javelin::kBody, javelin::kFrameBone, javelin::kUp, {javelin::kSights[0], javelin::kSights[1], javelin::kSights[2]},
      {javelin::kMuzzle[0], javelin::kMuzzle[1], javelin::kMuzzle[2]}, {javelin::kRear[0], javelin::kRear[1], javelin::kRear[2]},
      {javelin::kStandInRightPalm[0], javelin::kStandInRightPalm[1], javelin::kStandInRightPalm[2]},
@@ -13337,9 +13400,23 @@ const sightlines::Line* HeldLine(const HeldKind& kind, uint32_t frameNow) {
     }
     return nullptr;
 }
-// Degrees the held gun's line lies below its z (HeldKind::up's sense) with what's on it: a measured sight's line (HeldLine), else its own row's. Under
-// g_handsMutex.
+// The held row's own line (HeldKind::up, ::right, ::sights), the Javelin's chosen live (javelin.h's aim line): the CLU's while its eyepiece shows the
+// CLU's own picture (CluPictureOn: "cluscope", "javelinbyhand", "scopepower"), so the aim, and the lock, go along the line through that picture's
+// middle; else its row's, the tube's, as before (HeldUp, RowRight, RowSights). Every other row its own, as before.
+bool CluLine(const HeldKind& kind) {
+    return kind.optIn == kOptInJavelin && CluPictureOn();
+}
+float RowRight(const HeldKind& kind) {
+    return CluLine(kind) ? javelin::kCluRight : kind.right;
+}
+const float* RowSights(const HeldKind& kind) {
+    return CluLine(kind) ? javelin::kCluSights : kind.sights;
+}
+// Degrees the held gun's line lies below its z (HeldKind::up's sense) with what's on it: the Javelin's CLU's while its picture is on (CluLine); a
+// measured sight's line (HeldLine), else its own row's. Under g_handsMutex.
 float HeldUp(const HeldKind& kind, uint32_t frameNow) {
+    if (CluLine(kind))
+        return javelin::kCluUp;
     const sightlines::Line* line = HeldLine(kind, frameNow);
     return line ? sightlines::Up(*line) : kind.up;
 }
@@ -13362,7 +13439,7 @@ const float* HeldMuzzle(const HeldKind& kind, uint32_t frameNow) {
 // Its sights' line at that muzzle's distance (where its bullets start, aimrules::HeldShotLine's sights): the row's own point, or with a suppressor on the
 // same line (falling by up) as far on as its front.
 void HeldSightsAtMuzzle(const HeldKind& kind, float up, uint32_t frameNow, float* out) {
-    suppressors::SightsAt(kind.sights, up, HeldSuppressor(kind, frameNow), out);
+    suppressors::SightsAt(RowSights(kind), up, HeldSuppressor(kind, frameNow), out);
 }
 // The game's zoomed eye on each held gun's frame along z (kHeldKinds' notes: the view on its frame, zoomed), and the nearest of the gun itself on its
 // sights' line toward the eye (skin::Sight's rearZ, with no sight of the table above on it): from its collision shape (build\guns\<shape>.bin), where its
@@ -13974,6 +14051,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     bool partSay = false;
     const auto everySlot = [&] { return partDraw && g_partCopy.load(std::memory_order_relaxed) == 1; };
     LONG window[4] = {};
+    bool cluWindow = false;  // the Javelin's body or depth pass with its CLU's window (its own way out below)
     scopezoom::Lens zoomLens;
     WorldPlacing placing;  // this draw's, for the magazine kept in the world
     bool twoSided = false;  // lying, drawn with both faces (freehands.txt "twosided 1")
@@ -14630,6 +14708,35 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 }
             }
         }
+        // The Javelin's CLU with its own picture (javelin.h's CluOn: weapon.txt "cluscope", "javelinbyhand", "scopepower"; docs/research/javelin.md
+        // section 11). Its glass draw (both its lenses: the objective, at the CLU's far end, is behind its body from an eye at the eyepiece) is the lens,
+        // along the CLU's line (javelin.h's CluFrame on the frame: the line the aim goes along meanwhile, HeldUp), magnified as the game's own Javelin view
+        // (kCluPower, 1.43), with the mod's plain marks (clumarks.h); its body and depth pass have a window where that line goes while this eye has no
+        // picture of the second renderer's (the lens then magnifies the eye's own picture, as any scope's). Only in a hand; with the picture off, or for
+        // any other gun, nothing of it.
+        if (t.gun && kind.optIn == kOptInJavelin && CluPictureOn()) {
+            const bool cluGlass = !colour && !depth && count == javelin::kGlassCount && start == javelin::kGlassStart && scopezoom::InScene(ctx);
+            const bool cluBody = (colour || depth) && bodyOfKind == javelin::kBody;
+            if (cluGlass || cluBody) {
+                float clu[12], cluArms[12], at[3];
+                javelin::CluFrame(clu);
+                Compose(t.launcherPose, clu, cluArms);
+                TransformPoint(bones, javelin::kEyepiece, at);  // (where its glass is drawn: the frame's bone)
+                if (cluGlass) {
+                    zoomWanted = ScopeLens(ctx, t, cluArms, at, 0.0f, javelin::kEyepieceRadius, javelin::kCluPower, false, zoomLens);
+                    zoomLens.marks = &clumarks::kMarks;
+                    zoomLens.magnified = true;  // (1.43: its own picture all the same, scopezoom.h)
+                    NoteGlass(ctx, DrawKey{count, start, base});
+                } else {
+                    float vp[16];
+                    int eye = -1;
+                    cluWindow = ViewOfDraw(ctx, vp, eye) && !(scopeview::PictureNow() && (eye == 0 || eye == 1)) &&
+                                ScopeWindow(ctx, vp, t.eyeInArms, cluArms, at, 0.0f, javelin::kEyepieceRadius, javelin::kCluPower, window);
+                    if (cluWindow)
+                        NoteLensHole(eye, window);
+                }
+            }
+        }
         // The M416's ACOG on it (its row: the M416's ACOG's body): its chevron and fibre drawn again on themselves as on the M416 (ScopeBoost: the owner's
         // choice of 2026-10-31, weapon.txt "scopeboost"), its glass and depth pass by the same rules; its body as drawn. Its other draws only with its body
         // or depth pass drawn lately (a draw of as many indices on a gun without it is drawn as before).
@@ -14884,6 +14991,13 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     }
     if (windowWanted && DrawWithWindow(which, ctx, count, start, base, u.resource, t_rig.data(), window)) {
         ++g_handsMovedDraws;
+        return true;
+    }
+    // The Javelin's body with its CLU's window: then what its draw brings after it, as below (its copies, its shells).
+    if (cluWindow && DrawWithWindow(which, ctx, count, start, base, u.resource, t_rig.data(), window)) {
+        ++g_handsMovedDraws;
+        drawCopies(shown);
+        drawShells();
         return true;
     }
     HostNoting noting(hostKeep);  // (lying: the mod's draws of it below noted, then kept with this draw's state; any way out between, nothing kept)
@@ -17916,7 +18030,7 @@ void HeldNow(HeldNowOut& out) {
     if (!indices || g_heldAtKind.load(std::memory_order_relaxed) != indices)
         out.palms = false;
     out.up = HeldUp(kind, g_frameSerial.load(std::memory_order_relaxed));  // (a sight's measured line on it, weapon.txt "kobraline 1"; else its row's)
-    out.right = kind.right;
+    out.right = RowRight(kind);  // (the Javelin's the CLU's while its picture is on: RowRight; every other row's its own)
     out.shape = kind.shape;
     // Through the mod's grenade throw with "throwview hands" (g_throwHold, its rig a held gun's): once the game's own 30 frames of "in hand" after the
     // gun's last draw are over, the gun as it was in hand at the key (the same gun: its kind unchanged), so the hands hold it as they did, on its own

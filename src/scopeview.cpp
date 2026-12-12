@@ -124,6 +124,7 @@ struct Line {
     float z[3], y[3], at[3];  // its line, its up, the glass's middle from the eye: right, up, back
     float radius = 0.0f, off = 0.0f, power = 0.0f;
     float focal = 0.0f;  // the eye's picture's pixels per unit of slope (906 at 100 degrees and 2160)
+    bool magnified = false;  // magnified under 1.5 all the same (the Javelin's CLU: NoteLens)
     int eye = -1;
     ULONGLONG when = 0;
     uint32_t frame = 0;  // the eyes' frame its lens was drawn in (the dispatch's own count)
@@ -622,6 +623,7 @@ bool Wanted() {
     scopegov::Seen seen;
     seen.ageMs = now - line.when;
     seen.power = line.power, seen.radius = line.radius, seen.off = line.off, seen.focal = line.focal, seen.back = line.at[2];
+    seen.magnified = line.magnified;  // (the Javelin's CLU, 1.43: a magnified sight's rules; every other lens as before)
     const scopegov::Turned turned = scopegov::StepView(s_view, seen, now);
     if (turned == scopegov::Turned::kOn || turned == scopegov::Turned::kOnPastCap) {
         g_on.store(true, std::memory_order_relaxed);
@@ -1036,14 +1038,16 @@ bool PictureFrom(int eye, const float* v, float* rows) {
     return true;
 }
 
-void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, float offPixels, float power, float focal) {
+void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, float offPixels, float power, float focal, bool magnified) {
     if (g_size.load(std::memory_order_relaxed) <= 0 || eye < 0 || eye > 1)
         return;
     std::lock_guard lock(g_rowsMutex);
     Line& line = g_line;
     // The eye looking through it: the one with the bigger lens, nearer its line; the other's only when that one's gone. (Another sight's, a reflex sight's, only once that one's gone.)
+    // (A lens magnified under 1.5, the Javelin's CLU, counts as magnified both ways; with none, the rule as it was.)
     const ULONGLONG now = GetTickCount64();
-    if (now - line.when < 40 && ((line.eye != eye && radiusPixels - offPixels < line.radius - line.off) || (power <= 1.5f && line.power > 1.5f)))
+    if (now - line.when < 40 &&
+        ((line.eye != eye && radiusPixels - offPixels < line.radius - line.off) || (power <= 1.5f && !magnified && (line.power > 1.5f || line.magnified))))
         return;
     line.focal = focal;
     for (int c = 0; c < 3; ++c) {
@@ -1054,6 +1058,7 @@ void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, f
     line.radius = radiusPixels;
     line.off = offPixels;
     line.power = power;
+    line.magnified = magnified;
     line.eye = eye;
     line.when = now;
     line.frame = g_drawnFrame.load(std::memory_order_relaxed);
@@ -1073,8 +1078,8 @@ void SetKickSlack(float radians) {
 // its line and in front of the eye (Wanted's own rule for keeping the view on).
 static bool LensLookedLocked(ULONGLONG now) {
     const Line& line = g_line;
-    return line.when && now - line.when <= kLensGone && line.power > 1.5f && line.radius >= 55.0f && scopegov::LensOnLine(line.off, line.radius, line.focal) &&
-           scopegov::InFront(line.at[2]);
+    return line.when && now - line.when <= kLensGone && (line.power > 1.5f || line.magnified) && line.radius >= 55.0f &&
+           scopegov::LensOnLine(line.off, line.radius, line.focal) && scopegov::InFront(line.at[2]);
 }
 
 void SetGovernor(bool on) {

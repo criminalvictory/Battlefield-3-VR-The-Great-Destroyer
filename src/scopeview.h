@@ -50,8 +50,9 @@ int PictureSize();
 // How a way in the arms' space lands in that picture, for this draw's eye: rows to clip x, y, w (w positive in front; x, y over w are -1 to 1). viewToArms: the draw's view (rows: right, up, back, place, in the arms' space).
 bool PictureFrom(int eye, const float* viewToArms, float* rows);
 // A magnified sight's lens as this frame's eye sees it. viewToArms as above; scope: its axes and the glass's middle into the arms' space; radius and off: the lens's radius and how far its line's far point is from its middle, in the picture's pixels;
-// focal: the picture's pixels per unit of slope.
-void NoteLens(int eye, const float* viewToArms, const float* scope, float radiusPixels, float offPixels, float power, float focal);
+// focal: the picture's pixels per unit of slope. magnified: a lens under 1.5 that is magnified all the same (the Javelin's CLU, 1.43: scopezoom.h's
+// Lens::magnified), taken as a magnified sight's; false for every other lens, as before.
+void NoteLens(int eye, const float* viewToArms, const float* scope, float radiusPixels, float offPixels, float power, float focal, bool magnified = false);
 
 // Once a second (xr_runtime.cpp's pace, the render thread): the frames of that second, its own length in milliseconds (between frames), and whether
 // they went to the headset. The frame-rate guard (scopegov.h): 3 seconds running under 60 frames a second with this view on hold it back a while (the

@@ -123,7 +123,8 @@ inline bool LensOnLine(float off, float radius, float focal) {
 }
 
 // The view's own switch (scopeview.cpp's Wanted, a dispatch at a time, the frame-rate guard aside), from the lens the last frames noted (Seen): on at the
-// second dispatch running with a lens to turn on for (noted under kFresh ago, magnified past 1.5, 80 pixels or more in radius, on its line, sane); off once
+// second dispatch running with a lens to turn on for (noted under kFresh ago, magnified past 1.5 (or under it by its own word, Seen::magnified: the
+// Javelin's CLU), 80 pixels or more in radius, on its line, sane); off once
 // none has been noted for kLensGone (a frame that long, the scope gone), or its lens has been small (under 55 pixels), unmagnified, off its line or behind
 // the eye for more than kSmallRun dispatches running. Back on soon after it went off (within kBackMs): no size cap, its lens in front of the eye and on its
 // line enough, as when on. An eyepiece pressed nearer than the cap through a frame over 120 ms or a moment off its line (the Mk11's under 1.41 cm, the
@@ -135,6 +136,7 @@ struct Seen {
     unsigned long long ageMs = ~0ull;  // since the lens was noted (~0: never)
     float power = 0.0f, radius = 0.0f, off = 0.0f, focal = 0.0f;  // as scopeview::NoteLens has them: pixels in the eye's picture (focal 0: not known)
     float back = 0.0f;                 // the glass's middle from the eye along the view's back axis, metres (under 0 in front)
+    bool magnified = false;            // magnified under 1.5 all the same (the Javelin's CLU, 1.43: scopeview::NoteLens): as a lens past 1.5
 };
 struct View {
     bool on = false;
@@ -148,7 +150,7 @@ inline Turned StepView(View& v, const Seen& s, unsigned long long nowMs) {
     if (!v.on) {
         const bool sane = LensSane(s.radius, s.focal, s.back);
         const bool soon = v.offAt && nowMs >= v.offAt && nowMs - v.offAt < kBackMs;
-        if (s.ageMs < kFresh && s.power > 1.5f && s.radius >= 80.0f && onLine && (sane || (soon && InFront(s.back)))) {
+        if (s.ageMs < kFresh && (s.power > 1.5f || s.magnified) && s.radius >= 80.0f && onLine && (sane || (soon && InFront(s.back)))) {
             if (v.ready++ >= 1) {
                 v.on = true;
                 v.faint = 0;
@@ -159,7 +161,7 @@ inline Turned StepView(View& v, const Seen& s, unsigned long long nowMs) {
         }
         return Turned::kNo;
     }
-    v.faint = s.radius < 55.0f || s.power <= 1.5f || !onLine || !InFront(s.back) ? v.faint + 1 : 0;
+    v.faint = s.radius < 55.0f || (s.power <= 1.5f && !s.magnified) || !onLine || !InFront(s.back) ? v.faint + 1 : 0;
     if (s.ageMs > kLensGone || v.faint > kSmallRun) {
         v.on = false;
         v.ready = 0;

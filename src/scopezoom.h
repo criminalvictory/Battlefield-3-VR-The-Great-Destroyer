@@ -24,6 +24,9 @@ struct Lens {
     float viewToArms[12] = {};
     int eyeIndex = -1;
     bool haveView = false;
+    // Magnified under 1.5 all the same: its own picture drawn along its line as a magnified sight's (scopeview.h), where every other lens under 1.5 is a
+    // reflex sight's. Only the Javelin's CLU (javelin.h: 1.43, its game view's); false for every other lens, whose rules are as they were.
+    bool magnified = false;
 };
 
 // weapon.txt "scopesharpen 0.35": how much the view through a lens has its edges steepened; 0: only its edge-following filter.

@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "clumarks.h"
 #include "gunshaders.h"
 #include "log.h"
 #include "scopeglare.h"
@@ -648,10 +649,14 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
         // The sight being looked through is what the picture of its own is drawn along.
         if (lensPixels >= kLeastPixels && farSeen && lens.haveView) {
             const float focal = 0.5f * viewport.Height * std::sqrt(lens.vp[4] * lens.vp[4] + lens.vp[5] * lens.vp[5] + lens.vp[6] * lens.vp[6]);
-            scopeview::NoteLens(lens.eyeIndex, lens.viewToArms, lens.scope, lensPixels, std::hypot(atFar[0] - atLens[0], atFar[1] - atLens[1]), lens.power, focal);
+            scopeview::NoteLens(lens.eyeIndex, lens.viewToArms, lens.scope, lensPixels, std::hypot(atFar[0] - atLens[0], atFar[1] - atLens[1]), lens.power, focal,
+                                lens.magnified);
         }
         float secondRows[12];
-        ID3D11ShaderResourceView* const ownPicture = lens.haveView && lens.power > 1.5f && scopeview::PictureFrom(lens.eyeIndex, lens.viewToArms, secondRows) ? scopeview::Picture() : nullptr;
+        // (A lens magnified under 1.5 by its own word, the Javelin's CLU: its own picture as a magnified sight's. Every other lens as before.)
+        ID3D11ShaderResourceView* const ownPicture = lens.haveView && (lens.power > 1.5f || lens.magnified) && scopeview::PictureFrom(lens.eyeIndex, lens.viewToArms, secondRows)
+                                                         ? scopeview::Picture()
+                                                         : nullptr;
         if (lensPixels >= kLeastPixels && (ownPicture || PrepareCopy(device, desc, viewDesc.Format))) {
             D3D11_BOX box{0, 0, 0, 0, 0, 1};
             if (farSeen && !ownPicture) {
@@ -963,19 +968,57 @@ void NoteMaterial(ID3D11DeviceContext* c, const char* name) {
     }
 }
 
+// The Javelin CLU's plain marks (clumarks.h), made on the CPU: an immutable texture of every level, nothing drawn and no context's state touched.
+ID3D11ShaderResourceView* CluMap(ID3D11Device* device) {
+    const clumarks::Map map = clumarks::Make();
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = td.Height = clumarks::kSize;
+    td.MipLevels = static_cast<UINT>(map.levels);
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_IMMUTABLE;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    D3D11_SUBRESOURCE_DATA init[16] = {};
+    for (int l = 0; l < map.levels; ++l)
+        init[l] = {map.texels.data() + map.offset[l], static_cast<UINT>(map.side[l]) * 4u, 0};
+    ID3D11Texture2D* texture = nullptr;
+    ID3D11ShaderResourceView* view = nullptr;
+    if (map.levels > 0 && SUCCEEDED(device->CreateTexture2D(&td, init, &texture)))
+        device->CreateShaderResourceView(texture, nullptr, &view);
+    SafeRelease(texture);  // (the view keeps it)
+    return view;
+}
+
 void OnFrame() {
     GlareFrame();  // (weapon.txt "scopeglare": scopeglare.h)
-    // A sight's markings wanted for the first time.
-    const scopemarks::Marks* wanted = nullptr;
+    // A sight's markings wanted for the first time: the Javelin CLU's whenever they're waiting, wherever they stand among the maps (a sight still
+    // waiting for the game's sheet never holds them back: they need none), and the first other sight's waiting, as always (clumarks::WantedNow).
+    clumarks::Wanted now;
     {
         std::lock_guard lock(g_pendingMutex);
-        for (const Map& m : g_maps)
-            if (!m.view && !m.failed) {
-                wanted = m.marks;
-                break;
-            }
+        now = clumarks::WantedNow(g_maps);
     }
-    if (wanted) {
+    // The Javelin CLU's marks, the mod's own (no sheet of the game's): on the device the lens's own shaders were made on (they were, before any lens
+    // asked for marks).
+    if (now.clu) {
+        ID3D11Device* device = nullptr;
+        if (g.ps)
+            g.ps->GetDevice(&device);
+        ID3D11ShaderResourceView* view = device ? CluMap(device) : nullptr;
+        Log("Scope: the Javelin CLU's plain marks %s: a centre cross and the seek box's corners (5 degrees off its line), reaching %.4f",
+            view ? "made" : "could not be made", clumarks::kMarks.reach);
+        {
+            std::lock_guard lock(g_pendingMutex);
+            for (Map& m : g_maps)
+                if (m.marks == &clumarks::kMarks) {
+                    m.view = view;
+                    m.failed = !view;
+                }
+        }
+        SafeRelease(device);
+    }
+    if (const scopemarks::Marks* const wanted = now.sheet) {
         if (ID3D11Texture2D* sheet = shaders::ScopeSheet()) {
             ID3D11Device* device = nullptr;
             sheet->GetDevice(&device);

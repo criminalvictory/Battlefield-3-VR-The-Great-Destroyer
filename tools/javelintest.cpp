@@ -4,10 +4,11 @@
 // sources that take it. Each check prints PASS or FAIL (or SKIP), then the totals; the exit code is the number failed.
 //   j1  the mesh: one bone (every vertex on palette 0, its weights whole); the two lenses (their rings' middles and radii); the CLU's line from them
 //       (kCluUp, kCluRight, kCluSights on it at the muzzle's z); the tube's line from its axis (kTubeUp, kTubeRight, kTubeSights its front opening's
-//       middle); the held Javelin's aim line the tube's while no CLU picture is drawn (kUp, kRight, kSights: the review of 2026-12-09), the two lines
-//       14.27 degrees apart (past the lock's 5-degree cone); the tube's axis (rings across it within 1 mm of the line, 14.9 degrees above z, 14.27
-//       above the CLU's line); its front opening and rear end cap (their rings' middles); the handgrips' middles (vertices round each); the stand-in
-//       palms 2 cm behind them, on no part of it (2 to 6 cm from its surface); the grips mirrored across kGripsMiddleX, not across x = 0
+//       middle); the held Javelin's row line the tube's (kUp, kRight, kSights: the review of 2026-12-09; the CLU's only while its picture is on,
+//       j11), the two lines 14.27 degrees apart (past the lock's 5-degree cone); the tube's axis (rings across it within 1 mm of the line, 14.9
+//       degrees above z, 14.27 above the CLU's line); its front opening and rear end cap (their rings' middles); the handgrips' middles (vertices
+//       round each); the stand-in palms 2 cm behind them, on no part of it (2 to 6 cm from its surface); the grips mirrored across kGripsMiddleX,
+//       not across x = 0
 //   j2  its shot: the data's start, direction and speed its own (ShotOurs), a start last written its own, its FiringFunctionData by the class's vtable,
 //       RateOfFire 60 and ReloadTime 3.0 to the bit (FiringOurs), never the Stinger's shot nor the AT4's, another rate or reload, another class; the
 //       start's bound (StartFits)
@@ -46,6 +47,18 @@
 //       hands.cpp (the handgrips into the profile, no steer by the other grip, its slot by ammo's names, its shot from its loaded count, its front grip's
 //       buzz), ammo.cpp (the launchers' own count path, the loaded count alone, the life serial), recoilguns.h (its row's body and shape), gunbodies.h
 //       (no body yet: free hands asleep for it)
+//   j11 its CLU's own picture (2026-12-11, weapon.txt "cluscope"): its power the game's own Javelin view's (DefaultATSights's FieldOfView 40 of the
+//       unzoomed 55: 1.43; the 40 against the zoom level's dump, build\gamedata\DefaultATSights.txt, SKIP without it), by the rule that gives the
+//       powers the mod draws the other scopes at (acog.h's, skin.cpp's rows and its scope default, m98brows.h's); the live rule (CluOn: with
+//       javelinbyhand, no cluscope line or 1, the magnifying on); the lens's frame (CluFrame: the rows of SightsTurn(kCluUp, kCluRight), its z the CLU's line through both lenses, put on the aim by the
+//       hands' turn, its origin the eyepiece's ring); the plain marks' map (clumarks.h: a clear middle, the cross's arms, their dark edges, the seek
+//       box's corners at 5 degrees, nothing past its reach, symmetric, every level the mean of the one before, the lens shader's layout word for
+//       word); the sources: skin.cpp (the word read where it stands alone, the row's line live through HeldUp, RowRight and RowSights, the lens on
+//       the glass draw and the window in the body only in a hand with the picture on, its start and stop said), scopezoom.cpp (the marks made on
+//       the CPU whenever they're waiting, never held back by a sight waiting for the game's sheet: clumarks::WantedNow), no kCluPicture left
+//   j12 on for every player since 0.1.24 (the owner's try of 2026-12-11: held, aimed through its CLU's picture, locked, fired, hit): with no line the
+//       Javelin held in the hands (javelin::kByHandByDefault), its lock with no zoom (LockOn) and its CLU's picture (CluOn) with it; skin.cpp's
+//       start, its read and its let-go of a weapon.txt gone all take that default; "javelinbyhand 0" still the game's own
 // Usage: javelintest [build folder]   (from the project folder or the worktree: it reads src\*.cpp there)
 
 #include <algorithm>
@@ -60,12 +73,16 @@
 #include <string>
 #include <vector>
 
+#include "../src/acog.h"
 #include "../src/at4shot.h"
 #include "../src/bodyfit.h"
+#include "../src/clumarks.h"
+#include "../src/g3a3sights.h"
 #include "../src/gunbodies.h"
 #include "../src/gunprofile.h"
 #include "../src/holster.h"
 #include "../src/javelin.h"
+#include "../src/m98brows.h"
 #include "../src/recoilguns.h"
 #include "../src/weaponwords.h"
 
@@ -243,15 +260,14 @@ void J1Lines() {
               Dist(javelin::kTubeSights, javelin::kMuzzle) < 1e-4f && Dist(javelin::kTubeSights, javelin::kTubeAxisPoint) < 1e-4f &&
               std::fabs(javelin::kCluUp - javelin::kTubeUp - javelin::kTubeAboveSights) < 0.02f,
           what);
-    // The choice (the review of 2026-12-09): the tube's line while no CLU picture is drawn, the CLU's once one is; the two far apart for the lock's cone.
+    // The choice (the review of 2026-12-09), live since 2026-12-11: the row's line the tube's, the CLU's only while its picture is on (j11: CluOn, skin.cpp's
+    // HeldUp, RowRight, RowSights); the two far apart for the lock's cone.
     const bool tube = javelin::kUp == javelin::kTubeUp && javelin::kRight == javelin::kTubeRight &&
                       std::memcmp(javelin::kSights, javelin::kTubeSights, sizeof(javelin::kSights)) == 0;
-    const bool clu = javelin::kUp == javelin::kCluUp && javelin::kRight == javelin::kCluRight &&
-                     std::memcmp(javelin::kSights, javelin::kCluSights, sizeof(javelin::kSights)) == 0;
-    std::snprintf(what, sizeof(what), "j1 the held Javelin's aim line (kUp %.2f, kRight %.3f) the %s while %s CLU picture is drawn; the two lines %.2f degrees "
-                  "apart, past the lock's 5-degree cone (a VR player points the tube he sees)", javelin::kUp, javelin::kRight,
-                  javelin::kCluPicture ? "CLU's" : "tube's", javelin::kCluPicture ? "a" : "no", javelin::kTubeAboveSights);
-    Check((javelin::kCluPicture ? clu : tube) && javelin::kTubeAboveSights > 5.0f, what);
+    std::snprintf(what, sizeof(what), "j1 the held Javelin's row line (kUp %.2f, kRight %.3f) the tube's, the CLU's only while its picture is on (j11); the two "
+                  "lines %.2f degrees apart, past the lock's 5-degree cone (with no picture a VR player points the tube he sees)", javelin::kUp,
+                  javelin::kRight, javelin::kTubeAboveSights);
+    Check(tube && javelin::kTubeAboveSights > 5.0f, what);
 }
 
 void J1(const std::string& dir) {
@@ -1253,6 +1269,243 @@ void J7() {
           "j7 hands.cpp: the M320 row's body (the standalone's) never makes Rock's underbarrel in slot 2 a known gun (bit for bit as before)");
 }
 
+// ---- j11: its CLU's own picture (2026-12-11, weapon.txt "cluscope") ----
+// The number in a source's text right after what's given (a row's power, a default), NaN if what's given isn't there.
+float NumberAfter(const std::string& text, const char* before) {
+    const size_t at = text.find(before);
+    return at == std::string::npos ? std::nanf("") : std::strtof(text.c_str() + at + std::strlen(before), nullptr);
+}
+// A zoom level's dump (the public dump's text, as build\gamedata's: a field a line of its own, after its tabs): the value of its first, empty if
+// it has none.
+std::string FieldOf(const std::string& text, const char* field) {
+    const std::string key = std::string("\t") + field + " ";
+    const size_t at = text.find(key);
+    if (at == std::string::npos)
+        return {};
+    const size_t from = at + key.size();
+    return text.substr(from, text.find('\n', from) - from);
+}
+void J11(const std::string& dir) {
+    char what[640];
+    constexpr float kRad = 3.14159265f / 180.0f;
+    // Its power by the rule every scope's power follows, the unzoomed 55 against the zoom level's field of view (the other scopes' below, against the
+    // powers the mod draws them at): DefaultATSights's FieldOfView 40.
+    const auto powerOf = [&](float fov) { return std::tan(javelin::kUnzoomedFov * 0.5f * kRad) / std::tan(fov * 0.5f * kRad); };
+    const float power = powerOf(javelin::kCluFov);
+    std::snprintf(what, sizeof(what), "j11 its power the game's own Javelin view's: tan(%.1f) / tan(%.1f) = %.4f (kCluPower %.4f)", javelin::kUnzoomedFov * 0.5f,
+                  javelin::kCluFov * 0.5f, power, javelin::kCluPower);
+    Check(std::fabs(power - javelin::kCluPower) < 5e-4f && javelin::kCluPower > 1.0f && javelin::kCluPower < 1.5f, what);
+    // The 40 against the game's own data (the public dump's zoom level, copied flat into build\gamedata as g3a3sighttest's 4_0xZoom.txt is).
+    const std::string level = ReadText(dir + "\\gamedata\\DefaultATSights.txt");
+    if (level.empty()) {
+        Skip("j11 its zoom level's FieldOfView against the game's data (no build\\gamedata\\DefaultATSights.txt: the public dump's zoom level "
+             "DefaultATSights, the one FGM148_SP's Aim_NoAssist_AT zooms to, copied flat as g3a3sighttest's are)");
+    } else {
+        const std::string name = FieldOf(level, "Name"), fov = FieldOf(level, "FieldOfView"), scaling = FieldOf(level, "AllowFieldOfViewScaling");
+        const float fovData = fov.empty() ? std::nanf("") : std::strtof(fov.c_str(), nullptr);
+        const std::string tail = "/DefaultATSights";
+        const bool named = name.size() >= tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
+        std::snprintf(what, sizeof(what), "j11 its zoom level in the game's data: %s, FieldOfView %.4f (kCluFov %.1f), AllowFieldOfViewScaling %s", name.c_str(),
+                      fovData, javelin::kCluFov, scaling.c_str());
+        Check(named && std::fabs(fovData - javelin::kCluFov) < 1e-4f && scaling == "False", what);
+    }
+    // The live rule: with javelinbyhand, no cluscope line (-1) or 1, and the magnifying on; never with "cluscope 0", "scopepower 0" or without the row.
+    const bool rule = javelin::CluOn(-1, true, 3.44f) && javelin::CluOn(1, true, 3.44f) && !javelin::CluOn(0, true, 3.44f) &&
+                      !javelin::CluOn(-1, false, 3.44f) && !javelin::CluOn(1, false, 3.44f) && !javelin::CluOn(-1, true, 1.0f) &&
+                      !javelin::CluOn(-1, true, 0.0f);
+    Check(rule, "j11 its picture's rule (CluOn): on with javelinbyhand and no cluscope line or \"cluscope 1\", the magnifying on; off with \"cluscope 0\", "
+                "\"scopepower 0\" or without javelinbyhand (the aim then the tube's, as before)");
+    // The lens's frame: its axes the rows of SightsTurn(kCluUp, kCluRight), its z the CLU's line through both lenses, the gun's turn putting it on
+    // the aim; its origin the eyepiece's ring's middle.
+    float f[12], turn[9], line[3];
+    javelin::CluFrame(f);
+    gunprofile::SightsTurn(javelin::kCluUp, javelin::kCluRight, turn);
+    at4shot::SightsLineOnFrame(javelin::kCluUp, javelin::kCluRight, line);
+    float rows = 0.0f, square = 0.0f, onAim = 0.0f;
+    for (int c = 0; c < 3; ++c)
+        for (int i = 0; i < 3; ++i) {
+            rows = std::fmax(rows, std::fabs(f[i * 4 + c] - turn[c * 3 + i]));
+            float dot = 0.0f;
+            for (int k = 0; k < 3; ++k)
+                dot += f[k * 4 + c] * f[k * 4 + i];
+            square = std::fmax(square, std::fabs(dot - (c == i ? 1.0f : 0.0f)));
+        }
+    for (int i = 0; i < 3; ++i) {
+        float turned = 0.0f;
+        for (int k = 0; k < 3; ++k)
+            turned += turn[i * 3 + k] * f[k * 4 + 2];
+        onAim = std::fmax(onAim, std::fabs(turned - (i == 2 ? 1.0f : 0.0f)));
+    }
+    const float d[3] = {javelin::kObjective[0] - javelin::kEyepiece[0], javelin::kObjective[1] - javelin::kEyepiece[1],
+                        javelin::kObjective[2] - javelin::kEyepiece[2]};
+    const float dl = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    const float cosLenses = (d[0] * f[2] + d[1] * f[6] + d[2] * f[10]) / dl;
+    const float offLenses = std::acos(std::fmin(cosLenses, 1.0f)) / kRad;
+    const float lineOff = std::fmax(std::fabs(f[2] - line[0]), std::fmax(std::fabs(f[6] - line[1]), std::fabs(f[10] - line[2])));
+    const bool origin = f[3] == javelin::kEyepiece[0] && f[7] == javelin::kEyepiece[1] && f[11] == javelin::kEyepiece[2];
+    std::snprintf(what, sizeof(what), "j11 its lens's frame (CluFrame): its axes the rows of SightsTurn(kCluUp, kCluRight) (%.1e off), square (%.1e), its z "
+                  "SightsLineOnFrame's (%.1e) and the line through both lenses (%.3f degrees off), turned onto the aim by the hands' turn (%.1e off); "
+                  "its origin the eyepiece's ring (%.4f %.4f %.4f, r %.4f: j1's)", rows, square, lineOff, offLenses, onAim, f[3], f[7], f[11],
+                  javelin::kEyepieceRadius);
+    Check(rows < 1e-6f && square < 1e-5f && lineOff < 1e-6f && offLenses < 0.01f && onAim < 1e-5f && origin, what);
+    // The plain marks: their map as the lens shader reads it.
+    const clumarks::Map map = clumarks::Make();
+    const auto texelAt = [&](float x, float y) {
+        const float k = 0.5f / (clumarks::kReach * 1.02f);
+        const int i = static_cast<int>(std::floor((0.5f + x * k) * clumarks::kSize)), j = static_cast<int>(std::floor((0.5f - y * k) * clumarks::kSize));
+        return map.texels[static_cast<size_t>(j) * clumarks::kSize + i];
+    };
+    const auto alpha = [](uint32_t t) { return static_cast<int>(t >> 24); };
+    const auto red = [](uint32_t t) { return static_cast<int>(t & 0xFF); };
+    const int light = static_cast<int>(std::lround(clumarks::kLight * 255.0f));
+    const float s = clumarks::kSeek, h = clumarks::kCore * 0.5f, e = h + clumarks::kEdge * 0.5f;
+    const uint32_t middle = texelAt(0.0f, 0.0001f), arm = texelAt(0.015f, 0.0001f), armUp = texelAt(0.0001f, 0.02f), edge = texelAt(0.015f, e),
+                   corner = texelAt(s, s), cornerArm = texelAt(s - 0.015f, -s), cornerEnd = texelAt(-(s - 0.03f), s), inside = texelAt(0.05f, 0.05f),
+                   beyond = texelAt(0.08f, 0.0f);
+    bool clearPast = true, mirrored = true;
+    const float k = 0.5f / (clumarks::kReach * 1.02f);
+    for (int j = 0; j < clumarks::kSize; ++j)
+        for (int i = 0; i < clumarks::kSize; ++i) {
+            const uint32_t t = map.texels[static_cast<size_t>(j) * clumarks::kSize + i];
+            const float x = ((i + 0.5f) / clumarks::kSize - 0.5f) / k, y = (0.5f - (j + 0.5f) / clumarks::kSize) / k;
+            if (alpha(t) && (std::fabs(x) > s + h + clumarks::kEdge + 0.0004f || std::fabs(y) > s + h + clumarks::kEdge + 0.0004f))
+                clearPast = false;
+            mirrored = mirrored && t == map.texels[static_cast<size_t>(j) * clumarks::kSize + (clumarks::kSize - 1 - i)] &&
+                       t == map.texels[static_cast<size_t>(clumarks::kSize - 1 - j) * clumarks::kSize + i];
+        }
+    std::snprintf(what, sizeof(what), "j11 its plain marks (clumarks.h, %dx%d): its middle clear (%d), the cross's arms light (%d %d of %d, solid), their edges "
+                  "dark (light %d, cover %d: a texel across the 0.5 mrad edge), the seek box's corners at 5 degrees (%d, and their arms %d, "
+                  "ending before %.3f: %d), clear between (%d, %d), nothing past the corners' edge, symmetric both ways", clumarks::kSize, clumarks::kSize, alpha(middle), red(arm), red(armUp), light,
+                  red(edge), alpha(edge), alpha(corner), alpha(cornerArm), s - 0.03f, alpha(cornerEnd), alpha(inside), alpha(beyond));
+    Check(map.side[0] == clumarks::kSize && alpha(middle) == 0 && red(arm) == light && alpha(arm) == 255 && red(armUp) == light && alpha(armUp) == 255 &&
+              red(edge) == 0 && alpha(edge) > 128 && alpha(corner) == 255 && red(corner) == light && alpha(cornerArm) == 255 && alpha(cornerEnd) == 0 &&
+              alpha(inside) == 0 && alpha(beyond) == 0 && clearPast && mirrored && clumarks::kMarks.reach == clumarks::kReach &&
+              clumarks::kReach > s + h + clumarks::kEdge && !clumarks::kMarks.dark && !clumarks::kMarks.bright,
+          what);
+    // Every level the mean of the one before (the lens's sampler reads them all), down to one texel.
+    bool means = map.levels == 10 && map.side[map.levels - 1] == 1 && map.texels.size() == static_cast<size_t>(map.offset[map.levels - 1]) + 1;
+    double sum0 = 0.0;
+    for (int t = 0; t < map.side[0] * map.side[0]; ++t)
+        sum0 += alpha(map.texels[static_cast<size_t>(map.offset[0]) + t]);
+    for (int l = 1; l < map.levels && means; ++l) {
+        double sum = 0.0;
+        for (int t = 0; t < map.side[l] * map.side[l]; ++t)
+            sum += alpha(map.texels[static_cast<size_t>(map.offset[l]) + t]);
+        means = std::fabs(sum * (1 << (2 * l)) - sum0) <= sum0 * 0.01 + (1 << (2 * l)) * 0.5 * map.side[l] * map.side[l];
+    }
+    std::snprintf(what, sizeof(what), "j11 its marks' map has every level (%d, the last %dx%d), each the mean of the one before", map.levels,
+                  map.levels ? map.side[map.levels - 1] : 0, map.levels ? map.side[map.levels - 1] : 0);
+    Check(means, what);
+    // The lens shader's layout, word for word (the map is made for it): its marks by the slope, colour * (1 - cover) + light * 5.
+    const std::string shaders = ReadText("src\\gunshaders.h"), zoom = ReadText("src\\scopezoom.cpp"), skin = ReadText("src\\skin.cpp"),
+                      javelinH = ReadText("src\\javelin.h");
+    if (shaders.empty() || zoom.empty() || skin.empty() || javelinH.empty()) {
+        Skip("j11 the sources (src\\gunshaders.h, scopezoom.cpp, skin.cpp or javelin.h not there: run from the project folder or the worktree)");
+        return;
+    }
+    // The rule its power follows, against the powers the mod draws the other scopes at (the review of 6c9b111: not numbers typed here): the ACOG's
+    // (acog.h's, its row's and the rifle scope's default in skin.cpp) from its 4_0xZoom's 17.2 (g3a3sights.h's, g3a3sighttest holds it to the game's
+    // data), the Mk11's (its row in skin.cpp) from its 8_0xZoom's 8.7, the M98B's (m98brows.h's, its row's) from its 12_0xZoom's 5.8 (m98brows.h's);
+    // each its rule's to its two decimals.
+    {
+        const float acogRule = powerOf(g3a3sights::kAcogZoomFov), mk11Rule = powerOf(8.7f), m98bRule = powerOf(m98brows::kScopeFov);
+        const float scopeDefault = NumberAfter(skin, "std::atomic<float> g_scopePower{"),
+                    mk11Power = NumberAfter(skin, "    {{12642, 156, 0}, {12642, 12798, 0}, {156, 0, 0}, {0.0f, 0.0370f, -0.1296f}, 0.019f, ");
+        const bool rows = Has(skin, "     acog::kRadius, acog::kPower, &scopemarks::kAcog, ") &&
+                          Has(skin, "     m98brows::kScopeRadius, m98brows::kScopePower, nullptr, ") &&
+                          Has(skin, "0.019f, 6.84f, &scopemarks::kRifleScope, {}},");
+        std::snprintf(what, sizeof(what), "j11 the same rule gives the powers the mod draws the other scopes at: the ACOG's 17.2 %.4f (acog::kPower %.2f, "
+                      "g_scopePower's default %.2f), the Mk11's 8.7 %.4f (its row's %.2f), the M98B's %.1f %.4f (m98brows::kScopePower %.2f); the rows "
+                      "take them %s", acogRule, acog::kPower, scopeDefault, mk11Rule, mk11Power, m98brows::kScopeFov, m98bRule, m98brows::kScopePower,
+                      rows ? "so" : "NOT so");
+        Check(std::fabs(acogRule - acog::kPower) < 5e-3f && scopeDefault == acog::kPower && std::fabs(mk11Rule - mk11Power) < 5e-3f &&
+                  std::fabs(m98bRule - m98brows::kScopePower) < 5e-3f && rows,
+              what);
+    }
+    // Its marks made whenever they're waiting, wherever they stand among the maps (the review of 6c9b111: a sight still waiting for the game's
+    // sheet, tried again each frame, held them back for good when its map came first); the other sights' as before (the first waiting).
+    {
+        struct FakeMap {
+            const scopemarks::Marks* marks;
+            const void* view;
+            bool failed;
+        };
+        const scopemarks::Marks a{}, b{};
+        const int made = 1;
+        const std::vector<FakeMap> stuck{{&a, nullptr, false}, {&clumarks::kMarks, nullptr, false}},
+            cluMade{{&a, nullptr, false}, {&clumarks::kMarks, &made, false}}, cluFailed{{&clumarks::kMarks, nullptr, true}, {&a, nullptr, false}},
+            cluFirst{{&clumarks::kMarks, nullptr, false}, {&a, nullptr, false}},
+            others{{&a, &made, false}, {&b, nullptr, true}, {&a, nullptr, false}, {&b, nullptr, false}}, none{};
+        const clumarks::Wanted w1 = clumarks::WantedNow(stuck), w2 = clumarks::WantedNow(cluMade), w3 = clumarks::WantedNow(cluFailed),
+                               w4 = clumarks::WantedNow(cluFirst), w5 = clumarks::WantedNow(others), w6 = clumarks::WantedNow(none);
+        Check(w1.clu && w1.sheet == &a && !w2.clu && w2.sheet == &a && !w3.clu && w3.sheet == &a && w4.clu && w4.sheet == &a && !w5.clu && w5.sheet == &a &&
+                  !w6.clu && !w6.sheet && Has(zoom, "        now = clumarks::WantedNow(g_maps);") && Has(zoom, "    if (now.clu) {") &&
+                  Has(zoom, "    if (const scopemarks::Marks* const wanted = now.sheet) {") && !Has(zoom, "wanted == &clumarks::kMarks"),
+              "j11 its marks wanted whenever they're waiting (clumarks::WantedNow, scopezoom.cpp's OnFrame): after a sight still waiting for the sheet, "
+              "before it, never again once made or failed; the other sights' the first waiting, as before");
+    }
+    Check(Has(shaders, "        const float2 m = float2(0.5 + slope.x * marksAt.x, 0.5 - slope.y * marksAt.x);") &&
+              Has(shaders, "            color = color * (1.0 - mark.a) + mark.rgb * 5.0;") &&
+              Has(zoom, "                k.marksAt[0] = 0.5f / (lens.marks->reach * 1.02f);") &&
+              Has(zoom, "        ID3D11ShaderResourceView* view = device ? CluMap(device) : nullptr;") &&
+              Has(zoom, "    td.Usage = D3D11_USAGE_IMMUTABLE;\n    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;"),
+          "j11 scopezoom.cpp and gunshaders.h: the marks' map in the lens shader's layout (u 0.5 + x k, v 0.5 - y k, k 0.5 / (reach 1.02); colour * "
+          "(1 - cover) + light * 5), made on the CPU once (an immutable texture of every level, no sheet of the game's)");
+    Check(Has(skin, "std::atomic<int> g_cluScope{-1};") && Has(skin, "weaponwords::WordAt(line, \"cluscope\")") &&
+              Has(skin, "            sscanf_s(jc + 8, \"%d\", &cluScope);") && weaponwords::WordAt("cluscope 0", "cluscope") &&
+              !weaponwords::WordAt("cluscopes 1", "cluscope") && !weaponwords::WordAt("scope 1", "cluscope") &&
+              Has(skin, "    return javelin::CluOn(g_cluScope.load(std::memory_order_relaxed), g_javelinByHand.load(std::memory_order_relaxed),\n"
+                        "                          g_scopePower.load(std::memory_order_relaxed));"),
+          "j11 skin.cpp: \"cluscope\" read where it stands alone, live (-1 with no line), its picture's rule javelin.h's CluOn on the words as read");
+    Check(Has(skin, "    return kind.optIn == kOptInJavelin && CluPictureOn();") &&
+              Has(skin, "    if (CluLine(kind))\n        return javelin::kCluUp;\n    const sightlines::Line* line = HeldLine(kind, frameNow);\n"
+                        "    return line ? sightlines::Up(*line) : kind.up;") &&
+              Has(skin, "    suppressors::SightsAt(RowSights(kind), up, HeldSuppressor(kind, frameNow), out);") &&
+              Has(skin, "    out.right = RowRight(kind);") && Has(skin, "at4shot::SightsLineOnFrame(heldUp, kind.right, onFrame);") &&
+              !Has(skin, "kCluPicture") && !Has(javelinH, "kCluPicture"),
+          "j11 skin.cpp: the Javelin's row line live (HeldUp, RowRight in HeldNow, RowSights in HeldSightsAtMuzzle: the CLU's while its picture is on, "
+          "else the row's, every other row its own); the AT4's as before; no kCluPicture left");
+    Check(Has(skin, "        if (t.gun && kind.optIn == kOptInJavelin && CluPictureOn()) {") &&
+              Has(skin, "            const bool cluGlass = !colour && !depth && count == javelin::kGlassCount && start == javelin::kGlassStart && scopezoom::InScene(ctx);") &&
+              Has(skin, "                    zoomWanted = ScopeLens(ctx, t, cluArms, at, 0.0f, javelin::kEyepieceRadius, javelin::kCluPower, false, zoomLens);") &&
+              Has(skin, "                    zoomLens.marks = &clumarks::kMarks;") && Has(skin, "                    zoomLens.magnified = true;") &&
+              Has(skin, "cluWindow = ViewOfDraw(ctx, vp, eye) && !(scopeview::PictureNow() && (eye == 0 || eye == 1)) &&") &&
+              Has(skin, "ScopeWindow(ctx, vp, t.eyeInArms, cluArms, at, 0.0f, javelin::kEyepieceRadius, javelin::kCluPower, window);") &&
+              Has(skin, "    if (cluWindow && DrawWithWindow(which, ctx, count, start, base, u.resource, t_rig.data(), window)) {\n        ++g_handsMovedDraws;\n"
+                        "        drawCopies(shown);\n        drawShells();\n        return true;\n    }") &&
+              Has(skin, "    CluPictureFrame(held, byHand, now);") && Has(skin, "Log(\"Javelin: its CLU picture on: ") &&
+              Has(skin, "Log(\"Javelin: its CLU picture off (%s)%s\""),
+          "j11 skin.cpp: the lens on its glass draw (along CluFrame on the frame, 1.43, the plain marks, magnified by its own word) and the window in its "
+          "body and depth pass while no picture of the second renderer's is there, only in a hand with the picture on; its start and stop said "
+          "(JavelinFrame)");
+}
+
+// j12: on for every player since 0.1.24, the default where skin.cpp starts, reads and lets go of weapon.txt.
+void J12() {
+    Check(javelin::kByHandByDefault, "j12 javelin::kByHandByDefault on: the Javelin held in the hands with no javelinbyhand line (since 0.1.24)");
+    Check(javelin::LockOn(-1, javelin::kByHandByDefault) && !javelin::LockOn(0, javelin::kByHandByDefault) && !javelin::LockOn(-1, false),
+          "j12 with no line its lock with no zoom on (LockOn: no javelinlock line as javelinbyhand); \"javelinlock 0\" and \"javelinbyhand 0\" "
+          "leave it the game's own");
+    const std::string skin = ReadText("src\\skin.cpp");
+    if (skin.empty()) {
+        Skip("j12 the sources (src\\skin.cpp not there: run from the project folder or the worktree)");
+        return;
+    }
+    const float scopeDefault = NumberAfter(skin, "std::atomic<float> g_scopePower{");
+    Check(javelin::CluOn(-1, javelin::kByHandByDefault, scopeDefault) && !javelin::CluOn(-1, false, scopeDefault) &&
+              !javelin::CluOn(0, javelin::kByHandByDefault, scopeDefault),
+          "j12 with no line its CLU's picture on (CluOn with skin.cpp's scope default); off with \"cluscope 0\" or \"javelinbyhand 0\"");
+    Check(Has(skin, "std::atomic<bool> g_javelinByHand{javelin::kByHandByDefault};") &&
+              Has(skin, "    int javelinByHand = javelin::kByHandByDefault ? 1 : 0, javelinLock = -1;") &&
+              Has(skin, "        g_javelinByHand.store(javelin::kByHandByDefault, std::memory_order_relaxed);") &&
+              Has(skin, "        g_javelinLock.store(-1, std::memory_order_relaxed);") &&
+              Has(skin, "        g_cluScope.store(-1, std::memory_order_relaxed);") &&
+              Has(skin, "            javelinByHand = 1;\n            sscanf_s(jb + 13, \"%d\", &javelinByHand);") &&
+              !Has(skin, "g_javelinByHand{false}") && !Has(skin, "    int javelinByHand = 0,"),
+          "j12 skin.cpp: its start, its read with no line and its let-go of a weapon.txt gone take the default (on); \"javelinbyhand 0\" read "
+          "as off, a bare \"javelinbyhand\" as on");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -1269,6 +1522,8 @@ int main(int argc, char** argv) {
     J8();
     J9();
     J10();
+    J11(dir);
+    J12();
     std::printf("javelintest: %d of %d passed, %d skipped\n", g_counted - g_failed, g_counted, g_skipped);
     return g_failed;
 }

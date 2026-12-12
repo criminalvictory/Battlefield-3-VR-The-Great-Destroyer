@@ -4,6 +4,26 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-12: BF3 VR 0.1.24-prealpha, the Javelin in your own hands (stage: pre-alpha, experimental)
+
+**Operation Guillotine's Javelin is now held in your own hands, with a sight you can look through.** Before 0.1.24 the plaza's
+Javelin was the game's own, which locks only when zoomed in, so the plaza's tank fight was very hard in VR.
+
+- Take it off the ground with the grip, like any gun.
+- Raise its sight (the CLU, the box with the eyepiece) to your eye. You see the world magnified a little (1.43x, as the game's own
+  Javelin view), with a cross in the middle and the four corners of the lock box around it.
+- Hold the cross on a tank. You hear the tracking tone, then after about 2.5 s the steady locked tone. Fire, and the missile climbs
+  and comes down on the tank. It only fires once it's locked.
+- It works with free hands like any gun: either hand, let go of it, take it up again, put it on the left shoulder.
+- Tried in the headset in the plaza: picked up, aimed through the sight, locked, fired, and it hit the T-90. The sight's picture
+  costs under a millisecond a frame, and the game held 72 frames a second.
+- Not tried in the headset yet: the plaza's second and third tanks, and holding it in the left hand.
+
+**If you'd rather not:** each of these goes on a line of its own in `build\weapon.txt`.
+
+- `cluscope 0`: the sight without its own picture, and the aim along the tube instead.
+- `javelinbyhand 0`: the game's own Javelin, as before 0.1.24.
+
 ## 2026-12-11: BF3 VR 0.1.23-prealpha, the mod repaired after EA's Battlefield 3 update (stage: pre-alpha, experimental)
 
 **EA's update of Battlefield 3 on December 10, 2026 broke the mod, and 0.1.23 repairs it.** If your Battlefield 3 has updated since
